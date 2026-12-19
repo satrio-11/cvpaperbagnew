@@ -9,8 +9,13 @@
 @endif
 <section class="panel"><nav class="tabs">
 @foreach([''=>'Semua item','product'=>'Ready Stock','material'=>'Bahan baku','custom'=>'Hasil Custom'] as $v=>$label)<a class="tab {{ request('kind','')===$v ? 'active' : '' }}" href="{{ route('inventory.index',array_filter(['kind'=>$v])) }}">{{ $label }}</a>
-@endforeach</nav><div class="toolbar"><form class="filters"><input type="hidden" name="kind" value="{{ request('kind') }}"><div class="search-input"><x-icon name="search"/><input name="q" value="{{ request('q') }}" placeholder="Cari item atau kode" aria-label="Cari item"></div><select name="filter" aria-label="Filter persediaan"><option value="">Semua kondisi stok</option><option value="low" 
-@selected(request('filter')==='low')>Di bawah minimum</option></select><button class="btn btn-outline btn-sm">Terapkan</button></form><small class="muted">{{ $items->total() }} item</small></div><div class="table-wrap"><table><thead><tr><th>Item</th><th>Jenis</th><th>Fisik layak</th><th>Dialokasikan</th><th>Tersedia</th><th>Min. / target</th><th>Pasokan terbuka</th><th></th></tr></thead><tbody>
+@endforeach</nav>
+<x-filter-bar :action="route('inventory.index')" :reset="request()->anyFilled(['q','filter']) ? route('inventory.index',['kind'=>request('kind')]) : null" :count="$items->total().' item'" label="Filter persediaan">
+<input type="hidden" name="kind" value="{{ request('kind') }}">
+<x-search-input label="Cari item atau kode" :value="request('q')"/>
+<select name="filter" aria-label="Kondisi stok"><option value="">Semua kondisi stok</option><option value="low" @selected(request('filter')==='low')>Di bawah minimum</option></select>
+</x-filter-bar>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Jenis</th><th>Fisik layak</th><th>Dialokasikan</th><th>Tersedia</th><th>Min. / target</th><th>Pasokan terbuka</th><th></th></tr></thead><tbody>
 @forelse($items as $item)
 @php($planned=($restocks->get($item->id) ?? collect())->sum(fn($r)=>max(0,$r->quantity-$r->workOrders->sum('received'))))
 @php($onOrder=($incoming->get($item->id) ?? collect())->sum(fn($l)=>max(0,$l->quantity-$l->accepted)))

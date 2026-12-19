@@ -2,10 +2,9 @@
 @extends('layouts.app')
 @section('title','Ringkasan')
 @section('content')
-<div class="page-heading"><div><h1>Ringkasan operasional</h1><p>Seluruh proses terhubung. Setiap pekerjaan lebih terarah.</p></div><div class="heading-actions"><span class="date-pill"><x-icon name="calendar"/>{{ now()->translatedFormat('l, d M Y') }}</span>
+<div class="page-heading"><h1>Ringkasan operasional</h1><div class="heading-actions"><span class="date-pill"><x-icon name="calendar"/>{{ now()->translatedFormat('l, d M Y') }}</span>
 @can('sales.manage')<a class="btn btn-primary" href="{{ route('orders.create') }}"><x-icon name="plus"/>Buat pesanan</a>
 @endcan</div></div>
-<section class="welcome-banner"><div class="welcome-text"><div class="welcome-greeting"><span>✦</span> Selamat {{ now()->hour < 11 ? 'pagi' : (now()->hour < 15 ? 'siang' : (now()->hour < 18 ? 'sore' : 'malam')) }}, {{ explode(' ',auth()->user()->name)[0] }}.</div><h2>Kerja lebih sederhana.<br>Hasil lebih berarti.</h2><p>Pantau pesanan, jaga kualitas produksi, dan pastikan setiap barang sampai pada tujuannya.</p><a class="welcome-link" href="#priorities">Lihat pekerjaan hari ini <x-icon name="arrow"/></a></div><div class="welcome-art"><x-bag color="cream"/><x-bag color="kraft"/></div><span class="hero-label">MADE WITH CARE. MANAGED WITH CLARITY.</span></section>
 <div class="stats-grid">
 @foreach($cards as $card)<a href="{{ $card['href'] }}" class="stat-card"><div class="stat-top"><span>{{ $card['label'] }}</span><span class="stat-icon tone-{{ $card['tone'] }}"><x-icon :name="$card['icon']"/></span></div><strong class="stat-number">{{ $card['value'] }}</strong><span class="stat-note">{{ $card['note'] }}</span></a>
 @endforeach</div>

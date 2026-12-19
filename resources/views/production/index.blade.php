@@ -13,9 +13,15 @@
 @empty<tr><td colspan="6"><x-empty title="Semua kebutuhan sudah direncanakan" description="Pesanan Custom yang sah dan Restock dari Gudang muncul otomatis di sini." icon="check"/></td></tr>
 @endforelse</tbody></table></div></section>
 @endcan
-<div class="catalog-toolbar"><h2 id="spk">Daftar SPK</h2><form class="filters"><div class="search-input"><x-icon name="search"/><input name="q" value="{{ request('q') }}" placeholder="Cari nomor SPK" aria-label="Cari SPK"></div><select name="status" aria-label="Status SPK"><option value="">Semua status</option><option value="open"
+<section class="panel filter-panel" id="spk">
+<div class="panel-header"><h2>Daftar SPK</h2></div>
+<x-filter-bar :action="route('production.index')" :reset="request()->anyFilled(['q','status']) ? route('production.index') : null" :count="$works->total().' SPK'" label="Filter SPK">
+<x-search-input label="Cari nomor SPK" :value="request('q')"/>
+<select name="status" aria-label="Status SPK"><option value="">Semua status</option><option value="open"
 @selected(request('status')==='open')>Pekerjaan aktif</option><option value="closed"
-@selected(request('status')==='closed')>Selesai</option></select><button class="btn btn-outline btn-sm">Terapkan</button></form></div>
+@selected(request('status')==='closed')>Selesai</option></select>
+</x-filter-bar>
+</section>
 <div class="work-list">
 @forelse($works as $work)<article class="work-card"><div class="work-card-top"><div><a class="document-link" href="{{ route('production.show',$work) }}">{{ $work->number }}</a><h3>{{ $work->productionRequest->item->name }}</h3></div><x-badge :value="$work->label"/></div><div class="work-meta"><span>Jenis<strong>{{ ucfirst($work->productionRequest->type) }}</strong></span><span>Operator<strong>{{ $work->operator->name }}</strong></span><span>Target<strong>{{ $work->quantity }} pcs</strong></span><span>Tenggat<strong>{{ $work->due_date->translatedFormat('d M Y') }}</strong></span></div><div class="progress-track"><div class="progress-fill {{ $work->received >= $work->quantity ? 'complete' : '' }}" style="width:{{ min(100,$work->received/$work->quantity*100) }}%"></div></div><div class="work-card-bottom"><span>{{ $work->final_passed }} lolos QC final · {{ $work->received }} diterima Gudang</span><a class="btn-link" href="{{ route('production.show',$work) }}">Buka pekerjaan <x-icon name="arrow"/></a></div></article>
 @empty<section class="panel"><x-empty title="Belum ada SPK" description="Kepala Produksi dapat menerbitkan SPK dari kebutuhan Custom atau Restock." icon="factory"/></section>

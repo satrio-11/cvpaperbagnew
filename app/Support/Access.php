@@ -15,6 +15,7 @@ class Access
     ];
 
     public const PERMISSIONS = [
+        'workspace.search' => ['sales', 'production', 'operator', 'qc', 'warehouse', 'clerk'],
         'sales.view' => ['sales'],
         'catalog.view' => ['sales', 'production'],
         'sales.manage' => ['sales'], 'sales.private' => ['sales'],

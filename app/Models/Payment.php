@@ -4,6 +4,13 @@ namespace App\Models;
 
 class Payment extends Record
 {
+    public const STATUSES = ['pending' => 'Menunggu verifikasi', 'verified' => 'Terverifikasi', 'rejected' => 'Ditolak'];
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUSES[$this->status];
+    }
+
     protected function casts(): array
     {
         return ['verified_at' => 'datetime'];

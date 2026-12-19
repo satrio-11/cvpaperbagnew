@@ -1,21 +1,20 @@
 @extends('layouts.app')
 @section('title', auth()->user()->can('payments.verify') ? 'Verifikasi pembayaran' : 'Pembayaran')
 @section('content')
-<div class="page-heading"><div><h1>@yield('title')</h1><p>Periksa status DP, pelunasan, dan pengembalian dana pelanggan.</p></div></div>
-<section class="panel">
-    <div class="toolbar"><form class="filters">
-        <input name="q" value="{{ request('q') }}" placeholder="Nomor pesanan" aria-label="Nomor pesanan" maxlength="100">
+<div class="page-heading"><h1>@yield('title')</h1></div>
+<section class="panel filter-panel">
+    <x-filter-bar :action="route('payments.index')" :reset="request()->filled('q') || request('status','pending') !== 'pending' ? route('payments.index') : null" :count="$payments->total().' pembayaran'" label="Filter pembayaran">
+        <x-search-input label="Cari nomor pesanan" :value="request('q')"/>
         <select name="status" aria-label="Status pembayaran">
-            @foreach(['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'] as $value=>$label)
+            @foreach(App\Models\Payment::STATUSES as $value=>$label)
             <option value="{{ $value }}" @selected(request('status','pending')===$value)>{{ $label }}</option>
             @endforeach
         </select>
-        <button class="btn btn-outline btn-sm">Terapkan</button>
-    </form><span class="count-pill">{{ $payments->total() }}</span></div>
+    </x-filter-bar>
 </section>
-<div class="work-list section-gap">
+<div class="work-list">
 @forelse($payments as $payment)
-    <section class="form-panel">
+    <section class="form-panel payment-card">
         <div class="work-card-top">
             <div>
                 @can('order.read',$payment->order)<a class="document-link" href="{{ route('orders.show',$payment->order) }}">{{ $payment->order->number }}</a>
@@ -23,13 +22,22 @@
                 <h3>{{ $payment->order->customer_name }} · {{ $payment->kind === 'refund' ? 'Refund' : 'Penerimaan' }}</h3>
                 <p class="subtext">{{ $payment->creator->name }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p>
             </div>
-            <strong>{{ App\Support\Format::money($payment->amount) }}</strong>
+            <div class="payment-amount">
+                <strong>{{ App\Support\Format::money($payment->amount) }}</strong>
+                <x-badge :value="$payment->status_label"/>
+            </div>
         </div>
-        <p class="section-gap">{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }}</p>
+        <p class="payment-reference">{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }}</p>
         <p class="subtext">{{ $payment->notes }}</p>
         <p class="subtext">Terverifikasi {{ App\Support\Format::money($payment->order->paid) }} · Sisa tagihan {{ App\Support\Format::money($payment->order->outstanding) }}</p>
         @if($payment->proof_path)<a class="btn-link section-gap" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Unduh bukti pembayaran</a>@endif
-        @if($payment->verifier)<p class="inline-note section-gap">{{ $payment->verifier->name }} @if($payment->decision_note) · {{ $payment->decision_note }} @endif</p>@endif
+        @if($payment->verifier)
+            <p class="inline-note payment-reference">
+                {{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Diverifikasi oleh' }} {{ $payment->verifier->name }}
+                @if($payment->verified_at) · {{ $payment->verified_at->format('d/m/Y H:i') }} @endif
+                @if($payment->decision_note)<br>{{ $payment->decision_note }}@endif
+            </p>
+        @endif
         @can('payments.verify')
         @if($payment->status === 'pending')
             <form class="section-gap" method="post" action="{{ route('payments.verify',$payment) }}">
@@ -37,7 +45,7 @@
                 <x-field label="Catatan keputusan (wajib untuk penolakan)" name="note" type="textarea" :input-id="'note-'.$payment->id"/>
                 <div class="heading-actions section-gap">
                     <button class="btn btn-primary" name="decision" value="accept">Verifikasi pembayaran</button>
-                    <button class="btn btn-outline" name="decision" value="reject">Tolak</button>
+                    <button class="btn btn-danger" name="decision" value="reject">Tolak pembayaran</button>
                 </div>
             </form>
         @endif

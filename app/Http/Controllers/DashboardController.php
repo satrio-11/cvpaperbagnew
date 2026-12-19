@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\WorkOrder;
 use App\Support\Format;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class DashboardController extends Controller
 {
@@ -129,11 +130,14 @@ class DashboardController extends Controller
 
     public function search(Request $r)
     {
-        abort_if($r->user()->can('reports.all'), 403);
-        $r->validate(['q' => 'required|string|min:2|max:100']);
-        $q = '%'.$r->q.'%';
-        $user = $r->user();
+        Gate::authorize('workspace.search');
+        $term = $r->validate(['q' => 'nullable|string|min:2|max:100'])['q'] ?? null;
         $results = [];
+        if ($term === null) {
+            return view('search', compact('results', 'term'));
+        }
+        $q = '%'.$term.'%';
+        $user = $r->user();
         if ($user->canAny(['sales.view', 'warehouse.execute'])) {
             $orders = Order::where(fn ($query) => $query->where('number', 'like', $q)->orWhere('title', 'like', $q))
                 ->when($user->cannot('sales.view'), fn ($query) => $query->whereIn('status', ['confirmed', 'completed']))->limit(12)->get();
@@ -157,6 +161,8 @@ class DashboardController extends Controller
             $results[] = ['label' => 'Pesanan pembelian', 'rows' => $purchases, 'route' => 'purchases.show', 'icon' => 'truck'];
         }
 
-        return view('search', compact('results'));
+        $results = array_filter($results, fn ($group) => $group['rows']->isNotEmpty());
+
+        return view('search', compact('results', 'term'));
     }
 }

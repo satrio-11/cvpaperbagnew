@@ -59,7 +59,7 @@
 @endif</div></section>
 @endif
 @can('sales.private')<section class="panel"><div class="panel-header"><h2>Riwayat pembayaran</h2><span class="tag">TERPISAH DARI STATUS PESANAN</span></div><div class="panel-body">
-@forelse($order->payments as $payment)<div style="padding:16px 0;border-bottom:1px solid #eef1f4"><div class="work-card-top"><div><strong style="font-size:13px">{{ $payment->kind==='refund' ? '− ' : '+ ' }}{{ App\Support\Format::money($payment->amount) }}</strong><p class="subtext">{{ $payment->method==='cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p><p class="subtext">Pencatat: {{ $payment->creator->name }}</p></div><x-badge :value="['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'][$payment->status]"/></div><p class="subtext">{{ $payment->notes }}</p>
+@forelse($order->payments as $payment)<div style="padding:16px 0;border-bottom:1px solid #eef1f4"><div class="work-card-top"><div><strong style="font-size:13px">{{ $payment->kind==='refund' ? '− ' : '+ ' }}{{ App\Support\Format::money($payment->amount) }}</strong><p class="subtext">{{ $payment->method==='cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p><p class="subtext">Pencatat: {{ $payment->creator->name }}</p></div><x-badge :value="$payment->status_label"/></div><p class="subtext">{{ $payment->notes }}</p>
 @if($payment->proof_path)<a class="btn-link" style="margin-top:10px" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Bukti pembayaran</a>
 @endif 
 @if($payment->status==='pending')<p class="subtext">Menunggu verifikasi Asisten Pimpinan.</p>

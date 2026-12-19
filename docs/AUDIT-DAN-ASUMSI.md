@@ -1,5 +1,13 @@
 # Audit finalisasi dan riwayat keputusan
 
+## Konsistensi antarmuka 20 Desember 2026
+
+Audit dimulai dari input pencarian Pembayaran yang masih memakai gaya bawaan browser. Pembayaran, Pesanan, Katalog, data master, SPK, Persediaan, Pengadaan dan Laporan kini memakai baris filter yang sama. Kontrol sejajar pada desktop, membungkus di layar sempit, mempertahankan filter ketika berpindah halaman, dan menyediakan Reset untuk filter aktif.
+
+Pencarian global memakai komponen input yang sama, dengan tombol akses di ponsel. Status pembayaran dan jumlah hasil diberi label yang bisa dibaca. Tombol daftar Pesanan dan Pengadaan diselaraskan, penanda aktif navigasi riwayat SPK dan retur diperbaiki, dan ringkasan dashboard langsung menampilkan pekerjaan tanpa banner promosi.
+
+Skema database dan ketentuan transaksi tetap mengikuti finalisasi 19 Desember. Penamaan fisik database dalam lampiran UI/UX merupakan pekerjaan terpisah dari pembaruan antarmuka ini.
+
 ## Finalisasi 19 Desember 2026
 
 Repo awal perubahan berada pada commit `0233fe9` dan baseline lulus 38 tes dengan 526 asersi. Harga dan pengadaan masih mengandalkan tindakan Pimpinan. Penjualan masih dapat memverifikasi pembayaran. Pengeluaran pesanan sudah dipisahkan dari penutupan SPK dan dipertahankan.

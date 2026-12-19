@@ -17,6 +17,18 @@ async function evaluate(expression){const r=await cdp('Runtime.evaluate',{expres
 async function waitFor(expression){for(let i=0;i<100;i++){if(await evaluate(expression))return;await delay(100);}throw new Error('Condition timed out: '+expression);}
 async function go(url){await cdp('Page.navigate',{url:base+url});await delay(250);await waitFor('document.readyState === "complete"');}
 async function screenshot(name){const r=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(path.join(output,name+'.png'),Buffer.from(r.data,'base64'));}
+async function checkFilters(url, role) {
+  await go(url);
+  await waitFor(`location.pathname === ${JSON.stringify(new URL(url,base).pathname)} && !!document.querySelector('.filters')`);
+  const layout = await evaluate(`(() => {
+    const filters = document.querySelector('.filters');
+    const controls = [...filters.querySelectorAll('.search-input, select, input[type=date], .filter-actions button')];
+    const sizes = controls.map(el => el.getBoundingClientRect());
+    return {overflow: document.documentElement.scrollWidth > innerWidth,
+      misaligned: sizes.length < 2 || sizes.some(rect => Math.abs(rect.height - sizes[0].height) > 1 || rect.right > innerWidth)};
+  })()`);
+  checks.push({role,page:url,...layout});
+}
 async function login(role){await go('/login');if(!await evaluate('!!document.querySelector("[name=email]")')){await evaluate(`document.querySelector('form[action$="/logout"]').requestSubmit()`);await delay(300);await go('/login');}
 await evaluate(`document.querySelector('[name=email]').value=${JSON.stringify(role+'@paperbag.test')};document.querySelector('[name=password]').value='PaperbagDemo!2026';document.querySelector('form').requestSubmit();`);
 await waitFor(`!!document.querySelector('form[action$="/logout"]')`);
@@ -33,21 +45,41 @@ try {
   for(const role of ['sales','leader','assistant','production','operator','qc','warehouse','clerk','admin']){
     await login(role);checks.push({role,page:'dashboard',title:await evaluate('document.title')});
     if(role==='sales'){await screenshot('dashboard-desktop');for(const [url,name]of [['/penjualan/pesanan','orders-desktop'],['/penjualan/katalog','catalog-desktop'],['/penjualan/pesanan/buat','order-form-desktop']]){await go(url);if(url.endsWith('/buat')&&!await evaluate('document.querySelectorAll("form[data-order-form] input[name=type]").length === 2'))throw new Error('Order form is incomplete');await screenshot(name);checks.push({role,page:url,overflow:await evaluate('document.documentElement.scrollWidth > innerWidth')});}
+      for (const url of ['/penjualan/pesanan','/penjualan/katalog','/master/customers','/penjualan/pembayaran']) await checkFilters(url,role);
+      await screenshot('payments-desktop');
+      const shortcut=await evaluate(`(() => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'/',bubbles:true,cancelable:true}));
+        return document.activeElement.matches('[data-workspace-search]');
+      })()`);
+      if (!shortcut) throw new Error('Workspace search shortcut did not focus the field');
+      await go('/penjualan/pembayaran?status=verified&q=SO');
+      await waitFor(`location.search.includes('status=verified') && document.querySelector('.filters input[type=search]')?.value === 'SO'`);
+      if (!await evaluate(`new URL(document.querySelector('a[aria-label="Reset filter"]').href).search === ''`)) throw new Error('Payment reset does not clear the filters');
     }
-    if(role==='production'){await go('/produksi');await screenshot('production-desktop');}
+    if(role==='production'){await checkFilters('/produksi',role);await screenshot('production-desktop');}
     if(role==='leader'){
+      await checkFilters('/laporan',role);
       for(const [url,name]of [['/laporan?print=1','laporan-demo'],['/laporan?module=procurement&print=1','pengadaan-demo']]){await go(url);const pdf=await cdp('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});await writeFile(path.join(output,name+'.pdf'),Buffer.from(pdf.data,'base64'));checks.push({role,page:url,pdf:true});}
     }
-    if(role==='assistant'){await go('/penjualan/pembayaran');await screenshot('assistant-payments');await go('/pengaturan-harga');await screenshot('assistant-pricing');}
+    if(role==='assistant'){await checkFilters('/penjualan/pembayaran',role);await screenshot('assistant-payments');await go('/pengaturan-harga');await screenshot('assistant-pricing');}
     if(role==='qc'){await go('/produksi/qc');await screenshot('quality-desktop');}
-    if(role==='warehouse'){await go('/gudang/persediaan');await screenshot('inventory-desktop');await go('/gudang/pengadaan');await screenshot('purchases-desktop');}
+    if(role==='warehouse'){await checkFilters('/gudang/persediaan',role);await screenshot('inventory-desktop');await checkFilters('/gudang/pengadaan',role);await screenshot('purchases-desktop');}
     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await go('/');
     checks.push({role,page:'mobile',overflow:await evaluate('document.documentElement.scrollWidth > innerWidth')});
     await evaluate('document.querySelector("[data-sidebar-toggle]").click()');
     if(!await evaluate('document.body.classList.contains("sidebar-open")'))throw new Error('Mobile menu did not open for '+role);
+    if(role==='sales'){
+      await cdp('Emulation.setDeviceMetricsOverride',{width:320,height:720,deviceScaleFactor:1,mobile:true});
+      await checkFilters('/penjualan/pembayaran?status=verified&q=SO',role);
+      await screenshot('payments-mobile');
+      await evaluate('document.querySelector("[data-mobile-search]").click()');
+      await waitFor(`location.pathname === '/search' && !!document.querySelector('main [data-workspace-search]')`);
+    }
+    if(role==='leader') await checkFilters('/laporan',role);
     await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   }
   await writeFile(path.join(output,'browser-smoke.json'),JSON.stringify({checks,errors},null,2));
-  console.log(JSON.stringify({checks:checks.length,errors,overflow:checks.filter(c=>c.overflow)},null,2));
-  if(errors.length||checks.some(check=>check.overflow))process.exitCode=1;
+  const layoutIssues = checks.filter(check=>check.overflow||check.misaligned);
+  console.log(JSON.stringify({checks:checks.length,errors,layoutIssues},null,2));
+  if(errors.length||layoutIssues.length)process.exitCode=1;
 }finally{if(ws){await cdp('Browser.close').catch(()=>{});ws.close();}chrome.kill();}

@@ -3,10 +3,10 @@
 @php
 $text=$value ?? trim($slot);
 $resolved=$tone ?? (match(true) {
-    in_array($text,['Selesai','Lunas','Terverifikasi','Siap diserahkan','Siap serah hasil','Tersedia','verified','completed'])=>'green',
-    in_array($text,['Dibatalkan','Ditolak','Perlu perbaikan','Stok habis','cancelled','rejected'])=>'red',
-    in_array($text,['Menunggu pembayaran','Menunggu bahan','Menunggu QC','Menunggu kesepakatan','Diterima sebagian','Menunggu pengecualian'])=>'yellow',
-    in_array($text,['Dalam produksi','Diproses','Custom','custom'])=>'purple',
+    in_array($text,['Selesai','Lunas','Terverifikasi','Siap diserahkan','Siap serah hasil','Tersedia','Aktif','Hasil diterima Gudang'])=>'green',
+    in_array($text,['Dibatalkan','Ditolak','Permintaan ditolak','Stok habis'])=>'red',
+    str_starts_with($text,'Menunggu ') || in_array($text,['Perlu perbaikan','Revisi ditinjau','Diterima sebagian'])=>'yellow',
+    in_array($text,['Draf','Nonaktif','Ditutup'])=>'gray',
     default=>'blue',
 });
 @endphp

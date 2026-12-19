@@ -1,5 +1,16 @@
 # Hasil pengujian aktual
 
+## Konsistensi antarmuka 20 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `php artisan test --compact` | 41 tes lulus dengan 585 asersi. |
+| `php scripts/lint-views.php` | 50 view Blade lulus pemeriksaan. |
+| `node --check public/assets/app.js` | Lulus. |
+| `node scripts/browser-smoke.mjs` | 34 pemeriksaan pada sembilan peran dengan database demo SQLite. Termasuk tinggi kontrol filter, fokus pintasan pencarian, Reset pembayaran, pencarian ponsel, dan tata letak hingga 320 px. Pemeriksaan tidak menemukan overflow, kontrol yang tidak sejajar, error JavaScript, atau respons HTTP 500. |
+
+Sampel visual Pembayaran diperiksa pada desktop dan ponsel. Screenshot pengujian berada di folder lokal `artifacts/`.
+
 ## Finalisasi 19 Desember 2026
 
 | Pemeriksaan | Hasil |

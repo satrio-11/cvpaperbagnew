@@ -70,7 +70,7 @@
     <div class="section-gap"><x-field label="Catatan keputusan" name="reason" type="textarea" :required="true"/></div>
     <div class="heading-actions section-gap">
         <button class="btn btn-primary" name="decision" value="accept">Setujui permintaan</button>
-        <button class="btn btn-outline" name="decision" value="reject">Tolak</button>
+        <button class="btn btn-danger" name="decision" value="reject">Tolak permintaan</button>
     </div>
 </form>
 @endif

@@ -15,7 +15,14 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-sidebar-close]').forEach(el => el.addEventListener('click', () => setSidebarOpen(false)));
   document.querySelectorAll('[data-dismiss]').forEach(el => el.addEventListener('click', () => el.closest('.alert')?.remove()));
   document.addEventListener('keydown', e => {
-    if (e.key === '/' && !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) { e.preventDefault(); document.querySelector('.global-search input')?.focus(); }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.activeElement?.closest('input, select, textarea, [contenteditable]')) {
+      const search = document.querySelector('[data-workspace-search]');
+      const shortcut = search?.getClientRects().length ? search : document.querySelector('[data-mobile-search]');
+      if (shortcut?.getClientRects().length) {
+        e.preventDefault();
+        shortcut.focus();
+      }
+    }
     if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) setSidebarOpen(false);
   });
   document.getElementById('demo-role')?.addEventListener('change', e => {

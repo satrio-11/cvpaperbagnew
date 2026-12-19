@@ -21,13 +21,13 @@
 @endcan
 @can('production.view')
     <p class="nav-label">PRODUKSI</p>
-    <a class="nav-link {{ request()->routeIs('production.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
+    <a class="nav-link {{ request()->routeIs('production.*') && (!auth()->user()->can('production.operate') || request('status') !== 'closed') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
 @can('production.manage')
     <a class="nav-link" href="{{ route('production.index') }}#needs"><x-icon name="clipboard"/>Kebutuhan produksi</a>
     <a class="nav-link {{ request()->routeIs('catalog', 'bom.*') ? 'active' : '' }}" href="{{ route('catalog') }}"><x-icon name="clipboard"/>BOM produk</a>
 @endcan
 @can('production.operate')
-    <a class="nav-link" href="{{ route('production.index',['status'=>'closed']) }}"><x-icon name="clipboard"/>Riwayat pekerjaan</a>
+    <a class="nav-link {{ request()->routeIs('production.index') && request('status') === 'closed' ? 'active' : '' }}" href="{{ route('production.index',['status'=>'closed']) }}"><x-icon name="clipboard"/>Riwayat pekerjaan</a>
 @endcan
     
 @can('quality.manage')<a class="nav-link {{ request()->routeIs('quality.*') ? 'active' : '' }}" href="{{ route('quality.index') }}"><x-icon name="check"/>Pemeriksaan QC</a>
@@ -41,7 +41,7 @@
 @endcan
     
 @can('warehouse.execute')
-<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') !== 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks') }}"><x-icon name="clipboard"/>Barang masuk</a>
+<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group','in') === 'in' ? 'active' : '' }}" href="{{ route('warehouse.tasks') }}"><x-icon name="clipboard"/>Barang masuk</a>
 <a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks',['group'=>'out']) }}"><x-icon name="truck"/>Barang keluar</a>
 <a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'returns' ? 'active' : '' }}" href="{{ route('warehouse.tasks',['group'=>'returns']) }}"><x-icon name="box"/>Retur pelanggan</a>
 @endcan
@@ -65,15 +65,20 @@
     <div class="sidebar-bottom"><div class="sidebar-user"><span class="avatar">{{ mb_substr(auth()->user()->name,0,1) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ App\Support\Access::ROLES[auth()->user()->role] }}</small></div><form method="post" action="{{ route('logout') }}">
 @csrf<button class="logout-btn" title="Keluar" aria-label="Keluar"><x-icon name="logout"/></button></form></div></div>
 </aside>
-<div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb">Workspace <x-icon name="chevron"/> <strong>
+<div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb"><span class="breadcrumb-root">Workspace</span><x-icon name="chevron"/><strong>
 @yield('title','Ringkasan')</strong></span></div><div class="topbar-right">
-@cannot('reports.all')
-<form class="global-search" action="{{ route('search') }}"><x-icon name="search"/><input name="q" minlength="2" maxlength="100" value="{{ request()->routeIs('search') ? request('q') : '' }}" placeholder="Cari dokumen atau item..." aria-label="Cari dokumen atau item"><kbd>/</kbd></form>
-@cannot('settings.manage')
+@can('workspace.search')
+@unless(request()->routeIs('search'))
+<form class="global-search" action="{{ route('search') }}" method="get" role="search" aria-label="Pencarian workspace">
+    <x-search-input label="Cari dokumen atau item" minlength="2" required data-workspace-search>
+        <kbd aria-hidden="true">/</kbd>
+    </x-search-input>
+</form>
+<a class="icon-button mobile-search" href="{{ route('search') }}" data-mobile-search aria-label="Cari dokumen atau item"><x-icon name="search"/></a>
+@endunless
 <a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/><span></span></a>
-@endcannot
 <span class="topbar-divider"></span>
-@endcannot
+@endcan
 <span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>
 <main id="main" class="main-content">
 @if(session('success'))<div class="alert alert-success" role="status"><x-icon name="check"/><span>{{ session('success') }}</span><button class="icon-button" data-dismiss aria-label="Tutup pesan"><x-icon name="close"/></button></div>
