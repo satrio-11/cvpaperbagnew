@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditEvent;
+use App\Models\Item;
+use App\Models\Order;
+use App\Models\OrderRevision;
+use App\Models\Payment;
+use App\Models\ProductionRequest;
+use App\Models\PurchaseOrder;
+use App\Models\QcSubmission;
+use App\Models\User;
+use App\Models\WorkOrder;
+use App\Support\Format;
+use Illuminate\Http\Request;
+
+class DashboardController extends Controller
+{
+    public function index(Request $r)
+    {
+        $user = $r->user();
+        $role = $user->role;
+        $orders = collect();
+        if ($user->canAny(['sales.view', 'warehouse.execute'])) {
+            $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements'])
+                ->when($user->cannot('sales.view'), fn ($query) => $query->whereIn('status', ['confirmed', 'completed']))
+                ->latest('id')->get();
+        }
+        $works = $user->canAny(['production.view', 'warehouse.execute'])
+            ? WorkOrder::with(['stages.submissions'])->where('status', '!=', 'closed')
+                ->when($role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->get()
+            : collect();
+        $low = $user->can('warehouse.view') ? Item::where('kind', '!=', 'custom')->whereRaw('stock - reserved < minimum')->get() : collect();
+        $needs = in_array($role, ['leader', 'production'], true)
+            ? ProductionRequest::with(['workOrders', 'orderLine.order'])->get()->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
+            : collect();
+        $qc = $user->can('quality.manage') ? (int) QcSubmission::selectRaw('COALESCE(SUM(quantity - reviewed),0) as total')->value('total') : 0;
+        $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
+        $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', ['ordered', 'partial'])->count() : 0;
+        $month = $orders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth() && in_array($o->status, ['confirmed', 'completed']));
+        $cards = match ($role) {
+            'sales','leader' => [
+                ['label' => 'Penjualan bulan ini', 'value' => Format::short($month->sum('total')), 'icon' => 'wallet', 'note' => $month->count().' pesanan disahkan', 'tone' => 'blue', 'href' => route('orders.index')],
+                ['label' => 'Pesanan berjalan', 'value' => $orders->where('status', 'confirmed')->count(), 'icon' => 'bag', 'note' => 'Pantau proses pemenuhan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'confirmed'])],
+                ...($role === 'leader' ? [
+                    ['label' => 'Produksi aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => $needs->count().' kebutuhan belum terencana', 'tone' => 'purple', 'href' => route('production.index')],
+                    ['label' => 'Perlu restock', 'value' => $low->count(), 'icon' => 'box', 'note' => 'Item di bawah stok minimum', 'tone' => 'green', 'href' => route('inventory.index', ['filter' => 'low'])],
+                ] : [
+                    ['label' => 'Pesanan Custom berjalan', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->count(), 'icon' => 'bag', 'note' => 'Lihat progres dari detail pesanan', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom'])],
+                    ['label' => 'Pembayaran menunggu verifikasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Tinjau bukti pembayaran', 'tone' => 'green', 'href' => route('orders.index')],
+                ]),
+            ],
+            'production','operator' => [
+                ['label' => 'SPK aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => 'Pekerjaan yang sedang berjalan', 'tone' => 'blue', 'href' => route('production.index')],
+                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'box', 'note' => 'Koordinasikan dengan Gudang', 'tone' => 'yellow', 'href' => route('production.index')],
+                ['label' => 'Menunggu QC', 'value' => $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->pending)), 'icon' => 'check', 'note' => 'Unit pada antrean pemeriksaan', 'tone' => 'purple', 'href' => route('production.index')],
+                $role === 'production'
+                    ? ['label' => 'Kebutuhan baru', 'value' => $needs->count(), 'icon' => 'clipboard', 'note' => 'Custom dan pengisian stok', 'tone' => 'green', 'href' => route('production.index').'#needs']
+                    : ['label' => 'Perlu perbaikan', 'value' => $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->rework)), 'icon' => 'tool', 'note' => 'Unit pada pekerjaan Anda', 'tone' => 'green', 'href' => route('production.index')],
+            ],
+            'qc' => [
+                ['label' => 'Unit menunggu QC', 'value' => $qc, 'icon' => 'check', 'note' => 'Periksa berdasarkan tahap', 'tone' => 'blue', 'href' => route('quality.index')],
+                ['label' => 'Perlu perbaikan', 'value' => $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->rework)), 'icon' => 'tool', 'note' => 'Unit gagal yang belum tuntas', 'tone' => 'yellow', 'href' => route('production.index')],
+                ['label' => 'SPK aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => 'Lihat spesifikasi dan standar', 'tone' => 'purple', 'href' => route('production.index')],
+                ['label' => 'Siap diterima', 'value' => $works->sum(fn ($w) => $w->final_passed - $w->received), 'icon' => 'box', 'note' => 'Unit lolos QC final', 'tone' => 'green', 'href' => route('production.index')],
+            ],
+            default => [
+                ['label' => 'Perlu restock', 'value' => $low->count(), 'icon' => 'box', 'note' => 'Di bawah stok minimum', 'tone' => 'yellow', 'href' => route('inventory.index', ['filter' => 'low'])],
+                ['label' => 'PO terbuka', 'value' => $openPurchases, 'icon' => 'truck', 'note' => 'Menunggu pemenuhan supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
+                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'factory', 'note' => 'SPK membutuhkan penyerahan', 'tone' => 'purple', 'href' => route('warehouse.tasks')],
+                ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->ready)->count(), 'icon' => 'bag', 'note' => 'Periksa pelunasan sebelum keluar', 'tone' => 'green', 'href' => route('warehouse.tasks')],
+            ],
+        };
+        $priorities = [];
+        if ($role === 'production' && $revisionCount = OrderRevision::where('status', 'pending')->count()) {
+            $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
+        }
+        if (in_array($role, ['sales', 'leader'])) {
+            if ($pendingPayments) {
+                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' pembayaran perlu diperiksa', 'description' => 'Verifikasi bukti agar pesanan dapat dilanjutkan.', 'href' => route('orders.index', ['status' => 'draft'])];
+            }
+            $unpaid = $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding > 0);
+            if ($unpaid->count()) {
+                $priorities[] = ['icon' => 'clock', 'tone' => 'blue', 'title' => $unpaid->count().' pesanan belum lunas', 'description' => 'Catat pelunasan sebelum penyerahan barang.', 'href' => route('orders.index', ['status' => 'confirmed'])];
+            }
+        }
+        if (in_array($role, ['production', 'leader']) && $needs->count()) {
+            $priorities[] = ['icon' => 'factory', 'tone' => 'purple', 'title' => $needs->count().' kebutuhan produksi baru', 'description' => 'Tentukan operator, bahan, dan target melalui SPK.', 'href' => route('production.index').'#needs'];
+        }
+        if ($role === 'qc' && $qc) {
+            $priorities[] = ['icon' => 'check', 'tone' => 'purple', 'title' => $qc.' unit menunggu pemeriksaan', 'description' => 'Hasil baru dan perbaikan ada di antrean QC.', 'href' => route('quality.index')];
+        }
+        if ($low->count()) {
+            $priorities[] = ['icon' => 'box', 'tone' => 'yellow', 'title' => $low->count().' item mendekati batas stok', 'description' => $low->take(2)->pluck('name')->join(', '), 'href' => route('inventory.index', ['filter' => 'low'])];
+        }
+        if (in_array($role, ['warehouse', 'clerk']) && $openPurchases) {
+            $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $openPurchases.' PO belum terpenuhi', 'description' => 'Catat jumlah datang, lolos, dan ditolak.', 'href' => route('purchases.index')];
+        }
+        if ($role === 'operator' && $works->count()) {
+            $priorities[] = ['icon' => 'tool', 'tone' => 'blue', 'title' => $works->count().' pekerjaan ditugaskan kepada Anda', 'description' => 'Lihat bahan, instruksi, tahap, dan hasil perbaikan.', 'href' => route('production.index')];
+        }
+        $recent = $orders->take(5);
+        $activity = AuditEvent::with('user');
+        $activity = match ($role) {
+            'sales' => $activity->whereIn('subject_type', ['order', 'payment', 'customers']),
+            'production' => $activity->whereIn('subject_type', ['work', 'request']),
+            'operator' => $activity->where('subject_type', 'work')->whereIn('subject_id', WorkOrder::where('operator_id', $user->id)->select('id')),
+            'qc' => $activity->where('subject_type', 'work')->whereIn('action', ['Hasil tahap diajukan QC', 'Perbaikan diajukan QC ulang', 'QC diperiksa', 'Rusak permanen diusulkan', 'Rusak permanen ditetapkan', 'Usulan rusak ditolak']),
+            'warehouse', 'clerk' => $activity->whereIn('subject_type', ['work', 'item', 'request', 'items', 'suppliers'])->whereIn('user_id', User::whereIn('role', ['warehouse', 'clerk'])->select('id')),
+            'leader' => $activity,
+        };
+        $events = $activity->latest('id')->limit(5)->get();
+        $chart = [];
+        foreach (range(6, 0) as $ago) {
+            $day = today()->subDays($ago);
+            $amount = $orders->filter(fn ($o) => $o->confirmed_at?->isSameDay($day) && in_array($o->status, ['confirmed', 'completed']))->sum('total');
+            $chart[] = ['label' => $day->translatedFormat('D'), 'amount' => $amount];
+        }
+
+        return view('dashboard', compact('cards', 'priorities', 'recent', 'works', 'events', 'chart', 'month', 'role'));
+    }
+
+    public function search(Request $r)
+    {
+        $r->validate(['q' => 'required|string|min:2|max:100']);
+        $q = '%'.$r->q.'%';
+        $user = $r->user();
+        $results = [];
+        if ($user->canAny(['sales.view', 'warehouse.execute'])) {
+            $orders = Order::where(fn ($query) => $query->where('number', 'like', $q)->orWhere('title', 'like', $q))
+                ->when($user->cannot('sales.view'), fn ($query) => $query->whereIn('status', ['confirmed', 'completed']))->limit(12)->get();
+            $results[] = ['label' => $user->can('sales.view') ? 'Pesanan' : 'Pemenuhan pesanan', 'rows' => $orders, 'route' => 'orders.show', 'icon' => 'bag'];
+        }
+        if ($user->canAny(['production.view', 'warehouse.execute'])) {
+            $works = WorkOrder::where('number', 'like', $q)
+                ->when($user->role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->limit(12)->get();
+            $results[] = ['label' => 'SPK', 'rows' => $works, 'route' => 'production.show', 'icon' => 'factory'];
+        }
+        if ($user->can('warehouse.view')) {
+            $items = Item::where(fn ($query) => $query->where('name', 'like', $q)->orWhere('code', 'like', $q))->limit(12)->get();
+            $results[] = ['label' => 'Item persediaan', 'rows' => $items, 'route' => 'inventory.show', 'icon' => 'box'];
+        } elseif ($user->can('catalog.view')) {
+            $items = Item::where('kind', 'product')->where(fn ($query) => $query->where('name', 'like', $q)->orWhere('code', 'like', $q))->limit(12)->get();
+            $results[] = ['label' => 'Produk katalog', 'rows' => $items, 'route' => $user->can('production.manage') ? 'bom.edit' : 'catalog', 'icon' => 'box'];
+        }
+        if ($user->can('purchase.view')) {
+            $purchases = PurchaseOrder::where('number', 'like', $q)
+                ->when($user->cannot('purchase.financial'), fn ($query) => $query->where('status', '!=', 'approval'))->limit(12)->get();
+            $results[] = ['label' => 'Pesanan pembelian', 'rows' => $purchases, 'route' => 'purchases.show', 'icon' => 'truck'];
+        }
+
+        return view('search', compact('results'));
+    }
+}

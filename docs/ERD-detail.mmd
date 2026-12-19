@@ -1,0 +1,360 @@
+erDiagram
+    agreements {
+        integer id PK
+        integer order_id FK
+        integer version
+        text snapshot
+        varchar channel
+        varchar contact
+        datetime agreed_at
+        varchar proof_path
+        varchar design_path
+        integer created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    audit_events {
+        integer id PK
+        varchar subject_type
+        integer subject_id
+        varchar action
+        text data
+        integer user_id FK
+        datetime created_at
+        datetime updated_at
+    }
+    boms {
+        integer id PK
+        integer item_id FK
+        integer material_id FK
+        numeric per_unit
+    }
+    customers {
+        integer id PK
+        varchar name
+        varchar phone
+        text address
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+    items {
+        integer id PK
+        varchar code
+        varchar name
+        varchar kind
+        varchar unit
+        varchar material
+        varchar dimensions
+        varchar color
+        integer price
+        numeric stock
+        numeric reserved
+        numeric minimum
+        numeric target
+        varchar location
+        integer supplier_id FK
+        datetime created_at
+        datetime updated_at
+    }
+    material_requirements {
+        integer id PK
+        integer work_order_id FK
+        integer item_id FK
+        numeric quantity
+        numeric issued
+        numeric returned
+        numeric consumed
+        numeric waste
+        datetime created_at
+        datetime updated_at
+    }
+    operations {
+        varchar token PK
+        varchar scope
+        integer user_id FK
+        integer result_id
+        datetime created_at
+        datetime updated_at
+    }
+    order_lines {
+        integer id PK
+        integer order_id FK
+        integer item_id FK
+        varchar name
+        integer quantity
+        integer unit_price
+        integer delivered
+        datetime created_at
+        datetime updated_at
+        tinyint_1_ active
+    }
+    order_revisions {
+        integer id PK
+        integer order_id FK
+        text proposal
+        text reason
+        varchar status
+        text decision_reason
+        integer requested_by FK
+        integer decided_by FK
+        datetime decided_at
+        datetime created_at
+        datetime updated_at
+    }
+    orders {
+        integer id PK
+        varchar number
+        varchar type
+        integer customer_id FK
+        varchar customer_name
+        text address
+        varchar delivery_method
+        varchar title
+        varchar status
+        date due_date
+        integer total
+        integer deposit_percent
+        text specification
+        integer version
+        text notes
+        datetime confirmed_at
+        integer created_by FK
+        datetime created_at
+        datetime updated_at
+        tinyint_1_ waiting_stock
+    }
+    payments {
+        integer id PK
+        integer order_id FK
+        varchar kind
+        integer amount
+        varchar method
+        varchar reference
+        varchar proof_path
+        varchar status
+        text notes
+        integer created_by FK
+        integer verified_by FK
+        datetime verified_at
+        datetime created_at
+        datetime updated_at
+    }
+    production_requests {
+        integer id PK
+        varchar number
+        varchar type
+        integer order_line_id FK
+        integer item_id FK
+        integer quantity
+        date due_date
+        text reason
+        datetime created_at
+        datetime updated_at
+    }
+    purchase_lines {
+        integer id PK
+        integer purchase_order_id FK
+        integer item_id FK
+        numeric quantity
+        integer unit_price
+        numeric accepted
+        datetime created_at
+        datetime updated_at
+    }
+    purchase_orders {
+        integer id PK
+        varchar number
+        integer supplier_id FK
+        integer work_order_id FK
+        date expected_date
+        varchar status
+        integer total
+        text reason
+        text closing_reason
+        varchar channel
+        datetime sent_at
+        integer created_by FK
+        integer approved_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    purchase_receipts {
+        integer id PK
+        integer purchase_line_id FK
+        varchar reference
+        numeric accepted
+        numeric rejected
+        numeric returned
+        text notes
+        integer received_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    qc_inspections {
+        integer id PK
+        integer qc_submission_id FK
+        integer passed
+        integer failed
+        varchar defect
+        varchar cause
+        text notes
+        integer inspected_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    qc_submissions {
+        integer id PK
+        integer stage_id FK
+        integer parent_id FK
+        integer quantity
+        integer reviewed
+        integer passed
+        integer failed
+        integer scrapped
+        integer scrap_proposed
+        text notes
+        integer submitted_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    reservations {
+        integer id PK
+        integer order_line_id FK
+        integer item_id FK
+        numeric quantity
+        datetime created_at
+        datetime updated_at
+    }
+    settings {
+        varchar key PK
+        text value
+    }
+    shipment_lines {
+        integer id PK
+        integer shipment_id FK
+        integer order_line_id FK
+        integer quantity
+        integer returned
+    }
+    shipments {
+        integer id PK
+        varchar number
+        integer order_id FK
+        varchar recipient
+        varchar reference
+        text notes
+        integer created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    stages {
+        integer id PK
+        integer work_order_id FK
+        varchar name
+        integer position
+        tinyint_1_ is_final
+        datetime started_at
+        text obstacle
+        datetime created_at
+        datetime updated_at
+    }
+    stock_movements {
+        integer id PK
+        integer item_id FK
+        numeric quantity
+        numeric balance_after
+        varchar type
+        varchar reference
+        varchar operation_key
+        text notes
+        integer created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    suppliers {
+        integer id PK
+        varchar name
+        varchar phone
+        text address
+        text notes
+        datetime created_at
+        datetime updated_at
+    }
+    users {
+        integer id PK
+        varchar name
+        varchar email
+        datetime email_verified_at
+        varchar password
+        varchar remember_token
+        datetime created_at
+        datetime updated_at
+        varchar role
+        tinyint_1_ active
+    }
+    work_orders {
+        integer id PK
+        varchar number
+        integer production_request_id FK
+        integer agreement_id FK
+        integer quantity
+        integer operator_id FK
+        date start_date
+        date due_date
+        varchar status
+        varchar priority
+        text quality_standard
+        integer received
+        text closing_reason
+        integer created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    users ||--o{ agreements : "created_by"
+    orders ||--o{ agreements : "order_id"
+    users ||--o{ audit_events : "user_id"
+    items ||--o{ boms : "material_id"
+    items ||--o{ boms : "item_id"
+    suppliers |o--o{ items : "supplier_id"
+    items ||--o{ material_requirements : "item_id"
+    work_orders ||--o{ material_requirements : "work_order_id"
+    users ||--o{ operations : "user_id"
+    items ||--o{ order_lines : "item_id"
+    orders ||--o{ order_lines : "order_id"
+    users |o--o{ order_revisions : "decided_by"
+    users ||--o{ order_revisions : "requested_by"
+    orders ||--o{ order_revisions : "order_id"
+    users ||--o{ orders : "created_by"
+    customers ||--o{ orders : "customer_id"
+    users |o--o{ payments : "verified_by"
+    users ||--o{ payments : "created_by"
+    orders ||--o{ payments : "order_id"
+    items ||--o{ production_requests : "item_id"
+    order_lines |o--o| production_requests : "order_line_id"
+    items ||--o{ purchase_lines : "item_id"
+    purchase_orders ||--o{ purchase_lines : "purchase_order_id"
+    users |o--o{ purchase_orders : "approved_by"
+    users ||--o{ purchase_orders : "created_by"
+    work_orders |o--o{ purchase_orders : "work_order_id"
+    suppliers ||--o{ purchase_orders : "supplier_id"
+    users ||--o{ purchase_receipts : "received_by"
+    purchase_lines ||--o{ purchase_receipts : "purchase_line_id"
+    users ||--o{ qc_inspections : "inspected_by"
+    qc_submissions ||--o{ qc_inspections : "qc_submission_id"
+    users ||--o{ qc_submissions : "submitted_by"
+    qc_submissions |o--o{ qc_submissions : "parent_id"
+    stages ||--o{ qc_submissions : "stage_id"
+    items ||--o{ reservations : "item_id"
+    order_lines ||--o| reservations : "order_line_id"
+    order_lines ||--o{ shipment_lines : "order_line_id"
+    shipments ||--o{ shipment_lines : "shipment_id"
+    users ||--o{ shipments : "created_by"
+    orders ||--o{ shipments : "order_id"
+    work_orders ||--o{ stages : "work_order_id"
+    users ||--o{ stock_movements : "created_by"
+    items ||--o{ stock_movements : "item_id"
+    users ||--o{ work_orders : "created_by"
+    users ||--o{ work_orders : "operator_id"
+    agreements |o--o{ work_orders : "agreement_id"
+    production_requests ||--o{ work_orders : "production_request_id"

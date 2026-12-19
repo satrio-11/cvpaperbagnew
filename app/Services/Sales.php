@@ -1,0 +1,226 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Agreement;
+use App\Models\Customer;
+use App\Models\Item;
+use App\Models\Order;
+use App\Models\OrderRevision;
+use App\Models\Payment;
+use App\Models\ProductionRequest;
+use App\Models\Reservation;
+use App\Support\Settings;
+use Illuminate\Support\Facades\DB;
+
+class Sales extends Operation
+{
+    public function create(array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.create', function () use ($data) {
+            $customer = Customer::findOrFail($data['customer_id']);
+            $custom = $data['type'] === 'custom';
+            $lines = [];
+            $total = 0;
+            if ($custom) {
+                $price = (int) Settings::get('custom_price', 4000);
+                $negotiated = (int) ($data['unit_price'] ?? $price);
+                $discount = (int) Settings::get('discount_percent', 5);
+                $this->ensure($negotiated >= (int) ceil($price * (100 - $discount) / 100) && $negotiated <= $price,
+                    'Harga berada di luar kebijakan. Minta Pimpinan menyesuaikan tarif atau batas negosiasi pada Pengaturan.');
+                $item = Item::create(['code' => self::number('CUS'), 'name' => $data['title'], 'kind' => 'custom', 'unit' => 'pcs',
+                    'material' => $data['specification']['material'], 'dimensions' => $data['specification']['dimensions'], 'price' => $negotiated]);
+                $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $data['quantity'], 'unit_price' => $negotiated];
+                $total = $negotiated * $data['quantity'];
+            } else {
+                foreach ($data['lines'] as $line) {
+                    $item = Item::where('kind', 'product')->findOrFail($line['item_id']);
+                    $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $line['quantity'], 'unit_price' => $item->price];
+                    $total += $item->price * $line['quantity'];
+                }
+            }
+            $order = Order::create(['number' => self::number('SO'), 'type' => $data['type'], 'customer_id' => $customer->id,
+                'customer_name' => $customer->name, 'address' => $data['address'] ?: $customer->address,
+                'delivery_method' => $data['delivery_method'], 'title' => $data['title'], 'due_date' => $data['due_date'],
+                'total' => $total, 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
+                'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
+            $order->lines()->createMany($lines);
+            $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $total]);
+
+            return $order->id;
+        });
+    }
+
+    public function agreement(Order $order, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.agreement.'.$order->id, function () use ($order, $data) {
+            $order = $order->fresh();
+            $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Kesepakatan hanya untuk draf Custom.');
+            $this->ensure(! $order->current_agreement, 'Versi ini sudah disepakati. Buat revisi untuk perubahan.');
+            $this->ensure(! empty($data['proof_path']) && ! empty($data['design_path']), 'Bukti kesepakatan dan desain final wajib tersedia.');
+            Agreement::create(['order_id' => $order->id, 'version' => $order->version,
+                'snapshot' => ['title' => $order->title, 'specification' => $order->specification, 'lines' => $order->lines->toArray(),
+                    'total' => $order->total, 'due_date' => $order->due_date->toDateString(), 'deposit_percent' => $order->deposit_percent],
+                'channel' => $data['channel'], 'contact' => $data['contact'], 'agreed_at' => $data['agreed_at'],
+                'proof_path' => $data['proof_path'], 'design_path' => $data['design_path'], 'created_by' => $this->actor->id]);
+            $this->audit('order', $order->id, 'Kesepakatan pelanggan dicatat', ['version' => $order->version]);
+
+            return $order->id;
+        });
+    }
+
+    public function revise(Order $order, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.revise.'.$order->id, function () use ($order, $data) {
+            $order = $order->fresh();
+            $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Revisi langsung hanya sebelum pengesahan. Pesanan berjalan memerlukan penyelesaian pekerjaan terdahulu.');
+            $before = ['version' => $order->version, 'specification' => $order->specification];
+            $quantity = (int) ($data['quantity'] ?? $order->lines->sum('quantity'));
+            $price = (int) ($data['unit_price'] ?? $order->lines->first()->unit_price);
+            $this->priceAllowed($price);
+            $order->lines->first()->update(['quantity' => $quantity, 'unit_price' => $price]);
+            $order->update(['version' => $order->version + 1, 'specification' => $data['specification'], 'notes' => $data['reason'],
+                'total' => $quantity * $price, 'due_date' => $data['due_date'] ?? $order->due_date]);
+            $this->audit('order', $order->id, 'Revisi spesifikasi; kesepakatan ulang diperlukan', ['before' => $before, 'after' => $data]);
+
+            return $order->id;
+        });
+    }
+
+    public function requestRevision(Order $order, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.revision-request.'.$order->id, function () use ($order, $data) {
+            $order = $order->fresh(['lines']);
+            $this->ensure($order->type === 'custom' && $order->status === 'confirmed', 'Permintaan perubahan hanya untuk Custom yang sedang berjalan.');
+            $this->ensure($order->lines->sum('delivered') === 0, 'Barang sudah diserahkan. Selesaikan retur sebelum mengubah kesepakatan.');
+            $this->priceAllowed((int) $data['unit_price']);
+            OrderRevision::create(['order_id' => $order->id, 'proposal' => $data, 'reason' => $data['reason'], 'requested_by' => $this->actor->id]);
+            $order->update(['status' => 'revision']);
+            $this->audit('order', $order->id, 'Perubahan diajukan; produksi baru dan pengeluaran ditahan', ['reason' => $data['reason']]);
+
+            return $order->id;
+        });
+    }
+
+    private function priceAllowed(int $price): void
+    {
+        $tariff = (int) Settings::get('custom_price', 4000);
+        $discount = (int) Settings::get('discount_percent', 5);
+        $this->ensure($price >= ceil($tariff * (100 - $discount) / 100) && $price <= $tariff, 'Harga revisi berada di luar kebijakan Pimpinan.');
+    }
+
+    public function payment(Order $order, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.payment.'.$order->id, function () use ($order, $data) {
+            $order = $order->fresh();
+            $kind = $data['kind'] ?? 'receipt';
+            $this->ensure($data['amount'] > 0, 'Nominal pembayaran harus positif.');
+            if ($kind === 'refund') {
+                $this->ensure($data['amount'] <= $order->paid, 'Pengembalian melebihi uang yang telah diterima.');
+            }
+            if ($kind === 'receipt') {
+                $this->ensure($order->status !== 'cancelled', 'Pesanan batal hanya dapat menerima pengembalian dana.');
+            }
+            $payment = $order->payments()->create(['amount' => $data['amount'], 'kind' => $kind, 'method' => $data['method'],
+                'reference' => $data['reference'], 'proof_path' => $data['proof_path'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
+            $this->audit('order', $order->id, 'Pembayaran dicatat; menunggu verifikasi', ['payment_id' => $payment->id, 'amount' => $payment->amount, 'kind' => $kind]);
+
+            return $order->id;
+        });
+    }
+
+    public function verify(Payment $payment, bool $accepted, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'payment.verify.'.$payment->id, function () use ($payment, $accepted) {
+            $payment = $payment->fresh();
+            $this->ensure($payment->status === 'pending', 'Pembayaran sudah diputuskan.');
+            if ($accepted && $payment->kind === 'refund') {
+                $this->ensure($payment->amount <= $payment->order->paid, 'Saldo pengembalian tidak cukup.');
+            }
+            $payment->update(['status' => $accepted ? 'verified' : 'rejected', 'verified_by' => $this->actor->id, 'verified_at' => now()]);
+            $this->audit('order', $payment->order_id, $accepted ? 'Pembayaran diverifikasi' : 'Pembayaran ditolak', ['payment_id' => $payment->id, 'amount' => $payment->amount]);
+
+            return $payment->order_id;
+        });
+    }
+
+    public function confirm(Order $order, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.confirm.'.$order->id, function () use ($order) {
+            $order = $order->fresh(['lines.item', 'payments', 'agreements']);
+            $this->ensure($order->status === 'draft', 'Pesanan sudah disahkan atau tidak dapat diproses.');
+            $this->ensure($order->paid >= (int) ceil($order->total * $order->deposit_percent / 100), 'Pembayaran terverifikasi belum memenuhi syarat pesanan.');
+            if ($order->type === 'custom') {
+                $this->ensure((bool) $order->current_agreement, 'Kesepakatan versi desain terbaru belum dicatat.');
+                foreach ($order->lines as $line) {
+                    ProductionRequest::create(['number' => self::number('KEB'), 'type' => 'custom',
+                        'order_line_id' => $line->id, 'item_id' => $line->item_id, 'quantity' => $line->quantity, 'due_date' => $order->due_date]);
+                }
+            } else {
+                foreach ($order->lines as $line) {
+                    $changed = DB::table('items')->where('id', $line->item_id)->whereRaw('stock - reserved >= ?', [$line->quantity])
+                        ->increment('reserved', $line->quantity);
+                    $this->ensure($changed === 1, 'Stok '.$line->name.' tidak cukup. Pembayaran tetap tercatat; tunggu restock, ubah pemenuhan, atau batalkan dan refund.');
+                    Reservation::create(['order_line_id' => $line->id, 'item_id' => $line->item_id, 'quantity' => $line->quantity]);
+                }
+            }
+            $order->update(['status' => 'confirmed', 'confirmed_at' => now()]);
+            $this->audit('order', $order->id, 'Pesanan disahkan', ['version' => $order->version]);
+
+            return $order->id;
+        });
+    }
+
+    public function cancel(Order $order, string $reason, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.cancel.'.$order->id, function () use ($order, $reason) {
+            $order = $order->fresh(['lines.reservation', 'lines.productionRequest.workOrders']);
+            $this->ensure(in_array($order->status, ['draft', 'confirmed']), 'Pesanan ini tidak dapat dibatalkan.');
+            $this->ensure($order->lines->sum('delivered') == 0, 'Barang sudah diserahkan. Gunakan retur, bukan pembatalan.');
+            foreach ($order->lines as $line) {
+                $this->ensure(! $line->productionRequest || $line->productionRequest->workOrders->every(fn ($w) => $w->status === 'closed'), 'SPK masih berjalan. Selesaikan dampak produksi sebelum pembatalan.');
+                if ($r = $line->reservation) {
+                    Item::whereKey($r->item_id)->decrement('reserved', $r->quantity);
+                    $r->update(['quantity' => 0]);
+                }
+            }
+            $order->update(['status' => 'cancelled']);
+            $this->audit('order', $order->id, 'Pesanan dibatalkan; pembayaran tetap tersimpan', ['reason' => $reason]);
+
+            return $order->id;
+        });
+    }
+
+    public function waitStock(Order $order, string $reason, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.wait-stock.'.$order->id, function () use ($order, $reason) {
+            $order = $order->fresh();
+            $this->ensure($order->type === 'ready' && $order->status === 'draft', 'Pilihan menunggu stok hanya untuk draf Ready Stock.');
+            $order->update(['waiting_stock' => true]);
+            $this->audit('order', $order->id, 'Pelanggan memilih menunggu restock', ['reason' => $reason]);
+
+            return $order->id;
+        });
+    }
+
+    public function adjustReady(Order $order, array $rows, string $reason, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.adjust-ready.'.$order->id, function () use ($order, $rows, $reason) {
+            $order = $order->fresh(['lines']);
+            $this->ensure($order->type === 'ready' && $order->status === 'draft', 'Kuantitas hanya dapat diubah sebelum pesanan disahkan.');
+            $this->ensure(count($rows) === $order->lines->count(), 'Semua baris pesanan harus disertakan.');
+            $before = $order->lines->map->only(['id', 'quantity', 'unit_price'])->all();
+            $total = 0;
+            foreach ($rows as $row) {
+                $line = $order->lines->firstWhere('id', (int) $row['line_id']);
+                $this->ensure((bool) $line && $row['quantity'] > 0, 'Baris pesanan tidak valid.');
+                $line->update(['quantity' => $row['quantity']]);
+                $total += $row['quantity'] * $line->unit_price;
+            }
+            $order->update(['total' => $total, 'version' => $order->version + 1]);
+            $this->audit('order', $order->id, 'Jumlah Ready Stock direvisi sesuai keputusan pelanggan', ['before' => $before, 'total' => $total, 'reason' => $reason]);
+
+            return $order->id;
+        });
+    }
+}

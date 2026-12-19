@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+class Stage extends Record
+{
+    protected function casts(): array
+    {
+        return ['is_final' => 'boolean', 'started_at' => 'datetime'];
+    }
+
+    public function workOrder()
+    {
+        return $this->belongsTo(WorkOrder::class);
+    }
+
+    public function submissions()
+    {
+        return $this->hasMany(QcSubmission::class);
+    }
+
+    public function getPassedAttribute(): int
+    {
+        return (int) $this->submissions->sum('passed');
+    }
+
+    public function getPendingAttribute(): int
+    {
+        return (int) $this->submissions->sum(fn ($q) => $q->quantity - $q->reviewed);
+    }
+
+    public function getReworkAttribute(): int
+    {
+        return (int) $this->submissions->sum(fn ($q) => $q->failed - $q->scrapped - $this->submissions->where('parent_id', $q->id)->sum('quantity'));
+    }
+}

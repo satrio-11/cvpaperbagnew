@@ -1,0 +1,36 @@
+# ISCP · CV Paperbag Abadi
+
+Laravel 12 untuk **Penjualan, Produksi, dan Gudang** dengan database terpusat, UI Bahasa Indonesia, tujuh peran, dan aset lokal siap demo.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1
+```
+
+Buka **http://localhost:8000**. Akun Penjualan: **sales@paperbag.test**, kata sandi **PaperbagDemo!2026**. Pilihan akun demo tersedia di login lokal. Data simulasi memakai `database/demo.sqlite`, terpisah dari database operasional kosong.
+
+Jika dependensi belum ada: `composer install`; buat `.env` dari `.env.example` bila belum tersedia, lalu `php artisan key:generate`. Skrip demo menyiapkan migrasi/data awal secara idempoten. Frontend tidak membutuhkan npm, CDN, atau Vite.
+
+- Penjualan: Ready Stock/Custom, kesepakatan versi, pembayaran/verifikasi/refund, revisi, penawaran dan nota.
+- Produksi: SPK Custom/Restock, BOM, bahan, operator, tahap, QC sebagian, rework, rusak permanen.
+- Gudang: PO, penerimaan parsial, retur, persediaan/alokasi, kartu stok, bahan keluar/kembali, hasil, pengeluaran, opname.
+- Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
+
+Dokumentasi:
+
+- Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
+- [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md)
+- [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
+- [ERD seluruh kolom](docs/ERD-detail.mmd) · [Schema aktual JSON](docs/schema-aktual.json)
+- [Audit, asumsi dan batas implementasi](docs/AUDIT-DAN-ASUMSI.md)
+- [Hasil pengujian aktual](docs/HASIL-UJI.md)
+
+```powershell
+php artisan test --compact
+php scripts/lint-views.php
+php scripts/concurrency-check.php
+node --check public/assets/app.js
+```
+
+`php artisan demo:backup` membuat snapshot SQLite dan lampiran. `php artisan demo:restore NAMA-FOLDER-BACKUP` memulihkan ke berkas baru tanpa menimpa database aktif. Tidak ada reset atau push GitHub otomatis.
+
+Dokumen memakai cetak A4 dan **Simpan sebagai PDF** dari browser. Ilustrasi katalog bukan foto produk asli. SQLite telah diuji untuk demo, belum untuk beban produksi perusahaan atau LAN lintas perangkat fisik.

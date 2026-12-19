@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Models;
+
+class Order extends Record
+{
+    protected function casts(): array
+    {
+        return ['specification' => 'array', 'due_date' => 'date', 'confirmed_at' => 'datetime', 'waiting_stock' => 'boolean'];
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function lines()
+    {
+        return $this->hasMany(OrderLine::class)->where('active', true);
+    }
+
+    public function allLines()
+    {
+        return $this->hasMany(OrderLine::class);
+    }
+
+    public function revisions()
+    {
+        return $this->hasMany(OrderRevision::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function agreements()
+    {
+        return $this->hasMany(Agreement::class);
+    }
+
+    public function shipments()
+    {
+        return $this->hasMany(Shipment::class);
+    }
+
+    public function getPaidAttribute(): int
+    {
+        return (int) $this->payments->where('status', 'verified')->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount);
+    }
+
+    public function getOutstandingAttribute(): int
+    {
+        return max(0, $this->total - $this->paid);
+    }
+
+    public function getCurrentAgreementAttribute()
+    {
+        return $this->agreements->firstWhere('version', $this->version);
+    }
+
+    public function getReadyAttribute(): bool
+    {
+        return $this->lines->every(fn ($l) => ($l->reservation?->quantity ?? 0) >= $l->quantity - $l->delivered);
+    }
+
+    public function getLabelAttribute(): string
+    {
+        if ($this->status === 'cancelled') {
+            return 'Dibatalkan';
+        }
+        if ($this->status === 'completed') {
+            return 'Selesai';
+        }
+        if ($this->status === 'revision') {
+            return 'Revisi ditinjau';
+        }
+        if ($this->status === 'draft') {
+            if ($this->type === 'custom' && ! $this->current_agreement) {
+                return 'Menunggu kesepakatan';
+            }
+            if ($this->type === 'ready' && $this->lines->contains(fn ($l) => $l->item->available < $l->quantity)) {
+                return 'Menunggu stok';
+            }
+            if ($this->paid >= ceil($this->total * $this->deposit_percent / 100)) {
+                return 'Siap disahkan';
+            }
+
+            return 'Menunggu pembayaran';
+        }
+        if ($this->ready) {
+            return 'Siap diserahkan';
+        }
+
+        return $this->type === 'custom' ? 'Dalam produksi' : 'Menunggu stok';
+    }
+}

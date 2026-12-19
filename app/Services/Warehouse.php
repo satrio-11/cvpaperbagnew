@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Item;
+use App\Models\MaterialRequirement;
+use App\Models\Order;
+use App\Models\ProductionRequest;
+use App\Models\PurchaseLine;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseReceipt;
+use App\Models\Reservation;
+use App\Models\Shipment;
+use App\Models\ShipmentLine;
+use App\Models\Supplier;
+use App\Models\WorkOrder;
+use App\Support\Settings;
+
+class Warehouse extends Operation
+{
+    public function restock(Item $item, int $quantity, string $reason, string $token): int
+    {
+        return $this->run('warehouse.manage', $token, 'restock.'.$item->id, function () use ($item, $quantity, $reason) {
+            $this->ensure($item->kind === 'product' && $quantity > 0, 'Restock hanya untuk produk standar dengan jumlah positif.');
+            $id = ProductionRequest::create(['number' => self::number('RST'), 'type' => 'restock', 'item_id' => $item->id,
+                'quantity' => $quantity, 'due_date' => now()->addDays(7), 'reason' => $reason])->id;
+            $this->audit('request', $id, 'Kebutuhan restock dibuat', ['quantity' => $quantity, 'reason' => $reason]);
+
+            return $id;
+        });
+    }
+
+    public function purchase(array $data, string $token): int
+    {
+        return $this->run('warehouse.manage', $token, 'purchase.create', function () use ($data) {
+            Supplier::findOrFail($data['supplier_id']);
+            $total = 0;
+            foreach ($data['lines'] as $line) {
+                Item::where('kind', 'material')->findOrFail($line['item_id']);
+                $total += (int) round($line['quantity'] * $line['unit_price']);
+            }
+            $limit = (int) Settings::get('purchase_limit', 0);
+            $po = PurchaseOrder::create(['number' => self::number('PO'), 'supplier_id' => $data['supplier_id'],
+                'work_order_id' => $data['work_order_id'] ?? null, 'expected_date' => $data['expected_date'],
+                'total' => $total, 'reason' => $data['reason'], 'status' => $limit && $total > $limit ? 'approval' : 'ordered',
+                'channel' => $data['channel'], 'sent_at' => ($limit && $total > $limit) ? null : now(), 'created_by' => $this->actor->id]);
+            $po->lines()->createMany($data['lines']);
+            $this->audit('purchase', $po->id, 'PO dibuat', ['total' => $total, 'status' => $po->status]);
+
+            return $po->id;
+        });
+    }
+
+    public function approvePurchase(PurchaseOrder $po, string $token): int
+    {
+        return $this->run('settings.manage', $token, 'purchase.approve.'.$po->id, function () use ($po) {
+            $this->ensure($po->fresh()->status === 'approval', 'PO tidak menunggu keputusan pengecualian.');
+            $po->update(['status' => 'ordered', 'approved_by' => $this->actor->id, 'sent_at' => now()]);
+            $this->audit('purchase', $po->id, 'Pengecualian PO disetujui');
+
+            return $po->id;
+        });
+    }
+
+    public function receivePurchase(PurchaseLine $line, array $data, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'purchase.receive.'.$line->id, function () use ($line, $data, $token) {
+            $line = $line->fresh();
+            $po = $line->purchaseOrder;
+            $this->ensure(in_array($po->status, ['ordered', 'partial']), 'PO belum diterbitkan atau sudah ditutup.');
+            $arrived = round($data['accepted'] + $data['rejected'], 3);
+            $this->ensure($arrived > 0 && $arrived <= round($line->quantity - $line->accepted, 3), 'Barang datang melebihi sisa kewajiban PO.');
+            $receipt = $line->receipts()->create(['reference' => $data['reference'], 'accepted' => $data['accepted'],
+                'rejected' => $data['rejected'], 'notes' => $data['notes'], 'received_by' => $this->actor->id]);
+            $line->update(['accepted' => round($line->accepted + $data['accepted'], 3)]);
+            Ledger::move($this->actor, $line->item, $data['accepted'], 'Penerimaan supplier', $po->number, $token, $data['notes']);
+            $po->update(['status' => $po->lines()->get()->every(fn ($l) => $l->accepted >= $l->quantity) ? 'completed' : 'partial']);
+            $this->audit('purchase', $po->id, 'Bahan datang dan inbound QC dicatat', ['receipt_id' => $receipt->id, 'accepted' => $data['accepted'], 'rejected' => $data['rejected']]);
+
+            return $po->id;
+        });
+    }
+
+    public function returnSupplier(PurchaseReceipt $receipt, float $quantity, string $reason, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'purchase.return.'.$receipt->id, function () use ($receipt, $quantity, $reason) {
+            $receipt = $receipt->fresh();
+            $this->ensure($quantity > 0 && $quantity <= round($receipt->rejected - $receipt->returned, 3), 'Retur melebihi barang ditolak yang belum dikembalikan.');
+            $receipt->update(['returned' => round($receipt->returned + $quantity, 3)]);
+            $this->audit('purchase', $receipt->purchaseLine->purchase_order_id, 'Barang gagal dikembalikan ke supplier', ['receipt_id' => $receipt->id, 'quantity' => $quantity, 'reason' => $reason]);
+
+            return $receipt->purchaseLine->purchase_order_id;
+        });
+    }
+
+    public function closePurchase(PurchaseOrder $po, string $reason, string $token): int
+    {
+        return $this->run('warehouse.manage', $token, 'purchase.close.'.$po->id, function () use ($po, $reason) {
+            $this->ensure(in_array($po->fresh()->status, ['ordered', 'partial']), 'PO sudah ditutup atau belum diterbitkan.');
+            $po->update(['status' => 'closed', 'closing_reason' => $reason]);
+            $this->audit('purchase', $po->id, 'Sisa PO ditutup', ['reason' => $reason]);
+
+            return $po->id;
+        });
+    }
+
+    public function issueMaterial(MaterialRequirement $requirement, float $quantity, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'material.issue.'.$requirement->id, function () use ($requirement, $quantity, $token) {
+            $requirement = $requirement->fresh();
+            $work = $requirement->workOrder;
+            $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
+            $sourceOrder = $work->productionRequest->orderLine?->order;
+            $this->ensure(! $sourceOrder || $sourceOrder->status === 'confirmed', 'Pesanan sedang direvisi atau tidak aktif. Penyerahan bahan baru ditahan.');
+            $this->ensure($quantity > 0 && $quantity <= round($requirement->quantity - $requirement->issued, 3), 'Jumlah melebihi sisa kebutuhan bahan.');
+            Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
+            $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
+            if ($work->materials()->get()->every(fn ($m) => $m->issued >= $m->quantity)) {
+                $work->update(['status' => 'ready']);
+            }
+            $this->audit('work', $work->id, 'Bahan diserahkan', ['requirement_id' => $requirement->id, 'quantity' => $quantity]);
+
+            return $work->id;
+        });
+    }
+
+    public function returnMaterial(MaterialRequirement $requirement, float $quantity, string $notes, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'material.return.'.$requirement->id, function () use ($requirement, $quantity, $notes, $token) {
+            $requirement = $requirement->fresh();
+            $work = $requirement->workOrder;
+            $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
+            $remaining = round($requirement->issued - $requirement->returned - $requirement->consumed - $requirement->waste, 3);
+            $this->ensure($quantity > 0 && $quantity <= $remaining, 'Pengembalian melebihi sisa bahan yang belum direkonsiliasi.');
+            Ledger::move($this->actor, $requirement->item, $quantity, 'Bahan kembali', $work->number, $token, $notes);
+            $requirement->update(['returned' => round($requirement->returned + $quantity, 3)]);
+            $this->audit('work', $work->id, 'Sisa bahan diterima dan diperiksa', ['requirement_id' => $requirement->id, 'quantity' => $quantity, 'notes' => $notes]);
+
+            return $work->id;
+        });
+    }
+
+    public function receiveOutput(WorkOrder $work, int $quantity, string $notes, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'work.receive.'.$work->id, function () use ($work, $quantity, $notes, $token) {
+            $work = $work->fresh(['stages.submissions', 'productionRequest.orderLine']);
+            $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
+            $this->ensure($quantity > 0 && $quantity <= $work->final_passed - $work->received, 'Hasil diterima melebihi sisa lolos QC final.');
+            $request = $work->productionRequest;
+            $item = $request->item;
+            Ledger::move($this->actor, $item, $quantity, 'Hasil produksi', $work->number, $token, $notes);
+            if ($request->type === 'custom') {
+                $line = $request->orderLine;
+                $r = Reservation::firstOrCreate(['order_line_id' => $line->id], ['item_id' => $item->id, 'quantity' => 0]);
+                $r->increment('quantity', $quantity);
+                $item->increment('reserved', $quantity);
+            }
+            $work->increment('received', $quantity);
+            $this->audit('work', $work->id, 'Hasil QC final diterima Gudang', ['quantity' => $quantity, 'notes' => $notes]);
+
+            return $work->id;
+        });
+    }
+
+    public function ship(Order $order, array $data, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'order.ship.'.$order->id, function () use ($order, $data, $token) {
+            $order = $order->fresh(['lines.reservation', 'payments']);
+            $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
+            $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
+            $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
+                'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
+            $sum = 0;
+            foreach ($data['lines'] as $row) {
+                $line = $order->lines->firstWhere('id', (int) $row['line_id']);
+                $this->ensure((bool) $line, 'Baris pengeluaran bukan milik pesanan ini.');
+                $qty = (int) $row['quantity'];
+                if (! $qty) {
+                    continue;
+                } $sum += $qty;
+                $this->ensure($qty > 0 && $qty <= $line->quantity - $line->delivered && $qty <= ($line->reservation?->quantity ?? 0), 'Jumlah melebihi sisa pesanan atau alokasi.');
+                $line->reservation->decrement('quantity', $qty);
+                Item::whereKey($line->item_id)->decrement('reserved', $qty);
+                Ledger::move($this->actor, $line->item, -$qty, 'Pengeluaran penjualan', $shipment->number, $token.'-'.$line->id);
+                $shipment->lines()->create(['order_line_id' => $line->id, 'quantity' => $qty]);
+                $line->increment('delivered', $qty);
+            }
+            $this->ensure($sum > 0, 'Isi setidaknya satu jumlah pengeluaran.');
+            if ($order->lines()->get()->every(fn ($l) => $l->delivered >= $l->quantity)) {
+                $order->update(['status' => 'completed']);
+            }
+            $this->audit('order', $order->id, 'Barang diserahkan', ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
+
+            return $order->id;
+        });
+    }
+
+    public function returnCustomer(ShipmentLine $line, int $quantity, int $accepted, string $reason, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'shipment.return.'.$line->id, function () use ($line, $quantity, $accepted, $reason, $token) {
+            $line = $line->fresh();
+            $this->ensure($quantity > 0 && $quantity <= $line->quantity - $line->returned && $accepted <= $quantity && $accepted >= 0, 'Retur melebihi pengeluaran asal atau hasil pemeriksaan tidak valid.');
+            $line->increment('returned', $quantity);
+            Ledger::move($this->actor, $line->orderLine->item, $accepted, 'Retur pelanggan', $line->shipment->number, $token, $reason);
+            $this->audit('order', $line->shipment->order_id, 'Retur pelanggan diperiksa', ['shipment_line_id' => $line->id, 'quantity' => $quantity, 'accepted' => $accepted, 'held' => $quantity - $accepted, 'reason' => $reason]);
+
+            return $line->shipment->order_id;
+        });
+    }
+
+    public function adjust(Item $item, float $baseline, float $counted, string $reason, string $token): int
+    {
+        return $this->run('warehouse.manage', $token, 'stock.adjust.'.$item->id, function () use ($item, $baseline, $counted, $reason, $token) {
+            $item = $item->fresh();
+            $this->ensure(round($item->stock - $baseline, 3) === 0.0, 'Saldo berubah sejak formulir dibuka. Hitung ulang sebelum koreksi.');
+            $this->ensure($counted >= $item->reserved, 'Hasil hitung lebih kecil dari alokasi aktif. Selesaikan alokasi dahulu.');
+            Ledger::move($this->actor, $item, $counted - $baseline, 'Penyesuaian opname', self::number('OPN'), $token, $reason);
+            $this->audit('item', $item->id, 'Opname divalidasi', ['baseline' => $baseline, 'counted' => $counted, 'reason' => $reason]);
+
+            return $item->id;
+        });
+    }
+}

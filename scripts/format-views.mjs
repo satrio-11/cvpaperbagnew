@@ -1,0 +1,3 @@
+import {readdir,readFile,writeFile} from 'node:fs/promises';
+async function walk(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const file=dir+'/'+entry.name;if(entry.isDirectory())await walk(file);else if(file.endsWith('.blade.php')){let text=await readFile(file,'utf8');text=text.replace(/(?<![@\r\n])@(if|elseif|else|endif|foreach|endforeach|forelse|empty|endforelse|can|endcan|php|endphp|section|endsection|include|csrf|props|error|enderror|checked|selected|required|extends|yield|stack|push|endpush)\b/g,'\n@$1');if(file.endsWith('sales/show.blade.php')){text=text.replaceAll('Â·','·').replaceAll('â€”','—').replaceAll('âˆ’','−').replaceAll('Ã—','×');}await writeFile(file,text);}}}
+await walk('resources/views');

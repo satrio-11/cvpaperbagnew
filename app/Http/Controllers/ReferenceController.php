@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\PurchaseOrder;
+use App\Models\Shipment;
+use App\Models\WorkOrder;
+use Illuminate\Support\Facades\Gate;
+
+class ReferenceController extends Controller
+{
+    public function show(string $number)
+    {
+        if ($order = Order::where('number', $number)->first()) {
+            Gate::authorize('order.read', $order);
+
+            return redirect()->route('orders.show', $order);
+        }
+        if ($work = WorkOrder::where('number', $number)->first()) {
+            Gate::authorize('work.read', $work);
+
+            return redirect()->route('production.show', $work);
+        }
+        if ($purchase = PurchaseOrder::where('number', $number)->first()) {
+            Gate::authorize('purchase.read', $purchase);
+
+            return redirect()->route('purchases.show', $purchase);
+        }
+        if ($shipment = Shipment::where('number', $number)->first()) {
+            Gate::authorize('sales.fulfillment');
+            Gate::authorize('order.read', $shipment->order);
+
+            return redirect()->route('orders.show', $shipment->order_id);
+        }
+        abort(404);
+    }
+}

@@ -1,0 +1,67 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\MasterController;
+use App\Http\Controllers\ProductionController;
+use App\Http\Controllers\ReferenceController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SalesController;
+use App\Http\Controllers\WarehouseController;
+use App\Http\Middleware\ActiveUser;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function () {
+    Route::view('/login', 'auth.login')->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+});
+Route::middleware(['auth', ActiveUser::class])->group(function () {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/search', [DashboardController::class, 'search'])->name('search');
+    Route::get('/referensi/{number}', [ReferenceController::class, 'show'])->name('references.show');
+    Route::get('/penjualan/pesanan', [SalesController::class, 'index'])->name('orders.index');
+    Route::get('/penjualan/pesanan/buat', [SalesController::class, 'create'])->name('orders.create');
+    Route::post('/penjualan/pesanan', [SalesController::class, 'store'])->name('orders.store');
+    Route::get('/penjualan/pesanan/{order}', [SalesController::class, 'show'])->name('orders.show');
+    Route::post('/penjualan/pesanan/{order}/{action}', [SalesController::class, 'action'])->name('orders.action');
+    Route::post('/penjualan/pembayaran/{payment}/verifikasi', [SalesController::class, 'verify'])->can('sales.manage')->name('payments.verify');
+    Route::get('/lampiran/{kind}/{id}', [SalesController::class, 'attachment'])->name('attachments.show');
+    Route::get('/penjualan/katalog', [MasterController::class, 'catalog'])->name('catalog');
+    Route::get('/produksi', [ProductionController::class, 'index'])->name('production.index');
+    Route::get('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'create'])->name('production.create');
+    Route::post('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'store'])->can('production.manage')->name('production.store');
+    Route::get('/produksi/spk/{work}', [ProductionController::class, 'show'])->name('production.show');
+    Route::post('/produksi/spk/{work}/tutup', [ProductionController::class, 'close'])->can('production.manage')->name('production.close');
+    Route::post('/produksi/revisi/{revision}', [ProductionController::class, 'decideRevision'])->can('production.manage')->name('revisions.decide');
+    Route::post('/produksi/tahap/{stage}/{action}', [ProductionController::class, 'stageAction'])->can('production.operate')->name('stages.action');
+    Route::get('/produksi/qc', [ProductionController::class, 'quality'])->name('quality.index');
+    Route::post('/produksi/qc/{submission}/{action}', [ProductionController::class, 'qcAction'])->name('quality.action');
+    Route::post('/produksi/bahan/{material}/realisasi', [ProductionController::class, 'reconcile'])->can('production.operate')->name('materials.reconcile');
+    Route::get('/gudang/persediaan', [WarehouseController::class, 'inventory'])->name('inventory.index');
+    Route::get('/gudang/persediaan/{item}', [WarehouseController::class, 'item'])->name('inventory.show');
+    Route::post('/gudang/persediaan/{item}/{action}', [WarehouseController::class, 'itemAction'])->can('warehouse.manage')->name('inventory.action');
+    Route::get('/gudang/pekerjaan', [WarehouseController::class, 'tasks'])->name('warehouse.tasks');
+    Route::post('/gudang/bahan/{material}/{action}', [WarehouseController::class, 'material'])->can('warehouse.execute')->name('warehouse.material');
+    Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
+    Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('warehouse.execute')->name('warehouse.ship');
+    Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');
+    Route::get('/gudang/pengadaan', [WarehouseController::class, 'purchases'])->name('purchases.index');
+    Route::get('/gudang/pengadaan/buat', [WarehouseController::class, 'createPurchase'])->name('purchases.create');
+    Route::post('/gudang/pengadaan', [WarehouseController::class, 'storePurchase'])->can('warehouse.manage')->name('purchases.store');
+    Route::get('/gudang/pengadaan/{purchase}', [WarehouseController::class, 'purchase'])->name('purchases.show');
+    Route::post('/gudang/pengadaan/{purchase}/{action}', [WarehouseController::class, 'purchaseAction'])->name('purchases.action');
+    Route::post('/gudang/penerimaan/{line}', [WarehouseController::class, 'receivePurchase'])->can('warehouse.execute')->name('purchases.receive');
+    Route::post('/gudang/retur-supplier/{receipt}', [WarehouseController::class, 'supplierReturn'])->can('warehouse.execute')->name('purchases.return');
+    Route::get('/master/{kind}', [MasterController::class, 'index'])->name('master.index');
+    Route::get('/master/{kind}/buat', [MasterController::class, 'form'])->name('master.create');
+    Route::get('/master/{kind}/{id}/ubah', [MasterController::class, 'form'])->name('master.edit');
+    Route::post('/master/{kind}/{id?}', [MasterController::class, 'save'])->name('master.save');
+    Route::get('/bom/{item}', [MasterController::class, 'bom'])->name('bom.edit');
+    Route::post('/bom/{item}', [MasterController::class, 'saveBom'])->name('bom.save');
+    Route::get('/pengaturan', [MasterController::class, 'settings'])->name('settings');
+    Route::post('/pengaturan', [MasterController::class, 'saveSettings'])->name('settings.save');
+    Route::get('/laporan', [ReportController::class, 'index'])->name('reports');
+    Route::get('/dokumen/{kind}/{id}', [DocumentController::class, 'show'])->name('documents.show');
+});

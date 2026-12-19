@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#152d47"><title>
+@yield('title','Ringkasan') · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}" defer></script></head>
+<body class="workspace-body"><a href="#main" class="skip-link">Langsung ke konten</a><div class="sidebar-overlay" data-sidebar-close></div>
+<aside id="workspace-sidebar" class="sidebar" aria-label="Navigasi utama">
+    <a href="{{ route('dashboard') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span><span class="brand-isсp">ISCP</span></a>
+    <div class="workspace-label"><span class="workspace-mark">PA</span><div>CV Paperbag Abadi<small>Workspace operasional</small></div><span class="online-dot"></span></div>
+    <nav class="sidebar-nav">
+    <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
+@can('sales.view')
+    <p class="nav-label">PENJUALAN</p>
+    <a class="nav-link {{ request()->routeIs('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}"><x-icon name="bag"/>Pesanan</a>
+    <a class="nav-link {{ request()->routeIs('catalog') ? 'active' : '' }}" href="{{ route('catalog') }}"><x-icon name="box"/>Katalog produk</a>
+    
+@can('sales.manage')<a class="nav-link {{ request()->is('master/customers*') ? 'active' : '' }}" href="{{ route('master.index','customers') }}"><x-icon name="users"/>Pelanggan</a>
+@endcan
+@endcan
+@can('production.view')
+    <p class="nav-label">PRODUKSI</p>
+    <a class="nav-link {{ request()->routeIs('production.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
+@can('production.manage')
+    <a class="nav-link {{ request()->routeIs('catalog', 'bom.*') ? 'active' : '' }}" href="{{ route('catalog') }}"><x-icon name="clipboard"/>BOM produk</a>
+@endcan
+    
+@can('quality.manage')<a class="nav-link {{ request()->routeIs('quality.*') ? 'active' : '' }}" href="{{ route('quality.index') }}"><x-icon name="check"/>Pemeriksaan QC</a>
+@endcan
+@endcan
+@can('warehouse.view')
+    <p class="nav-label">GUDANG</p>
+    <a class="nav-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}" href="{{ route('inventory.index') }}"><x-icon name="box"/>Persediaan</a>
+    
+@can('purchase.view')<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>{{ auth()->user()->can('purchase.financial') ? 'Pengadaan' : 'Penerimaan supplier' }}</a>
+@endcan
+    
+@can('warehouse.execute')<a class="nav-link {{ request()->routeIs('warehouse.tasks') ? 'active' : '' }}" href="{{ route('warehouse.tasks') }}"><x-icon name="clipboard"/>Pekerjaan gudang</a>
+@endcan
+@endcan
+@can('reports.view')
+    <p class="nav-label">WORKSPACE</p>
+@endcan
+    
+@can('reports.view')<a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}"><x-icon name="chart"/>Laporan</a>
+@endcan
+    
+@can('settings.manage')<a class="nav-link {{ request()->routeIs('settings*') || request()->is('master/users*') || request()->is('master/products*') ? 'active' : '' }}" href="{{ route('settings') }}"><x-icon name="settings"/>Pengaturan</a>
+@endcan
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-user"><span class="avatar">{{ mb_substr(auth()->user()->name,0,1) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ App\Support\Access::ROLES[auth()->user()->role] }}</small></div><form method="post" action="{{ route('logout') }}">
+@csrf<button class="logout-btn" title="Keluar" aria-label="Keluar"><x-icon name="logout"/></button></form></div></div>
+</aside>
+<div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb">Workspace <x-icon name="chevron"/> <strong>
+@yield('title','Ringkasan')</strong></span></div><div class="topbar-right"><form class="global-search" action="{{ route('search') }}"><x-icon name="search"/><input name="q" minlength="2" maxlength="100" value="{{ request()->routeIs('search') ? request('q') : '' }}" placeholder="Cari dokumen atau item..." aria-label="Cari dokumen atau item"><kbd>/</kbd></form><a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/><span></span></a><span class="topbar-divider"></span><span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>
+<main id="main" class="main-content">
+@if(session('success'))<div class="alert alert-success" role="status"><x-icon name="check"/><span>{{ session('success') }}</span><button class="icon-button" data-dismiss aria-label="Tutup pesan"><x-icon name="close"/></button></div>
+@endif
+@if($errors->any())<div class="alert alert-error" role="alert"><x-icon name="help"/><div><strong>Periksa kembali isian Anda.</strong><ul>
+@foreach($errors->all() as $error)<li>{{ $error }}</li>
+@endforeach</ul></div></div>
+@endif
+@yield('content')
+<footer class="page-footer"><span>© {{ date('Y') }} CV Paperbag Abadi</span><span>ISCP <span>·</span> Integrated Supply Chain Platform</span></footer></main></div>
+@stack('scripts')
+</body></html>

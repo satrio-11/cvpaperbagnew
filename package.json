@@ -1,0 +1,9 @@
+{
+    "name": "paperbag-abadi-iscp",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "check": "node --check public/assets/app.js",
+        "test:browser": "node scripts/browser-smoke.mjs"
+    }
+}

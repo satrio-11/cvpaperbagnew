@@ -1,0 +1,32 @@
+
+@extends('layouts.app')
+@section('title',$label)
+@section('content')
+<a class="back-link" href="{{ route('master.index',$kind) }}"><x-icon name="arrow"/>Kembali ke {{ strtolower($label) }}</a><div class="page-heading"><div><h1>{{ $row->exists ? 'Ubah':'Tambah' }} {{ strtolower($label) }}</h1><p>Data historis transaksi tetap menggunakan snapshot pada saat dibuat.</p></div></div><form method="post" action="{{ route('master.save',array_filter([$kind,$row->id])) }}">
+@csrf<div class="form-layout"><section class="form-panel"><div class="form-grid"><x-field label="Nama" name="name" :value="$row->name" :required="true"/>
+@if(in_array($kind,['customers','suppliers']))<x-field label="Nomor telepon / WhatsApp" name="phone" :value="$row->phone"/><div class="full-width"><x-field label="Alamat" name="address" type="textarea" :value="$row->address"/></div><div class="full-width"><x-field label="Catatan" name="notes" type="textarea" :value="$row->notes"/></div>
+@endif
+@if(in_array($kind,['items','products']))<x-field label="Kode unik" name="code" :value="$row->code" :required="true"/><x-field label="Satuan" name="unit"><select name="unit">
+@foreach($kind==='products' ? ['pcs'] : ['lembar','kg','gram','meter','liter','pcs'] as $unit)<option value="{{ $unit }}" 
+@selected(old('unit',$row->unit)===$unit)>{{ $unit }}</option>
+@endforeach</select></x-field><x-field label="Bahan / jenis" name="material" :value="$row->material"/><x-field label="Dimensi" name="dimensions" :value="$row->dimensions"/><x-field label="Warna ilustrasi" name="color"><select name="color">
+@foreach(['kraft'=>'Kraft','cream'=>'Krem','navy'=>'Biru tua','white'=>'Putih'] as $v=>$label)<option value="{{ $v }}" 
+@selected(old('color',$row->color)===$v)>{{ $label }}</option>
+@endforeach</select></x-field><x-field label="Stok minimum" name="minimum" type="number" step="0.001" min="0" :value="$row->minimum ?? 0" :required="true"/><x-field label="Target stok" name="target" type="number" step="0.001" min="0" :value="$row->target ?? 0" :required="true"/><x-field label="Lokasi penyimpanan" name="location" :value="$row->location ?? 'Gudang utama'" :required="true"/><x-field label="Supplier utama (opsional)" name="supplier_id"><select name="supplier_id"><option value="">Tidak ditetapkan</option>
+@foreach($suppliers as $s)<option value="{{ $s->id }}" 
+@selected(old('supplier_id',$row->supplier_id)==$s->id)>{{ $s->name }}</option>
+@endforeach</select></x-field>
+@if($kind==='products')<x-field label="Harga resmi / pcs (Rp)" name="price" type="number" min="1" :value="$row->price" :required="true"/>
+@endif 
+@endif
+@if($kind==='users')<x-field label="Email" name="email" type="email" :value="$row->email" :required="true"/><x-field label="Peran" name="role"><select name="role">
+@foreach(App\Support\Access::ROLES as $key=>$text)<option value="{{ $key }}" 
+@selected(old('role',$row->role)===$key)>{{ $text }}</option>
+@endforeach</select></x-field><x-field label="Status akun" name="active"><select name="active"><option value="1" 
+@selected(old('active',$row->active ?? true))>Aktif</option><option value="0" 
+@selected(old('active',$row->active ?? true)==false)>Nonaktif</option></select></x-field><div class="full-width"><x-field label="Kata sandi" name="password" type="password" autocomplete="new-password" :required="!$row->exists" hint="Minimal 10 karakter. Kosongkan saat mengubah jika tidak diganti."/></div>
+@endif
+</div><div class="form-actions"><a class="btn btn-outline" href="{{ route('master.index',$kind) }}">Kembali</a><button class="btn btn-primary">Simpan data <x-icon name="arrow"/></button></div></section><aside class="form-panel"><span class="stat-icon tone-blue"><x-icon name="file"/></span><h3 class="section-gap">Satu data, banyak proses</h3><p class="muted section-gap"><small>Perubahan master dipakai untuk transaksi berikutnya. Identitas dokumen, harga, dan alamat pada transaksi terdahulu tetap tersimpan.</small></p>
+@if(in_array($kind,['items','products']))<p class="inline-note section-gap">Saldo stok diisi melalui transaksi saldo awal / opname di Persediaan setelah master disimpan.</p>
+@endif</aside></div></form>
+@endsection
