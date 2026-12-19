@@ -18,7 +18,7 @@ if (! ($result['passed'] ?? false)) {
     fwrite(STDERR, 'Browser scenario has not passed.');
     exit(1);
 }
-config(['database.connections.sqlite.database' => $fixture['database']]);
+config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $fixture['database']]);
 DB::purge('sqlite');
 $ready = Order::find(basename($result['ready']['path']));
 $custom = Order::find(basename($result['custom']['path']));
@@ -32,8 +32,8 @@ $checks = [
     'custom_completed' => $custom->status === 'completed' && $custom->paid === 2000000 && $custom->outstanding === 0 && $custom->lines->sum('delivered') === 500,
     'custom_stock_zero' => $custom->lines->first()->item->stock == 0 && $custom->lines->first()->item->reserved == 0,
     'unique_final_qc_500' => $work->final_passed === 500 && $work->stages->first()->passed === 500 && $work->stages->first()->submissions->sum('quantity') === 520,
-    'material_35' => $material->stock == 35,
-    'material_reconciled' => $work->materials->first()->issued == 520 && $work->materials->first()->returned == 15 && $work->materials->first()->consumed == 505,
+    'material_30' => $material->stock == 30,
+    'material_reconciled' => $work->materials->first()->issued == 520 && $work->materials->first()->returned == 10 && $work->materials->first()->consumed == 500 && $work->materials->first()->waste == 10,
     'supplier_obligation_10' => $po->lines->first()->quantity - $po->lines->first()->accepted == 10 && $po->lines->first()->receipts->sum('returned') == 10,
     'restock_completed' => $restock->status === 'closed' && $restock->received === 100 && $restock->productionRequest->order_line_id === null,
     'ready_stock_200' => $product->stock == 200 && $product->reserved == 0,

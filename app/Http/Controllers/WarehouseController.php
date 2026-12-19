@@ -60,14 +60,27 @@ class WarehouseController extends Controller
         return back()->with('success', 'Transaksi persediaan tersimpan.');
     }
 
-    public function tasks()
+    public function tasks(Request $request)
     {
         Gate::authorize('warehouse.execute');
-        $materials = MaterialRequirement::with(['item', 'workOrder'])->whereColumn('issued', '<', 'quantity')->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed'))->get();
-        $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
-        $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements'])->where('status', 'confirmed')->latest()->get();
+        $group = $request->validate(['group' => 'nullable|in:in,out,returns'])['group'] ?? 'in';
+        $materials = collect();
+        $outputs = collect();
+        $orders = collect();
+        $returns = collect();
+        if ($group === 'in') {
+            $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
+            $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
+                ->filter(fn ($material) => $material->unreconciled > 0);
+        } elseif ($group === 'out') {
+            $materials = MaterialRequirement::with(['item', 'workOrder'])->whereColumn('issued', '<', 'quantity')->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed'))->get();
+            $orders = Order::with(['lines.reservation', 'payments'])->where('status', 'confirmed')->latest()->get()
+                ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
+        } else {
+            $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
+        }
 
-        return view('warehouse.tasks', compact('materials', 'outputs', 'orders'));
+        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns'));
     }
 
     public function material(Request $r, MaterialRequirement $material, string $action)
@@ -117,7 +130,8 @@ class WarehouseController extends Controller
         Gate::authorize('purchase.view');
         $purchases = PurchaseOrder::with(['supplier', 'lines.item'])->when($r->filled('q'), fn ($q) => $q->where('number', 'like', '%'.$r->q.'%'))
             ->when($r->user()->cannot('purchase.financial'), fn ($q) => $q->released())
-            ->when(is_string($r->status) && isset(PurchaseOrder::STATUSES[$r->status]), fn ($q) => $q->where('status', $r->status))
+            ->when($r->status === 'requested', fn ($q) => $q->awaitingApproval())
+            ->when($r->status !== 'requested' && is_string($r->status) && isset(PurchaseOrder::STATUSES[$r->status]), fn ($q) => $q->where('status', $r->status))
             ->latest()->paginate(10)->withQueryString();
 
         return view('warehouse.purchases', compact('purchases'));
@@ -156,14 +170,14 @@ class WarehouseController extends Controller
         Gate::authorize('purchase.read', $purchase);
         $service = new Warehouse($r->user());
         if ($action === 'review') {
-            abort_unless($r->user()->canAny(['purchase.verify', 'purchase.approve']), 403);
+            Gate::authorize('purchase.approve');
             $d = $r->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:accept,reject', 'reason' => 'required|string|min:5|max:2000']);
             $service->reviewPurchase($purchase, $d['decision'] === 'accept', $d['reason'], $d['operation_token']);
         } elseif ($action === 'contact') {
             Gate::authorize('purchase.communicate');
             $d = $r->validate(['operation_token' => 'required|uuid', 'intent' => 'required|in:note,dispatch',
-                'channel' => 'required|in:WhatsApp,Email,Telepon,Tatap muka', 'contact' => 'required|string|max:150',
-                'notes' => 'required|string|min:5|max:2000']);
+                'channel' => 'nullable|in:WhatsApp,Email,Telepon,Tatap muka', 'contact' => 'nullable|string|max:150',
+                'notes' => 'nullable|required_if:intent,note|string|min:5|max:2000']);
             $service->contactSupplier($purchase, $d, $d['intent'] === 'dispatch', $d['operation_token']);
         } elseif ($action === 'close') {
             Gate::authorize('warehouse.manage');

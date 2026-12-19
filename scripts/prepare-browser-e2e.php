@@ -20,7 +20,7 @@ if (! is_dir($dir)) {
 $pdo = new PDO('sqlite:'.database_path('demo.sqlite'));
 $stmt = $pdo->prepare('VACUUM INTO ?');
 $stmt->execute([$db]);
-config(['database.connections.sqlite.database' => $db]);
+config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $db]);
 DB::purge('sqlite');
 $leader = User::where('role', 'warehouse')->first();
 $product = Item::create(['code' => 'E2E-PROD', 'name' => 'E2E Paperbag Kraft', 'kind' => 'product', 'unit' => 'pcs', 'price' => 2500, 'minimum' => 120, 'target' => 200]);

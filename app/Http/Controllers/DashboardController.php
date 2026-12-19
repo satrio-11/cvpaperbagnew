@@ -21,7 +21,12 @@ class DashboardController extends Controller
     {
         $user = $r->user();
         if ($user->can('reports.all')) {
-            return redirect()->route('reports');
+            $pendingPayments = Payment::where('status', 'pending')->count();
+            $pendingPurchases = PurchaseOrder::awaitingApproval()->count();
+            $approvedPurchases = PurchaseOrder::where('status', 'supplier')->count();
+            $activeWorks = WorkOrder::where('status', '!=', 'closed')->count();
+
+            return view('management-dashboard', compact('pendingPayments', 'pendingPurchases', 'approvedPurchases', 'activeWorks'));
         }
         if ($user->can('settings.manage')) {
             return redirect()->route('settings');
@@ -80,7 +85,7 @@ class DashboardController extends Controller
         }
         if ($user->can('sales.manage')) {
             if ($pendingPayments) {
-                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' pembayaran perlu diperiksa', 'description' => 'Verifikasi bukti agar pesanan dapat dilanjutkan.', 'href' => route('orders.index', ['status' => 'draft'])];
+                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' pembayaran menunggu Asisten', 'description' => 'Pantau hasil verifikasi sebelum mengesahkan pesanan.', 'href' => route('payments.index')];
             }
             $unpaid = $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding > 0);
             if ($unpaid->count()) {

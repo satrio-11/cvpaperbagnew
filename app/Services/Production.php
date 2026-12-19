@@ -199,7 +199,8 @@ class Production extends Operation
                     'material' => $p['specification']['material'], 'dimensions' => $p['specification']['dimensions'], 'price' => $p['unit_price']]);
                 $order->allLines()->create(['item_id' => $item->id, 'name' => $item->name, 'quantity' => $p['quantity'], 'unit_price' => $p['unit_price'], 'active' => true]);
                 $order->update(['version' => $order->version + 1, 'status' => 'draft', 'specification' => $p['specification'],
-                    'total' => $p['quantity'] * $p['unit_price'], 'due_date' => $p['due_date'], 'confirmed_at' => null]);
+                    'total' => $p['quantity'] * $p['unit_price'], 'official_unit_price' => $p['official_unit_price'] ?? null,
+                    'due_date' => $p['due_date'], 'confirmed_at' => null]);
             } else {
                 $order->update(['status' => 'confirmed']);
             }

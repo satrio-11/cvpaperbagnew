@@ -1109,6 +1109,14 @@
                 "notnull": 1,
                 "dflt_value": "'0'",
                 "pk": 0
+            },
+            {
+                "cid": 20,
+                "name": "official_unit_price",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -1270,6 +1278,14 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 14,
+                "name": "decision_note",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -1307,6 +1323,165 @@
         "indexes": [
             {
                 "name": "payments_status_index",
+                "unique": false,
+                "columns": [
+                    "status"
+                ]
+            }
+        ]
+    },
+    "price_proposals": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "item_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "previous_price",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "proposed_price",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "reason",
+                "type": "TEXT",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "status",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": "'pending'",
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "created_by",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "decided_by",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "decision_note",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "decided_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "source_proposal_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "price_proposals",
+                "from": "source_proposal_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "items",
+                "from": "item_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 2,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 3,
+                "seq": 0,
+                "table": "users",
+                "from": "decided_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "price_proposals_status_index",
                 "unique": false,
                 "columns": [
                     "status"

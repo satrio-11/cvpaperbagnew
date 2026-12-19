@@ -9,49 +9,54 @@ use Illuminate\Support\Facades\DB;
 
 class Pricing extends Operation
 {
-    public function propose(?int $itemId, int $price, string $reason, string $token): int
+    public function change(?int $itemId, int $price, string $reason, ?int $sourceId, string $token): int
     {
-        return $this->run('price-proposals.create', $token, 'price.propose', function () use ($itemId, $price, $reason) {
-            $item = $itemId ? Item::where('kind', 'product')->findOrFail($itemId) : null;
-            $current = $this->currentPrice($item);
-            $this->ensure($price !== $current, 'Harga usulan harus berbeda dari harga yang berlaku.');
-            $proposal = PriceProposal::create(['item_id' => $item?->id, 'previous_price' => $current,
-                'proposed_price' => $price, 'reason' => $reason, 'created_by' => $this->actor->id]);
-            $this->audit('price_proposal', $proposal->id, 'Harga diajukan', ['reason' => $reason]);
-
-            return $proposal->id;
-        });
-    }
-
-    public function decide(PriceProposal $proposal, bool $approve, string $note, string $token): int
-    {
-        return $this->run('price-proposals.decide', $token, 'price.decide.'.$proposal->id.'.'.($approve ? 'accept' : 'reject'), function () use ($proposal, $approve, $note) {
-            $proposal = PriceProposal::lockForUpdate()->findOrFail($proposal->id);
-            $this->ensure($proposal->status === 'pending', 'Usulan ini sudah diputuskan.');
-            if ($approve) {
-                $item = $proposal->item()->lockForUpdate()->first();
-                if (! $item) {
-                    DB::table('settings')->insertOrIgnore(['key' => 'custom_price', 'value' => '4000']);
-                }
-                $current = $item?->price ?? DB::table('settings')->where('key', 'custom_price')->lockForUpdate()->value('value');
-                $this->ensure((int) $current === (int) $proposal->previous_price,
-                    'Harga acuan sudah berubah. Tolak usulan ini dan minta usulan baru berdasarkan harga terbaru.');
-                if ($item) {
-                    $item->update(['price' => $proposal->proposed_price]);
-                } else {
-                    Settings::put('custom_price', $proposal->proposed_price);
-                }
+        return $this->run('prices.manage', $token, 'price.change.'.($itemId ?? 'custom'), function () use ($itemId, $price, $reason, $sourceId) {
+            $source = $sourceId ? PriceProposal::lockForUpdate()->findOrFail($sourceId) : null;
+            if ($source) {
+                $this->ensure($source->status === 'pending' && $source->item_id === $itemId && ! $source->followUp()->exists(),
+                    'Pengajuan lama sudah ditindaklanjuti atau tidak cocok dengan produk.');
             }
-            $proposal->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $this->actor->id,
-                'decision_note' => $note, 'decided_at' => now()]);
-            $this->audit('price_proposal', $proposal->id, $approve ? 'Harga disetujui' : 'Harga ditolak', ['reason' => $note]);
+            $item = $itemId ? Item::where('kind', 'product')->lockForUpdate()->findOrFail($itemId) : null;
+            $previous = $item ? (int) $item->price : $this->lockSetting('custom_price', 4000);
+            $this->ensure($price > 0 && $price !== $previous, 'Masukkan harga positif yang berbeda dari harga berlaku.');
+            if ($item) {
+                $item->update(['price' => $price]);
+            } else {
+                Settings::put('custom_price', $price);
+            }
+            $entry = PriceProposal::create([
+                'item_id' => $itemId, 'source_proposal_id' => $sourceId, 'previous_price' => $previous,
+                'proposed_price' => $price, 'reason' => $reason, 'status' => 'recorded', 'created_by' => $this->actor->id,
+            ]);
+            $this->audit('price_proposal', $entry->id, 'Harga resmi diperbarui', ['reason' => $reason, 'before' => $previous, 'after' => $price]);
 
-            return $proposal->id;
+            return $entry->id;
         });
     }
 
-    private function currentPrice(?Item $item): int
+    public function paymentPolicy(int $deposit, int $discount, string $reason, string $token): int
     {
-        return (int) ($item?->price ?? Settings::get('custom_price', 4000));
+        return $this->run('prices.manage', $token, 'price.payment-policy', function () use ($deposit, $discount, $reason) {
+            $before = [
+                'deposit_percent' => $this->lockSetting('deposit_percent', 50),
+                'discount_percent' => $this->lockSetting('discount_percent', 5),
+            ];
+            $after = ['deposit_percent' => $deposit, 'discount_percent' => $discount];
+            $this->ensure($before !== $after, 'Isi perubahan kebijakan sebelum menyimpan.');
+            foreach ($after as $key => $value) {
+                Settings::put($key, $value);
+            }
+            $this->audit('pricing_policy', 0, 'Kebijakan pembayaran dan negosiasi diperbarui', compact('before', 'after', 'reason'));
+
+            return 0;
+        });
+    }
+
+    private function lockSetting(string $key, int $default): int
+    {
+        DB::table('settings')->insertOrIgnore(['key' => $key, 'value' => (string) $default]);
+
+        return (int) DB::table('settings')->where('key', $key)->lockForUpdate()->value('value');
     }
 }

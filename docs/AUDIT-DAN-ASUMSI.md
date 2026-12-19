@@ -1,4 +1,16 @@
-# Audit awal dan keputusan implementasi
+# Audit finalisasi dan riwayat keputusan
+
+## Finalisasi 19 Desember 2026
+
+Repo awal perubahan berada pada commit `0233fe9` dan baseline lulus 38 tes dengan 526 asersi. Harga dan pengadaan masih mengandalkan tindakan Pimpinan. Penjualan masih dapat memverifikasi pembayaran. Pengeluaran pesanan sudah dipisahkan dari penutupan SPK dan dipertahankan.
+
+Perubahan final memindahkan verifikasi, harga, dan satu persetujuan pengadaan ke Asisten Pimpinan. Akses Pimpinan dibatasi pada fungsi baca. Alur harga lama disimpan sebagai histori. Permintaan pengadaan lama yang masih menunggu tindakan masuk antrean Asisten. Status PO yang sudah disetujui atau dikirim tetap berlaku.
+
+Cadangan SQL MySQL dibuat sebelum perubahan schema. Migrasi diperiksa terlebih dahulu pada hasil restore terpisah. Jumlah pesanan, pembayaran, PO, SPK, pengajuan QC, mutasi dan pengguna sama sebelum dan sesudah migrasi. Uji alokasi bersamaan lulus pada MySQL dan SQLite terisolasi.
+
+Harga efektif pada saat pencatatan. Pembayaran tunai atau transfer dapat diverifikasi berdasarkan bukti atau referensi yang dapat diperiksa. Komunikasi dengan supplier dicatat setelah berlangsung melalui kanal perusahaan. Delapan entitas eksternal dipertahankan sesuai dokumen finalisasi. Kedudukan Asisten pada diagram konteks formal menunggu konfirmasi perusahaan atau dosen.
+
+## Catatan audit 16 Desember 2026
 
 Audit dilakukan 16 Desember 2026 di `C:\laragon\www\NEW-PAPERBAG-ABADI`. Folder kerja kosong: tidak ada source Laravel, `.git`, `AGENTS.md`, aset produk, database, ERD, DFD, atau draw.io lama. Karena itu pekerjaan merupakan pembangunan baru, bukan migrasi aplikasi existing. Tidak ada data perusahaan yang dihapus atau diklaim telah dimigrasikan. Database kosong hasil installer Laravel disimpan terpisah di `database/database.sqlite`.
 

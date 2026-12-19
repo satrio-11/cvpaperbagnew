@@ -33,14 +33,14 @@ class SalesController extends Controller
     {
         Gate::authorize('sales.manage');
 
-        return view('sales.create', ['customers' => Customer::orderBy('name')->get(), 'products' => Item::where('kind', 'product')->get()]);
+        return view('sales.create', ['customers' => Customer::orderBy('name')->get(), 'products' => Item::where('kind', 'product')->where('price', '>', 0)->get()]);
     }
 
     public function store(Request $r)
     {
         Gate::authorize('sales.manage');
         $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:customers,id',
-            'title' => 'required|string|max:150', 'address' => 'required|string|max:2000', 'delivery_method' => 'required|in:pickup,delivery',
+            'title' => 'required|string|max:150', 'address' => 'nullable|string|max:2000', 'delivery_method' => 'required|in:pickup,delivery',
             'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000'];
         $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1|max:100000000',
             'specification.material' => 'required|string|max:150', 'specification.dimensions' => 'required|string|max:100',
@@ -87,9 +87,9 @@ class SalesController extends Controller
             case 'agreement':
                 $d = $r->validate(['channel' => 'required|in:WhatsApp,Email,Tatap muka', 'contact' => 'required|string|max:150',
                     'agreed_at' => 'required|date|before_or_equal:now', 'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
-                    'design' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240']);
+                    'design' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240']);
                 $d['proof_path'] = $r->file('proof')->store('agreements');
-                $d['design_path'] = $r->file('design')->store('designs');
+                $d['design_path'] = $r->file('design')?->store('designs') ?? $d['proof_path'];
                 try {
                     $service->agreement($order, $d, $token);
                 } catch (\Throwable $e) {
@@ -129,16 +129,27 @@ class SalesController extends Controller
 
     public function verify(Request $r, Payment $payment)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:accept,reject']);
-        (new Sales($r->user()))->verify($payment, $d['decision'] === 'accept', $d['operation_token']);
+        $d = $r->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:accept,reject',
+            'note' => 'nullable|required_if:decision,reject|string|min:5|max:2000']);
+        (new Sales($r->user()))->verify($payment, $d['decision'] === 'accept', $d['operation_token'], $d['note'] ?? null);
 
         return back()->with('success', 'Keputusan pembayaran tersimpan.');
+    }
+
+    public function payments(Request $r)
+    {
+        $d = $r->validate(['status' => 'nullable|in:pending,verified,rejected', 'q' => 'nullable|string|max:100']);
+        $payments = Payment::with(['order.payments', 'creator', 'verifier'])
+            ->when($d['q'] ?? null, fn ($q, $value) => $q->whereHas('order', fn ($order) => $order->where('number', 'like', '%'.$value.'%')))
+            ->where('status', $d['status'] ?? 'pending')->latest('id')->paginate(10)->withQueryString();
+
+        return view('sales.payments', compact('payments'));
     }
 
     public function attachment(string $kind, int $id)
     {
         if ($kind === 'payment') {
-            Gate::authorize('sales.private');
+            Gate::authorize('payments.view');
             $path = Payment::findOrFail($id)->proof_path;
         } else {
             $agreement = Agreement::findOrFail($id);

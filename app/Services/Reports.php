@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\Item;
 use App\Models\Payment;
+use App\Models\PurchaseOrder;
 use App\Models\QcInspection;
 use App\Models\StockMovement;
 use App\Models\WorkOrder;
@@ -12,28 +14,67 @@ use App\Support\Format;
 
 class Reports
 {
-    public static function data(string $module, string $from, string $to): array
+    public static function data(string $module, string $from, string $to, ?string $type = null): array
     {
         abort_unless(in_array($module, Access::reportModules(auth()->user()->role), true), 403);
         $start = $from.' 00:00:00';
         $end = $to.' 23:59:59';
         if ($module === 'sales') {
-            $orders = Order::with('payments')->whereIn('status', ['confirmed', 'completed'])->whereBetween('confirmed_at', [$start, $end])->get();
-            $payments = Payment::where('status', 'verified')->whereBetween('verified_at', [$start, $end])->get();
+            $orders = Order::with(['payments', 'lines'])->whereIn('status', ['confirmed', 'completed'])
+                ->when($type, fn ($q) => $q->where('type', $type))->whereBetween('confirmed_at', [$start, $end])->get();
+            $payments = Payment::where('status', 'verified')->whereBetween('verified_at', [$start, $end])
+                ->when($type, fn ($q) => $q->whereHas('order', fn ($o) => $o->where('type', $type)))->get();
 
-            return ['columns' => ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Nilai sah (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)'],
-                'rows' => $orders->map(fn ($o) => [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total, $o->paid, $o->outstanding]),
-                'summary' => ['Penjualan sah' => Format::money($orders->sum('total')), 'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)), 'Tagihan saat ini' => Format::money($orders->sum('outstanding'))],
-                'basis' => 'Penjualan berdasarkan tanggal pengesahan; penerimaan berdasarkan tanggal verifikasi. Saldo tagihan adalah posisi saat laporan dibuka.'];
+            return ['columns' => ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Nilai sah (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)', 'Dipesan (pcs)', 'Diserahkan (pcs)'],
+                'rows' => $orders->map(fn ($o) => [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total, $o->paid, $o->outstanding, $o->lines->sum('quantity'), $o->lines->sum('delivered')]),
+                'summary' => ['Pesanan sah' => $orders->count(), 'Penjualan sah' => Format::money($orders->sum('total')), 'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)), 'Tagihan saat ini' => Format::money($orders->sum('outstanding'))],
+                'basis' => 'Nilai pesanan mengikuti tanggal pengesahan. Penerimaan bersih mengikuti tanggal verifikasi. Saldo tagihan dan pemenuhan adalah posisi saat laporan dibuka.'];
+        }
+        if ($module === 'payments') {
+            $payments = Payment::with('order')->where('status', 'verified')->whereBetween('verified_at', [$start, $end])
+                ->when($type, fn ($q) => $q->whereHas('order', fn ($o) => $o->where('type', $type)))->orderBy('verified_at')->get();
+            $open = Order::with('payments')->whereIn('status', ['confirmed', 'revision'])
+                ->when($type, fn ($q) => $q->where('type', $type))->get()->filter(fn ($o) => $o->outstanding > 0);
+
+            return ['columns' => ['Pesanan', 'Jenis pesanan', 'Tanggal verifikasi', 'Jenis pembayaran', 'Nominal (Rp)'],
+                'rows' => $payments->map(fn ($p) => [$p->order->number, $p->order->type === 'custom' ? 'Custom' : 'Ready Stock',
+                    $p->verified_at?->format('d/m/Y H:i'), $p->kind === 'refund' ? 'Refund' : 'Penerimaan', $p->amount]),
+                'summary' => ['Pembayaran masuk' => Format::money($payments->where('kind', 'receipt')->sum('amount')),
+                    'Refund' => Format::money($payments->where('kind', 'refund')->sum('amount')),
+                    'Piutang berjalan' => Format::money($open->sum('outstanding')), 'Pesanan berpiutang' => $open->count()],
+                'basis' => 'Penerimaan dan refund memakai tanggal verifikasi. Piutang menghitung posisi seluruh pesanan sah berjalan saat ini sesuai jenis yang dipilih.'];
         }
         if ($module === 'production') {
             $works = WorkOrder::with(['productionRequest', 'stages.submissions'])->whereBetween('created_at', [$start, $end])->get();
             $inspections = QcInspection::whereBetween('created_at', [$start, $end])->get();
 
-            return ['columns' => ['SPK', 'Sumber', 'Tanggal terbit', 'Target', 'Lolos final unik', 'Diterima Gudang', 'Status'],
-                'rows' => $works->map(fn ($w) => [$w->number, $w->productionRequest->type, $w->created_at->format('d/m/Y'), $w->quantity, $w->final_passed, $w->received, $w->label]),
-                'summary' => ['SPK diterbitkan' => $works->count(), 'Hasil baik final' => $works->sum('final_passed').' pcs', 'Temuan gagal QC' => $inspections->sum('failed').' pemeriksaan'],
-                'basis' => 'SPK berdasarkan tanggal terbit; hasil produksi adalah lolos tahap final saat ini. Temuan gagal memakai tanggal pemeriksaan, termasuk pemeriksaan ulang.'];
+            return ['columns' => ['SPK', 'Sumber', 'Tenggat', 'Target', 'Lolos final unik', 'Diterima Gudang', 'Sisa target', 'Status'],
+                'rows' => $works->map(fn ($w) => [$w->number, ucfirst($w->productionRequest->type), $w->due_date->format('d/m/Y'), $w->quantity,
+                    $w->final_passed, $w->received, max(0, $w->quantity - $w->received),
+                    $w->status !== 'closed' && $w->received < $w->quantity && $w->due_date->lt(today()) ? 'Terlambat · '.$w->label : $w->label]),
+                'summary' => ['SPK aktif' => $works->where('status', '!=', 'closed')->count(), 'SPK selesai' => $works->where('status', 'closed')->count(),
+                    'Diterima Gudang' => $works->sum('received').' pcs', 'Temuan gagal QC' => $inspections->sum('failed').' unit diperiksa'],
+                'basis' => 'Daftar SPK mengikuti tanggal terbit. Temuan gagal mengikuti tanggal pemeriksaan dan dapat mencakup pemeriksaan ulang unit yang sama.'];
+        }
+        if ($module === 'inventory') {
+            $items = Item::where('kind', '!=', 'custom')->orderBy('name')->get();
+
+            return ['columns' => ['Kode', 'Item', 'Satuan', 'Fisik layak', 'Alokasi', 'Tersedia', 'Minimum', 'Status'],
+                'rows' => $items->map(fn ($item) => [$item->code, $item->name, $item->unit, $item->stock, $item->reserved, $item->available, $item->minimum,
+                    $item->available < $item->minimum ? 'Stok rendah' : 'Tersedia']),
+                'summary' => ['Item dipantau' => $items->count(), 'Stok rendah' => $items->filter(fn ($item) => $item->available < $item->minimum)->count()],
+                'basis' => 'Saldo dan stok minimum adalah posisi saat laporan dibuka. Barang Custom dipantau melalui pesanan asal.'];
+        }
+        if ($module === 'procurement') {
+            $orders = PurchaseOrder::with(['supplier', 'lines.item', 'lines.receipts'])->whereBetween('created_at', [$start, $end])->orderBy('id')->get();
+
+            return ['columns' => ['Dokumen', 'Supplier', 'Tanggal pengajuan', 'Nilai PO (Rp)', 'Status', 'Diterima layak', 'Ditolak dan diretur'],
+                'rows' => $orders->map(fn ($po) => [$po->number, $po->supplier->name, $po->created_at->format('d/m/Y'), $po->total, $po->label,
+                    $po->lines->map(fn ($line) => $line->item->name.' '.Format::qty($line->accepted).' '.$line->item->unit)->join('; '),
+                    $po->lines->map(fn ($line) => $line->item->name.' '.Format::qty($line->receipts->sum('rejected')).' ditolak / '.Format::qty($line->receipts->sum('returned')).' retur')->join('; ')]),
+                'summary' => ['Dokumen' => $orders->count(), 'Menunggu keputusan' => $orders->whereIn('status', PurchaseOrder::AWAITING_APPROVAL)->count(),
+                    'Penerimaan masih terbuka' => $orders->whereIn('status', ['ordered', 'partial'])->count()],
+                'basis' => 'Daftar pengadaan memakai tanggal pengajuan. Status, penerimaan, dan retur adalah posisi saat laporan dibuka.'];
         }
         $movements = StockMovement::with('item')->whereBetween('created_at', [$start, $end])->orderBy('id')->get();
 

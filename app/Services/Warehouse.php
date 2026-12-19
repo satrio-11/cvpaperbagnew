@@ -20,7 +20,11 @@ class Warehouse extends Operation
     public function restock(Item $item, int $quantity, string $reason, string $token): int
     {
         return $this->run('warehouse.manage', $token, 'restock.'.$item->id, function () use ($item, $quantity, $reason) {
+            $item = Item::lockForUpdate()->findOrFail($item->id);
             $this->ensure($item->kind === 'product' && $quantity > 0, 'Restock hanya untuk produk standar dengan jumlah positif.');
+            $exists = ProductionRequest::with('workOrders')->where('item_id', $item->id)->where('type', 'restock')->get()
+                ->contains(fn ($request) => $request->quantity > $request->workOrders->sum('received') || $request->workOrders->contains(fn ($work) => $work->status !== 'closed'));
+            $this->ensure(! $exists, 'Masih ada kebutuhan restock aktif. Lanjutkan melalui kebutuhan produksi yang sudah terbit.');
             $id = ProductionRequest::create(['number' => self::number('RST'), 'type' => 'restock', 'item_id' => $item->id,
                 'quantity' => $quantity, 'due_date' => now()->addDays(7), 'reason' => $reason])->id;
             $this->audit('request', $id, 'Kebutuhan restock dibuat', ['quantity' => $quantity, 'reason' => $reason]);
@@ -38,10 +42,9 @@ class Warehouse extends Operation
                 Item::where('kind', 'material')->findOrFail($line['item_id']);
                 $total += (int) round($line['quantity'] * $line['unit_price']);
             }
-            $status = $this->actor->can('purchase.verify') ? 'verified' : 'requested';
             $po = PurchaseOrder::create(['number' => self::number('PO'), 'supplier_id' => $data['supplier_id'],
                 'work_order_id' => $data['work_order_id'] ?? null, 'expected_date' => $data['expected_date'],
-                'total' => $total, 'reason' => $data['reason'], 'status' => $status,
+                'total' => $total, 'reason' => $data['reason'], 'status' => 'requested',
                 'channel' => $data['channel'], 'created_by' => $this->actor->id]);
             $po->lines()->createMany($data['lines']);
             $this->audit('purchase', $po->id, 'Permintaan barang diajukan', ['total' => $total, 'status' => $po->status]);
@@ -52,17 +55,12 @@ class Warehouse extends Operation
 
     public function reviewPurchase(PurchaseOrder $po, bool $approve, string $reason, string $token): int
     {
-        $isLeader = $this->actor->can('purchase.approve');
-
-        return $this->run($isLeader ? 'purchase.approve' : 'purchase.verify', $token, 'purchase.review.'.$po->id.'.'.($approve ? 'accept' : 'reject'), function () use ($po, $approve, $reason, $isLeader) {
-            $allowed = $isLeader ? ['verified'] : ['requested', 'approval'];
+        return $this->run('purchase.approve', $token, 'purchase.review.'.$po->id.'.'.($approve ? 'accept' : 'reject'), function () use ($po, $approve, $reason) {
             $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
-            $this->ensure(in_array($po->status, $allowed, true), 'Permintaan tidak lagi menunggu tindakan Anda.');
-            $status = $approve ? ($isLeader ? 'supplier' : 'verified') : 'rejected';
-            $po->update(['status' => $status, 'approved_by' => $isLeader && $approve ? $this->actor->id : null,
+            $this->ensure(in_array($po->status, PurchaseOrder::AWAITING_APPROVAL, true), 'Permintaan sudah diputuskan.');
+            $po->update(['status' => $approve ? 'supplier' : 'rejected', 'approved_by' => $approve ? $this->actor->id : null,
                 'closing_reason' => $approve ? null : $reason]);
-            $event = $approve ? ($isLeader ? 'Permintaan disetujui Pimpinan' : 'Permintaan diverifikasi dan diteruskan') : 'Permintaan barang ditolak';
-            $this->audit('purchase', $po->id, $event, ['reason' => $reason]);
+            $this->audit('purchase', $po->id, $approve ? 'Permintaan disetujui Asisten Pimpinan' : 'Permintaan barang ditolak', ['reason' => $reason]);
 
             return $po->id;
         });
@@ -75,10 +73,11 @@ class Warehouse extends Operation
             $this->ensure($dispatch ? $po->status === 'supplier' : in_array($po->status, ['requested', 'approval', 'verified', 'supplier', 'ordered', 'partial', 'completed'], true),
                 'Status permintaan tidak mengizinkan tindakan ini.');
             if ($dispatch) {
-                $po->update(['status' => 'ordered', 'channel' => $data['channel'], 'sent_at' => now()]);
+                $po->update(['status' => 'ordered', 'channel' => $data['channel'] ?? $po->channel, 'sent_at' => now()]);
             }
+            $details = array_filter([$data['channel'] ?? null, $data['contact'] ?? null, $data['notes'] ?? null]);
             $this->audit('purchase', $po->id, $dispatch ? 'Pengiriman PO ke supplier dikonfirmasi' : 'Komunikasi supplier dicatat',
-                ['reason' => $data['channel'].' · '.$data['contact'].' · '.$data['notes']]);
+                ['reason' => implode(' · ', $details)]);
 
             return $po->id;
         });
@@ -87,9 +86,10 @@ class Warehouse extends Operation
     public function receivePurchase(PurchaseLine $line, array $data, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'purchase.receive.'.$line->id, function () use ($line, $data, $token) {
-            $line = $line->fresh();
-            $po = $line->purchaseOrder;
+            $po = PurchaseOrder::lockForUpdate()->findOrFail($line->purchase_order_id);
+            $line = PurchaseLine::lockForUpdate()->findOrFail($line->id);
             $this->ensure(in_array($po->status, ['ordered', 'partial']), 'PO belum diterbitkan atau sudah ditutup.');
+            $this->ensure(! $line->receipts()->where('reference', $data['reference'])->exists(), 'Referensi penerimaan ini sudah dicatat untuk bahan yang sama.');
             $arrived = round($data['accepted'] + $data['rejected'], 3);
             $this->ensure($arrived > 0 && $arrived <= round($line->quantity - $line->accepted, 3), 'Barang datang melebihi sisa kewajiban PO.');
             $receipt = $line->receipts()->create(['reference' => $data['reference'], 'accepted' => $data['accepted'],

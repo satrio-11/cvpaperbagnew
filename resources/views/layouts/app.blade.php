@@ -5,9 +5,9 @@
     <a href="{{ route('dashboard') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span><span class="brand-isсp">ISCP</span></a>
     <div class="workspace-label"><span class="workspace-mark">PA</span><div>CV Paperbag Abadi<small>Workspace operasional</small></div><span class="online-dot"></span></div>
     <nav class="sidebar-nav">
-@if(auth()->user()->cannot('reports.all') && auth()->user()->cannot('settings.manage'))
+@cannot('settings.manage')
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
-@endif
+@endcannot
 @can('sales.view')
     <p class="nav-label">PENJUALAN</p>
     <a class="nav-link {{ request()->routeIs('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}"><x-icon name="bag"/>Pesanan</a>
@@ -16,11 +16,18 @@
 @can('sales.manage')<a class="nav-link {{ request()->is('master/customers*') ? 'active' : '' }}" href="{{ route('master.index','customers') }}"><x-icon name="users"/>Pelanggan</a>
 @endcan
 @endcan
+@can('payments.view')
+<a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}"><x-icon name="wallet"/>{{ auth()->user()->can('payments.verify') ? 'Verifikasi pembayaran' : 'Pembayaran' }}</a>
+@endcan
 @can('production.view')
     <p class="nav-label">PRODUKSI</p>
     <a class="nav-link {{ request()->routeIs('production.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
 @can('production.manage')
+    <a class="nav-link" href="{{ route('production.index') }}#needs"><x-icon name="clipboard"/>Kebutuhan produksi</a>
     <a class="nav-link {{ request()->routeIs('catalog', 'bom.*') ? 'active' : '' }}" href="{{ route('catalog') }}"><x-icon name="clipboard"/>BOM produk</a>
+@endcan
+@can('production.operate')
+    <a class="nav-link" href="{{ route('production.index',['status'=>'closed']) }}"><x-icon name="clipboard"/>Riwayat pekerjaan</a>
 @endcan
     
 @can('quality.manage')<a class="nav-link {{ request()->routeIs('quality.*') ? 'active' : '' }}" href="{{ route('quality.index') }}"><x-icon name="check"/>Pemeriksaan QC</a>
@@ -30,10 +37,13 @@
     <p class="nav-label">GUDANG</p>
     <a class="nav-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}" href="{{ route('inventory.index') }}"><x-icon name="box"/>Persediaan</a>
     
-@can('purchase.view')<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>{{ auth()->user()->can('purchase.financial') ? 'Pengadaan' : 'Penerimaan supplier' }}</a>
+@can('warehouse.manage')<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
 @endcan
     
-@can('warehouse.execute')<a class="nav-link {{ request()->routeIs('warehouse.tasks') ? 'active' : '' }}" href="{{ route('warehouse.tasks') }}"><x-icon name="clipboard"/>Pekerjaan gudang</a>
+@can('warehouse.execute')
+<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') !== 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks') }}"><x-icon name="clipboard"/>Barang masuk</a>
+<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks',['group'=>'out']) }}"><x-icon name="truck"/>Barang keluar</a>
+<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'returns' ? 'active' : '' }}" href="{{ route('warehouse.tasks',['group'=>'returns']) }}"><x-icon name="box"/>Retur pelanggan</a>
 @endcan
 @endcan
 @can('reports.view')
@@ -45,9 +55,11 @@
     
 @can('settings.manage')<a class="nav-link {{ request()->routeIs('settings*') || request()->is('master/users*') || request()->is('master/products*') ? 'active' : '' }}" href="{{ route('settings') }}"><x-icon name="settings"/>Pengaturan</a>
 @endcan
-@can('price-proposals.view')
-<a class="nav-link {{ request()->routeIs('price-proposals.*') ? 'active' : '' }}" href="{{ route('price-proposals.index') }}"><x-icon name="tag"/>Pengajuan harga</a>
-<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Permintaan barang</a>
+@can('prices.manage')
+<a class="nav-link {{ request()->routeIs('pricing.*') ? 'active' : '' }}" href="{{ route('pricing.index') }}"><x-icon name="tag"/>Pengaturan harga</a>
+@endcan
+@can('purchase.approve')
+<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
 @endcan
     </nav>
     <div class="sidebar-bottom"><div class="sidebar-user"><span class="avatar">{{ mb_substr(auth()->user()->name,0,1) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ App\Support\Access::ROLES[auth()->user()->role] }}</small></div><form method="post" action="{{ route('logout') }}">

@@ -60,15 +60,16 @@
 </div><aside class="detail-stack"><section class="action-panel"><span class="eyebrow">STATUS PENGADAAN</span><h3>{{ $purchase->label }}</h3>
 @if($purchase->status === 'supplier')<p>Asisten Pimpinan dapat mencetak PO, mengirimkannya kepada supplier, lalu mencatat pengirimannya di sini.</p>@endif
 </section>
-@if((auth()->user()->can('purchase.verify') && in_array($purchase->status,['requested','approval'],true)) || (auth()->user()->can('purchase.approve') && $purchase->status === 'verified'))
+@if(auth()->user()->can('purchase.approve') && in_array($purchase->status,App\Models\PurchaseOrder::AWAITING_APPROVAL,true))
 <form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'review']) }}">
     <x-token/>
-    <h3>{{ auth()->user()->can('purchase.verify') ? 'Verifikasi permintaan' : 'Keputusan Pimpinan' }}</h3>
-    @php($limit = (int) App\Support\Settings::get('purchase_limit',0))
-    @if($limit > 0 && $purchase->total > $limit)<p class="inline-note section-gap">Nilai melebihi ambang {{ App\Support\Format::money($limit) }}.</p>@endif
+    <h3>Tinjau permintaan pengadaan</h3>
+    @if($purchase->workOrder)
+    <p class="inline-note section-gap">SPK {{ $purchase->workOrder->number }} · Tenggat {{ $purchase->workOrder->due_date->format('d/m/Y') }} · Prioritas {{ $purchase->workOrder->priority === 'high' ? 'tinggi' : 'normal' }}</p>
+    @endif
     <div class="section-gap"><x-field label="Catatan keputusan" name="reason" type="textarea" :required="true"/></div>
     <div class="heading-actions section-gap">
-        <button class="btn btn-primary" name="decision" value="accept">{{ auth()->user()->can('purchase.verify') ? 'Verifikasi & teruskan' : 'Setujui permintaan' }}</button>
+        <button class="btn btn-primary" name="decision" value="accept">Setujui permintaan</button>
         <button class="btn btn-outline" name="decision" value="reject">Tolak</button>
     </div>
 </form>
@@ -76,7 +77,7 @@
 @can('purchase.communicate')
 @if(in_array($purchase->status,['requested','approval','verified','supplier','ordered','partial','completed'],true))
 <form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'contact']) }}">
-    <x-token/><h3>Komunikasi supplier</h3>
+    <x-token/><h3>{{ $purchase->status === 'supplier' ? 'Kirim PO ke supplier' : 'Catatan komunikasi supplier' }}</h3>
     <p class="subtext">{{ $purchase->supplier->name }} @if($purchase->supplier->phone) · {{ $purchase->supplier->phone }} @endif</p>
     <div class="section-gap">
         <x-field label="Kanal komunikasi" name="channel">
@@ -86,14 +87,14 @@
                 @endforeach
             </select>
         </x-field>
-        <x-field label="Nama kontak supplier" name="contact" :required="true"/>
-        <x-field label="Ringkasan atau referensi komunikasi" name="notes" type="textarea" :required="true"/>
+        <x-field label="Nama kontak supplier (opsional)" name="contact"/>
+        <x-field label="Ringkasan atau referensi komunikasi" name="notes" type="textarea"/>
     </div>
     <div class="heading-actions section-gap">
-        <button class="btn btn-outline" name="intent" value="note">Simpan komunikasi</button>
         @if($purchase->status === 'supplier')
         <button class="btn btn-primary" name="intent" value="dispatch">Konfirmasi PO sudah dikirim</button>
         @endif
+        <button class="btn btn-outline" name="intent" value="note">Simpan komunikasi</button>
     </div>
 </form>
 @endif

@@ -8,7 +8,7 @@
 @can('purchase.request')<div class="heading-actions">@can('warehouse.manage')<a class="btn btn-outline" href="{{ route('master.index','suppliers') }}">Supplier</a>@endcan<a class="btn btn-primary" href="{{ route('purchases.create') }}"><x-icon name="plus"/>Ajukan barang</a></div>
 @endcan</div><section class="panel"><div class="toolbar"><form class="filters"><div class="search-input"><x-icon name="search"/><input name="q" value="{{ request('q') }}" placeholder="Cari nomor PO" aria-label="Cari PO"></div><select name="status" aria-label="Status pengadaan"><option value="">Semua status</option>
 @foreach(App\Models\PurchaseOrder::STATUSES as $v=>$label)
-@continue($v === 'approval' || (auth()->user()->cannot('purchase.financial') && !in_array($v,App\Models\PurchaseOrder::RELEASED,true)))
+@continue(in_array($v,['approval','verified'],true) || (auth()->user()->cannot('purchase.financial') && !in_array($v,App\Models\PurchaseOrder::RELEASED,true)))
 <option value="{{ $v }}" 
 @selected(request('status')===$v)>{{ $label }}</option>
 @endforeach</select><button class="btn btn-outline btn-sm">Terapkan</button></form><small class="muted">{{ $purchases->total() }} PO</small></div><div class="table-wrap"><table><thead><tr><th>Dokumen</th><th>Supplier</th><th>Perkiraan tiba</th>

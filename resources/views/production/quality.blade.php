@@ -7,7 +7,9 @@
         <h1>Pemeriksaan mutu</h1>
         <p>Periksa hasil tahap dan perbaikan yang sudah dikirim Operator.</p>
     </div>
-    <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
+    <div class="heading-actions"><span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
+        <a class="btn btn-outline" href="{{ route('quality.index',['history'=>1]) }}">Riwayat pemeriksaan</a>
+    </div>
 </div>
 <div class="work-list">
     @forelse($queue as $submission)

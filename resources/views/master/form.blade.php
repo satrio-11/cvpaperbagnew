@@ -18,9 +18,9 @@
 @endforeach</select></x-field>
 @if($kind==='products')
 @if($row->exists)
-<p class="inline-note">Harga berlaku {{ App\Support\Format::money($row->price) }} / pcs. Perubahan harga melalui pengajuan dan persetujuan Pimpinan.</p>
+<p class="inline-note">Harga berlaku {{ App\Support\Format::money($row->price) }} / pcs. Asisten Pimpinan mengelola harga jual.</p>
 @else
-<x-field label="Harga awal / pcs (Rp)" name="price" type="number" min="1" :required="true"/>
+<p class="inline-note">Asisten Pimpinan mengisi harga awal agar produk dapat dipilih dalam pesanan baru.</p>
 @endif
 @endif 
 @endif

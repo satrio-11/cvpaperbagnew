@@ -1,6 +1,6 @@
 
 @extends('documents.layout')
-@section('document-title','Laporan '.['sales'=>'Penjualan','production'=>'Produksi','warehouse'=>'Gudang'][$module])
+@section('document-title','Laporan '.App\Support\Access::REPORTS[$module])
 @section('document-number',$from.' s.d. '.$to)
 @section('sheet-class','report-sheet')
 @section('body')

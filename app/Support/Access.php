@@ -4,6 +4,9 @@ namespace App\Support;
 
 class Access
 {
+    public const REPORTS = ['sales' => 'Penjualan', 'payments' => 'Pembayaran & piutang', 'production' => 'Produksi',
+        'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pengadaan'];
+
     public const ROLES = [
         'sales' => 'Admin Penjualan', 'leader' => 'Pimpinan', 'assistant' => 'Asisten Pimpinan',
         'production' => 'Kepala Produksi', 'operator' => 'Operator Produksi',
@@ -15,6 +18,8 @@ class Access
         'sales.view' => ['sales'],
         'catalog.view' => ['sales', 'production'],
         'sales.manage' => ['sales'], 'sales.private' => ['sales'],
+        'payments.view' => ['sales', 'assistant'],
+        'payments.verify' => ['assistant'],
         'sales.fulfillment' => ['sales', 'warehouse', 'clerk'],
         'production.view' => ['production', 'operator', 'qc'],
         'production.print' => ['production', 'operator'],
@@ -23,13 +28,12 @@ class Access
         'warehouse.manage' => ['warehouse'], 'warehouse.execute' => ['warehouse', 'clerk'],
         'purchase.view' => ['warehouse', 'clerk', 'assistant', 'leader'],
         'purchase.financial' => ['warehouse', 'assistant', 'leader'],
-        'purchase.request' => ['warehouse', 'assistant'], 'purchase.verify' => ['assistant'],
-        'purchase.approve' => ['leader'], 'purchase.communicate' => ['assistant'],
-        'price-proposals.view' => ['assistant', 'leader'], 'price-proposals.create' => ['assistant'],
-        'price-proposals.decide' => ['leader'],
+        'purchase.request' => ['warehouse'], 'purchase.approve' => ['assistant'],
+        'purchase.communicate' => ['assistant'],
+        'prices.manage' => ['assistant'],
         'reports.view' => ['sales', 'leader', 'assistant', 'production', 'warehouse'],
         'reports.all' => ['leader', 'assistant'],
-        'settings.manage' => ['admin'], 'prices.manage' => ['admin'],
+        'settings.manage' => ['admin'], 'products.manage' => ['admin'],
     ];
 
     public static function allows(string $role, string $permission): bool
@@ -40,11 +44,13 @@ class Access
     public static function reportModules(string $role): array
     {
         if (self::allows($role, 'reports.all')) {
-            return ['sales', 'production', 'warehouse'];
+            return array_keys(self::REPORTS);
         }
 
         return match ($role) {
-            'sales', 'production', 'warehouse' => [$role],
+            'sales' => ['sales', 'payments'],
+            'warehouse' => ['warehouse', 'inventory', 'procurement'],
+            'production' => ['production'],
             default => [],
         };
     }

@@ -8,6 +8,7 @@ use App\Models\MaterialRequirement;
 use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
 use App\Models\QcSubmission;
+use App\Models\QcInspection;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
@@ -90,6 +91,11 @@ class ProductionController extends Controller
     public function quality(Request $r)
     {
         Gate::authorize('quality.manage');
+        if ($r->boolean('history')) {
+            $inspections = QcInspection::with(['submission.stage.workOrder', 'inspector'])->latest('id')->paginate(15)->withQueryString();
+
+            return view('production.quality-history', compact('inspections'));
+        }
         $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.operator'])
             ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 

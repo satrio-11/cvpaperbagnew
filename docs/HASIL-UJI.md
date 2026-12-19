@@ -1,4 +1,23 @@
-# Hasil pengujian aktual — 16 Desember 2026
+# Hasil pengujian aktual
+
+## Finalisasi 19 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Baseline sebelum perubahan | 38 tes lulus, 526 asersi. |
+| `php artisan test --compact` | **41 tes lulus, 585 asersi** pada SQLite terisolasi. Termasuk izin Pimpinan dan Asisten, usulan harga historis, kebijakan untuk pesanan baru, satu persetujuan pada permintaan pengadaan lama, bukti kesepakatan tunggal, QC ulang final dan verifikasi pembayaran. |
+| Aset lokal dan Blade | Pemeriksaan sintaks JavaScript lulus. 48 view Blade lulus kompilasi dan lint. Frontend memakai aset statis dan Blade. |
+| Migrasi SQLite | `demo:setup` menambah kolom finalisasi pada demo yang sudah ada. Seeder mendeteksi data lama dan mempertahankan transaksi. |
+| Migrasi MySQL dari skema lama | SQL hasil cadangan dipulihkan ke database uji. Migrasi lulus sebelum diterapkan di localhost. Jumlah sebelum/sesudah tetap 10 pesanan, 8 pembayaran, 2 PO, 4 SPK, 7 pengajuan QC, 18 mutasi dan 9 pengguna. |
+| Uji konkurensi | Lulus di SQLite dan pada salinan MySQL. Dari stok 200, satu permintaan mengalokasikan 150, satu ditolak. Fisik 200, alokasi 150, tersedia 50. |
+| `node scripts/browser-e2e.mjs` | Ready Stock, Custom, dan Restock lulus di database demo terisolasi menggunakan Chrome headless. Peran pencatat dan pemeriksa berbeda. PO diputuskan Asisten dan pengiriman menunggu pelunasan. |
+| `php scripts/verify-browser-e2e.php` | 11 pemeriksaan basis data lulus. Custom 500 pcs diserahkan dengan pembayaran Rp2.000.000, sisa kewajiban PO 10 lembar, saldo akhir bahan 30 lembar, dan Ready Stock 200 tanpa alokasi. Semua saldo cocok dengan ledger dan reservasi. |
+| `node scripts/browser-smoke.mjs` | 23 pemeriksaan mencakup sembilan akun, viewport desktop dan seluler, menu seluler serta cetak laporan PDF. Error JavaScript, respons 500 dan overflow halaman tidak ditemukan di sampel yang diuji. |
+| HTTP localhost dengan MySQL aktif | Dashboard Pimpinan, pembayaran dan harga Asisten, pengadaan, antrean Barang Masuk/Keluar/Retur serta riwayat QC berhasil dibuka sesuai akun. |
+
+Uji browser berjalan melalui aplikasi lokal dengan database terisolasi. Akses dari ponsel dan laptop fisik kedua melalui jaringan LAN serta uji beban produksi masih perlu dilakukan di lokasi demo.
+
+## Riwayat pengujian 16 Desember 2026
 
 Lingkungan: Windows, PHP 8.3.16, Laravel 12.77.0, SQLite lokal/WAL, Google Chrome headless. Tidak dilakukan pengujian beban produksi atau koneksi antara dua laptop fisik.
 

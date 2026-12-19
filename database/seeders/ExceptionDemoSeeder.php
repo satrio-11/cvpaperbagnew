@@ -41,7 +41,7 @@ class ExceptionDemoSeeder extends Seeder
             $sales->agreement($o, ['channel' => 'Tatap muka', 'contact' => $customer->name, 'agreed_at' => now(),
                 'proof_path' => 'demo/agreement-'.$o->id.'.png', 'design_path' => 'demo/design-'.$o->id.'.png'], (string) Str::uuid());
             $sales->payment($o, ['kind' => 'receipt', 'amount' => 40000, 'method' => 'cash', 'reference' => 'NOTA-SIMULASI-RUSAK', 'notes' => 'Simulasi DP diterima Nadia Putri.'], (string) Str::uuid());
-            $sales->verify($o->payments()->first(), true, (string) Str::uuid());
+            (new Sales($u['assistant']))->verify($o->payments()->first(), true, (string) Str::uuid());
             $sales->confirm($o, (string) Str::uuid());
             $w = WorkOrder::find($production->issue($o->lines->first()->productionRequest, ['quantity' => 20, 'operator_id' => $u['operator']->id, 'start_date' => today(),
                 'due_date' => today()->addDays(5), 'priority' => 'normal', 'quality_standard' => 'Hasil final tidak sobek, ukuran sesuai, lem dan tali kuat.',

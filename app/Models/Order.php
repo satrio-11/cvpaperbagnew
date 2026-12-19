@@ -64,6 +64,11 @@ class Order extends Record
         return $this->lines->every(fn ($l) => ($l->reservation?->quantity ?? 0) >= $l->quantity - $l->delivered);
     }
 
+    public function getCanConfirmAttribute(): bool
+    {
+        return $this->status === 'draft' && $this->label === 'Siap disahkan';
+    }
+
     public function getAvailableToShipAttribute(): int
     {
         return (int) $this->lines->sum(fn ($line) => min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0));
@@ -91,10 +96,11 @@ class Order extends Record
                 return 'Siap disahkan';
             }
 
-            return 'Menunggu pembayaran';
+            return $this->payments->contains(fn ($payment) => $payment->status === 'pending' && $payment->kind === 'receipt')
+                ? 'Menunggu verifikasi pembayaran' : 'Menunggu pembayaran';
         }
         if ($this->ready) {
-            return 'Siap diserahkan';
+            return $this->outstanding === 0 ? 'Siap diserahkan' : 'Menunggu pelunasan';
         }
 
         return $this->type === 'custom' ? 'Dalam produksi' : 'Menunggu stok';

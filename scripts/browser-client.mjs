@@ -1,10 +1,10 @@
 import {spawn} from 'node:child_process';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 export class Browser {
   constructor(base,port=9334){this.base=base;this.port=port;this.pending=new Map();this.seq=0;this.errors=[];this.navigations=0;}
-  async start(){await mkdir('artifacts',{recursive:true});this.process=spawn(process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port='+this.port,'--user-data-dir='+path.resolve('artifacts/chrome-e2e'),'about:blank'],{windowsHide:true,stdio:'ignore'});
+  async start(){await mkdir('artifacts',{recursive:true});const profile=await mkdtemp(path.resolve('artifacts/chrome-e2e-'));this.process=spawn(process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port='+this.port,'--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
     let targets;for(let i=0;i<100;i++){try{targets=await(await fetch('http://127.0.0.1:'+this.port+'/json')).json();break;}catch{await delay(100);}}if(!targets)throw new Error('Chrome unavailable');
     this.ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{this.ws.addEventListener('open',r,{once:true});this.ws.addEventListener('error',j,{once:true});});
     this.ws.addEventListener('message',event=>{const d=JSON.parse(event.data);if(d.id){const p=this.pending.get(d.id);if(p){clearTimeout(p.timer);this.pending.delete(d.id);d.error?p.reject(new Error(d.error.message)):p.resolve(d.result);}}else{

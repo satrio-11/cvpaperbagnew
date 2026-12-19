@@ -123,6 +123,7 @@ erDiagram
         datetime created_at
         datetime updated_at
         tinyint_1_ waiting_stock
+        integer official_unit_price
     }
     payments {
         integer id PK
@@ -139,6 +140,22 @@ erDiagram
         datetime verified_at
         datetime created_at
         datetime updated_at
+        text decision_note
+    }
+    price_proposals {
+        integer id PK
+        integer item_id FK
+        integer previous_price
+        integer proposed_price
+        text reason
+        varchar status
+        integer created_by FK
+        integer decided_by FK
+        text decision_note
+        datetime decided_at
+        datetime created_at
+        datetime updated_at
+        integer source_proposal_id FK
     }
     production_requests {
         integer id PK
@@ -330,6 +347,10 @@ erDiagram
     users |o--o{ payments : "verified_by"
     users ||--o{ payments : "created_by"
     orders ||--o{ payments : "order_id"
+    price_proposals |o--o{ price_proposals : "source_proposal_id"
+    items |o--o{ price_proposals : "item_id"
+    users ||--o{ price_proposals : "created_by"
+    users |o--o{ price_proposals : "decided_by"
     items ||--o{ production_requests : "item_id"
     order_lines |o--o| production_requests : "order_line_id"
     items ||--o{ purchase_lines : "item_id"

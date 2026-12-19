@@ -27,10 +27,11 @@ class PurchaseOrder extends Record
     }
 
     public const RELEASED = ['ordered', 'partial', 'completed', 'closed'];
+    public const AWAITING_APPROVAL = ['requested', 'approval', 'verified'];
 
     public const STATUSES = [
-        'requested' => 'Menunggu verifikasi Asisten', 'approval' => 'Menunggu verifikasi Asisten',
-        'verified' => 'Menunggu persetujuan Pimpinan', 'supplier' => 'Disetujui · siapkan pengiriman PO',
+        'requested' => 'Menunggu persetujuan Asisten', 'approval' => 'Menunggu persetujuan Asisten',
+        'verified' => 'Menunggu persetujuan Asisten', 'supplier' => 'Disetujui · siap dikirim ke supplier',
         'rejected' => 'Permintaan ditolak', 'ordered' => 'Dipesan', 'partial' => 'Diterima sebagian',
         'completed' => 'Selesai', 'closed' => 'Ditutup',
     ];
@@ -38,6 +39,11 @@ class PurchaseOrder extends Record
     public function scopeReleased(Builder $query): Builder
     {
         return $query->whereIn('status', self::RELEASED);
+    }
+
+    public function scopeAwaitingApproval(Builder $query): Builder
+    {
+        return $query->whereIn('status', self::AWAITING_APPROVAL);
     }
 
     public function getLabelAttribute(): string

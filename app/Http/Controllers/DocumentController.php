@@ -13,7 +13,7 @@ class DocumentController extends Controller
     public function show(string $kind, int $id)
     {
         $document = match ($kind) {
-            'quotation','invoice' => $this->sales($id),
+            'quotation','invoice' => $this->sales($kind, $id),
             'purchase' => $this->purchase($id),
             'work' => $this->work($id),
             'delivery' => $this->delivery($id),
@@ -23,11 +23,14 @@ class DocumentController extends Controller
         return view('documents.show', compact('document', 'kind'));
     }
 
-    private function sales(int $id)
+    private function sales(string $kind, int $id)
     {
         Gate::authorize('sales.private');
 
-        return Order::with(['lines.item', 'payments', 'agreements'])->findOrFail($id);
+        $order = Order::with(['lines.item', 'payments', 'agreements'])->findOrFail($id);
+        abort_if($kind === 'invoice' && ! $order->confirmed_at, 403);
+
+        return $order;
     }
 
     private function purchase(int $id)

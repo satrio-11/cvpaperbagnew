@@ -1,0 +1,64 @@
+@extends('layouts.app')
+@section('title', 'Pengaturan harga')
+@section('content')
+<div class="page-heading"><div><h1>Harga dan kebijakan pembayaran</h1><p>Catat ketetapan perusahaan. Perubahan berlaku untuk transaksi baru sejak disimpan.</p></div></div>
+
+<div class="work-list">
+<form class="form-panel" method="post" action="{{ route('pricing.store') }}">
+    <x-token/>
+    @if($source)<input type="hidden" name="source_id" value="{{ $source->id }}"><p class="inline-note section-gap">Tindak lanjut pengajuan lama #{{ $source->id }}. Gunakan nominal dari ketetapan terbaru.</p>@endif
+    <h2>Ubah harga resmi</h2>
+    <div class="compact-form section-gap">
+        <x-field label="Produk atau tarif dan harga saat ini" name="item_id">
+            <select id="item_id" name="item_id">
+                <option value="">Tarif dasar Custom · {{ App\Support\Format::money(App\Support\Settings::get('custom_price',4000)) }}</option>
+                @foreach($products as $product)
+                <option value="{{ $product->id }}" @selected(old('item_id',$source?->item_id) == $product->id)>{{ $product->name }} · {{ $product->price > 0 ? App\Support\Format::money($product->price) : 'Harga awal belum ditetapkan' }}</option>
+                @endforeach
+            </select>
+        </x-field>
+        <x-field label="Harga baru per pcs (Rp)" name="price" type="number" min="1" max="100000000" :required="true"/>
+        <div class="full-width"><x-field label="Alasan atau referensi ketetapan" name="reason" type="textarea" :required="true"/></div>
+        <div><button class="btn btn-primary">Simpan harga</button></div>
+    </div>
+</form>
+
+<form class="form-panel" method="post" action="{{ route('pricing.policy') }}">
+    <x-token/><h2>Kebijakan pembayaran</h2>
+    <div class="compact-form section-gap">
+        <x-field label="DP minimum Custom (%)" name="deposit_percent" type="number" min="1" max="100" :value="$deposit" :required="true"/>
+        <x-field label="Batas negosiasi Custom (%)" name="discount_percent" type="number" min="0" max="50" :value="$discount" :required="true"/>
+        <div class="full-width"><x-field label="Alasan atau referensi kebijakan" name="reason" type="textarea" :required="true"/></div>
+        <div><button class="btn btn-primary">Simpan kebijakan</button></div>
+    </div>
+</form>
+
+<section class="panel">
+    <div class="panel-header"><h2>Riwayat harga</h2></div>
+    <div class="table-wrap"><table><thead><tr><th>Produk atau tarif</th><th>Harga acuan</th><th>Nominal</th><th>Waktu berlaku</th><th>Pencatat dan referensi</th></tr></thead><tbody>
+    @forelse($history as $entry)
+        <tr>
+            <td>{{ $entry->item?->name ?? 'Tarif dasar Custom' }}<span class="subtext">{{ match($entry->status) {'recorded'=>'Berlaku sejak dicatat','approved'=>'Disetujui di alur lama','rejected'=>'Ditolak di alur lama', default=>$entry->follow_up_exists ? 'Ditindaklanjuti' : 'Usulan lama tertunda'} }}</span></td>
+            <td>{{ App\Support\Format::money($entry->previous_price) }}</td><td>{{ App\Support\Format::money($entry->proposed_price) }}</td>
+            <td>{{ $entry->status === 'recorded' ? $entry->created_at->format('d/m/Y H:i') : ($entry->status === 'approved' ? $entry->decided_at?->format('d/m/Y H:i') : '—') }}</td>
+            <td>{{ $entry->author->name }} · {{ $entry->reason }}
+                @if($entry->reviewer)<span class="subtext">{{ $entry->reviewer->name }} · {{ $entry->decision_note }}</span>@endif
+                @if($entry->source_proposal_id)<span class="subtext">Tindak lanjut pengajuan #{{ $entry->source_proposal_id }}</span>@endif
+                @if($entry->status === 'pending' && ! $entry->follow_up_exists)<a class="btn-link" href="{{ route('pricing.index',['source'=>$entry->id]) }}">Catat ketetapan terbaru</a>@endif
+            </td>
+        </tr>
+    @empty<tr><td colspan="5"><x-empty title="Belum ada riwayat harga" description="Perubahan harga yang disimpan akan tercatat di sini."/></td></tr>
+    @endforelse
+    </tbody></table></div>{{ $history->links() }}
+</section>
+<section class="panel">
+    <div class="panel-header"><h2>Riwayat kebijakan pembayaran</h2></div>
+    <div class="table-wrap"><table><thead><tr><th>Berlaku sejak</th><th>DP minimum</th><th>Batas negosiasi</th><th>Pencatat dan referensi</th></tr></thead><tbody>
+    @forelse($policies as $policy)
+    <tr><td>{{ $policy->created_at->format('d/m/Y H:i') }}</td><td>{{ $policy->data['before']['deposit_percent'] }}% → {{ $policy->data['after']['deposit_percent'] }}%</td><td>{{ $policy->data['before']['discount_percent'] }}% → {{ $policy->data['after']['discount_percent'] }}%</td><td>{{ $policy->user->name }} · {{ $policy->data['reason'] }}</td></tr>
+    @empty<tr><td colspan="4"><x-empty title="Belum ada perubahan kebijakan" description="Riwayat perubahan DP dan batas negosiasi akan muncul di sini."/></td></tr>
+    @endforelse
+    </tbody></table></div>{{ $policies->links() }}
+</section>
+</div>
+@endsection

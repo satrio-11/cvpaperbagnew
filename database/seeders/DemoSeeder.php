@@ -70,6 +70,7 @@ class DemoSeeder extends Seeder
                 $products[] = $item;
             }
             $sales = new Sales($users['sales']);
+            $verifier = new Sales($users['assistant']);
             $warehouse = new Warehouse($users['warehouse']);
             $clerk = new Warehouse($users['clerk']);
             $production = new Production($users['production']);
@@ -79,11 +80,11 @@ class DemoSeeder extends Seeder
                 return Order::find($sales->create(['type' => 'ready', 'customer_id' => $customer->id, 'address' => $customer->address, 'delivery_method' => 'pickup',
                     'title' => $title, 'due_date' => today()->addDays(3)->toDateString(), 'lines' => [['item_id' => $product->id, 'quantity' => $qty]]], (string) Str::uuid()));
             };
-            $pay = function ($order, $amount, $verify = true) use ($sales) {
+            $pay = function ($order, $amount, $verify = true) use ($sales, $verifier) {
                 $sales->payment($order, ['amount' => $amount, 'method' => 'transfer', 'kind' => 'receipt', 'reference' => 'DEMO-'.Str::upper(Str::random(8)),
                     'notes' => 'Simulasi penerimaan bank, dicatat Nadia Putri.'], (string) Str::uuid());
                 if ($verify) {
-                    $sales->verify($order->payments()->latest('id')->first(), true, (string) Str::uuid());
+                    $verifier->verify($order->payments()->latest('id')->first(), true, (string) Str::uuid());
                 }
             };
             $custom = function ($customer, $qty, $title, array $overrides = []) use ($sales) {
@@ -119,7 +120,6 @@ class DemoSeeder extends Seeder
                 'lines' => [['item_id' => $materials[0]->id, 'quantity' => 250, 'unit_price' => 1200]]], (string) Str::uuid()));
             $assistant = new Warehouse($users['assistant']);
             $assistant->reviewPurchase($po, true, 'Kebutuhan bahan dan jumlah sudah dicek.', (string) Str::uuid());
-            (new Warehouse($users['leader']))->reviewPurchase($po, true, 'Bahan disetujui untuk SPK simulasi.', (string) Str::uuid());
             $assistant->contactSupplier($po, ['channel' => 'WhatsApp', 'contact' => $supplier->name, 'notes' => 'Pengiriman PO simulasi telah dikonfirmasi.'], true, (string) Str::uuid());
             $clerk->receivePurchase($po->lines->first(), ['accepted' => 240, 'rejected' => 10, 'reference' => 'SJ-SIMULASI-001', 'notes' => '240 lembar layak; 10 lembar basah, ditahan untuk retur.'], (string) Str::uuid());
             $draft = $ready($customers[1], $products[1], 50, 'Kemasan buket Bloom Florist');

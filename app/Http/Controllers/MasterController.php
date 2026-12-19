@@ -32,7 +32,7 @@ class MasterController extends Controller
             'customers' => [Customer::class, 'sales.manage', 'Pelanggan'],
             'suppliers' => [Supplier::class, 'warehouse.manage', 'Supplier'],
             'items' => [Item::class, 'warehouse.manage', 'Bahan baku'],
-            'products' => [Item::class, 'prices.manage', 'Produk standar'],
+            'products' => [Item::class, 'products.manage', 'Produk standar'],
             'users' => [User::class, 'settings.manage', 'Pengguna'],
             default => abort(404),
         };
@@ -80,9 +80,6 @@ class MasterController extends Controller
                 'target' => 'required|numeric|decimal:0,3|gte:minimum|max:10000000', 'location' => 'required|string|max:150',
                 'supplier_id' => 'nullable|exists:suppliers,id'];
         }
-        if ($kind === 'products' && ! $id) {
-            $rules += ['price' => 'required|integer|min:1|max:100000000'];
-        }
         if ($kind === 'users') {
             $rules += ['email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($id)],
                 'role' => ['required', Rule::in(array_keys(Access::ROLES))], 'password' => ($id ? 'nullable' : 'required').'|string|min:10|max:100', 'active' => 'required|boolean'];
@@ -119,9 +116,7 @@ class MasterController extends Controller
     public function saveSettings(Request $r)
     {
         Gate::authorize('settings.manage');
-        $d = $r->validate(['company_name' => 'required|string|max:150', 'company_address' => 'required|string|max:2000',
-            'deposit_percent' => 'required|integer|min:1|max:100',
-            'discount_percent' => 'required|integer|min:0|max:50', 'purchase_limit' => 'required|integer|min:0|max:100000000000']);
+        $d = $r->validate(['company_name' => 'required|string|max:150', 'company_address' => 'required|string|max:2000']);
         DB::transaction(function () use ($d, $r) {
             foreach ($d as $k => $v) {
                 Settings::put($k, $v);
@@ -129,7 +124,7 @@ class MasterController extends Controller
             AuditEvent::create(['subject_type' => 'settings', 'subject_id' => 0, 'action' => 'Kebijakan diperbarui', 'data' => $d, 'user_id' => $r->user()->id]);
         });
 
-        return back()->with('success', 'Kebijakan tersimpan. Snapshot transaksi terdahulu tetap berlaku.');
+        return back()->with('success', 'Identitas perusahaan tersimpan.');
     }
 
     public function bom(Item $item)

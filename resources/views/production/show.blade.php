@@ -23,7 +23,7 @@
 @endcan
 </section>
 @unless(auth()->user()->can('quality.manage'))
-<section class="panel" id="realisasi-bahan"><div class="panel-header"><div><h2>Bahan & realisasi</h2><p>Operator mencatat bahan terpakai dan waste. Gudang mencatat sisa bahan yang diterima kembali.</p></div></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Kebutuhan</th><th>Diserahkan</th><th>Terpakai</th><th>Waste</th><th>Kembali</th><th>Selisih</th></tr></thead><tbody>
+<section class="panel" id="realisasi-bahan"><div class="panel-header"><div><h2>Penyelesaian produksi</h2><p>Operator mencatat bahan terpakai dan waste. Gudang mencatat sisa bahan yang diterima kembali.</p></div></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Kebutuhan</th><th>Diserahkan</th><th>Terpakai</th><th>Waste</th><th>Kembali</th><th>Selisih</th></tr></thead><tbody>
 @foreach($work->materials as $m)<tr><td>
 @can('warehouse.view')
 <a class="document-link" href="{{ route('inventory.show',$m->item) }}">{{ $m->item->name }}</a>

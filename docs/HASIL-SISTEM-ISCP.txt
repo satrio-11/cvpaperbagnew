@@ -1,209 +1,114 @@
-LAPORAN HASIL SISTEM ISCP CV PAPERBAG ABADI
+LAPORAN FINALISASI ISCP CV PAPERBAG ABADI
+
+19 Desember 2026
 Integrated Supply Chain Platform
-Pembaruan 19 Desember 2026
 
-1. GAMBARAN UMUM
+RINGKASAN
 
-ISCP menghubungkan Penjualan, Produksi, dan Gudang dalam aplikasi Laravel 12.
-Penjualan mencatat pesanan dan pembayaran. Produksi mengubah kebutuhan menjadi
-SPK dan mencatat hasil tiap tahap. Gudang menangani bahan, penerimaan barang jadi,
-stok, pengadaan, dan serah terima. Pimpinan memantau ketiga modul serta mengambil
-keputusan untuk usulan harga dan permintaan barang.
+ISCP menghubungkan Penjualan, Produksi dan QC, serta Gudang. Ketiga modul menggunakan data yang sama untuk melacak pesanan, persetujuan, mutu, alokasi dan penyerahan. Laporan, harga dan pengaturan mendukung ketiga modul.
 
-Aplikasi berjalan di http://127.0.0.1:8000. Instalasi Laragon ini memakai MySQL
-cvpaperbagnew, yang bisa dikelola melalui http://127.0.0.1/phpmyadmin/.
-Database menyimpan transaksi dan hubungan antar dokumen. Bukti kesepakatan,
-desain, dan bukti pembayaran disimpan sebagai lampiran privat aplikasi.
-Instalasi juga menyediakan database SQLite tersendiri untuk demo.
+Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta. Instalasi Laragon memakai MySQL cvpaperbagnew melalui aplikasi di http://127.0.0.1:8000. SQLite tersedia sebagai database demo terpisah.
 
-2. PENGGUNA DAN HAK AKSES
+Pimpinan membaca ringkasan dan laporan. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memverifikasi pembayaran yang dicatat Penjualan, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
-Admin Penjualan (sales@paperbag.test)
-Mengelola pelanggan dan melihat katalog. Membuat Ready Stock atau Custom, mencatat
-kesepakatan, pembayaran dan refund, mengesahkan pesanan, serta membuat dokumen.
-Melihat laporan Penjualan dan status produksi terkait lewat pesanan asal.
+PENGGUNA DAN TANGGUNG JAWAB
 
-Pimpinan (leader@paperbag.test)
-Melihat laporan Penjualan, Produksi, dan Gudang. Menyetujui atau menolak usulan
-harga dan permintaan barang yang diteruskan Asisten. Dapat melihat riwayat
-pengadaan serta keputusan yang tercatat.
+Pengguna | Tanggung jawab dan batas akses
+Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres pekerjaan dan penyerahan pada pesanan terkait.
+Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, verifikasi pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul.
+Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Akses baca nilai dan riwayat PO serta fungsi cetak dan CSV.
+Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK.
+Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework dan pencatatan bahan terpakai serta waste.
+Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen.
+Kepala Gudang | Master bahan dan supplier, persediaan, permintaan pengadaan, restock, opname, penutupan sisa PO serta tindakan fisik Gudang dengan validasi yang sama.
+Petugas Gudang | Barang masuk, barang keluar, retur, penerimaan supplier, penyerahan bahan, penerimaan hasil dan sisa produksi. Melihat PO yang telah dikirim dengan rincian kuantitas.
+Admin Sistem | Pengguna, role, identitas dan data produk standar. Harga jual dan kebijakan pembayaran dikelola Asisten Pimpinan.
 
-Asisten Pimpinan (assistant@paperbag.test)
-Membaca laporan tiga modul, mengajukan harga, membuat atau memverifikasi
-permintaan barang, meneruskan permintaan kepada Pimpinan, mencatat komunikasi
-supplier, dan mengonfirmasi pengiriman PO yang telah disetujui.
+Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram konteks memakai delapan entitas inti. Matriks aksi dan hubungan data ada di Rancangan Sistem (RANCANGAN-SISTEM.md).
 
-Kepala Produksi (production@paperbag.test)
-Mengelola BOM produk, merencanakan kebutuhan, menerbitkan SPK dan memberi tugas
-kepada Operator. Menilai revisi dan usulan rusak permanen, lalu menutup SPK.
+PENJUALAN DAN PEMBAYARAN
 
-Operator Produksi (operator@paperbag.test)
-Membuka SPK yang ditugaskan, melihat desain terkait, memulai tahap, mencatat
-hambatan, mengajukan hasil dan perbaikan untuk QC, serta mencatat pemakaian bahan
-dan waste.
+Ready Stock. Admin Penjualan memilih pelanggan dan produk. Sistem mengambil harga resmi dari katalog, menyimpan snapshot harga dan alamat, serta mengecek stok tersedia. Asisten memverifikasi pembayaran penuh. Saat pengesahan, sistem memeriksa ulang stok dan menambah reservasi secara atomik. Saldo fisik baru berkurang setelah penyerahan Gudang. Jika stok belum cukup, pembayaran yang terverifikasi tetap tercatat dan dapat ditindaklanjuti melalui restock, penyesuaian pemenuhan atau refund.
 
-Staf QC (qc@paperbag.test)
-Membaca spesifikasi dan standar mutu pada SPK. Memeriksa hasil awal maupun
-perbaikan, mencatat lolos dan gagal, serta mengusulkan rusak permanen.
+Custom. Penjualan menyusun penawaran dari spesifikasi, kuantitas, harga satuan dan tenggat. Satu bukti lengkap cukup jika sudah memuat desain final dan kesepakatan. Berkas desain tersendiri dapat dilampirkan agar Produksi memakai acuan desain terpisah. Setelah DP minimum terverifikasi, Penjualan mengesahkan dan kebutuhan produksi muncul otomatis. Setiap perubahan kesepakatan membuat versi baru. Kepala Produksi menilai revisi yang berdampak pada pekerjaan berjalan. Harga kesepakatan lama serta bukti versi terdahulu tersimpan.
 
-Kepala Gudang (warehouse@paperbag.test)
-Mengelola bahan dan supplier, memantau saldo dan stok minimum, membuat permintaan
-barang dan kebutuhan restock, melakukan opname dan menutup sisa PO. Memiliki
-akses konfirmasi fisik Gudang dan laporan Gudang.
+Pembayaran. Penjualan mencatat penerimaan atau refund tunai dan transfer. Asisten memeriksa bukti atau referensi yang tersedia, lalu memverifikasi atau menolak. Pencatat, pemeriksa, waktu dan alasan penolakan tercatat. Jumlah dibayar dihitung dari penerimaan terverifikasi dikurangi refund terverifikasi. Refund diverifikasi hingga batas saldo yang dapat dikembalikan. Bukti pembayaran privat hanya dapat diakses oleh peran pembayaran yang berwenang.
 
-Petugas Gudang (clerk@paperbag.test)
-Menyerahkan bahan ke produksi, menerima sisa bahan dan hasil produksi, mencatat
-penerimaan atau retur supplier, mengeluarkan barang, dan mencatat retur pelanggan.
-PO dapat dibuka setelah pengiriman ke supplier dikonfirmasi. Harga PO dibatasi
-untuk peran yang berwenang melihat nilai pengadaan.
+Penyerahan. Gudang membuka daftar Barang keluar dan melihat metode, alokasi serta kelunasan. Pesanan sah dan lunas dapat diserahkan bertahap hingga batas alokasi. Dokumen surat jalan merekam jumlah fisik, waktu, penerima dan referensi. Penjualan mencetak penawaran dari draf dan nota dari pesanan yang telah disahkan. Retur mengacu pada penyerahan asal. Retur Custom tetap pada item Custom.
 
-Admin Sistem (admin@paperbag.test)
-Mengelola akun, peran, identitas perusahaan, kebijakan pembayaran, data produk,
-dan harga awal produk baru. Perubahan tarif Custom dan harga produk yang sudah
-tersedia mengikuti alur pengajuan harga. Hak akses diperiksa oleh server pada
-halaman, formulir, rute langsung, dan unduhan yang dilindungi.
+PRODUKSI, QC DAN PENYELESAIAN
 
-3. KEBUTUHAN FUNGSIONAL
+1. Kepala Produksi membuat SPK dari kebutuhan Custom atau Restock. Spesifikasi dan desain berasal dari pesanan sah, sedangkan BOM mengisi usulan bahan produk standar. Bahan aktual, tahap, operator, dan standar mutu dicatat per SPK.
+2. Gudang menyerahkan bahan. Kekurangan tercantum pada daftar Barang keluar dan dapat dirujuk ketika mengajukan pengadaan. Operator melihat tahap yang siap dikerjakan, lalu memasukkan hasil ketika siap diperiksa.
+3. Staf QC memeriksa kuantitas yang diajukan. Hasil lolos dapat diteruskan ke tahap berikutnya. Unit gagal dapat diperbaiki dan diajukan ulang dengan referensi pengajuan asal. Temuan yang tidak dapat diperbaiki diusulkan sebagai rusak permanen agar Kepala Produksi menetapkan keputusannya.
+4. Gudang menerima hasil fisik hingga batas lolos QC final. Custom dialokasikan ke pesanan asal. Restock menambah persediaan standar. Kekurangan terhadap target tetap terlihat setelah penutupan dan dapat ditangani melalui SPK lanjutan dari kebutuhan yang sama.
+5. Panel Penyelesaian produksi menampilkan bahan diserahkan, terpakai, waste, kembali dan selisih. Operator mencatat terpakai dan waste. Gudang mencatat sisa yang diterima. Kepala Produksi menutup SPK setelah QC, penerimaan hasil dan rekonsiliasi tuntas. Pesanan lunas dan teralokasi tetap dapat dikirim saat SPK terbuka.
 
-KF-01  Login, logout, pemilihan akun demo lokal, dan validasi akun aktif.
-KF-02  Pengelolaan pelanggan, supplier, produk, bahan, dan pengguna sesuai peran.
-KF-03  Katalog produk, ketersediaan Ready Stock, dan pencarian data sesuai akses.
-KF-04  Pesanan Ready Stock dan Custom dengan nomor unik dan snapshot harga.
-KF-05  Desain, spesifikasi, serta bukti kesepakatan Custom berversi.
-KF-06  Pencatatan pembayaran, verifikasi, DP, pelunasan, dan refund.
-KF-07  Pengesahan pesanan, alokasi stok, pembatalan, dan penanganan revisi.
-KF-08  Pembentukan kebutuhan produksi Custom atau restock dan penerbitan SPK.
-KF-09  BOM, kebutuhan bahan SPK, penyerahan bahan, pemakaian, waste, dan sisa.
-KF-10  Pengerjaan per tahap, catatan hambatan, dan pengajuan hasil ke QC.
-KF-11  Pemeriksaan penuh atau sebagian, cacat, penyebab, dan catatan QC.
-KF-12  Rework, QC ulang, dan penetapan rusak permanen oleh Kepala Produksi.
-KF-13  Penerimaan hasil QC final oleh Gudang dan pengalokasian barang Custom.
-KF-14  Pengiriman atau pengambilan pelanggan, surat jalan, dan retur pelanggan.
-KF-15  Permintaan barang dari Gudang atau Asisten, verifikasi dan persetujuan.
-KF-16  Catatan komunikasi supplier, cetak PO, dan konfirmasi pengiriman PO.
-KF-17  Penerimaan supplier, pemeriksaan bahan, retur, dan penggantian barang.
-KF-18  Persediaan, stok minimum, rekomendasi restock, kartu stok, dan opname.
-KF-19  Pengajuan, persetujuan, penolakan, dan riwayat perubahan harga.
-KF-20  Laporan dengan filter periode, cetak/PDF, dan ekspor CSV.
-KF-21  Jejak aktivitas, validasi kuantitas, dan perlindungan dari kirim ulang.
+PENGADAAN DAN HARGA
 
-4. ALUR PENJUALAN
+Pengadaan. Kepala Gudang mengajukan barang dari kebutuhan stok atau SPK. Asisten menyetujui atau menolak dengan catatan. PO memakai data yang sudah diajukan dan bisa dicetak setelah persetujuan. Asisten mengirim PO melalui kanal yang dipakai perusahaan, lalu mencatat waktu kirim melalui konfirmasi. Catatan komunikasi bersifat opsional. Barang yang benar-benar diterima dan lolos pemeriksaan menambah stok. Penerimaan sebagian, retur supplier, penggantian, dan penutupan kewajiban dengan alasan tersedia.
 
-Ready Stock
-Penjualan memilih pelanggan dan produk, memasukkan kuantitas, harga dan jadwal.
-Pembayaran penuh diverifikasi sebelum pengesahan. Pengesahan membuat alokasi
-stok. Gudang mengonfirmasi penyerahan fisik dan menerbitkan surat jalan.
-Persediaan dan alokasi berkurang sesuai jumlah yang diserahkan.
+Harga dan kebijakan. Asisten mencatat ketetapan perusahaan dari luar aplikasi. Produk standar dan tarif Custom menampilkan harga acuan dan nilai baru, alasan, waktu berlaku, serta identitas pencatat. Harga dan kebijakan efektif saat disimpan dan diterapkan pada transaksi berikutnya. Riwayat ketetapan DP dan batas negosiasi menampilkan nilai lama dan baru. Produk standar yang baru dibuat tersedia untuk penjualan setelah harga resmi dicatat.
 
-Custom
-Penjualan memasukkan spesifikasi, kuantitas dan jadwal, lalu mengunggah desain
-dan bukti kesepakatan. Setelah minimal DP sesuai kebijakan diverifikasi, pesanan
-dapat disahkan dan kebutuhan produksi muncul. Kepala Produksi menerbitkan SPK.
-Revisi menyimpan riwayat versi dan dapat memerlukan penilaian Kepala Produksi
-jika pekerjaan sudah berjalan. Setelah hasil diterima Gudang dan pelunasan
-diverifikasi, Gudang dapat menyerahkan jumlah yang telah dialokasikan.
+LAPORAN DAN KELUARAN
 
-Pembatalan, refund, dan retur
-Pembatalan mengikuti kondisi pesanan dan melepaskan alokasi yang memenuhi syarat.
-Refund dicatat dan diverifikasi oleh Penjualan. Retur pelanggan mengacu pada
-surat jalan dan jumlah yang pernah diterima. Hanya unit retur yang memenuhi
-syarat pemeriksaan fisik yang kembali ke stok layak.
+Layanan | Keluaran
+Penjualan | Nilai pesanan sah menurut tanggal pengesahan, penerimaan bersih menurut tanggal verifikasi, tagihan, pemenuhan dan filter Ready Stock/Custom.
+Pembayaran dan piutang | Rincian penerimaan dan refund terverifikasi, serta posisi piutang pesanan berjalan.
+Produksi | Target, hasil final, hasil diterima, kekurangan, status aktif atau selesai, serta keterlambatan dan temuan QC.
+Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, stok tersedia serta stok rendah.
+Pengadaan | Permintaan, keputusan, PO, penerimaan dan retur supplier.
+Dokumen | Penawaran, nota, SPK, PO dan surat jalan dari transaksi sumber yang sama.
 
-5. ALUR PRODUKSI DAN QC
+Laporan layar, cetak dan CSV memakai data dan filter yang sama. PDF menggunakan dialog cetak browser. Temuan gagal QC menghitung hasil pemeriksaan, termasuk pemeriksaan ulang. Unit lolos final dihitung dari tahap final. Posisi piutang dan persediaan yang terkini diberi keterangan pada laporan.
 
-1. Kebutuhan berasal dari pesanan Custom disahkan atau restock dari Gudang.
-2. Kepala Produksi memilih Operator, bahan, target, tahapan, dan standar mutu.
-3. Gudang menyerahkan bahan secara fisik. Tahap dapat dimulai ketika bahan awal
-   tersedia dan prasyarat QC tahap sebelumnya terpenuhi.
-4. Operator memilih Mulai tahap. Setelah hasil siap, Operator memasukkan jumlah
-   dan catatan, lalu memilih Kirim hasil ke QC.
-5. Staf QC memeriksa jumlah yang dikirim dan mencatat lolos, gagal, dan temuan.
-   Pemeriksaan dapat dilakukan bertahap. Antrean menampilkan sisa yang diperiksa.
-6. Unit lolos diteruskan ke tahap berikutnya. Unit gagal dapat diperbaiki dan
-   dikirim ulang pada tahap yang sama. QC dapat mengusulkan rusak permanen dan
-   Kepala Produksi menetapkan keputusannya.
-7. Gudang menerima secara fisik unit lolos QC final. Hasil Custom dialokasikan
-   ke pesanan asal. Hasil restock menambah stok produk standar.
-8. Operator mencatat pemakaian kumulatif dan waste. Gudang mencatat sisa fisik
-   yang diterima kembali. Selisih = bahan diserahkan - terpakai - waste - kembali.
-9. Kepala Produksi menutup SPK setelah QC, penerimaan, dan rekonsiliasi tuntas.
-   Kekurangan hasil terhadap target tetap tercatat sebagai kebutuhan.
+DAMPAK MIGRASI DAN INTEGRITAS DATA
 
-6. HASIL QC, PENGIRIMAN, DAN PENUTUPAN SPK
+Migrasi 2026_12_19_000020_add_final_workflow_audit_fields menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan. Asisten dapat mencatat ketetapan baru yang merujuk pengajuan tertunda secara eksplisit.
 
-Pengiriman pelanggan dan penutupan SPK merupakan dua tindakan.
-Pengiriman memerlukan pesanan sah, pelunasan terverifikasi, dan alokasi barang
-untuk jumlah yang diserahkan. Gudang membuka detail SPK, memilih Buka pengiriman,
-lalu mengonfirmasi jumlah fisik dan nama penerima di detail pesanan. Jika baru
-sebagian barang tersedia, Gudang dapat mengirim sejumlah alokasi yang tersedia.
+Status lama approval dan verified pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Keputusan pembayaran lama dan transaksi terdahulu tetap tercatat.
 
-Penutupan SPK memerlukan bahan yang seimbang setelah Operator dan Gudang mencatat
-realisasi. Selisih tiap bahan ditampilkan di Bahan & realisasi.
+Kontrol server meliputi izin per aksi dan dokumen, lampiran privat, transaksi stok, validasi kuantitas, referensi penerimaan per item PO, serta token untuk menangani retry. Saldo tersedia menggunakan fisik dikurangi alokasi. Mutasi fisik dicatat melalui sumber PO, SPK, surat jalan, retur atau opname.
 
-Contoh hasil pemeriksaan MySQL pada SPK-2612-RI3L0 / SO-2612-REXUW
-- Target 500 pcs. Lolos QC final 500 pcs. Gudang sudah menerima 500 pcs.
-- Alokasi 500 pcs. Total pesanan Rp2.000.000 dan pembayaran terverifikasi penuh.
-- Penyerahan pelanggan masih 0 pcs saat pemeriksaan. Tersedia 500 pcs untuk Gudang.
-- Kertas Kraft diserahkan sebanyak 520 lembar. Pemakaian, waste, dan bahan kembali
-  tercatat 0 sehingga masih ada selisih 520 lembar untuk penutupan SPK.
-- Angka realisasi dan pengiriman dicatat petugas sesuai kejadian fisik.
+SKENARIO DEMO DAN ASUMSI
 
-7. ALUR PERMINTAAN BARANG DAN SUPPLIER
+Skenario | Hasil yang diperiksa
+Ready Stock | Stok awal 200 pcs. Pesanan 100 × Rp2.500 dilunasi dan diverifikasi. Pengesahan mempertahankan fisik 200 serta mengalokasikan 100. Penyerahan menghasilkan fisik 100 dan alokasi 0.
+Custom | Pesanan 500 × Rp4.000, DP Rp1.000.000 dan pelunasan Rp1.000.000. PO 250 lembar diterima 240 layak dan 10 ditolak. Saldo bahan 540 sebelum 520 diserahkan. QC mengolah 480 lolos dan 20 rework menjadi 500 unit baik. Contoh rekonsiliasi memakai 500 lembar terpakai, 10 waste dan 10 kembali. Saldo akhir bahan 30 lembar.
+Restock | Tersedia 100 pcs, minimum 120, target 200. Kebutuhan 100 dibuat Gudang, diproduksi dan diterima. Saldo kembali 200 pcs.
 
-1. Kepala Gudang mengajukan kebutuhan dengan alasan, supplier, bahan, jumlah,
-   perkiraan harga dan tanggal tiba. Permintaan dapat mengacu pada SPK.
-2. Asisten memeriksa permintaan Gudang dan memilih Verifikasi & teruskan atau
-   Tolak. Permintaan yang dibuat Asisten masuk langsung ke antrean Pimpinan.
-3. Pimpinan meninjau nilai dan detail permintaan, lalu menyetujui atau menolak.
-   Catatan keputusan tampil di riwayat. Ambang nominal hanya menandai nilai tinggi.
-4. Asisten dapat mencatat komunikasi melalui WhatsApp, email, telepon, atau tatap
-   muka. Aplikasi menyimpan kanal, kontak, ringkasan dan pencatat. Komunikasi
-   dengan supplier dilakukan melalui kanal yang dipilih petugas.
-5. Setelah disetujui, PO dapat dicetak/disimpan dari aplikasi. Asisten mengirim
-   dokumen, lalu memilih Konfirmasi PO sudah dikirim. Status berubah ke Dipesan.
-6. Gudang mencatat barang datang, jumlah lolos dan ditolak. Jumlah lolos menambah
-   stok dan mengurangi kewajiban supplier. Jumlah ditolak dapat diretur serta
-   diganti lewat penerimaan berikutnya. Kepala Gudang dapat menutup sisa PO dengan
-   catatan yang jelas.
+Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negosiasi 5%. Ready Stock memerlukan pembayaran penuh sebelum pengesahan. Semua pesanan memerlukan pelunasan sebelum penyerahan. Angka tersebut merupakan asumsi demo. Setiap transaksi fisik dicatat berdasarkan kondisi nyata.
 
-8. ALUR PENGAJUAN HARGA
+VERIFIKASI DAN REFERENSI TEKNIS
 
-1. Asisten membuka Pengajuan harga dan memilih produk standar atau tarif Custom.
-2. Asisten memasukkan harga usulan per pcs beserta alasan. Aplikasi menyimpan
-   harga acuan, harga usulan, waktu, dan akun pengaju.
-3. Pimpinan memeriksa perbandingan, mengisi catatan dan menyetujui atau menolak.
-4. Persetujuan menerapkan harga baru untuk transaksi berikutnya. Pesanan yang
-   sudah tercatat menyimpan snapshot harga asal. Penolakan menyimpan alasan.
-5. Jika harga acuan sudah berubah sebelum keputusan, Pimpinan dapat menolak
-   usulan lama dan meminta pengajuan sesuai harga terbaru.
+Finalisasi lulus 41 tes Laravel (585 asersi), tiga skenario browser, 11 pemeriksaan basis data, 23 pemeriksaan tampilan, serta uji alokasi bersamaan pada MySQL dan SQLite.
 
-9. LAYANAN DAN KELUARAN
+- Hasil pengujian aktual (HASIL-UJI.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
+- Panduan demo, LAN dan pemulihan (PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
+- Rancangan, matriks peran, DFD, ERD dan peta KF (RANCANGAN-SISTEM.md) memuat perubahan desain.
+- ERD detail (ERD-detail.mmd) dan skema aktual (schema-aktual.json) berasal dari database SQLite yang telah dimigrasikan.
 
-Penjualan              Pesanan, penawaran, nota, histori pembayaran dan retur.
-Produksi               SPK, kebutuhan bahan, standar mutu, jejak tahapan.
-QC                     Antrean, hasil pemeriksaan, rework, keputusan mutu.
-Gudang                 Persediaan, kartu stok, penerimaan, pengeluaran.
-Pengadaan              Permintaan barang, keputusan, PO, komunikasi, retur.
-Pengiriman             Penyerahan fisik, nama penerima, referensi, surat jalan.
-Harga                  Riwayat usulan, harga acuan, keputusan dan harga berlaku.
-Laporan Penjualan      Nilai pesanan sah, penerimaan periode, dan sisa tagihan.
-Laporan Produksi       Jumlah SPK, target, lolos final, temuan gagal, penerimaan.
-Laporan Gudang         Pergerakan persediaan berdasarkan kategori dan periode.
-Administrasi           Pengaturan perusahaan, kebijakan, akun, peran, audit.
 
-Laporan dapat difilter berdasarkan periode. Tampilan, CSV, dan cetak memakai
-dataset laporan yang sama. PDF dibuat menggunakan Simpan sebagai PDF di browser.
+PETA KEBUTUHAN FUNGSIONAL
 
-10. KEBUTUHAN NONFUNGSIONAL DAN HASIL VERIFIKASI
-
-- Izin per peran diterapkan pada rute web, tindakan server, akses dokumen, dan
-  lampiran. Jejak perubahan menyimpan akun, waktu, dan konteks transaksi.
-- Perubahan persediaan, pengajuan, keputusan, dan pembayaran menggunakan
-  transaksi database. Token tindakan mencegah pengiriman ulang yang berulang.
-- Layout desktop dan seluler menggunakan aset lokal dan antarmuka Indonesia.
-- Pengujian otomatis lulus 38 uji dengan 526 asersi dan mencakup pembayaran, hak akses, proses QC, pengajuan harga,
-  persetujuan pengadaan, penerimaan, rekonsiliasi, serta pengiriman saat SPK masih
-  terbuka. Pemeriksaan localhost memakai data contoh aktual untuk melihat status
-  SPK, akses Gudang, dan tampilan menu Pimpinan serta Asisten.
-- Data uji penyerahan dan penerimaan otomatis memakai database terpisah. Status
-  fisik aktual tetap menjadi tanggung jawab petugas yang mencatat transaksi.
+KF-01  Sesi login, logout, dan pemeriksaan akun aktif.
+KF-02  Master pelanggan, supplier, pengguna, produk dan bahan sesuai peran.
+KF-03  Katalog, harga resmi, pencarian dan stok tersedia.
+KF-04  Ready Stock dan Custom dengan nomor unik, snapshot harga dan alamat.
+KF-05  Kesepakatan berversi dengan satu bukti lengkap dan desain opsional.
+KF-06  Penjualan mencatat, Asisten memverifikasi penerimaan dan refund.
+KF-07  Pengesahan, reservasi, pembatalan dan revisi dengan jejak versi.
+KF-08  Kebutuhan produksi dan SPK dari Custom atau Restock.
+KF-09  Kebutuhan bahan dan penyelesaian dalam satu panel SPK.
+KF-10  Tahap, hambatan, penugasan dan pengajuan QC.
+KF-11  Pemeriksaan sebagian atau penuh dan riwayat mutu.
+KF-12  Rework, QC ulang dan keputusan rusak permanen.
+KF-13  Penerimaan Gudang hingga batas lolos final.
+KF-14  Daftar barang keluar, penyerahan parsial, surat jalan dan retur.
+KF-15  Persetujuan pengadaan satu tahap oleh Asisten.
+KF-16  Pengiriman PO dengan catatan komunikasi opsional dalam detail PO.
+KF-17  Penerimaan, pemeriksaan, retur dan penggantian supplier.
+KF-18  Persediaan, rekomendasi restock, kartu stok dan opname.
+KF-19  Ketetapan harga langsung dengan pencatat, waktu berlaku, dan histori.
+KF-20  Ringkasan dan laporan Pimpinan dengan akses baca, cetak dan CSV.
+KF-21  Validasi kuantitas, audit dan idempotensi.
