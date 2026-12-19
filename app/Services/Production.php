@@ -54,9 +54,8 @@ class Production extends Operation
             $this->operator($work);
             $this->notHeld($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
-            $this->ensure($work->materials->every(fn ($m) => $m->issued >= $m->quantity), 'Bahan awal belum seluruhnya diserahkan Gudang.');
-            $previous = $work->stages->firstWhere('position', $stage->position - 1);
-            $this->ensure(! $previous || $previous->passed > 0, 'Belum ada hasil lolos dari tahap sebelumnya.');
+            $this->ensure($work->hasInitialMaterials(), 'Bahan awal belum seluruhnya diserahkan Gudang.');
+            $this->ensure($work->stageCapacity($stage) > 0, 'Belum ada hasil lolos dari tahap sebelumnya.');
             $stage->update(['started_at' => $stage->started_at ?? now(), 'obstacle' => $obstacle]);
             $work->update(['status' => 'running']);
             $this->audit('work', $work->id, 'Tahap dimulai / hambatan diperbarui', ['stage' => $stage->name, 'obstacle' => $obstacle]);
@@ -76,13 +75,9 @@ class Production extends Operation
             if ($parentId) {
                 $parent = $stage->submissions->firstWhere('id', $parentId);
                 $this->ensure((bool) $parent, 'Sumber rework bukan milik tahap ini.');
-                $available = $parent->failed - $parent->scrapped - $parent->scrap_proposed - $parent->reworks()->sum('quantity');
-                $this->ensure($quantity <= $available, 'Jumlah rework melebihi unit gagal yang belum ditangani.');
+                $this->ensure($quantity <= $parent->availableForRework(), 'Jumlah rework melebihi unit gagal yang belum ditangani.');
             } else {
-                $previous = $work->stages->firstWhere('position', $stage->position - 1);
-                $capacity = $previous ? $previous->passed : $work->quantity;
-                $submitted = $stage->submissions->whereNull('parent_id')->sum('quantity');
-                $this->ensure($quantity <= $capacity - $submitted, 'Pengajuan melebihi hasil lolos tahap sebelumnya atau sudah diajukan.');
+                $this->ensure($quantity <= $stage->remainingFresh($work->stageCapacity($stage)), 'Pengajuan melebihi hasil lolos tahap sebelumnya atau sudah diajukan.');
             }
             $this->ensure($quantity > 0, 'Jumlah harus positif.');
             $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes, 'submitted_by' => $this->actor->id]);
@@ -116,7 +111,7 @@ class Production extends Operation
         return $this->run('quality.manage', $token, 'qc.scrap-propose.'.$submission->id, function () use ($submission, $quantity, $reason) {
             $submission = $submission->fresh();
             $this->ensure($submission->stage->workOrder->status !== 'closed', 'SPK sudah ditutup.');
-            $available = $submission->failed - $submission->scrapped - $submission->scrap_proposed - $submission->reworks()->sum('quantity');
+            $available = $submission->availableForRework();
             $this->ensure($quantity > 0 && $quantity <= $available, 'Jumlah usulan melebihi sisa unit gagal.');
             $submission->increment('scrap_proposed', $quantity);
             $this->audit('work', $submission->stage->work_order_id, 'Rusak permanen diusulkan', ['submission_id' => $submission->id, 'quantity' => $quantity, 'reason' => $reason]);
@@ -156,11 +151,15 @@ class Production extends Operation
     public function close(WorkOrder $work, string $reason, string $token): int
     {
         return $this->run('production.manage', $token, 'work.close.'.$work->id, function () use ($work, $reason) {
-            $work = $work->fresh(['materials', 'stages.submissions']);
+            $work = $work->fresh(['materials.item', 'stages.submissions']);
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $this->ensure($work->final_passed == $work->received, 'Masih ada hasil baik yang belum diterima Gudang.');
             $this->ensure($work->stages->every(fn ($s) => $s->pending === 0 && $s->rework === 0 && $s->submissions->sum('scrap_proposed') === 0), 'Antrean QC, perbaikan, atau keputusan rusak belum selesai.');
-            $this->ensure($work->materials->every(fn ($m) => round($m->issued - $m->returned - $m->consumed - $m->waste, 3) == 0), 'Bahan belum direkonsiliasi: keluar = terpakai + waste + kembali.');
+            $unreconciled = $work->materials->first(fn ($m) => $m->unreconciled != 0);
+            if ($unreconciled) {
+                $remaining = \App\Support\Format::qty($unreconciled->unreconciled);
+                $this->ensure(false, "Bahan belum direkonsiliasi. {$unreconciled->item->name} masih berselisih {$remaining} {$unreconciled->item->unit}. Operator mencatat pemakaian dan waste, lalu Gudang mencatat sisa fisik yang kembali.");
+            }
             $work->update(['status' => 'closed', 'closing_reason' => $reason]);
             $this->audit('work', $work->id, 'SPK ditutup', ['reason' => $reason, 'shortage' => $work->quantity - $work->received]);
 
@@ -175,8 +174,7 @@ class Production extends Operation
 
     private function notHeld(WorkOrder $work): void
     {
-        $order = $work->productionRequest->orderLine?->order;
-        $this->ensure(! $order || $order->status === 'confirmed', 'Pesanan asal sedang direvisi atau tidak aktif. Pekerjaan baru ditahan; tuntaskan QC/bahan terdahulu bersama Kepala Produksi.');
+        $this->ensure(! $work->isHeld(), 'Pesanan asal sedang direvisi atau tidak aktif. Pekerjaan baru ditahan; tuntaskan QC/bahan terdahulu bersama Kepala Produksi.');
     }
 
     public function decideRevision(OrderRevision $revision, bool $accepted, string $reason, string $token): int

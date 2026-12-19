@@ -1,6 +1,6 @@
 # ISCP · CV Paperbag Abadi
 
-Laravel 12 untuk **Penjualan, Produksi, dan Gudang** dengan database terpusat, UI Bahasa Indonesia, tujuh peran, dan aset lokal siap demo.
+Laravel 12 untuk **Penjualan, Produksi, dan Gudang** dengan database terpusat, UI Bahasa Indonesia, sembilan peran, dan aset lokal siap demo.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1
@@ -10,13 +10,17 @@ Buka **http://localhost:8000**. Akun Penjualan: **sales@paperbag.test**, kata sa
 
 Jika dependensi belum ada: `composer install`; buat `.env` dari `.env.example` bila belum tersedia, lalu `php artisan key:generate`. Skrip demo menyiapkan migrasi/data awal secara idempoten. Frontend tidak membutuhkan npm, CDN, atau Vite.
 
+Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php artisan serve --host=127.0.0.1 --port=8000`. Untuk akses dari perangkat satu jaringan, ganti nilai `--host` dengan IPv4 laptop server. Pada Laragon dengan MySQL, database dapat dikelola melalui [phpMyAdmin lokal](http://127.0.0.1/phpmyadmin/). `Start-Demo.ps1` khusus membuka database SQLite demo. Gunakan menu **Export** phpMyAdmin untuk mencadangkan database MySQL.
+
 - Penjualan: Ready Stock/Custom, kesepakatan versi, pembayaran/verifikasi/refund, revisi, penawaran dan nota.
 - Produksi: SPK Custom/Restock, BOM, bahan, operator, tahap, QC sebagian, rework, rusak permanen.
 - Gudang: PO, penerimaan parsial, retur, persediaan/alokasi, kartu stok, bahan keluar/kembali, hasil, pengeluaran, opname.
+- Pimpinan dan Asisten Pimpinan membaca laporan tiga modul. Asisten mengajukan harga, memverifikasi permintaan barang dan mencatat komunikasi supplier. Pimpinan memutuskan usulan harga dan permintaan pembelian. Admin Sistem mengelola pengguna dan kebijakan.
 - Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
 
 Dokumentasi:
 
+- [Hasil sistem dan seluruh alur operasional (TXT)](docs/HASIL-SISTEM-ISCP.txt)
 - Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
 - [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md)
 - [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)

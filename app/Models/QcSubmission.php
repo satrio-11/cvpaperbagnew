@@ -18,4 +18,9 @@ class QcSubmission extends Record
     {
         return $this->hasMany(self::class, 'parent_id');
     }
+
+    public function availableForRework(): int
+    {
+        return max(0, $this->failed - $this->scrapped - $this->scrap_proposed - $this->reworks->sum('quantity'));
+    }
 }

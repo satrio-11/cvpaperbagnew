@@ -107,9 +107,11 @@
 @endif 
 @endcan
 @can('warehouse.execute')
-@if($order->status==='confirmed')<section class="action-panel"><span class="eyebrow">PEMENUHAN GUDANG</span><h3>{{ $order->ready ? 'Barang siap diserahkan' : 'Menunggu hasil / alokasi' }}</h3><p>{{ $order->outstanding > 0 ? 'Pelunasan belum selesai. Koordinasikan dengan Penjualan sebelum pengeluaran.' : 'Syarat pembayaran telah terpenuhi. Periksa jumlah fisik dan penerima.' }}</p></section><details class="accordion" open><summary>Konfirmasi penyerahan</summary><form class="accordion-content" method="post" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang benar-benar diserahkan? Stok fisik dan alokasi akan berkurang."><x-token/>
+@if($order->status==='confirmed')<section class="action-panel" id="pengiriman"><span class="eyebrow">PEMENUHAN GUDANG</span><h3>{{ $order->ready ? 'Barang siap diserahkan' : 'Menunggu hasil / alokasi' }}</h3><p>{{ $order->outstanding > 0 ? 'Pelunasan belum selesai. Koordinasikan dengan Penjualan sebelum pengeluaran.' : 'Syarat pembayaran telah terpenuhi. Periksa jumlah fisik dan penerima.' }}</p></section>
+@if($order->outstanding===0 && $order->available_to_ship>0)<details class="accordion" open><summary>Konfirmasi penyerahan</summary><form class="accordion-content" method="post" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang benar-benar diserahkan? Stok fisik dan alokasi akan berkurang."><x-token/>
 @foreach($order->lines as $i=>$line)<input type="hidden" name="lines[{{ $i }}][line_id]" value="{{ $line->id }}"><x-field :label="$line->name.' (pcs)'" name="lines[{{ $i }}][quantity]" type="number" min="0" :max="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :value="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :required="true"/>
 @endforeach<x-field label="Nama penerima" name="recipient" :required="true"/><x-field label="Resi / referensi serah terima" name="reference"/><x-field label="Catatan penyerahan" name="notes" type="textarea"/><button class="btn btn-primary btn-block">Konfirmasi barang keluar</button></form></details>
+@endif
 @endif
 @endcan
 @if($order->notes && auth()->user()->can('sales.private'))<section class="form-panel"><h3>Catatan pesanan</h3><p class="muted section-gap"><small>{{ $order->notes }}</small></p></section>

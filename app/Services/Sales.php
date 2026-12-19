@@ -27,7 +27,7 @@ class Sales extends Operation
                 $negotiated = (int) ($data['unit_price'] ?? $price);
                 $discount = (int) Settings::get('discount_percent', 5);
                 $this->ensure($negotiated >= (int) ceil($price * (100 - $discount) / 100) && $negotiated <= $price,
-                    'Harga berada di luar kebijakan. Minta Pimpinan menyesuaikan tarif atau batas negosiasi pada Pengaturan.');
+                    'Harga berada di luar kebijakan. Minta Admin Sistem menyesuaikan tarif atau batas negosiasi pada Pengaturan.');
                 $item = Item::create(['code' => self::number('CUS'), 'name' => $data['title'], 'kind' => 'custom', 'unit' => 'pcs',
                     'material' => $data['specification']['material'], 'dimensions' => $data['specification']['dimensions'], 'price' => $negotiated]);
                 $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $data['quantity'], 'unit_price' => $negotiated];
@@ -106,7 +106,7 @@ class Sales extends Operation
     {
         $tariff = (int) Settings::get('custom_price', 4000);
         $discount = (int) Settings::get('discount_percent', 5);
-        $this->ensure($price >= ceil($tariff * (100 - $discount) / 100) && $price <= $tariff, 'Harga revisi berada di luar kebijakan Pimpinan.');
+        $this->ensure($price >= ceil($tariff * (100 - $discount) / 100) && $price <= $tariff, 'Harga revisi berada di luar kebijakan harga.');
     }
 
     public function payment(Order $order, array $data, string $token): int

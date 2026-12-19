@@ -30,7 +30,7 @@ class CreateLeader extends Command
             return self::FAILURE;
         }
         User::create(['name' => $this->option('name'), 'email' => $this->argument('email'), 'password' => $password, 'role' => 'leader', 'active' => true]);
-        $this->info('Akun Pimpinan dibuat. Masuk untuk mengisi master dan kebijakan.');
+        $this->info('Akun Pimpinan dibuat. Masuk untuk membuka laporan operasional.');
 
         return self::SUCCESS;
     }

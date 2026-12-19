@@ -7,16 +7,14 @@ use App\Models\Payment;
 use App\Models\QcInspection;
 use App\Models\StockMovement;
 use App\Models\WorkOrder;
+use App\Support\Access;
 use App\Support\Format;
 
 class Reports
 {
     public static function data(string $module, string $from, string $to): array
     {
-        $role = auth()->user()->role;
-        abort_unless(in_array($module, match ($role) {
-            'leader' => ['sales', 'production', 'warehouse'],'sales' => ['sales'],'production' => ['production'],'warehouse' => ['warehouse'],default => []
-        }), 403);
+        abort_unless(in_array($module, Access::reportModules(auth()->user()->role), true), 403);
         $start = $from.' 00:00:00';
         $end = $to.' 23:59:59';
         if ($module === 'sales') {

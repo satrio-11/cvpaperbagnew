@@ -16,7 +16,12 @@
 @foreach($suppliers as $s)<option value="{{ $s->id }}" 
 @selected(old('supplier_id',$row->supplier_id)==$s->id)>{{ $s->name }}</option>
 @endforeach</select></x-field>
-@if($kind==='products')<x-field label="Harga resmi / pcs (Rp)" name="price" type="number" min="1" :value="$row->price" :required="true"/>
+@if($kind==='products')
+@if($row->exists)
+<p class="inline-note">Harga berlaku {{ App\Support\Format::money($row->price) }} / pcs. Perubahan harga melalui pengajuan dan persetujuan Pimpinan.</p>
+@else
+<x-field label="Harga awal / pcs (Rp)" name="price" type="number" min="1" :required="true"/>
+@endif
 @endif 
 @endif
 @if($kind==='users')<x-field label="Email" name="email" type="email" :value="$row->email" :required="true"/><x-field label="Peran" name="role"><select name="role">

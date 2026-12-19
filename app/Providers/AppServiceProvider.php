@@ -53,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
                 ->when($user->role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->exists()));
 
         Gate::define('purchase.read', fn (User $user, PurchaseOrder $purchase) => $user->can('purchase.view')
-            && ($user->can('purchase.financial') || $purchase->status !== 'approval'));
+            && ($user->can('purchase.financial') || in_array($purchase->status, PurchaseOrder::RELEASED, true)));
 
         Paginator::defaultView('components.pagination');
         Date::setLocale('id');

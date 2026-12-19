@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Reports;
+use App\Support\Access;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -12,9 +13,8 @@ class ReportController extends Controller
     {
         Gate::authorize('reports.view');
         $r->validate(['module' => 'nullable|in:sales,production,warehouse', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from']);
-        $module = $r->input('module', match ($r->user()->role) {
-            'production' => 'production','warehouse' => 'warehouse',default => 'sales'
-        });
+        $modules = Access::reportModules($r->user()->role);
+        $module = $r->input('module') ?? $modules[0];
         $from = $r->input('from', today()->startOfMonth()->toDateString());
         $to = $r->input('to', today()->toDateString());
         $data = Reports::data($module, $from, $to);
@@ -30,6 +30,6 @@ class ReportController extends Controller
             }, 'laporan-'.$module.'-'.$from.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        return view($r->boolean('print') ? 'documents.report' : 'reports', compact('data', 'module', 'from', 'to'));
+        return view($r->boolean('print') ? 'documents.report' : 'reports', compact('data', 'module', 'modules', 'from', 'to'));
     }
 }

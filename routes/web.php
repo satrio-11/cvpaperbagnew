@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\MasterController;
+use App\Http\Controllers\PriceProposalController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\ReportController;
@@ -49,7 +50,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');
     Route::get('/gudang/pengadaan', [WarehouseController::class, 'purchases'])->name('purchases.index');
     Route::get('/gudang/pengadaan/buat', [WarehouseController::class, 'createPurchase'])->name('purchases.create');
-    Route::post('/gudang/pengadaan', [WarehouseController::class, 'storePurchase'])->can('warehouse.manage')->name('purchases.store');
+    Route::post('/gudang/pengadaan', [WarehouseController::class, 'storePurchase'])->can('purchase.request')->name('purchases.store');
     Route::get('/gudang/pengadaan/{purchase}', [WarehouseController::class, 'purchase'])->name('purchases.show');
     Route::post('/gudang/pengadaan/{purchase}/{action}', [WarehouseController::class, 'purchaseAction'])->name('purchases.action');
     Route::post('/gudang/penerimaan/{line}', [WarehouseController::class, 'receivePurchase'])->can('warehouse.execute')->name('purchases.receive');
@@ -63,5 +64,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/pengaturan', [MasterController::class, 'settings'])->name('settings');
     Route::post('/pengaturan', [MasterController::class, 'saveSettings'])->name('settings.save');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports');
+    Route::get('/pengajuan-harga', [PriceProposalController::class, 'index'])->can('price-proposals.view')->name('price-proposals.index');
+    Route::post('/pengajuan-harga', [PriceProposalController::class, 'store'])->can('price-proposals.create')->name('price-proposals.store');
+    Route::post('/pengajuan-harga/{proposal}/keputusan', [PriceProposalController::class, 'decide'])->can('price-proposals.decide')->name('price-proposals.decide');
     Route::get('/dokumen/{kind}/{id}', [DocumentController::class, 'show'])->name('documents.show');
 });

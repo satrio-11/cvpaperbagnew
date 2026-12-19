@@ -26,7 +26,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | P-07 | Operator / Kepala Produksi | Konsumsi/waste dicatat; tutup SPK hanya sesudah QC, penerimaan dan rekonsiliasi bahan. Kekurangan hasil tetap menjadi kebutuhan. |
 | G-01 | Gudang | Master bahan/supplier, saldo awal, minimum, target, lokasi. Katalog membaca saldo yang sama. |
 | G-02 | Kepala Gudang | Restock tanpa pelanggan; saran memperhitungkan tersedia, target, pasokan terbuka dan pesanan yang memilih menunggu. |
-| G-03 | Kepala Gudang | PO dari stok/SPK/alasan manual; tanpa PR/Asisten wajib. Pengecualian nominal hanya jika kebijakan aktif. |
+| G-03 | Kepala Gudang, Asisten, Pimpinan | Permintaan barang dari kebutuhan stok, SPK, atau alasan manual. Asisten memverifikasi, Pimpinan menyetujui, Asisten mengonfirmasi pengiriman PO ke supplier. |
 | G-04 | Petugas Gudang | PO parsial mencatat lolos/ditolak. Hanya lolos menambah stok; gagal tidak menutup kewajiban. |
 | G-05 | Petugas Gudang | Retur supplier dibatasi penerimaan gagal belum diretur. Pengganti melalui penerimaan baru. |
 | G-06 | Gudang | Bahan diserahkan sebagian/penuh, dibatasi kebutuhan/stok; sisa diterima setelah pemeriksaan, dibatasi saldo belum direkonsiliasi. |
@@ -34,19 +34,23 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas, dibatasi alokasi/sisa, menyimpan penerima dan referensi. |
 | G-09 | Gudang | Retur pelanggan mengacu pengeluaran asal; hanya hasil lolos inspeksi menambah stok layak. |
 | G-10 | Kepala Gudang | Opname memakai saldo acuan; saldo berubah atau hasil di bawah alokasi aktif ditolak. |
-| B-01 | Pimpinan | Harga, kebijakan, akun, laporan tiga modul, pengecualian PO; tidak otomatis mendapat hak QC/Penjualan/Gudang. |
+| B-01 | Pimpinan dan Asisten Pimpinan | Membaca, mencetak, dan mengekspor laporan Penjualan, Produksi, dan Gudang. |
 | B-02 | Semua peran | Izin server untuk URL, perubahan ID, dokumen, lampiran; bukti pembayaran dan PII tidak ditampilkan pada Produksi/QC. |
 | B-03 | Laporan | Periode dan dasar hitung eksplisit; layar/CSV/cetak menggunakan dataset yang sama. Draf/batal bukan penjualan sah. |
 | B-04 | Integritas | Nomor unik, idempotensi, transaksi database, saldo nonnegatif dan jejak pengguna/waktu. |
+| B-05 | Admin Sistem | Mengelola pengguna, pengaturan, dan harga awal produk baru. |
+| B-06 | Asisten Pimpinan dan Pimpinan | Mengajukan, menyetujui atau menolak perubahan harga, serta menyimpan riwayat keputusan. |
 
 ## Hak akses
 
-`Access.php` menetapkan izin modul dan AppServiceProvider memeriksa akses per dokumen. Menu, dashboard, pencarian, URL langsung, dan unduhan mengikuti izin tersebut. Penjualan melihat stok melalui katalog dan progres produksi melalui pesanan asal. Kepala Produksi melihat pesanan Custom yang terkait pekerjaan. Gudang membuka dokumen terkait melalui pekerjaan pemenuhan dan hanya melihat data serah terima, kuantitas, dan kelayakan pengeluaran. Petugas Gudang melihat PO yang sudah diterbitkan tanpa harga pembelian. Operator mengakses SPK dan desain yang ditugaskan. Staf QC mengakses SPK, spesifikasi, dan hasil inspeksi. Pimpinan dapat membaca laporan dan dokumen lintas modul, mengelola kebijakan, serta menangani pengecualian sesuai izin.
+`Access.php` menetapkan izin modul dan AppServiceProvider memeriksa akses per dokumen. Menu, dashboard, pencarian, URL langsung, dan unduhan mengikuti izin tersebut. Penjualan melihat stok melalui katalog dan progres produksi melalui pesanan asal. Kepala Produksi melihat pesanan Custom yang terkait pekerjaan. Gudang membuka dokumen terkait melalui pekerjaan pemenuhan dan hanya melihat data serah terima, kuantitas, dan kelayakan pengeluaran. Petugas Gudang melihat PO yang sudah dikirim tanpa harga pembelian. Operator mengakses SPK dan desain yang ditugaskan. Staf QC mengakses SPK, spesifikasi, dan hasil inspeksi. Pimpinan dan Asisten Pimpinan membaca laporan tiga modul serta memakai layanan pengajuan harga dan permintaan barang sesuai kewenangannya.
 
 | Peran | Tindakan |
 |---|---|
 | Admin Penjualan | Pelanggan, pesanan, kesepakatan, pembayaran/verifikasi/refund, pembatalan, penawaran/nota. |
-| Pimpinan | Harga, kebijakan, akun, laporan semua modul, pengecualian PO. |
+| Pimpinan | Laporan tiga modul, keputusan usulan harga dan permintaan barang. |
+| Asisten Pimpinan | Laporan tiga modul, usulan harga, permintaan dan verifikasi barang, komunikasi supplier, dan konfirmasi pengiriman PO. |
+| Admin Sistem | Pengguna, kebijakan, dan harga awal produk baru. |
 | Kepala Produksi | BOM, SPK, keputusan rusak/revisi, penutupan SPK. |
 | Operator | Tahap/pengajuan QC/rework SPK sendiri, hambatan, realisasi bahan. |
 | Staf QC | Pemeriksaan dan usulan rusak permanen. |
@@ -61,7 +65,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | Pembayaran | pending, verified, rejected; receipt/refund | Belum/sebagian/lunas berdasarkan verified neto. |
 | SPK | materials, ready, running, closed | Bahan, antrean QC, rework, lolos final, hasil diterima. |
 | QC | Jumlah diajukan, diperiksa, lolos, gagal, rusak/usulan | Menunggu/sebagian/tuntas dari sisa; rework adalah pengajuan baru dengan parent asal. |
-| PO | approval, ordered, partial, completed, closed | Lolos kumulatif per detail, atau penutupan sisa dengan alasan. |
+| PO | requested, verified, supplier, rejected, ordered, partial, completed, closed | Verifikasi, persetujuan, pengiriman PO, penerimaan, dan penutupan. Status lama approval masuk alur verifikasi. |
 | Penyerahan | Shipment dan delivered kumulatif | Sisa pesanan dan reservasi; tidak membuat salinan status bertentangan. |
 
 `items.stock` adalah cache jumlah ledger. `items.reserved` adalah cache reservasi aktif. Masing-masing diperbarui bersama sumbernya dalam transaksi database yang sama. Penerbitan pesanan/SPK/PO tidak membuat mutasi fisik. Trigger/constraint menjaga `stock >= reserved >= 0`. Uang integer rupiah; bahan decimal 14,3 (ledger dibulatkan tiga desimal); produk jadi integer pcs.
@@ -111,7 +115,8 @@ Satu proses **0 Sistem ISCP CV Paperbag Abadi** dengan delapan entitas eksternal
 |---|---|---|
 | Pelanggan | Identitas/spesifikasi; desain/kesepakatan; informasi pembayaran; alamat/konfirmasi penerimaan | Penawaran/nota; informasi pembayaran; status pesanan/penyerahan |
 | Supplier | Informasi bahan/harga; dokumen pengiriman; data datang; tanggapan retur | PO; konfirmasi penerimaan/informasi retur |
-| Pimpinan | Kebijakan harga/pembayaran; batas otorisasi; keputusan pengecualian | Ringkasan/laporan tiga modul; informasi pengecualian |
+| Pimpinan dan Asisten Pimpinan | Periode laporan | Laporan tiga modul |
+| Admin Sistem | Pengguna, kebijakan harga/pembayaran, batas dan keputusan pengecualian PO | Pengaturan aktif, informasi pengecualian PO |
 | Kepala Produksi | Rencana/SPK; BOM/standar QC; keputusan rusak/revisi; penutupan SPK | Kebutuhan Custom/Restock; kesiapan bahan; progres/QC; selisih hasil/bahan |
 | Operator Produksi | Data pelaksanaan/hambatan; pengajuan QC/rework; realisasi bahan | Tugas/desain; informasi bahan; hasil QC/instruksi perbaikan |
 | Staf QC | Hasil pemeriksaan; cacat/sebab; usulan rusak | Antrean; spesifikasi/standar; riwayat QC/rework |
@@ -120,7 +125,7 @@ Satu proses **0 Sistem ISCP CV Paperbag Abadi** dengan delapan entitas eksternal
 
 ## DFD Level 1 dan store
 
-Proses: **1.0 Pengelolaan Penjualan**, **2.0 Pengelolaan Gudang dan Pengadaan**, **3.0 Pengelolaan Produksi dan QC**. Pelaporan merupakan fungsi tiap proses; dashboard Pimpinan adalah tampilan lintas modul.
+Proses: **1.0 Pengelolaan Penjualan**, **2.0 Pengelolaan Gudang dan Pengadaan**, **3.0 Pengelolaan Produksi dan QC**. Tiap proses menghasilkan laporan sesuai periode untuk Pimpinan dan Asisten Pimpinan.
 
 | Store | Tabel aktual / cakupan |
 |---|---|
@@ -145,25 +150,25 @@ Store adalah pengelompokan logis, bukan database berbeda. Items pada D1/D4 adala
 | 3.0 → 2.0 | Kebutuhan bahan dan informasi hasil lolos final |
 | 2.0 → 3.0 | Data penyerahan/kembali bahan, penerimaan hasil, kebutuhan Restock |
 
-Balancing eksternal: Pelanggan berhubungan 1.0; Supplier dan kedua peran Gudang berhubungan 2.0; tiga peran Produksi/QC berhubungan 3.0. Pimpinan memberikan kebijakan/pengecualian ke 1.0/2.0 dan menerima laporan dari semua proses. Tidak ada entitas langsung ke store atau store langsung ke store.
+Balancing eksternal: Pelanggan berhubungan 1.0; Supplier dan kedua peran Gudang berhubungan 2.0; tiga peran Produksi/QC berhubungan 3.0. Admin Sistem mencatat kebijakan untuk 1.0 dan keputusan pengecualian untuk 2.0. Pimpinan dan Asisten Pimpinan menerima laporan dari semua proses. Tidak ada entitas langsung ke store atau store langsung ke store.
 
 ## DFD Level 2
 
 | Proses | Input / sumber | Store | Keluaran / tujuan |
 |---|---|---|---|
-| 1.1 Kelola pelanggan, katalog/harga | Identitas pelanggan; kebijakan Pimpinan; stok | D1, baca D4 | Data pelanggan dan katalog/harga ke 1.2 |
+| 1.1 Kelola pelanggan, katalog/harga | Identitas pelanggan; kebijakan Admin Sistem; stok | D1, baca D4 | Data pelanggan dan katalog/harga ke 1.2 |
 | 1.2 Catat pesanan/penawaran | Pesanan, spesifikasi/desain, katalog | D1,D2 | Draf/penawaran ke Pelanggan, revisi versi ke 1.3 |
 | 1.3 Kesepakatan, pembayaran/pengesahan | Kesepakatan dan bukti/ref pembayaran, kebijakan | D2,D3,D4 | Custom sah ke 3.1; alokasi/pemenuhan ke 2.5 |
-| 1.4 Pemenuhan/laporan Penjualan | Progres 3.0, penyerahan 2.0, periode | D2,D3,D8 | Status/nota ke Pelanggan; laporan ke Pimpinan |
+| 1.4 Pemenuhan/laporan Penjualan | Progres 3.0, penyerahan 2.0, periode | D2,D3,D8 | Status/nota ke Pelanggan; laporan ke Pimpinan dan Asisten Pimpinan |
 | 2.1 Master/persediaan | Master bahan/supplier, opname/validasi | D1,D4 | Informasi stok/minimum/kartu stok ke Gudang/2.2 |
 | 2.2 Kebutuhan/pengadaan | Minimum, kebutuhan SPK, manual, kebijakan | D1,D4,D5,D6 | PO ke Supplier; Restock ke 3.1 |
 | 2.3 Penerimaan/QC bahan/retur | PO, dokumen Supplier, datang/inspeksi/tanggapan | D5,D4 | Konfirmasi/retur ke Supplier; stok layak ke 2.1 |
 | 2.4 Bahan/hasil produksi | Permintaan bahan, data fisik, lolos final 3.4 | D4,D6,baca D7 | Data bahan keluar/kembali/penerimaan hasil ke 3.0 |
-| 2.5 Pemenuhan/laporan Gudang | Pesanan/alokasi/kelayakan 1.3, data penerima/retur | D2,D3,D4,D8,baca D5 | Penyerahan ke 1.4, surat jalan, laporan ke Pimpinan |
+| 2.5 Pemenuhan/laporan Gudang | Pesanan/alokasi/kelayakan 1.3, data penerima/retur | D2,D3,D4,D8,baca D5 | Penyerahan ke 1.4, surat jalan, laporan ke Pimpinan dan Asisten Pimpinan |
 | 3.1 Kebutuhan/SPK | Custom 1.3, Restock 2.2, rencana Kepala Produksi | D1,D2,D6 | Tugas/SPK; kebutuhan bahan ke 2.4 |
 | 3.2 Bahan/pelaksanaan | BOM, penyerahan 2.4, tugas/hambatan Operator | D6 | Progres/pengajuan ke 3.3 |
 | 3.3 QC/rework | Pengajuan, spesifikasi/standar, keputusan QC/rusak, rework | D6,D7 | Hasil/instruksi perbaikan; final ke 3.4 |
-| 3.4 Hasil/rekonsiliasi/laporan | Final, penerimaan Gudang, konsumsi/waste/kembali, penutupan | D6,D7,baca D4 | Hasil final ke 2.4; progres/kekurangan ke 1.4; laporan ke Pimpinan |
+| 3.4 Hasil/rekonsiliasi/laporan | Final, penerimaan Gudang, konsumsi/waste/kembali, penutupan | D6,D7,baca D4 | Hasil final ke 2.4; progres/kekurangan ke 1.4; laporan ke Pimpinan dan Asisten Pimpinan |
 
 Laporan mempunyai sumber transaksi dan parameter periode. Tidak ada proses beroutput tanpa input. Nama aliran adalah dokumen, informasi, atau keputusan, bukan perpindahan barang atau daftar klik.
 

@@ -12,6 +12,8 @@ class ReferenceController extends Controller
 {
     public function show(string $number)
     {
+        abort_if(auth()->user()->can('reports.all'), 403);
+
         if ($order = Order::where('number', $number)->first()) {
             Gate::authorize('order.read', $order);
 

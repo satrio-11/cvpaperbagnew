@@ -29,13 +29,19 @@ Kata sandi semua akun: **`PaperbagDemo!2026`**. Ini khusus simulasi lokal, bukan
 |---|---|
 | sales@paperbag.test | Admin Penjualan |
 | leader@paperbag.test | Pimpinan |
+| assistant@paperbag.test | Asisten Pimpinan |
 | production@paperbag.test | Kepala Produksi |
 | operator@paperbag.test | Operator Produksi |
 | qc@paperbag.test | Staf QC |
 | warehouse@paperbag.test | Kepala Gudang |
 | clerk@paperbag.test | Petugas Gudang |
+| admin@paperbag.test | Admin Sistem |
 
 Pilihan peran pada login hanya mengisi kredensial di lingkungan lokal dengan DEMO_MODE aktif. Pengguna tetap menekan Masuk. Gunakan profil browser berbeda atau perangkat berbeda agar tiap peran memiliki sesi sendiri.
+
+Pimpinan dan Asisten Pimpinan langsung membuka laporan Penjualan, Produksi, dan Gudang. Keduanya dapat memilih periode serta mencetak atau mengekspor CSV. Asisten mengajukan harga, memverifikasi permintaan Gudang, dan mencatat komunikasi supplier. Pimpinan menetapkan keputusan harga dan permintaan barang. Gunakan Admin Sistem untuk mengelola akun dan kebijakan.
+
+Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:seed --class=AccessDemoSeeder --force` dengan `.env` yang mengarah ke database demo tersebut. Perintah ini menambah akun Asisten Pimpinan dan Admin Sistem bila emailnya belum terdaftar.
 
 ## Demo melalui LAN
 
@@ -65,6 +71,10 @@ Data draf dapat dipakai untuk latihan; transaksi baru dari UI menggunakan logika
 
 ## Skenario lengkap A / B / C
 
+Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, memilih **Mulai tahap**, lalu mengisi jumlah dan catatan saat memilih **Kirim hasil ke QC**. Staf QC membuka **Pemeriksaan QC** untuk mencatat jumlah lolos dan gagal. Jika antrean kosong, bagian **Menunggu hasil dari Operator** menampilkan SPK yang sudah dapat menghasilkan pengajuan. Setelah ada unit yang lolos, Operator bisa mengerjakan unit tersebut di tahap berikutnya. Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan memilih sumber hasil perbaikan.
+
+Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Verifikasi & teruskan** dan Pimpinan memilih **Setujui permintaan**. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
+
 **A, Ready Stock.** Buat pesanan Kraft 100 pcs. Catat pembayaran Rp250.000, verifikasi lalu sahkan. Stok fisik tetap 200, alokasi menjadi 100. Gudang menyerahkan 100; stok fisik menjadi 100 dan pesanan selesai. Alternatif: batalkan sebelum pengeluaran, kemudian catat dan verifikasi refund.
 
 **B, Custom.** Buat Custom 500 pcs sesuai spesifikasi Nusantara; catat satu bukti lengkap serta desain final, DP Rp1.000.000, verifikasi, sahkan. Kepala Produksi menerbitkan SPK 500 dengan kebutuhan Kraft 520 lembar. Kepala Gudang membuat PO 250; penerimaan 240 baik/10 ditolak membuat saldo 540. Retur 10 ditolak tidak mengubah saldo layak. Serahkan 520 → saldo 20. Operator menjalankan tiap tahap; Staf QC memeriksa 480 lolos/20 gagal pada satu tahap. Operator rework 20 dan mengajukan ulang; QC meloloskan 20. Lolos unik tahap = 500. Selesaikan semua tahap dan final. Gudang menerima 500 produk Custom, seluruhnya teralokasi pada pesanan asal. Terima sisa 15 lembar → saldo 35; Operator mencatat konsumsi 505. Setelah SPK tuntas dan pelunasan Rp1.000.000 diverifikasi, Gudang menyerahkan 500. Tagihan nol, stok item Custom nol. PO masih menyisakan kewajiban 10 sampai supplier mengganti atau Kepala Gudang menutup dengan alasan resmi.
@@ -88,6 +98,6 @@ Restore memverifikasi checksum dan integritas SQLite, lalu menulis **database ba
 
 ## Database operasional kosong
 
-Gunakan `.env.example`, `DEMO_MODE=false`, dan `database/database.sqlite` yang terpisah. Pastikan berkas SQLite ada, jalankan `php artisan migrate`, lalu `php artisan app:create-leader email@perusahaan --name="Nama Pimpinan"`. Kata sandi dimasukkan tersembunyi di terminal.
+Gunakan `.env.example`, `DEMO_MODE=false`, dan database operasional yang terpisah. Jalankan `php artisan migrate`, lalu `php artisan app:create-admin admin@perusahaan --name="Nama Admin Sistem"`. Masukkan kata sandi saat diminta di terminal. Pada instalasi lama yang sudah punya akun Pimpinan, buat Admin Sistem dengan perintah yang sama.
 
-Pimpinan mengisi identitas, akun/peran, kebijakan dan harga produk; Gudang mengisi supplier/bahan/saldo awal; Penjualan mengisi pelanggan; Kepala Produksi mengisi BOM produk melalui katalog. Jangan menjalankan DemoSeeder pada database operasional. Kredensial, .env, database, dan lampiran privat tidak di-commit.
+Admin Sistem mengisi identitas, akun/peran, kebijakan, dan harga awal produk baru. Perubahan harga berikutnya diajukan Asisten dan disetujui Pimpinan. Gudang mengisi supplier, bahan, dan saldo awal. Penjualan mengisi pelanggan. Kepala Produksi mengisi BOM produk melalui katalog. Jalankan DemoSeeder hanya pada database demo. Simpan kredensial, .env, database, dan lampiran privat di lingkungan masing-masing.

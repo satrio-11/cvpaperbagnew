@@ -116,8 +116,8 @@ class WarehouseController extends Controller
     {
         Gate::authorize('purchase.view');
         $purchases = PurchaseOrder::with(['supplier', 'lines.item'])->when($r->filled('q'), fn ($q) => $q->where('number', 'like', '%'.$r->q.'%'))
-            ->when($r->user()->cannot('purchase.financial'), fn ($q) => $q->where('status', '!=', 'approval'))
-            ->when(in_array($r->status, ['ordered', 'partial', 'approval', 'completed', 'closed']), fn ($q) => $q->where('status', $r->status))
+            ->when($r->user()->cannot('purchase.financial'), fn ($q) => $q->released())
+            ->when(is_string($r->status) && isset(PurchaseOrder::STATUSES[$r->status]), fn ($q) => $q->where('status', $r->status))
             ->latest()->paginate(10)->withQueryString();
 
         return view('warehouse.purchases', compact('purchases'));
@@ -125,7 +125,7 @@ class WarehouseController extends Controller
 
     public function createPurchase(Request $r)
     {
-        Gate::authorize('warehouse.manage');
+        Gate::authorize('purchase.request');
 
         return view('warehouse.purchase-create', ['suppliers' => Supplier::orderBy('name')->get(), 'materials' => Item::where('kind', 'material')->get(),
             'works' => WorkOrder::where('status', '!=', 'closed')->get()]);
@@ -139,7 +139,7 @@ class WarehouseController extends Controller
             'lines.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'lines.*.unit_price' => 'required|integer|min:1|max:100000000']);
         $id = (new Warehouse($r->user()))->purchase($d, $d['operation_token']);
 
-        return redirect()->route('purchases.show', $id)->with('success', 'PO tersimpan. Stok bertambah setelah penerimaan fisik yang lolos pemeriksaan.');
+        return redirect()->route('purchases.show', $id)->with('success', 'Permintaan barang tersimpan dan masuk antrean pemeriksaan.');
     }
 
     public function purchase(PurchaseOrder $purchase)
@@ -153,12 +153,21 @@ class WarehouseController extends Controller
 
     public function purchaseAction(Request $r, PurchaseOrder $purchase, string $action)
     {
-        $r->validate(['operation_token' => 'required|uuid']);
+        Gate::authorize('purchase.read', $purchase);
         $service = new Warehouse($r->user());
-        if ($action === 'approve') {
-            $service->approvePurchase($purchase, $r->operation_token);
+        if ($action === 'review') {
+            abort_unless($r->user()->canAny(['purchase.verify', 'purchase.approve']), 403);
+            $d = $r->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:accept,reject', 'reason' => 'required|string|min:5|max:2000']);
+            $service->reviewPurchase($purchase, $d['decision'] === 'accept', $d['reason'], $d['operation_token']);
+        } elseif ($action === 'contact') {
+            Gate::authorize('purchase.communicate');
+            $d = $r->validate(['operation_token' => 'required|uuid', 'intent' => 'required|in:note,dispatch',
+                'channel' => 'required|in:WhatsApp,Email,Telepon,Tatap muka', 'contact' => 'required|string|max:150',
+                'notes' => 'required|string|min:5|max:2000']);
+            $service->contactSupplier($purchase, $d, $d['intent'] === 'dispatch', $d['operation_token']);
         } elseif ($action === 'close') {
-            $d = $r->validate(['reason' => 'required|string|min:5|max:2000']);
+            Gate::authorize('warehouse.manage');
+            $d = $r->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
             $service->closePurchase($purchase, $d['reason'], $r->operation_token);
         } else {
             abort(404);

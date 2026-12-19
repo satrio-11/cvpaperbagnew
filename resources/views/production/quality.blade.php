@@ -1,10 +1,62 @@
-
 @extends('layouts.app')
 @section('title','Pemeriksaan QC')
+
 @section('content')
-<div class="page-heading"><div><h1>Pemeriksaan mutu</h1><p>QC = Quality Control. Periksa hasil berdasarkan tahap, standar, dan jumlah yang diajukan.</p></div><span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span></div><div class="work-list">
-@forelse($queue as $submission)<section class="form-panel"><div class="work-card-top"><div><a class="document-link" href="{{ route('production.show',$submission->stage->workOrder) }}">{{ $submission->stage->workOrder->number }}</a><h3 style="margin-top:8px">{{ $submission->stage->name }} · {{ $submission->stage->workOrder->productionRequest->item->name }}</h3><p class="subtext">{{ $submission->parent_id ? 'QC ulang perbaikan #'.$submission->parent_id : 'Pengajuan awal' }} · {{ $submission->created_at->format('d/m/Y H:i') }}</p></div><x-badge :value="($submission->quantity - $submission->reviewed).' pcs belum diperiksa'" tone="yellow"/></div><div class="inline-note section-gap"><strong>Standar:</strong> {{ $submission->stage->workOrder->quality_standard }}<br>Catatan operator: {{ $submission->notes }}</div><div class="section-gap">
-@include('production.quality-form')</div></section>
-@empty<section class="panel"><x-empty title="Antrean QC kosong" description="Pengajuan tahap dan perbaikan dari operator akan muncul di sini." icon="check"/></section>
-@endforelse</div>{{ $queue->links() }}
+<div class="page-heading">
+    <div>
+        <h1>Pemeriksaan mutu</h1>
+        <p>Periksa hasil tahap dan perbaikan yang sudah dikirim Operator.</p>
+    </div>
+    <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
+</div>
+<div class="work-list">
+    @forelse($queue as $submission)
+        @php($stage = $submission->stage)
+        @php($work = $stage->workOrder)
+        <section class="form-panel">
+            <div class="work-card-top">
+                <div>
+                    <a class="document-link" href="{{ route('production.show',$work) }}#tahap-{{ $stage->id }}">{{ $work->number }}</a>
+                    <h3 class="section-gap">{{ $stage->name }} · {{ $work->productionRequest->item->name }}</h3>
+                    <p class="subtext">{{ $submission->parent_id ? 'QC ulang perbaikan #'.$submission->parent_id : 'Pengajuan awal' }} · {{ $work->operator->name }} · {{ $submission->created_at->format('d/m/Y H:i') }}</p>
+                </div>
+                <x-badge :value="($submission->quantity - $submission->reviewed).' pcs belum diperiksa'" tone="yellow"/>
+            </div>
+            <div class="inline-note section-gap">
+                <strong>Standar mutu</strong><br>{{ $work->quality_standard }}<br>
+                <strong>Catatan Operator</strong><br>{{ $submission->notes }}
+            </div>
+            <div class="section-gap">@include('production.quality-form', ['fromQueue' => true])</div>
+        </section>
+    @empty
+        <section class="panel">
+            <x-empty title="Antrean QC kosong" description="Hasil akan masuk setelah Operator memilih Kirim hasil ke QC pada tahap SPK." icon="check"/>
+        </section>
+    @endforelse
+</div>
+{{ $queue->links() }}
+
+@if($waiting)
+    <section class="panel section-gap">
+        <div class="panel-header"><div>
+            <h2>Menunggu hasil dari Operator</h2>
+            <p>SPK siap dikerjakan dengan tahap yang masih bisa dikirim ke QC.</p>
+        </div></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>SPK</th><th>Tahap</th><th>Operator</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach($waiting as $stage)
+                        <tr>
+                            <td><a class="document-link" href="{{ route('production.show',$stage->workOrder) }}#tahap-{{ $stage->id }}">{{ $stage->workOrder->number }}</a></td>
+                            <td>{{ $stage->name }}</td>
+                            <td>{{ $stage->workOrder->operator->name }}</td>
+                            <td>{{ $stage->started_at ? 'Hasil belum dikirim' : 'Tahap belum dimulai' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endif
 @endsection

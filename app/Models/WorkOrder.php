@@ -34,6 +34,23 @@ class WorkOrder extends Record
         return $this->hasMany(Stage::class)->orderBy('position');
     }
 
+    public function isHeld(): bool
+    {
+        $order = $this->productionRequest->orderLine?->order;
+
+        return $order !== null && $order->status !== 'confirmed';
+    }
+
+    public function hasInitialMaterials(): bool
+    {
+        return $this->materials->every(fn ($material) => $material->issued >= $material->quantity);
+    }
+
+    public function stageCapacity(Stage $stage): int
+    {
+        return $this->stages->firstWhere('position', $stage->position - 1)?->passed ?? $this->quantity;
+    }
+
     public function getFinalPassedAttribute(): int
     {
         return $this->stages->firstWhere('is_final', true)?->passed ?? 0;
@@ -52,6 +69,9 @@ class WorkOrder extends Record
         }
         if ($this->stages->sum(fn ($s) => $s->rework) > 0) {
             return 'Perlu perbaikan';
+        }
+        if ($this->received >= $this->quantity) {
+            return 'Hasil diterima Gudang';
         }
 
         return ['materials' => 'Menunggu bahan', 'ready' => 'Siap dikerjakan', 'running' => 'Diproses'][$this->status] ?? $this->status;

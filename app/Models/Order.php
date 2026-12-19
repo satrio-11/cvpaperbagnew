@@ -64,6 +64,11 @@ class Order extends Record
         return $this->lines->every(fn ($l) => ($l->reservation?->quantity ?? 0) >= $l->quantity - $l->delivered);
     }
 
+    public function getAvailableToShipAttribute(): int
+    {
+        return (int) $this->lines->sum(fn ($line) => min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0));
+    }
+
     public function getLabelAttribute(): string
     {
         if ($this->status === 'cancelled') {

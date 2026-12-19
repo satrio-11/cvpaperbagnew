@@ -14,7 +14,6 @@ use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
-use App\Support\Settings;
 
 class Warehouse extends Operation
 {
@@ -32,31 +31,54 @@ class Warehouse extends Operation
 
     public function purchase(array $data, string $token): int
     {
-        return $this->run('warehouse.manage', $token, 'purchase.create', function () use ($data) {
+        return $this->run('purchase.request', $token, 'purchase.create', function () use ($data) {
             Supplier::findOrFail($data['supplier_id']);
             $total = 0;
             foreach ($data['lines'] as $line) {
                 Item::where('kind', 'material')->findOrFail($line['item_id']);
                 $total += (int) round($line['quantity'] * $line['unit_price']);
             }
-            $limit = (int) Settings::get('purchase_limit', 0);
+            $status = $this->actor->can('purchase.verify') ? 'verified' : 'requested';
             $po = PurchaseOrder::create(['number' => self::number('PO'), 'supplier_id' => $data['supplier_id'],
                 'work_order_id' => $data['work_order_id'] ?? null, 'expected_date' => $data['expected_date'],
-                'total' => $total, 'reason' => $data['reason'], 'status' => $limit && $total > $limit ? 'approval' : 'ordered',
-                'channel' => $data['channel'], 'sent_at' => ($limit && $total > $limit) ? null : now(), 'created_by' => $this->actor->id]);
+                'total' => $total, 'reason' => $data['reason'], 'status' => $status,
+                'channel' => $data['channel'], 'created_by' => $this->actor->id]);
             $po->lines()->createMany($data['lines']);
-            $this->audit('purchase', $po->id, 'PO dibuat', ['total' => $total, 'status' => $po->status]);
+            $this->audit('purchase', $po->id, 'Permintaan barang diajukan', ['total' => $total, 'status' => $po->status]);
 
             return $po->id;
         });
     }
 
-    public function approvePurchase(PurchaseOrder $po, string $token): int
+    public function reviewPurchase(PurchaseOrder $po, bool $approve, string $reason, string $token): int
     {
-        return $this->run('settings.manage', $token, 'purchase.approve.'.$po->id, function () use ($po) {
-            $this->ensure($po->fresh()->status === 'approval', 'PO tidak menunggu keputusan pengecualian.');
-            $po->update(['status' => 'ordered', 'approved_by' => $this->actor->id, 'sent_at' => now()]);
-            $this->audit('purchase', $po->id, 'Pengecualian PO disetujui');
+        $isLeader = $this->actor->can('purchase.approve');
+
+        return $this->run($isLeader ? 'purchase.approve' : 'purchase.verify', $token, 'purchase.review.'.$po->id.'.'.($approve ? 'accept' : 'reject'), function () use ($po, $approve, $reason, $isLeader) {
+            $allowed = $isLeader ? ['verified'] : ['requested', 'approval'];
+            $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
+            $this->ensure(in_array($po->status, $allowed, true), 'Permintaan tidak lagi menunggu tindakan Anda.');
+            $status = $approve ? ($isLeader ? 'supplier' : 'verified') : 'rejected';
+            $po->update(['status' => $status, 'approved_by' => $isLeader && $approve ? $this->actor->id : null,
+                'closing_reason' => $approve ? null : $reason]);
+            $event = $approve ? ($isLeader ? 'Permintaan disetujui Pimpinan' : 'Permintaan diverifikasi dan diteruskan') : 'Permintaan barang ditolak';
+            $this->audit('purchase', $po->id, $event, ['reason' => $reason]);
+
+            return $po->id;
+        });
+    }
+
+    public function contactSupplier(PurchaseOrder $po, array $data, bool $dispatch, string $token): int
+    {
+        return $this->run('purchase.communicate', $token, 'purchase.contact.'.$po->id.'.'.($dispatch ? 'dispatch' : 'note'), function () use ($po, $data, $dispatch) {
+            $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
+            $this->ensure($dispatch ? $po->status === 'supplier' : in_array($po->status, ['requested', 'approval', 'verified', 'supplier', 'ordered', 'partial', 'completed'], true),
+                'Status permintaan tidak mengizinkan tindakan ini.');
+            if ($dispatch) {
+                $po->update(['status' => 'ordered', 'channel' => $data['channel'], 'sent_at' => now()]);
+            }
+            $this->audit('purchase', $po->id, $dispatch ? 'Pengiriman PO ke supplier dikonfirmasi' : 'Komunikasi supplier dicatat',
+                ['reason' => $data['channel'].' · '.$data['contact'].' · '.$data['notes']]);
 
             return $po->id;
         });
@@ -130,7 +152,7 @@ class Warehouse extends Operation
             $requirement = $requirement->fresh();
             $work = $requirement->workOrder;
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
-            $remaining = round($requirement->issued - $requirement->returned - $requirement->consumed - $requirement->waste, 3);
+            $remaining = $requirement->unreconciled;
             $this->ensure($quantity > 0 && $quantity <= $remaining, 'Pengembalian melebihi sisa bahan yang belum direkonsiliasi.');
             Ledger::move($this->actor, $requirement->item, $quantity, 'Bahan kembali', $work->number, $token, $notes);
             $requirement->update(['returned' => round($requirement->returned + $quantity, 3)]);

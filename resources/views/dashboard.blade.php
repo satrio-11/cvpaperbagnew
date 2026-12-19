@@ -10,7 +10,7 @@
 @foreach($cards as $card)<a href="{{ $card['href'] }}" class="stat-card"><div class="stat-top"><span>{{ $card['label'] }}</span><span class="stat-icon tone-{{ $card['tone'] }}"><x-icon :name="$card['icon']"/></span></div><strong class="stat-number">{{ $card['value'] }}</strong><span class="stat-note">{{ $card['note'] }}</span></a>
 @endforeach</div>
 <div class="dashboard-grid"><section class="panel">
-@if(in_array($role,['sales','leader']))
+@if($role==='sales')
 <div class="panel-header"><div><h2>Aktivitas penjualan</h2><p>Nilai pesanan sah dalam 7 hari terakhir</p></div><span class="chart-legend"><span></span>Penjualan</span></div>
 @php($max=max(1,collect($chart)->max('amount')))
 <div class="chart-container"><div class="bar-chart" role="img" aria-label="Grafik nilai pesanan yang disahkan selama tujuh hari terakhir"><div class="chart-y"><span>{{ App\Support\Format::short($max) }}</span><span>{{ App\Support\Format::short($max/2) }}</span><span>Rp0</span></div><div class="chart-columns">

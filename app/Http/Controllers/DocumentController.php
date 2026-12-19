@@ -33,8 +33,11 @@ class DocumentController extends Controller
     private function purchase(int $id)
     {
         Gate::authorize('purchase.financial');
+        $purchase = PurchaseOrder::with(['supplier', 'lines.item'])->findOrFail($id);
+        Gate::authorize('purchase.read', $purchase);
+        abort_unless($purchase->status === 'supplier' || in_array($purchase->status, PurchaseOrder::RELEASED, true), 403);
 
-        return PurchaseOrder::with(['supplier', 'lines.item'])->findOrFail($id);
+        return $purchase;
     }
 
     private function work(int $id)

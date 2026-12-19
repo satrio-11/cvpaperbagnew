@@ -60,6 +60,9 @@ class ProductionController extends Controller
     {
         Gate::authorize('work.read', $work);
         $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'operator', 'stages.submissions.inspections', 'stages.submissions.reworks']);
+        if (auth()->user()->can('warehouse.execute')) {
+            $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
+        }
         $events = AuditEvent::with('user')->where('subject_type', 'work')->where('subject_id', $work->id)->latest()->get();
 
         return view('production.show', compact('work', 'events'));
@@ -71,45 +74,72 @@ class ProductionController extends Controller
         $service = new Production($r->user());
         if ($action === 'start') {
             $d = $r->validate(['obstacle' => 'nullable|string|max:1000']);
-            $service->start($stage, $r->operation_token, $d['obstacle'] ?? null);
+            $workId = $service->start($stage, $r->operation_token, $d['obstacle'] ?? null);
+            $message = $stage->started_at ? 'Catatan hambatan tersimpan.' : 'Tahap dimulai. Kirim hasil ke QC setelah pekerjaan selesai.';
         } elseif ($action === 'submit') {
             $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'parent_id' => 'nullable|integer', 'notes' => 'required|string|min:3|max:2000']);
-            $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $d['notes'], $r->operation_token);
+            $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $d['notes'], $r->operation_token);
+            $message = 'Hasil masuk antrean pemeriksaan Staf QC.';
         } else {
             abort(404);
         }
 
-        return back()->with('success', 'Pekerjaan diperbarui.');
+        return redirect(route('production.show', $workId).'#tahap-'.$stage->id)->with('success', $message);
     }
 
     public function quality(Request $r)
     {
         Gate::authorize('quality.manage');
-        $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'inspections', 'reworks'])
-            ->whereColumn('quantity', '>', 'reviewed')->oldest()->paginate(10);
+        $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.operator'])
+            ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 
-        return view('production.quality', compact('queue'));
+        $waiting = [];
+        $works = WorkOrder::with(['productionRequest.orderLine.order', 'operator', 'materials', 'stages.submissions.reworks'])
+            ->whereIn('status', ['ready', 'running'])
+            ->whereDoesntHave('stages.submissions', fn ($q) => $q->whereColumn('quantity', '>', 'reviewed'))
+            ->lazyByIdDesc(50);
+        foreach ($works as $work) {
+            if ($work->isHeld() || ! $work->hasInitialMaterials()) {
+                continue;
+            }
+            $stage = $work->stages->first(fn ($stage) => $stage->remainingFresh($work->stageCapacity($stage)) > 0
+                || $stage->submissions->contains(fn ($submission) => $submission->availableForRework() > 0));
+            if ($stage) {
+                $waiting[] = $stage->setRelation('workOrder', $work);
+                if (count($waiting) === 5) {
+                    break;
+                }
+            }
+        }
+
+        return view('production.quality', compact('queue', 'waiting'));
     }
 
     public function qcAction(Request $r, QcSubmission $submission, string $action)
     {
+        Gate::authorize(match ($action) {
+            'inspect', 'propose' => 'quality.manage',
+            'decide' => 'production.manage',
+            default => abort(404),
+        });
         $r->validate(['operation_token' => 'required|uuid']);
         $service = new Production($r->user());
         if ($action === 'inspect') {
             $d = $r->validate(['passed' => 'required|integer|min:0|max:1000000', 'failed' => 'required|integer|min:0|max:1000000',
                 'defect' => 'nullable|string|max:200', 'cause' => 'nullable|in:mesin,bahan,proses,lainnya', 'notes' => 'nullable|string|max:2000']);
             $id = $service->inspect($submission, $d, $r->operation_token);
+            if ($r->boolean('from_queue')) {
+                return redirect()->route('quality.index')->with('success', 'Hasil pemeriksaan QC tersimpan.');
+            }
         } elseif ($action === 'propose') {
             $d = $r->validate(['quantity' => 'required|integer|min:1', 'reason' => 'required|string|min:5|max:2000']);
             $id = $service->proposeScrap($submission, $d['quantity'], $d['reason'], $r->operation_token);
-        } elseif ($action === 'decide') {
+        } else {
             $d = $r->validate(['decision' => 'required|in:accept,reject', 'reason' => 'required|string|min:5|max:2000']);
             $id = $service->decideScrap($submission, $d['decision'] === 'accept', $d['reason'], $r->operation_token);
-        } else {
-            abort(404);
         }
 
-        return redirect()->route('production.show', $id)->with('success', 'Keputusan mutu tersimpan.');
+        return redirect(route('production.show', $id).'#tahap-'.$submission->stage_id)->with('success', 'Keputusan mutu tersimpan.');
     }
 
     public function reconcile(Request $r, MaterialRequirement $material)

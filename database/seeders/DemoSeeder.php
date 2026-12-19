@@ -34,7 +34,7 @@ class DemoSeeder extends Seeder
             return;
         }
         DB::transaction(function () {
-            $names = ['sales' => 'Nadia Putri', 'leader' => 'Budi Santoso', 'production' => 'Arif Pratama', 'operator' => 'Dimas Saputra', 'qc' => 'Rina Wulandari', 'warehouse' => 'Agus Setiawan', 'clerk' => 'Fajar Hidayat'];
+            $names = ['sales' => 'Nadia Putri', 'leader' => 'Budi Santoso', 'assistant' => 'Maya Lestari', 'production' => 'Arif Pratama', 'operator' => 'Dimas Saputra', 'qc' => 'Rina Wulandari', 'warehouse' => 'Agus Setiawan', 'clerk' => 'Fajar Hidayat', 'admin' => 'Admin Sistem'];
             $users = [];
             foreach (Access::ROLES as $role => $label) {
                 $users[$role] = User::firstOrCreate(['email' => $role.'@paperbag.test'], ['name' => $names[$role], 'role' => $role, 'password' => 'PaperbagDemo!2026', 'active' => true]);
@@ -117,6 +117,10 @@ class DemoSeeder extends Seeder
             $po = PurchaseOrder::find($warehouse->purchase(['supplier_id' => $supplier->id, 'work_order_id' => $w->id,
                 'expected_date' => today()->addDays(2)->toDateString(), 'channel' => 'WhatsApp', 'reason' => 'Kekurangan 220 lembar Kraft untuk '.$w->number,
                 'lines' => [['item_id' => $materials[0]->id, 'quantity' => 250, 'unit_price' => 1200]]], (string) Str::uuid()));
+            $assistant = new Warehouse($users['assistant']);
+            $assistant->reviewPurchase($po, true, 'Kebutuhan bahan dan jumlah sudah dicek.', (string) Str::uuid());
+            (new Warehouse($users['leader']))->reviewPurchase($po, true, 'Bahan disetujui untuk SPK simulasi.', (string) Str::uuid());
+            $assistant->contactSupplier($po, ['channel' => 'WhatsApp', 'contact' => $supplier->name, 'notes' => 'Pengiriman PO simulasi telah dikonfirmasi.'], true, (string) Str::uuid());
             $clerk->receivePurchase($po->lines->first(), ['accepted' => 240, 'rejected' => 10, 'reference' => 'SJ-SIMULASI-001', 'notes' => '240 lembar layak; 10 lembar basah, ditahan untuk retur.'], (string) Str::uuid());
             $draft = $ready($customers[1], $products[1], 50, 'Kemasan buket Bloom Florist');
             $pay($draft, 175000, false);

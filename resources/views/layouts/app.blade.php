@@ -5,7 +5,9 @@
     <a href="{{ route('dashboard') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span><span class="brand-isсp">ISCP</span></a>
     <div class="workspace-label"><span class="workspace-mark">PA</span><div>CV Paperbag Abadi<small>Workspace operasional</small></div><span class="online-dot"></span></div>
     <nav class="sidebar-nav">
+@if(auth()->user()->cannot('reports.all') && auth()->user()->cannot('settings.manage'))
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
+@endif
 @can('sales.view')
     <p class="nav-label">PENJUALAN</p>
     <a class="nav-link {{ request()->routeIs('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}"><x-icon name="bag"/>Pesanan</a>
@@ -43,12 +45,24 @@
     
 @can('settings.manage')<a class="nav-link {{ request()->routeIs('settings*') || request()->is('master/users*') || request()->is('master/products*') ? 'active' : '' }}" href="{{ route('settings') }}"><x-icon name="settings"/>Pengaturan</a>
 @endcan
+@can('price-proposals.view')
+<a class="nav-link {{ request()->routeIs('price-proposals.*') ? 'active' : '' }}" href="{{ route('price-proposals.index') }}"><x-icon name="tag"/>Pengajuan harga</a>
+<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Permintaan barang</a>
+@endcan
     </nav>
     <div class="sidebar-bottom"><div class="sidebar-user"><span class="avatar">{{ mb_substr(auth()->user()->name,0,1) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ App\Support\Access::ROLES[auth()->user()->role] }}</small></div><form method="post" action="{{ route('logout') }}">
 @csrf<button class="logout-btn" title="Keluar" aria-label="Keluar"><x-icon name="logout"/></button></form></div></div>
 </aside>
 <div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb">Workspace <x-icon name="chevron"/> <strong>
-@yield('title','Ringkasan')</strong></span></div><div class="topbar-right"><form class="global-search" action="{{ route('search') }}"><x-icon name="search"/><input name="q" minlength="2" maxlength="100" value="{{ request()->routeIs('search') ? request('q') : '' }}" placeholder="Cari dokumen atau item..." aria-label="Cari dokumen atau item"><kbd>/</kbd></form><a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/><span></span></a><span class="topbar-divider"></span><span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>
+@yield('title','Ringkasan')</strong></span></div><div class="topbar-right">
+@cannot('reports.all')
+<form class="global-search" action="{{ route('search') }}"><x-icon name="search"/><input name="q" minlength="2" maxlength="100" value="{{ request()->routeIs('search') ? request('q') : '' }}" placeholder="Cari dokumen atau item..." aria-label="Cari dokumen atau item"><kbd>/</kbd></form>
+@cannot('settings.manage')
+<a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/><span></span></a>
+@endcannot
+<span class="topbar-divider"></span>
+@endcannot
+<span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>
 <main id="main" class="main-content">
 @if(session('success'))<div class="alert alert-success" role="status"><x-icon name="check"/><span>{{ session('success') }}</span><button class="icon-button" data-dismiss aria-label="Tutup pesan"><x-icon name="close"/></button></div>
 @endif

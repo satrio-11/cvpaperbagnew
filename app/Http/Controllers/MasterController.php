@@ -80,7 +80,7 @@ class MasterController extends Controller
                 'target' => 'required|numeric|decimal:0,3|gte:minimum|max:10000000', 'location' => 'required|string|max:150',
                 'supplier_id' => 'nullable|exists:suppliers,id'];
         }
-        if ($kind === 'products') {
+        if ($kind === 'products' && ! $id) {
             $rules += ['price' => 'required|integer|min:1|max:100000000'];
         }
         if ($kind === 'users') {
@@ -92,8 +92,8 @@ class MasterController extends Controller
             if (empty($data['password'])) {
                 unset($data['password']);
             }
-            if ($row->id === $r->user()->id && (! $data['active'] || $data['role'] !== 'leader')) {
-                return back()->withErrors(['name' => 'Akun Pimpinan yang sedang digunakan harus tetap aktif.'])->withInput();
+            if ($row->id === $r->user()->id && (! $data['active'] || $data['role'] !== 'admin')) {
+                return back()->withErrors(['name' => 'Akun Admin Sistem yang sedang digunakan harus tetap aktif.'])->withInput();
             }
         }
         if (in_array($kind, ['items', 'products'])) {
@@ -120,7 +120,7 @@ class MasterController extends Controller
     {
         Gate::authorize('settings.manage');
         $d = $r->validate(['company_name' => 'required|string|max:150', 'company_address' => 'required|string|max:2000',
-            'deposit_percent' => 'required|integer|min:1|max:100', 'custom_price' => 'required|integer|min:1|max:100000000',
+            'deposit_percent' => 'required|integer|min:1|max:100',
             'discount_percent' => 'required|integer|min:0|max:50', 'purchase_limit' => 'required|integer|min:0|max:100000000000']);
         DB::transaction(function () use ($d, $r) {
             foreach ($d as $k => $v) {

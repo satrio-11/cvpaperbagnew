@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\OrderRevision;
+use App\Models\PriceProposal;
 use App\Models\ProductionRequest;
 use App\Models\PurchaseOrder;
 use App\Models\ShipmentLine;
@@ -296,6 +297,7 @@ class OperationalFlowTest extends TestCase
         $id = (new Warehouse($this->users['warehouse']))->purchase(['supplier_id' => $this->supplier->id, 'expected_date' => today(),
             'reason' => 'Kekurangan bahan SPK', 'channel' => 'WhatsApp', 'lines' => [['item_id' => $this->material->id, 'quantity' => 250, 'unit_price' => 1200]]], $this->token());
         $po = PurchaseOrder::find($id);
+        $this->releasePurchase($po);
         $line = $po->lines->first();
         $t = $this->token();
         $d = ['accepted' => 240, 'rejected' => 10, 'reference' => 'SJ-001', 'notes' => '10 lembar basah'];
@@ -313,15 +315,53 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals(550, $this->material->fresh()->stock);
     }
 
-    public function test_purchase_above_policy_limit_needs_leader_exception_only(): void
+    private function releasePurchase(PurchaseOrder $po): void
+    {
+        $assistant = new Warehouse($this->users['assistant']);
+        $assistant->reviewPurchase($po, true, 'Jumlah dan kebutuhan sudah dicek.', $this->token());
+        (new Warehouse($this->users['leader']))->reviewPurchase($po, true, 'Pembelian disetujui.', $this->token());
+        $assistant->contactSupplier($po, ['channel' => 'Email', 'contact' => 'Kontak uji', 'notes' => 'PO dikirim melalui email.'], true, $this->token());
+    }
+
+    public function test_purchase_requires_assistant_verification_leader_approval_and_supplier_dispatch(): void
     {
         Settings::put('purchase_limit', 100000);
         $po = PurchaseOrder::find((new Warehouse($this->users['warehouse']))->purchase(['supplier_id' => $this->supplier->id, 'expected_date' => today(),
             'reason' => 'Kekurangan bahan SPK', 'channel' => 'Email', 'lines' => [['item_id' => $this->material->id, 'quantity' => 250, 'unit_price' => 1200]]], $this->token()));
-        $this->assertEquals('approval', $po->status);
+        $this->assertEquals('requested', $po->status);
         $this->invalid(fn () => $this->warehouse()->receivePurchase($po->lines->first(), ['accepted' => 1, 'rejected' => 0, 'reference' => 'x', 'notes' => 'layak'], $this->token()));
-        (new Warehouse($this->users['leader']))->approvePurchase($po, $this->token());
+        $url = route('purchases.action', [$po, 'review']);
+        $review = fn () => ['operation_token' => $this->token(), 'decision' => 'accept', 'reason' => 'Alasan disetujui'];
+        foreach (['admin', 'warehouse'] as $role) {
+            $this->actingAs($this->users[$role])->post($url, $review())->assertForbidden();
+        }
+        $this->actingAs($this->users['leader'])->post($url, $review())->assertSessionHasErrors('operation');
+        $this->actingAs($this->users['assistant'])->post($url, $review())->assertSessionHasNoErrors();
+        $this->assertEquals('verified', $po->fresh()->status);
+        $this->actingAs($this->users['leader'])->post($url, $review())->assertSessionHasNoErrors();
+        $this->assertEquals('supplier', $po->fresh()->status);
+        $this->assertNull($po->fresh()->sent_at);
+        $this->invalid(fn () => $this->warehouse()->receivePurchase($po->lines->first(), ['accepted' => 1, 'rejected' => 0, 'reference' => 'x', 'notes' => 'layak'], $this->token()));
+        $this->actingAs($this->users['assistant'])->post(route('purchases.action', [$po, 'contact']), [
+            'operation_token' => $this->token(), 'intent' => 'dispatch', 'channel' => 'Email', 'contact' => 'Supplier Uji', 'notes' => 'PO dikirim melalui email.',
+        ])->assertSessionHasNoErrors();
         $this->assertEquals('ordered', $po->fresh()->status);
+        $this->assertEquals($this->users['leader']->id, $po->fresh()->approved_by);
+    }
+
+    public function test_assistant_proposes_price_and_only_leader_can_apply_it(): void
+    {
+        $existingOrder = $this->ready();
+        $form = ['operation_token' => $this->token(), 'item_id' => $this->product->id, 'price' => 2800, 'reason' => 'Penyesuaian biaya produksi'];
+        $this->actingAs($this->users['warehouse'])->post(route('price-proposals.store'), $form)->assertForbidden();
+        $this->actingAs($this->users['assistant'])->post(route('price-proposals.store'), $form)->assertSessionHasNoErrors();
+        $proposal = PriceProposal::firstOrFail();
+        $this->assertEquals(2500, $this->product->fresh()->price);
+        $decision = ['operation_token' => $this->token(), 'decision' => 'accept', 'note' => 'Harga baru disetujui'];
+        $this->post(route('price-proposals.decide', $proposal), $decision)->assertForbidden();
+        $this->actingAs($this->users['leader'])->post(route('price-proposals.decide', $proposal), $decision)->assertSessionHasNoErrors();
+        $this->assertEquals(2800, $this->product->fresh()->price);
+        $this->assertEquals(2500, $existingOrder->lines()->first()->unit_price);
     }
 
     public function test_material_shortage_blocks_start_and_partial_issues_cannot_exceed_requirement(): void
@@ -370,12 +410,20 @@ class OperationalFlowTest extends TestCase
         $ship = ['recipient' => 'Pelanggan', 'lines' => [['line_id' => $o->lines->first()->id, 'quantity' => 500]]];
         $this->invalid(fn () => $this->warehouse()->ship($o, $ship, $this->token()));
         $m = $w->materials->first();
+        $this->invalid(fn () => $this->production()->close($w, 'Bahan belum selesai', $this->token()), 'masih berselisih 520');
+        $this->pay($o, 1000000);
+        $this->actingAs($this->users['clerk'])->get(route('production.show', $w))->assertOk()
+            ->assertSee(route('orders.show', $o).'#pengiriman', false)
+            ->assertSee('500 pcs tersedia untuk diserahkan.');
+        $this->get(route('orders.show', $o))->assertOk()->assertSee('id="pengiriman"', false)->assertSee('Konfirmasi barang keluar');
+        $this->post(route('warehouse.ship', $o), $ship + ['operation_token' => $this->token()])->assertSessionHasNoErrors();
+        $this->assertEquals('completed', $o->fresh()->status);
+        $this->assertEquals('running', $w->fresh()->status);
+        $this->assertEquals(520, $m->fresh()->unreconciled);
         $this->warehouse()->returnMaterial($m, 15, 'Sisa layak diperiksa', $this->token());
         $this->operator()->reconcile($m, 505, 0, $this->token());
         $this->assertEquals(35, $this->material->fresh()->stock);
         $this->production()->close($w, 'Seluruh target dan bahan selesai', $this->token());
-        $this->pay($o, 1000000);
-        $this->warehouse()->ship($o, $ship, $this->token());
         $this->assertEquals('completed', $o->fresh()->status);
         $this->assertEquals(0, $customItem->fresh()->stock);
         $this->assertEquals(0, $o->fresh()->outstanding);
@@ -494,20 +542,22 @@ class OperationalFlowTest extends TestCase
 
     public function test_role_navigation_and_module_urls_use_the_same_permissions(): void
     {
-        $modules = ['orders.index', 'catalog', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings'];
+        $modules = ['orders.index', 'catalog', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'price-proposals.index'];
         $allowed = [
             'sales' => ['orders.index', 'catalog', 'reports'],
-            'leader' => ['orders.index', 'catalog', 'production.index', 'inventory.index', 'purchases.index', 'reports', 'settings'],
+            'leader' => ['reports', 'purchases.index', 'price-proposals.index'],
+            'assistant' => ['reports', 'purchases.index', 'price-proposals.index'],
             'production' => ['catalog', 'production.index', 'reports'],
             'operator' => ['production.index'],
             'qc' => ['production.index', 'quality.index'],
             'warehouse' => ['inventory.index', 'purchases.index', 'warehouse.tasks', 'reports'],
             'clerk' => ['inventory.index', 'purchases.index', 'warehouse.tasks'],
+            'admin' => ['settings'],
         ];
 
         foreach ($allowed as $role => $visibleModules) {
             $this->actingAs($this->users[$role]);
-            $dashboard = $this->get('/')->assertOk();
+            $dashboard = $this->followingRedirects()->get('/')->assertOk();
             foreach ($modules as $module) {
                 $url = route($module);
                 if (in_array($module, $visibleModules, true)) {
@@ -519,6 +569,71 @@ class OperationalFlowTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_supervisors_can_access_all_reports_without_performing_operational_tasks(): void
+    {
+        $order = $this->confirmedCustom();
+        $work = $this->work($order);
+
+        foreach (['leader', 'assistant'] as $role) {
+            $this->actingAs($this->users[$role])->get('/')->assertRedirect(route('reports'));
+            $this->get(route('reports'))->assertOk()->assertSee('module=production')->assertSee('module=warehouse')
+                ->assertDontSee('Cari dokumen atau item');
+            foreach (['sales', 'production', 'warehouse'] as $module) {
+                $this->get(route('reports', ['module' => $module, 'print' => 1]))->assertOk();
+                $this->get(route('reports', ['module' => $module, 'export' => 'csv']))->assertDownload();
+            }
+            foreach ([
+                route('orders.show', $order), route('production.show', $work), route('references.show', $work->number),
+                route('search', ['q' => $order->number]), route('attachments.show', ['design', $work->agreement_id]),
+                route('documents.show', ['invoice', $order->id]), route('master.index', 'users'),
+            ] as $url) {
+                $this->get($url)->assertForbidden();
+            }
+            $this->post(route('stages.action', [$work->stages->first(), 'start']))->assertForbidden();
+            $this->post(route('settings.save'))->assertForbidden();
+        }
+    }
+
+    public function test_operator_submission_appears_in_qc_queue_and_can_continue_to_next_stage(): void
+    {
+        $work = $this->work($this->confirmedCustom(), 150, ['Cetak', 'QC final']);
+        [$stage, $final] = $work->stages->all();
+        $queue = route('quality.index');
+        $detail = route('production.show', $work);
+        $start = route('stages.action', [$stage, 'start']);
+        $submit = route('stages.action', [$stage, 'submit']);
+        $startFinal = route('stages.action', [$final, 'start']);
+
+        $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee('Menunggu Gudang')
+            ->assertDontSee($start, false);
+        $this->warehouse()->issueMaterial($work->materials->first(), 150, $this->token());
+        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Antrean QC kosong')
+            ->assertSee($work->number)->assertSee('Tahap belum dimulai');
+        $this->post($start)->assertForbidden();
+
+        $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee($start, false)
+            ->assertDontSee($startFinal, false);
+        $this->post($start, ['operation_token' => $this->token()])->assertRedirect($detail.'#tahap-'.$stage->id);
+        $this->get($detail)->assertOk()->assertSee('Kirim hasil ke QC');
+        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Hasil belum dikirim');
+        $this->post($submit)->assertForbidden();
+
+        $this->actingAs($this->users['operator'])->post($submit, [
+            'operation_token' => $this->token(), 'quantity' => 20, 'notes' => 'Hasil cetak siap diperiksa.',
+        ])->assertSessionHas('success', 'Hasil masuk antrean pemeriksaan Staf QC.');
+        $inspect = route('quality.action', [$stage->submissions()->first(), 'inspect']);
+        $inspection = ['operation_token' => $this->token(), 'passed' => 12, 'failed' => 0, 'from_queue' => 1];
+        $this->post($inspect, $inspection)->assertForbidden();
+
+        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('20 pcs belum diperiksa')
+            ->assertSee('Hasil cetak siap diperiksa.')->assertSee($inspect, false);
+        $this->post($inspect, $inspection)->assertRedirect($queue);
+        $this->get($queue)->assertOk()->assertSee('8 pcs belum diperiksa');
+        $this->post($inspect, ['operation_token' => $this->token(), 'passed' => 8, 'failed' => 0, 'from_queue' => 1])->assertRedirect($queue);
+        $this->get($queue)->assertOk()->assertSee('Antrean QC kosong')->assertDontSee($inspect, false);
+        $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee($startFinal, false);
     }
 
     public function test_sales_and_warehouse_only_see_related_data_across_modules(): void
@@ -539,7 +654,7 @@ class OperationalFlowTest extends TestCase
         $this->get(route('search', ['q' => $draft->number]))->assertOk()->assertDontSee(route('orders.show', $draft), false);
         $this->get(route('warehouse.tasks'))->assertOk()->assertSee($order->number)->assertDontSee($draft->number);
         $this->get(route('orders.show', $order))->assertOk()->assertSee('Alamat snapshot')
-            ->assertSee('Konfirmasi penyerahan')->assertDontSee('BANK-TEST')->assertDontSee('Riwayat pembayaran');
+            ->assertSee('Pelunasan belum selesai')->assertDontSee('BANK-TEST')->assertDontSee('Riwayat pembayaran');
         $this->get(route('production.show', $work))->assertOk()->assertSee('Serahkan bahan')->assertDontSee('Tahap produksi & QC');
         $this->get(route('attachments.show', ['design', $work->agreement_id]))->assertForbidden();
         $this->get(route('documents.show', ['work', $work->id]))->assertForbidden();
@@ -551,7 +666,7 @@ class OperationalFlowTest extends TestCase
         $data = ['supplier_id' => $this->supplier->id, 'expected_date' => today()->toDateString(), 'reason' => 'Persediaan Kraft', 'channel' => 'Email',
             'lines' => [['item_id' => $this->material->id, 'quantity' => 20, 'unit_price' => 12345]]];
         $released = PurchaseOrder::findOrFail($warehouse->purchase($data, $this->token()));
-        Settings::put('purchase_limit', 1);
+        $this->releasePurchase($released);
         $pending = PurchaseOrder::findOrFail($warehouse->purchase($data, $this->token()));
 
         $this->actingAs($this->users['clerk'])->get(route('purchases.index'))->assertOk()
@@ -560,7 +675,8 @@ class OperationalFlowTest extends TestCase
         $this->get(route('purchases.show', $released))->assertOk()
             ->assertSee('Catat penerimaan')->assertDontSee('Rp12.345')->assertDontSee('Rp246.900');
         $this->get(route('documents.show', ['purchase', $released->id]))->assertForbidden();
-        $this->actingAs($this->users['leader'])->get(route('purchases.show', $pending))->assertOk()->assertSee('Rp246.900');
+        $this->actingAs($this->users['assistant'])->get(route('purchases.show', $pending))->assertOk()->assertSee('Rp246.900');
+        $this->get(route('purchases.index'))->assertOk()->assertSee($pending->number)->assertSee($released->number);
         $this->actingAs($this->users['warehouse'])->get(route('documents.show', ['purchase', $released->id]))->assertOk()->assertSee('Rp12.345');
     }
 
@@ -579,7 +695,8 @@ class OperationalFlowTest extends TestCase
         $csv = $this->get(route('reports', $args + ['export' => 'csv']));
         $csv->assertOk();
         $this->assertStringContainsString($a->number, $csv->streamedContent());
-        $this->get(route('documents.show', ['invoice', $a->id]))->assertOk()->assertSee('Rp250.000');
+        $this->get(route('documents.show', ['invoice', $a->id]))->assertForbidden();
+        $this->actingAs($this->users['sales'])->get(route('documents.show', ['invoice', $a->id]))->assertOk()->assertSee('Rp250.000');
         $this->actingAs($this->users['sales'])->get(route('reports', ['module' => 'warehouse']))->assertForbidden();
     }
 
@@ -616,7 +733,7 @@ class OperationalFlowTest extends TestCase
         $this->seed(DemoSeeder::class);
         foreach (Access::ROLES as $role => $label) {
             $user = User::where('email', $role.'@paperbag.test')->first();
-            $this->actingAs($user)->get('/')->assertOk();
+            $this->actingAs($user)->followingRedirects()->get('/')->assertOk();
         }
         $this->actingAs(User::where('email', 'sales@paperbag.test')->first());
         foreach (['/penjualan/pesanan', '/penjualan/pesanan/buat', '/penjualan/katalog', '/master/customers', '/master/customers/buat', '/laporan'] as $url) {
@@ -637,7 +754,7 @@ class OperationalFlowTest extends TestCase
         foreach (PurchaseOrder::all() as $po) {
             $this->get(route('purchases.show', $po))->assertOk();
         }
-        $this->actingAs(User::where('email', 'leader@paperbag.test')->first());
+        $this->actingAs(User::where('email', 'admin@paperbag.test')->first());
         $this->get('/pengaturan')->assertOk();
         $this->get('/master/users')->assertOk();
     }

@@ -20,6 +20,13 @@ class DashboardController extends Controller
     public function index(Request $r)
     {
         $user = $r->user();
+        if ($user->can('reports.all')) {
+            return redirect()->route('reports');
+        }
+        if ($user->can('settings.manage')) {
+            return redirect()->route('settings');
+        }
+
         $role = $user->role;
         $orders = collect();
         if ($user->canAny(['sales.view', 'warehouse.execute'])) {
@@ -32,7 +39,7 @@ class DashboardController extends Controller
                 ->when($role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->get()
             : collect();
         $low = $user->can('warehouse.view') ? Item::where('kind', '!=', 'custom')->whereRaw('stock - reserved < minimum')->get() : collect();
-        $needs = in_array($role, ['leader', 'production'], true)
+        $needs = $user->can('production.manage')
             ? ProductionRequest::with(['workOrders', 'orderLine.order'])->get()->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
             : collect();
         $qc = $user->can('quality.manage') ? (int) QcSubmission::selectRaw('COALESCE(SUM(quantity - reviewed),0) as total')->value('total') : 0;
@@ -40,16 +47,11 @@ class DashboardController extends Controller
         $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', ['ordered', 'partial'])->count() : 0;
         $month = $orders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth() && in_array($o->status, ['confirmed', 'completed']));
         $cards = match ($role) {
-            'sales','leader' => [
+            'sales' => [
                 ['label' => 'Penjualan bulan ini', 'value' => Format::short($month->sum('total')), 'icon' => 'wallet', 'note' => $month->count().' pesanan disahkan', 'tone' => 'blue', 'href' => route('orders.index')],
                 ['label' => 'Pesanan berjalan', 'value' => $orders->where('status', 'confirmed')->count(), 'icon' => 'bag', 'note' => 'Pantau proses pemenuhan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'confirmed'])],
-                ...($role === 'leader' ? [
-                    ['label' => 'Produksi aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => $needs->count().' kebutuhan belum terencana', 'tone' => 'purple', 'href' => route('production.index')],
-                    ['label' => 'Perlu restock', 'value' => $low->count(), 'icon' => 'box', 'note' => 'Item di bawah stok minimum', 'tone' => 'green', 'href' => route('inventory.index', ['filter' => 'low'])],
-                ] : [
-                    ['label' => 'Pesanan Custom berjalan', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->count(), 'icon' => 'bag', 'note' => 'Lihat progres dari detail pesanan', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom'])],
-                    ['label' => 'Pembayaran menunggu verifikasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Tinjau bukti pembayaran', 'tone' => 'green', 'href' => route('orders.index')],
-                ]),
+                ['label' => 'Pesanan Custom berjalan', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->count(), 'icon' => 'bag', 'note' => 'Lihat progres dari detail pesanan', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom'])],
+                ['label' => 'Pembayaran menunggu verifikasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Tinjau bukti pembayaran', 'tone' => 'green', 'href' => route('orders.index')],
             ],
             'production','operator' => [
                 ['label' => 'SPK aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => 'Pekerjaan yang sedang berjalan', 'tone' => 'blue', 'href' => route('production.index')],
@@ -76,7 +78,7 @@ class DashboardController extends Controller
         if ($role === 'production' && $revisionCount = OrderRevision::where('status', 'pending')->count()) {
             $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
         }
-        if (in_array($role, ['sales', 'leader'])) {
+        if ($user->can('sales.manage')) {
             if ($pendingPayments) {
                 $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' pembayaran perlu diperiksa', 'description' => 'Verifikasi bukti agar pesanan dapat dilanjutkan.', 'href' => route('orders.index', ['status' => 'draft'])];
             }
@@ -85,7 +87,7 @@ class DashboardController extends Controller
                 $priorities[] = ['icon' => 'clock', 'tone' => 'blue', 'title' => $unpaid->count().' pesanan belum lunas', 'description' => 'Catat pelunasan sebelum penyerahan barang.', 'href' => route('orders.index', ['status' => 'confirmed'])];
             }
         }
-        if (in_array($role, ['production', 'leader']) && $needs->count()) {
+        if ($needs->count()) {
             $priorities[] = ['icon' => 'factory', 'tone' => 'purple', 'title' => $needs->count().' kebutuhan produksi baru', 'description' => 'Tentukan operator, bahan, dan target melalui SPK.', 'href' => route('production.index').'#needs'];
         }
         if ($role === 'qc' && $qc) {
@@ -108,7 +110,6 @@ class DashboardController extends Controller
             'operator' => $activity->where('subject_type', 'work')->whereIn('subject_id', WorkOrder::where('operator_id', $user->id)->select('id')),
             'qc' => $activity->where('subject_type', 'work')->whereIn('action', ['Hasil tahap diajukan QC', 'Perbaikan diajukan QC ulang', 'QC diperiksa', 'Rusak permanen diusulkan', 'Rusak permanen ditetapkan', 'Usulan rusak ditolak']),
             'warehouse', 'clerk' => $activity->whereIn('subject_type', ['work', 'item', 'request', 'items', 'suppliers'])->whereIn('user_id', User::whereIn('role', ['warehouse', 'clerk'])->select('id')),
-            'leader' => $activity,
         };
         $events = $activity->latest('id')->limit(5)->get();
         $chart = [];
@@ -123,6 +124,7 @@ class DashboardController extends Controller
 
     public function search(Request $r)
     {
+        abort_if($r->user()->can('reports.all'), 403);
         $r->validate(['q' => 'required|string|min:2|max:100']);
         $q = '%'.$r->q.'%';
         $user = $r->user();
@@ -146,7 +148,7 @@ class DashboardController extends Controller
         }
         if ($user->can('purchase.view')) {
             $purchases = PurchaseOrder::where('number', 'like', $q)
-                ->when($user->cannot('purchase.financial'), fn ($query) => $query->where('status', '!=', 'approval'))->limit(12)->get();
+                ->when($user->cannot('purchase.financial'), fn ($query) => $query->released())->limit(12)->get();
             $results[] = ['label' => 'Pesanan pembelian', 'rows' => $purchases, 'route' => 'purchases.show', 'icon' => 'truck'];
         }
 

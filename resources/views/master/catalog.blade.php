@@ -17,6 +17,6 @@
 @endcan</div>
 @can('production.manage')<a class="btn-link" style="margin-top:15px" href="{{ route('bom.edit',$item) }}">Atur BOM standar <x-icon name="arrow"/></a>
 @endcan</div></article>
-@empty<section class="panel full-width"><x-empty title="Belum ada produk yang sesuai" description="Pimpinan dapat menambahkan produk standar dan menetapkan harga." icon="bag"/></section>
+@empty<section class="panel full-width"><x-empty title="Belum ada produk yang sesuai" description="Admin Sistem dapat menambahkan produk standar dan menetapkan harga." icon="bag"/></section>
 @endforelse</div>{{ $items->links() }}
 @endsection

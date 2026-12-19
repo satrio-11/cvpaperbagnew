@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use Database\Seeders\AccessDemoSeeder;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\ExceptionDemoSeeder;
 use Illuminate\Console\Command;
@@ -28,6 +29,7 @@ class DemoSetup extends Command
         DB::purge('sqlite');
         $this->call('migrate', ['--force' => true]);
         $this->call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
+        $this->call('db:seed', ['--class' => AccessDemoSeeder::class, '--force' => true]);
         $this->call('db:seed', ['--class' => ExceptionDemoSeeder::class, '--force' => true]);
         $this->info('Database demo: '.$path);
         $this->info('Akun: sales@paperbag.test | Kata sandi: PaperbagDemo!2026');

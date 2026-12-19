@@ -4,7 +4,9 @@
 @section('content')
 <a class="back-link" href="{{ route('purchases.index') }}"><x-icon name="arrow"/>Kembali ke pengadaan</a><div class="page-heading"><div><div class="detail-title"><h1>{{ $purchase->number }}</h1><x-badge :value="$purchase->label"/></div><p>{{ $purchase->supplier->name }} · Perkiraan tiba {{ $purchase->expected_date->translatedFormat('d M Y') }}</p></div>
 @can('purchase.financial')
+@if($purchase->status === 'supplier' || in_array($purchase->status,App\Models\PurchaseOrder::RELEASED,true))
 <a class="btn btn-outline" href="{{ route('documents.show',['purchase',$purchase->id]) }}" target="_blank"><x-icon name="print"/>Cetak PO</a>
+@endif
 @endcan
 </div><div class="detail-layout"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview">
 @can('purchase.financial')
@@ -15,13 +17,24 @@
 <p class="inline-note section-gap">Kebutuhan: {{ $purchase->reason }}</p>
 @endcan
 
-@if($purchase->workOrder)<a class="btn-link section-gap" href="{{ route('production.show',$purchase->workOrder) }}"><x-icon name="link"/>{{ $purchase->workOrder->number }}</a>
+@if($purchase->workOrder)
+@can('work.read',$purchase->workOrder)
+<a class="btn-link section-gap" href="{{ route('production.show',$purchase->workOrder) }}"><x-icon name="link"/>{{ $purchase->workOrder->number }}</a>
+@else
+<p class="subtext section-gap">SPK terkait {{ $purchase->workOrder->number }}</p>
+@endcan
 @endif</section><section class="panel"><div class="panel-header"><h2>Bahan & pemenuhan</h2></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Dipesan</th><th>Lolos diterima</th><th>Sisa kewajiban</th>
 @can('purchase.financial')
 <th>Harga satuan</th>
 @endcan
 </tr></thead><tbody>
-@foreach($purchase->lines as $line)<tr><td><a class="document-link" href="{{ route('inventory.show',$line->item) }}">{{ $line->item->name }}</a><span class="subtext">{{ $line->item->unit }}</span></td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($line->accepted) }}</td><td><strong>{{ App\Support\Format::qty($line->quantity-$line->accepted) }}</strong></td>
+@foreach($purchase->lines as $line)<tr><td>
+@can('warehouse.view')
+<a class="document-link" href="{{ route('inventory.show',$line->item) }}">{{ $line->item->name }}</a>
+@else
+<strong>{{ $line->item->name }}</strong>
+@endcan
+<span class="subtext">{{ $line->item->unit }}</span></td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($line->accepted) }}</td><td><strong>{{ App\Support\Format::qty($line->quantity-$line->accepted) }}</strong></td>
 @can('purchase.financial')
 <td>{{ App\Support\Format::money($line->unit_price) }}</td>
 @endcan
@@ -44,15 +57,51 @@
 @can('purchase.financial')
 <section class="panel"><div class="panel-header"><h2>Riwayat pengadaan</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>
 @endcan
-</div><aside class="detail-stack"><section class="action-panel"><span class="eyebrow">KEWAJIBAN SUPPLIER</span><h3>{{ $purchase->label }}</h3><p>Barang ditolak tetap menyisakan kewajiban penggantian. Retur barang gagal tidak menaikkan stok layak.</p></section>
-@can('settings.manage')
-@if($purchase->status==='approval')<form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'approve']) }}" data-confirm="Setujui pengecualian nominal dan terbitkan PO ini?"><x-token/><h3>Pengecualian nominal PO</h3><p class="muted section-gap"><small>Nilai pembelian melebihi batas kebijakan. Keputusan ini tercatat atas nama Pimpinan.</small></p><button class="btn btn-primary btn-block section-gap">Setujui & terbitkan PO</button></form>
+</div><aside class="detail-stack"><section class="action-panel"><span class="eyebrow">STATUS PENGADAAN</span><h3>{{ $purchase->label }}</h3>
+@if($purchase->status === 'supplier')<p>Asisten Pimpinan dapat mencetak PO, mengirimkannya kepada supplier, lalu mencatat pengirimannya di sini.</p>@endif
+</section>
+@if((auth()->user()->can('purchase.verify') && in_array($purchase->status,['requested','approval'],true)) || (auth()->user()->can('purchase.approve') && $purchase->status === 'verified'))
+<form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'review']) }}">
+    <x-token/>
+    <h3>{{ auth()->user()->can('purchase.verify') ? 'Verifikasi permintaan' : 'Keputusan Pimpinan' }}</h3>
+    @php($limit = (int) App\Support\Settings::get('purchase_limit',0))
+    @if($limit > 0 && $purchase->total > $limit)<p class="inline-note section-gap">Nilai melebihi ambang {{ App\Support\Format::money($limit) }}.</p>@endif
+    <div class="section-gap"><x-field label="Catatan keputusan" name="reason" type="textarea" :required="true"/></div>
+    <div class="heading-actions section-gap">
+        <button class="btn btn-primary" name="decision" value="accept">{{ auth()->user()->can('purchase.verify') ? 'Verifikasi & teruskan' : 'Setujui permintaan' }}</button>
+        <button class="btn btn-outline" name="decision" value="reject">Tolak</button>
+    </div>
+</form>
 @endif
-@endcan 
+@can('purchase.communicate')
+@if(in_array($purchase->status,['requested','approval','verified','supplier','ordered','partial','completed'],true))
+<form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'contact']) }}">
+    <x-token/><h3>Komunikasi supplier</h3>
+    <p class="subtext">{{ $purchase->supplier->name }} @if($purchase->supplier->phone) · {{ $purchase->supplier->phone }} @endif</p>
+    <div class="section-gap">
+        <x-field label="Kanal komunikasi" name="channel">
+            <select id="channel" name="channel">
+                @foreach(['WhatsApp','Email','Telepon','Tatap muka'] as $channel)
+                <option @selected($purchase->channel === $channel)>{{ $channel }}</option>
+                @endforeach
+            </select>
+        </x-field>
+        <x-field label="Nama kontak supplier" name="contact" :required="true"/>
+        <x-field label="Ringkasan atau referensi komunikasi" name="notes" type="textarea" :required="true"/>
+    </div>
+    <div class="heading-actions section-gap">
+        <button class="btn btn-outline" name="intent" value="note">Simpan komunikasi</button>
+        @if($purchase->status === 'supplier')
+        <button class="btn btn-primary" name="intent" value="dispatch">Konfirmasi PO sudah dikirim</button>
+        @endif
+    </div>
+</form>
+@endif
+@endcan
 @can('warehouse.manage')
 @if(in_array($purchase->status,['ordered','partial']))<details class="accordion"><summary>Tutup sisa kewajiban PO</summary><form class="accordion-content" method="post" action="{{ route('purchases.action',[$purchase,'close']) }}" data-confirm="Tutup sisa PO dengan alasan ini? Riwayat penerimaan tetap tersimpan."><x-token/><x-field label="Alasan penutupan yang disepakati" name="reason" type="textarea" :required="true"/><button class="btn btn-danger btn-block">Tutup sisa PO</button></form></details>
 @endif
 @endcan 
-@if($purchase->closing_reason && auth()->user()->can('purchase.financial'))<section class="form-panel"><h3>Alasan penutupan</h3><p class="muted section-gap"><small>{{ $purchase->closing_reason }}</small></p></section>
+@if($purchase->closing_reason && auth()->user()->can('purchase.financial'))<section class="form-panel"><h3>{{ $purchase->status === 'rejected' ? 'Alasan penolakan' : 'Alasan penutupan' }}</h3><p class="muted section-gap"><small>{{ $purchase->closing_reason }}</small></p></section>
 @endif</aside></div>
 @endsection
