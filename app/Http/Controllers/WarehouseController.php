@@ -94,7 +94,7 @@ class WarehouseController extends Controller
         } elseif ($group === 'out') {
             $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
-            $orders = Order::with(['lines.reservation', 'payments'])->where('status', 'confirmed')
+            $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
                 ->latest()->get()
@@ -141,11 +141,12 @@ class WarehouseController extends Controller
     public function ship(Request $r, Order $order)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
-            'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
+            'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
             'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
         (new Warehouse($r->user()))->ship($order, $d, $d['operation_token']);
 
-        return back()->with('success', 'Penyerahan tercatat. Surat jalan tersedia pada detail pesanan.');
+        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan tercatat. Surat jalan tersedia pada detail pesanan.'
+            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
     }
 
     public function customerReturn(Request $r, ShipmentLine $line)

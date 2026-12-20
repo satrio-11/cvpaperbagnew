@@ -22,7 +22,7 @@
                 <div class="form-section-heading"><div><h2>Supplier dan kebutuhan</h2></div></div>
                 <div class="form-grid">
                     <x-field label="Supplier" name="supplier_id" :required="true">
-                        <select name="supplier_id" id="supplier_id" required>
+                        <select name="supplier_id" id="supplier_id" required data-select-search="Cari supplier">
                             <option value="">Pilih supplier</option>
                             @foreach($suppliers as $supplier)<option value="{{ $supplier->id }}" @selected(old('supplier_id',$material?->supplier_id)==$supplier->id)>{{ $supplier->name }}</option>@endforeach
                         </select>
@@ -30,7 +30,7 @@
                     </x-field>
                     <x-field label="Perkiraan tiba" name="expected_date" type="date" :value="today()->addDays(3)->toDateString()" :required="true"/>
                     <x-field label="Sumber SPK (opsional)" name="work_order_id">
-                        <select name="work_order_id" id="work_order_id"><option value="">Kebutuhan stok / manual</option>
+                        <select name="work_order_id" id="work_order_id" data-select-search="Cari nomor SPK"><option value="">Kebutuhan stok / manual</option>
                             @foreach($works as $w)<option value="{{ $w->id }}" @selected(old('work_order_id',$work)==$w->id)>{{ $w->number }}</option>@endforeach
                         </select>
                     </x-field>
@@ -53,7 +53,7 @@
                     @foreach(old('lines',[['item_id'=>$material?->id,'quantity'=>$quantity,'unit_price'=>null]]) as $i=>$line)
                         <div class="line-row purchase-row" data-line>
                             <x-field label="Bahan dan satuan" name="lines[{{ $i }}][item_id]">
-                                <select name="lines[{{ $i }}][item_id]" id="lines[{{ $i }}][item_id]" required><option value="">Pilih bahan</option>
+                                <select name="lines[{{ $i }}][item_id]" id="lines[{{ $i }}][item_id]" required data-select-search="Cari bahan"><option value="">Pilih bahan</option>
                                     @foreach($materials as $m)<option value="{{ $m->id }}" @selected(($line['item_id'] ?? null)==$m->id)>{{ $m->name }} ({{ $m->unit }})</option>@endforeach
                                 </select>
                             </x-field>
@@ -67,7 +67,7 @@
                 <template>
                     <div class="line-row purchase-row" data-line>
                         <x-field label="Bahan dan satuan" name="lines[0][item_id]">
-                            <select name="lines[0][item_id]" id="lines[0][item_id]" required><option value="">Pilih bahan</option>
+                            <select name="lines[0][item_id]" id="lines[0][item_id]" required data-select-search="Cari bahan"><option value="">Pilih bahan</option>
                                 @foreach($materials as $m)<option value="{{ $m->id }}">{{ $m->name }} ({{ $m->unit }})</option>@endforeach
                             </select>
                         </x-field>

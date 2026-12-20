@@ -29,13 +29,13 @@ async function checkSalesDetails(role) {
   await go('/penjualan/pesanan?status=draft');
   const order = await evaluate('document.querySelector(".sales-order-table .document-link")?.pathname');
   if (!order) throw new Error('No draft available for payment layout check');
-  for (const [width,height,mobile] of [[1366,768,false],[768,1024,false],[390,844,true]]) {
+  for (const [width,height,mobile] of [[1366,768,false],[1920,1080,false],[768,1024,false],[390,844,true]]) {
     await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
     await checkPage('/penjualan/pesanan',role,width,'Pesanan','orders-final-'+width);
     const tableOverflow = await evaluate('(() => { const area=document.querySelector(".sales-order-table").parentElement; return area.scrollWidth > area.clientWidth+1; })()');
     if (width === 1366 && tableOverflow) throw new Error('Sales table still scrolls at 1366px');
     await checkPage(order,role,width,'Catat pembayaran','order-detail-'+width);
-    const clipped = await evaluate('(() => { const actions=document.querySelector(".payment-form-actions"); if (!actions) return true; actions.closest("details").open=true; actions.scrollIntoView({block:"center"}); const box=actions.getBoundingClientRect(); return [...actions.children].some(button=>button.getBoundingClientRect().right > box.right+1 || button.scrollWidth > button.clientWidth+1); })()');
+    const clipped = await evaluate('(() => { const actions=document.querySelector("#catat-pembayaran .dialog-actions"); if (!actions) return true; document.querySelector("[data-dialog-open=catat-pembayaran]").click(); actions.scrollIntoView({block:"center"}); const box=actions.getBoundingClientRect(); return [...actions.children].some(button=>button.getBoundingClientRect().right > box.right+1 || button.scrollWidth > button.clientWidth+1); })()');
     if (clipped) throw new Error('Payment action is clipped at '+width+'px');
     await screenshot('order-payment-'+width);
   }

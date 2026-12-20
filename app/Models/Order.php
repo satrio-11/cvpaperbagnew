@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Support\ShippingTerms;
+
 class Order extends Record
 {
     protected function casts(): array
     {
-        return ['specification' => 'array', 'due_date' => 'date', 'confirmed_at' => 'datetime', 'waiting_stock' => 'boolean'];
+        return ['specification' => 'array', 'due_date' => 'date', 'confirmed_at' => 'datetime', 'waiting_stock' => 'boolean',
+            'ongkos_kirim' => 'integer', 'ketentuan_pengiriman' => 'array'];
     }
 
     public function customer()
@@ -44,6 +47,43 @@ class Order extends Record
         return $this->hasMany(Shipment::class);
     }
 
+    public function pendingReceipts()
+    {
+        return $this->shipments()->whereNotNull('waktu_kirim')->whereNull('waktu_diterima');
+    }
+
+    public function completeWhenFulfilled(): bool
+    {
+        if ($this->status !== 'confirmed'
+            || $this->lines()->whereColumn('delivered', '<', 'quantity')->exists()
+            || $this->pendingReceipts()->exists()
+            || $this->load('payments')->outstanding > 0) {
+            return false;
+        }
+
+        return $this->update(['status' => 'completed']);
+    }
+
+    public function getDeliveryLabelAttribute(): string
+    {
+        return ShippingTerms::METHODS[$this->delivery_method] ?? $this->delivery_method;
+    }
+
+    public function getShippingPaymentLabelAttribute(): ?string
+    {
+        return match ($this->ketentuan_pengiriman['pembayaran'] ?? null) {
+            'langsung_ekspedisi' => 'Pelanggan membayar langsung ke ekspedisi',
+            'gratis' => 'Gratis ongkir',
+            'bersama_pelunasan' => 'Ongkir dibayar bersama pelunasan',
+            default => null,
+        };
+    }
+
+    public function getSubtotalProdukAttribute(): int
+    {
+        return (int) $this->total - (int) $this->ongkos_kirim;
+    }
+
     public function getPaidAttribute(): int
     {
         return (int) $this->payments->where('status', 'verified')->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount);
@@ -71,7 +111,7 @@ class Order extends Record
             return 'Belum dibayar';
         }
 
-        return $this->status === 'draft' && $this->type === 'custom' && $this->paid >= ceil($this->total * $this->deposit_percent / 100)
+        return $this->status === 'draft' && $this->type === 'custom' && $this->paid >= $this->confirmation_amount
             ? 'DP diterima' : 'Dibayar sebagian';
     }
 
@@ -97,7 +137,7 @@ class Order extends Record
 
     public function getConfirmationAmountAttribute(): int
     {
-        return $this->type === 'ready' ? (int) $this->total : (int) ceil($this->total * $this->deposit_percent / 100);
+        return $this->type === 'ready' ? (int) $this->total : (int) ceil($this->subtotal_produk * $this->deposit_percent / 100);
     }
 
     public function getLabelAttribute(): string
@@ -124,6 +164,15 @@ class Order extends Record
 
             return $this->payments->contains(fn ($payment) => $payment->status === 'pending' && $payment->kind === 'receipt')
                 ? 'Menunggu konfirmasi pembayaran' : 'Menunggu pembayaran';
+        }
+        if ($this->delivery_method !== 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
+            return 'Dikirim';
+        }
+        if ($this->outstanding > 0 && $this->lines->every(fn ($line) => $line->delivered >= $line->quantity)) {
+            return 'Menunggu pelunasan';
+        }
+        if ($this->delivery_method !== 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->waktu_diterima !== null) && $this->available_to_ship === 0) {
+            return 'Diterima sebagian';
         }
         if ($this->ready) {
             return $this->outstanding === 0 ? 'Siap diserahkan' : 'Menunggu pelunasan';

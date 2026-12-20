@@ -143,6 +143,8 @@ erDiagram
         datetime updated_at
         tinyint_1_ waiting_stock
         integer official_unit_price
+        integer ongkos_kirim
+        text ketentuan_pengiriman
     }
     payments {
         integer id PK
@@ -285,6 +287,15 @@ erDiagram
         integer created_by FK
         datetime created_at
         datetime updated_at
+        varchar nama_ekspedisi
+        datetime waktu_kirim
+        datetime waktu_diterima
+        varchar diterima_oleh
+        integer dikonfirmasi_oleh FK
+        text catatan_penerimaan
+        varchar sumber_konfirmasi
+        varchar bukti_penerimaan_path
+        datetime dikonfirmasi_pada
     }
     stages {
         integer id PK
@@ -397,8 +408,9 @@ erDiagram
     order_lines ||--o| reservations : "order_line_id"
     order_lines ||--o{ shipment_lines : "order_line_id"
     shipments ||--o{ shipment_lines : "shipment_id"
-    users ||--o{ shipments : "created_by"
+    users |o--o{ shipments : "dikonfirmasi_oleh"
     orders ||--o{ shipments : "order_id"
+    users ||--o{ shipments : "created_by"
     work_orders ||--o{ stages : "work_order_id"
     users ||--o{ stock_movements : "created_by"
     items ||--o{ stock_movements : "item_id"

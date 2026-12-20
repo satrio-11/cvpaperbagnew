@@ -265,7 +265,7 @@ class Production extends Operation
     {
         return $this->run('production.manage', $token, 'revision.decide.'.$revision->id, function () use ($revision, $accepted, $reason) {
             $revision = $revision->fresh();
-            $order = $revision->order;
+            $order = \App\Models\Order::lockForUpdate()->findOrFail($revision->order_id);
             $this->ensure($revision->status === 'pending' && $order->status === 'revision', 'Permintaan revisi sudah diputuskan.');
             if ($accepted) {
                 $lines = $order->lines()->with('productionRequest.workOrders', 'reservation')->get();
@@ -283,7 +283,7 @@ class Production extends Operation
                     'material' => $p['specification']['material'], 'dimensions' => $p['specification']['dimensions'], 'price' => $p['unit_price']]);
                 $order->allLines()->create(['item_id' => $item->id, 'name' => $item->name, 'quantity' => $p['quantity'], 'unit_price' => $p['unit_price'], 'active' => true]);
                 $order->update(['version' => $order->version + 1, 'status' => 'draft', 'specification' => $p['specification'],
-                    'total' => $p['quantity'] * $p['unit_price'], 'official_unit_price' => $p['official_unit_price'] ?? null,
+                    'total' => $p['quantity'] * $p['unit_price'] + $order->ongkos_kirim, 'official_unit_price' => $p['official_unit_price'] ?? null,
                     'due_date' => $p['due_date'], 'confirmed_at' => null]);
             } else {
                 $order->update(['status' => 'confirmed']);

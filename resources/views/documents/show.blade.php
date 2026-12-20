@@ -6,7 +6,16 @@
 @if(in_array($kind,['quotation','invoice']))
 <div class="meta"><div><span class="label">Kepada pelanggan</span><strong>{{ $document->customer_name }}</strong><span class="muted">{{ $document->address }}</span></div><div><span class="label">Informasi pesanan</span><strong>{{ $document->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $document->version }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y') }}<br>Target: {{ $document->due_date->format('d/m/Y') }}<br>Status: {{ $document->label }}</span></div></div><strong>{{ $document->title }}</strong><table><thead><tr><th>Produk / spesifikasi</th><th class="right">Jumlah</th><th class="right">Harga satuan</th><th class="right">Subtotal</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->name }}<small>{{ $line->item->dimensions }} · {{ $line->item->material }}</small></td><td class="right">{{ $line->quantity }} pcs</td><td class="right">{{ App\Support\Format::money($line->unit_price) }}</td><td class="right">{{ App\Support\Format::money($line->quantity*$line->unit_price) }}</td></tr>
-@endforeach</tbody></table><div class="totals"><div class="total-row grand"><span>Total</span><span>{{ App\Support\Format::money($document->total) }}</span></div><div class="total-row"><span>DP minimum {{ $document->deposit_percent }}%</span><span>{{ App\Support\Format::money(ceil($document->total*$document->deposit_percent/100)) }}</span></div><div class="total-row"><span>Pembayaran bersih</span><span>{{ App\Support\Format::money($document->paid) }}</span></div><div class="total-row"><span>Sisa tagihan</span><strong>{{ App\Support\Format::money($document->outstanding) }}</strong></div></div>
+@endforeach</tbody></table>
+<p class="note">{{ $document->delivery_label }} @if($document->shipping_payment_label) · {{ $document->shipping_payment_label }} @endif</p>
+<div class="totals">
+    <div class="total-row"><span>Subtotal produk</span><span>{{ App\Support\Format::money($document->subtotal_produk) }}</span></div>
+    <div class="total-row"><span>Ongkos kirim</span><span>{{ App\Support\Format::money($document->ongkos_kirim) }}</span></div>
+    <div class="total-row grand"><span>Total tagihan</span><span>{{ App\Support\Format::money($document->total) }}</span></div>
+    @if($document->type === 'custom')<div class="total-row"><span>DP minimum {{ $document->deposit_percent }}% dari produk</span><span>{{ App\Support\Format::money($document->confirmation_amount) }}</span></div>@endif
+    <div class="total-row"><span>Pembayaran bersih</span><span>{{ App\Support\Format::money($document->paid) }}</span></div>
+    <div class="total-row"><span>Sisa tagihan</span><strong>{{ App\Support\Format::money($document->outstanding) }}</strong></div>
+</div>
 @if($kind === 'quotation' && $document->official_unit_price)<p class="note">Tarif resmi acuan {{ App\Support\Format::money($document->official_unit_price) }} per pcs. Harga kesepakatan tercantum di rincian.</p>@endif
 @if($document->specification)<div class="note"><strong>Spesifikasi Custom</strong><br>
 @foreach($document->specification as $key=>$value){{ ['material'=>'Bahan','grammage'=>'Gramatur','dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'][$key] ?? $key }}: {{ $value }}<br>
@@ -23,8 +32,17 @@
 @foreach($document->stages as $stage)<tr><td>{{ $stage->position }}</td><td>{{ $stage->name }}</td><td>{{ $stage->is_final ? 'QC final wajib':'QC tahap' }}</td></tr>
 @endforeach</tbody></table><div class="note">Standar mutu: {{ $document->quality_standard }}<br>Hasil baru boleh diterima Gudang setelah lolos QC final. Bahan dan hasil aktual wajib direkonsiliasi sebelum penutupan.</div>
 @else
-<div class="meta"><div><span class="label">Penerima</span><strong>{{ $document->recipient }}</strong><span class="muted">{{ $document->order->customer_name }}<br>{{ $document->order->address }}</span></div><div><span class="label">Dokumen sumber</span><strong>{{ $document->order->number }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y H:i') }}<br>Referensi / resi: {{ $document->reference ?: '—' }}</span></div></div><table><thead><tr><th>Produk</th><th class="right">Jumlah diserahkan</th><th>Satuan</th></tr></thead><tbody>
+<div class="meta">
+    <div><span class="label">Penerima tujuan</span><strong>{{ $document->recipient }}</strong><span class="muted">{{ $document->order->customer_name }}<br>{{ $document->order->address }}</span></div>
+    <div><span class="label">Dokumen sumber</span><strong>{{ $document->order->number }}</strong><span class="muted">{{ $document->order->delivery_label }} · {{ $document->label }}<br>
+        Keluar {{ ($document->waktu_kirim ?? $document->created_at)->format('d/m/Y H:i') }}
+        @if($document->nama_ekspedisi)<br>Ekspedisi {{ $document->nama_ekspedisi }}@endif
+        @if($document->reference)<br>Referensi / resi {{ $document->reference }}@endif
+        @if($document->waktu_diterima)<br>Diterima {{ $document->diterima_oleh }} · {{ $document->waktu_diterima->format($document->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}@endif
+    </span></div>
+</div>
+<table><thead><tr><th>Produk</th><th class="right">Jumlah keluar</th><th>Satuan</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->orderLine->name }}</td><td class="right">{{ $line->quantity }}</td><td>pcs</td></tr>
-@endforeach</tbody></table><div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div><div class="signatures"><div>Diserahkan oleh<strong>Petugas Gudang</strong></div><div>Diterima oleh<strong>{{ $document->recipient }}</strong></div></div>
+@endforeach</tbody></table><div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div><div class="signatures"><div>Diserahkan oleh<strong>Petugas Gudang</strong></div><div>Diterima oleh<strong>{{ $document->diterima_oleh ?? ($document->awaiting_receipt ? '—' : $document->recipient) }}</strong></div></div>
 @endif
 @endsection

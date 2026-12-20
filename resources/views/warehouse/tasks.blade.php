@@ -20,20 +20,25 @@
         <input type="hidden" name="group" value="out">
         <x-search-input label="Nomor pesanan atau pelanggan" placeholder="Nomor atau pelanggan" :value="request('q')"/>
     </x-filter-bar>
-    <div class="table-wrap"><table>
-        <thead><tr><th>Pesanan / produk</th><th>Pelanggan</th><th>Teralokasi</th><th>Status penyerahan</th><th>Metode</th><th class="text-right">Tindakan</th></tr></thead>
-        <tbody>
+    <div class="table-wrap"><table class="outbound-order-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($orders as $order)
             @php($readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0)
-            <tr>
-                <td><a class="document-link" href="{{ route('orders.show',$order) }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
-                <td>{{ $order->customer_name }}</td><td>{{ $order->available_to_ship }} pcs</td>
-                <td><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi')" :tone="$readyToShip ? 'green' : 'yellow'"/></td>
-                <td>{{ $order->delivery_method==='pickup' ? 'Diambil' : 'Dikirim' }}</td>
-                <td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('orders.show',$order) }}#pengiriman">{{ $readyToShip ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
+            @php($inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt))
+            @php($detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out'] + request()->only('q')]))
+            <tr role="row" class="outbound-order">
+                <td role="cell"><a class="document-link" href="{{ $detail }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
+                <td role="cell" class="outbound-customer">{{ $order->customer_name }}</td>
+                <td role="cell" class="text-right"><span class="outbound-mobile-label">Teralokasi </span>{{ App\Support\Format::qty($order->available_to_ship) }} pcs</td>
+                <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($inTransit ? 'Dikirim' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi'))"/>
+                    @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu penerimaan</span>@endif
+                </td>
+                <td role="cell">{{ $order->delivery_label }}</td>
+                <td role="cell" class="text-right"><a class="btn btn-outline btn-sm" href="{{ $detail }}{{ ! $readyToShip && $inTransit ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
             </tr>
         @empty
-            <tr><td colspan="6"><x-empty title="Tidak ada pesanan yang sesuai" :description="request()->filled('q') ? 'Periksa nomor pesanan atau nama pelanggan.' : 'Pesanan muncul setelah disahkan oleh Penjualan.'" icon="bag"/></td></tr>
+            <tr role="row"><td role="cell" colspan="6"><x-empty title="Tidak ada pesanan yang sesuai" :description="request()->filled('q') ? 'Periksa nomor pesanan atau nama pelanggan.' : 'Pesanan muncul setelah disahkan oleh Penjualan.'" icon="bag"/></td></tr>
         @endforelse
         </tbody>
     </table></div>

@@ -54,6 +54,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/gudang/bahan-tambahan/{addition}', [WarehouseController::class, 'issueAddition'])->can('warehouse.execute')->name('warehouse.material.addition');
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('warehouse.execute')->name('warehouse.ship');
+    Route::post('/penjualan/pengiriman/{shipment}/diterima', [SalesController::class, 'confirmReceipt'])->can('sales.manage')->name('shipments.received');
+    Route::get('/penjualan/pengiriman/{shipment}/bukti', [SalesController::class, 'receiptProof'])->can('sales.private')->name('shipments.proof');
     Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');
     Route::get('/gudang/pengadaan', [WarehouseController::class, 'purchases'])->name('purchases.index');
     Route::get('/gudang/pengadaan/buat', [WarehouseController::class, 'createPurchase'])->name('purchases.create');
@@ -76,5 +78,6 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/pengaturan-harga', [PricingController::class, 'index'])->can('prices.manage')->name('pricing.index');
     Route::post('/pengaturan-harga', [PricingController::class, 'store'])->can('prices.manage')->name('pricing.store');
     Route::post('/pengaturan-harga/pembayaran', [PricingController::class, 'policy'])->can('prices.manage')->name('pricing.policy');
+    Route::post('/pengaturan-harga/pengiriman', [PricingController::class, 'shippingPolicy'])->can('prices.manage')->name('pricing.shipping');
     Route::get('/dokumen/{kind}/{id}', [DocumentController::class, 'show'])->name('documents.show');
 });

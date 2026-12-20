@@ -21,11 +21,11 @@
 <th class="text-right">Nilai PO</th>
 @endcan
 <th>Status</th><th class="text-right">Aksi</th></tr></thead><tbody>
-@forelse($purchases as $po)<tr><td><a class="document-link" href="{{ route('purchases.show',$po) }}">{{ $po->number }}</a><span class="subtext">{{ $po->lines->count() }} jenis bahan</span></td><td>{{ $po->supplier->name }}</td><td>{{ $po->expected_date->translatedFormat('d M Y') }}</td>
+@forelse($purchases as $po)<tr><td><a class="document-link" href="{{ route('purchases.show',['purchase'=>$po,'list'=>request()->only(['q','status','page'])]) }}">{{ $po->number }}</a><span class="subtext">{{ $po->lines->count() }} jenis bahan</span></td><td>{{ $po->supplier->name }}</td><td>{{ $po->expected_date->translatedFormat('d M Y') }}</td>
 @can('purchase.financial')
 <td class="text-right"><strong>{{ App\Support\Format::money($po->total) }}</strong></td>
 @endcan
-<td><x-badge :value="$po->label"/></td><td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('purchases.show',$po) }}" aria-label="Lihat PO {{ $po->number }}">Lihat</a></td></tr>
+<td><x-badge :value="$po->label"/></td><td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('purchases.show',['purchase'=>$po,'list'=>request()->only(['q','status','page'])]) }}" aria-label="Lihat PO {{ $po->number }}">Lihat</a></td></tr>
 @empty<tr><td colspan="{{ auth()->user()->can('purchase.financial') ? 6 : 5 }}"><x-empty title="Belum ada PO yang sesuai" description="Coba ubah kata kunci atau filter status." icon="truck"/></td></tr>
 @endforelse</tbody></table></div>{{ $purchases->links() }}</section>
 @endsection

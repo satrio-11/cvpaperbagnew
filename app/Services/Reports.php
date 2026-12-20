@@ -25,10 +25,11 @@ class Reports
             $payments = Payment::where('status', 'verified')->whereBetween('verified_at', [$start, $end])
                 ->when($type, fn ($q) => $q->whereHas('order', fn ($o) => $o->where('type', $type)))->get();
 
-            return ['columns' => ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Nilai sah (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)', 'Dipesan (pcs)', 'Diserahkan (pcs)'],
-                'rows' => $orders->map(fn ($o) => [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total, $o->paid, $o->outstanding, $o->lines->sum('quantity'), $o->lines->sum('delivered')]),
-                'summary' => ['Pesanan sah' => $orders->count(), 'Penjualan sah' => Format::money($orders->sum('total')), 'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)), 'Tagihan saat ini' => Format::money($orders->sum('outstanding'))],
-                'basis' => 'Nilai pesanan mengikuti tanggal pengesahan. Penerimaan bersih mengikuti tanggal konfirmasi dana, termasuk verifikasi historis. Saldo tagihan dan pemenuhan adalah posisi saat laporan dibuka.'];
+            return ['columns' => ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Total tagihan (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)', 'Dipesan (pcs)', 'Keluar (pcs)', 'Subtotal produk (Rp)', 'Ongkir (Rp)', 'Metode'],
+                'rows' => $orders->map(fn ($o) => [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total,
+                    $o->paid, $o->outstanding, $o->lines->sum('quantity'), $o->lines->sum('delivered'), $o->subtotal_produk, $o->ongkos_kirim, $o->delivery_label]),
+                'summary' => ['Pesanan sah' => $orders->count(), 'Tagihan sah' => Format::money($orders->sum('total')), 'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)), 'Sisa tagihan' => Format::money($orders->sum('outstanding'))],
+                'basis' => 'Total tagihan memuat subtotal produk dan ongkir. Penerimaan bersih mengikuti tanggal konfirmasi dana. Saldo dan jumlah barang keluar adalah posisi saat laporan dibuka.'];
         }
         if ($module === 'payments') {
             $payments = Payment::with('order')->where('status', 'verified')->whereBetween('verified_at', [$start, $end])

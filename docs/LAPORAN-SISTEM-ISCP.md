@@ -1,6 +1,6 @@
 # Laporan finalisasi ISCP CV Paperbag Abadi
 
-20 Desember 2026
+21 Desember 2026
 Integrated Supply Chain Platform
 
 ## Ringkasan
@@ -11,11 +11,17 @@ Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta.
 
 Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
+Regresi Laravel lulus 56 tes dan 987 asersi. Chrome menguji empat alur end-to-end dan memeriksa 144 tampilan pada tiga ukuran layar. Rincian uji integritas, migrasi, dan batas cakupan tercantum pada [Hasil Pengujian](HASIL-UJI.md).
+
+## Antarmuka dan prioritas kerja
+
+Pelanggan dan supplier dapat ditambahkan dari daftar melalui dialog. Penjualan memakai dialog untuk pembayaran, refund, pembatalan, dan konfirmasi penerimaan. Kepala Gudang mengatur batas stok dari kartu stok. Pilihan pelanggan, produk, supplier, dan bahan yang panjang dapat dicari pada formulir terkait. Filter daftar tetap tersedia ketika kembali dari detail. Prioritas dashboard menunjukkan pengiriman yang menunggu konfirmasi, SPK siap dikerjakan, rework, permintaan bahan, produk siap keluar, dan hasil produksi siap diterima sesuai peran.
+
 ## Pengguna dan tanggung jawab
 
 | Pengguna | Tanggung jawab dan batas akses |
 |---|---|
-| Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres pekerjaan dan penyerahan pada pesanan terkait. |
+| Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres dan mencatat penerimaan pelanggan pada surat jalan terkait. |
 | Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul. |
 | Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Laporan dapat dicetak atau diekspor CSV. |
 | Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK. |
@@ -36,6 +42,19 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 **Pembayaran.** Admin Penjualan mencatat dana yang sudah diterima, baik tunai maupun transfer, dengan referensi dan waktu konfirmasi. Bukti sementara tetap menunggu konfirmasi Penjualan dan tidak menambah saldo. Refund dicatat melalui tindakan khusus setelah uang benar-benar dikembalikan, dengan alasan serta referensi. Pembayaran bersih dihitung dari penerimaan yang dikonfirmasi dikurangi refund aktual. Referensi ganda dalam satu pesanan dan jenis transaksi ditolak, sementara token tindakan melindungi klik ulang. Lampiran privat dapat dibaca peran pembayaran yang berwenang.
 
 **Penyerahan.** Gudang membuka daftar Barang keluar dan melihat metode, alokasi serta kelunasan. Pesanan sah dan lunas dapat diserahkan bertahap hingga batas alokasi. Dokumen surat jalan merekam jumlah fisik, waktu, penerima dan referensi. Penjualan mencetak penawaran dari draf dan nota dari pesanan yang telah disahkan. Retur mengacu pada penyerahan asal. Retur Custom tetap pada item Custom.
+
+## Pengiriman dan ongkos kirim
+
+Asisten Pimpinan mengatur layanan antar perusahaan dan ekspedisi pada **Harga dan kebijakan**. Pengaturan mencakup biaya minimum antar, ambang gratis ongkir, dan izin pembayaran langsung ke ekspedisi. Admin Penjualan memilih metode, mengonfirmasi alamat tujuan, dan menyimpan ongkir sesuai kesepakatan. Ambil sendiri menggunakan Rp0. Ongkir yang dibayar pelanggan langsung ke ekspedisi berada di luar tagihan perusahaan.
+
+| Skenario | Subtotal produk | Ongkir tagihan | Total | Pembayaran |
+|---|---:|---:|---:|---|
+| Ready Stock 100 × Rp2.500 diantar | Rp250.000 | Rp20.000 | Rp270.000 | Lunas Rp270.000 sebelum pengesahan. |
+| Custom 500 × Rp4.000, DP 50% | Rp2.000.000 | Rp50.000 | Rp2.050.000 | DP Rp1.000.000 dari subtotal. Pelunasan Rp1.050.000. |
+
+Penawaran, nota, riwayat pembayaran, dan laporan mengacu pada tagihan yang sama. Ketentuan yang berlaku saat kesepakatan tersimpan pada pesanan. Revisi ongkir, metode, atau alamat dilakukan sebelum barang pertama keluar, dengan persetujuan pelanggan dan alasan yang dicatat. Selisih dana mengikuti saldo tagihan atau refund aktual yang ditangani Penjualan.
+
+Gudang menerbitkan surat jalan per pengeluaran, termasuk ketika barang dikirim bertahap. Ambil sendiri selesai saat jumlah penuh diserahkan. Untuk pengiriman, stok berkurang saat barang keluar dan surat jalan berstatus **Dikirim**. Setelah pelanggan menerima, Admin Penjualan mencatat penerima aktual, tanggal, serta sumber konfirmasi pada surat jalan terkait. Bukti privat dan catatan bersifat opsional. Pesanan selesai ketika tagihan lunas, jumlah terpenuhi, dan seluruh pengiriman diterima. Ongkir berlaku sekali per pesanan. Nama ekspedisi dan resi dicatat secara manual jika tersedia.
 
 **Katalog PDF.** Admin Penjualan mengunduh seluruh produk aktif, hasil filter, atau produk yang dipilih. Dokumen A4 memuat logo, identitas, nama, kode, foto atau ilustrasi, bahan, ukuran, harga jual, dan ketersediaan saat dibuat. Informasi supplier, harga beli, HPP, dan laba tetap di dokumen internal. Admin Sistem dapat mengunggah foto dan mengatur status produk dari master.
 
@@ -84,6 +103,10 @@ Laporan layar, cetak dan CSV memakai data dan filter yang sama. PDF menggunakan 
 
 ## Dampak migrasi dan integritas data
 
+Migrasi `2026_12_21_000050_add_bukti_konfirmasi_pelanggan` memperluas tabel `shipments` dengan sumber konfirmasi, path bukti privat, dan waktu pencatatan. Tanggal diterima tetap memakai kolom yang tersedia. Data lama diperiksa setelah migrasi MySQL lokal dan SQLite demo.
+
+Migrasi `2026_12_21_000040_add_ongkos_dan_penerimaan_pengiriman` menambah atribut ongkir dan snapshot pada pesanan serta atribut kirim dan penerimaan pada surat jalan. Kebijakan menggunakan tabel `settings`, sedangkan histori revisi memakai `order_revisions`. Pesanan dan surat jalan lama tetap dapat dibuka dengan data tanggal, referensi, tagihan, dan pembayaran sebelumnya.
+
 Migrasi `2026_12_19_000020_add_final_workflow_audit_fields` menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan. Asisten dapat mencatat ketetapan baru yang merujuk pengajuan tertunda secara eksplisit.
 
 Status lama `approval` dan `verified` pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Penyederhanaan pembayaran memakai skema yang sudah ada. Status pending lama menunggu tindakan Penjualan. Status sah dan ditolak, identitas pemeriksa historis, tanggal, serta lampiran dipertahankan.
@@ -103,6 +126,8 @@ Migrasi `2026_12_20_000030_finalize_material_and_catalog_workflows` menambah tab
 Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negosiasi 5%. Ready Stock memerlukan pembayaran penuh sebelum pengesahan. Semua pesanan memerlukan pelunasan sebelum penyerahan. Angka tersebut merupakan asumsi demo. Kewenangan Admin Penjualan untuk memeriksa kas atau penerimaan transfer mengikuti penugasan perusahaan. Setiap pencatatan mengacu pada transaksi yang benar-benar terjadi.
 
 ## Verifikasi dan referensi teknis
+
+Revisi pengiriman lulus 55 tes Laravel dengan 946 asersi, 56 pemeriksaan Blade, 4 alur end-to-end regresi, dan 14 pemeriksaan integritas. Chrome menguji form ekspedisi pada 1366 dan 390 px serta memproses dua surat jalan sampai kedua penerimaan dikonfirmasi. Migrasi diuji pada cadangan MySQL dan SQLite sebelum diterapkan pada database lokal.
 
 Finalisasi katalog, BOM, QC dan penerimaan lulus 50 tes Laravel dengan 838 asersi, 55 view Blade, empat skenario Chrome end-to-end, 14 pemeriksaan saldo dan 60 pemeriksaan browser. Uji terarah mencakup katalog A4 tiga cakupan, snapshot BOM, hasil final 200 pcs dengan lima pengganti pada satu SPK, serta penerimaan 1.198 lembar tanpa surat jalan supplier.
 

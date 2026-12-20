@@ -2,7 +2,27 @@
 @extends('layouts.app')
 @section('title',$label)
 @section('content')
-<div class="page-heading"><h1>{{ $label }}</h1><a class="btn btn-primary" href="{{ route('master.create',$kind) }}"><x-icon name="plus"/>Tambah {{ strtolower($label) }}</a></div>
+@php($isContact = in_array($kind, ['customers', 'suppliers']))
+<div class="page-heading"><h1>{{ $label }}</h1>
+    @if($isContact)
+        <button type="button" class="btn btn-primary" data-dialog-open="tambah-kontak" aria-haspopup="dialog"><x-icon name="plus"/>Tambah {{ strtolower($label) }}</button>
+    @else
+        <a class="btn btn-primary" href="{{ route('master.create',$kind) }}"><x-icon name="plus"/>Tambah {{ strtolower($label) }}</a>
+    @endif
+</div>
+@if($isContact)
+    <x-dialog id="tambah-kontak" :title="'Tambah '.strtolower($label)">
+        <form method="post" action="{{ route('master.save',$kind) }}">
+            @csrf
+            <input type="hidden" name="_dialog" value="tambah-kontak">
+            <div class="form-grid">
+                <x-field label="Nama" name="name" :required="true" autofocus maxlength="150"/>
+                @include('master.contact-fields', ['contact' => null])
+            </div>
+            <x-dialog-actions><button type="submit" class="btn btn-primary">Simpan data</button></x-dialog-actions>
+        </form>
+    </x-dialog>
+@endif
 <section class="panel">
 <x-filter-bar :action="route('master.index',$kind)" :reset="request()->filled('q') ? route('master.index',$kind) : null" :count="$rows->total().' '.strtolower($label)" label="Filter data master" submit="Cari">
     <x-search-input label="Cari nama" :value="request('q')"/>

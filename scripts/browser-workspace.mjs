@@ -1,0 +1,116 @@
+import {writeFile} from 'node:fs/promises';
+import {Browser} from './browser-client.mjs';
+
+const browser = new Browser(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:8005', 9338);
+const orders = '/penjualan/pesanan';
+const production = '/produksi';
+const inventory = '/gudang/persediaan';
+const tasks = '/gudang/pekerjaan';
+const purchases = '/gudang/pengadaan';
+const reports = '/laporan';
+const roles = {
+  sales: [['dashboard','/'],['orders',orders],['ready',orders+'/buat?type=ready'],['custom',orders+'/buat?type=custom'],
+    ['catalog','/penjualan/katalog'],['customers','/master/customers'],['payments','/penjualan/pembayaran'],['reports',reports]],
+  production: [['dashboard','/'],['production',production],['bom','/bom'],['reports',reports]],
+  operator: [['dashboard','/'],['production',production]],
+  qc: [['dashboard','/'],['production',production],['quality',production+'/qc']],
+  warehouse: [['dashboard','/'],['inventory',inventory],['purchases',purchases],['new-purchase',purchases+'/buat'],
+    ['inbound',tasks],['outbound',tasks+'?group=out'],['returns',tasks+'?group=returns'],['suppliers','/master/suppliers'],['reports',reports]],
+  clerk: [['dashboard','/'],['inventory',inventory],['purchases',purchases],['inbound',tasks],['outbound',tasks+'?group=out'],['returns',tasks+'?group=returns']],
+  assistant: [['dashboard','/'],['pricing','/pengaturan-harga'],['payments','/penjualan/pembayaran'],['purchases',purchases],['reports',reports]],
+  leader: [['dashboard','/'], ...['sales','payments','production','warehouse','inventory','procurement'].map(module =>
+    ['report-'+module,reports+'?module='+module])],
+  admin: [['dashboard','/pengaturan'],['users','/master/users'],['products','/master/products']],
+};
+const viewports = [[1366,768,false],[1920,1080,false],[390,844,true]];
+const samples = new Set(['dashboard','login','ready','custom','production','payments','quality','inventory','new-purchase','outbound','reports','report-sales']);
+const pages = [];
+
+async function layout(role, page, width) {
+  const info = await browser.eval(`({
+    title: document.querySelector('h1')?.textContent.trim(),
+    overflow: document.documentElement.scrollWidth > innerWidth + 1,
+    workspace: !!document.querySelector('#workspace-sidebar')
+  })`);
+  if (!info.title || (role !== 'guest' && !info.workspace) || info.overflow) {
+    throw new Error(role+'/'+page+'/'+width+': '+JSON.stringify(info));
+  }
+  pages.push({role,page,width,title:info.title});
+  if (samples.has(page)) await browser.screenshot(`workspace-${role}-${page}-${width}`);
+}
+
+async function checkDialog() {
+  await browser.login('sales');
+  await browser.go('/master/customers');
+  const open = 'document.querySelector("[data-dialog-open=tambah-kontak]")';
+  await browser.eval(open+'.click()');
+  await browser.until('document.querySelector("#tambah-kontak").open && document.activeElement.name === "name"');
+  await browser.call('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await browser.until('!document.querySelector("#tambah-kontak").open && document.activeElement === '+open);
+
+  const before = browser.navigations;
+  await browser.eval(`(() => {
+    const form = document.querySelector("#tambah-kontak form");
+    form.elements.name.value = "";
+    form.noValidate = true;
+    form.requestSubmit(form.querySelector('button[type="submit"]'));
+  })()`);
+  for (let attempt=0; attempt<100 && browser.navigations===before; attempt++) await new Promise(resolve => setTimeout(resolve,100));
+  await browser.until('document.querySelector("#tambah-kontak").open && document.activeElement.name === "name" && !!document.querySelector("[aria-invalid=true]")');
+  await browser.screenshot('workspace-validation-dialog');
+  await browser.until('!!document.querySelector("[data-flash-error][role=alert]")');
+  await browser.eval('document.querySelector("#tambah-kontak").close()');
+  await browser.eval('document.querySelector("[data-flash-error] [data-dismiss]").click()');
+  await browser.until('!document.querySelector("[data-flash-error]")');
+
+  await browser.eval(`(() => {
+    const form = document.querySelector("#tambah-kontak form");
+    const button = form.querySelector('button[type="submit"]');
+    form.addEventListener('submit', event => event.preventDefault(), {once:true});
+    form.elements.name.value = 'Pelanggan uji antarmuka';
+    form.requestSubmit(button);
+    if (!button.disabled || button.getAttribute('aria-busy') !== 'true' || !form.hasAttribute('data-submitting')) {
+      throw new Error('Status penyimpanan tidak aktif');
+    }
+    window.dispatchEvent(new Event('pageshow'));
+    if (button.disabled || form.hasAttribute('data-submitting')) throw new Error('Status simpan belum pulih');
+  })()`);
+  const headingTop = await browser.eval('document.querySelector("h1").getBoundingClientRect().top');
+  await browser.submit('/master/customers',{name:'Pelanggan uji antarmuka'});
+  await browser.until('document.querySelector("[data-toast][role=status]")?.textContent.includes("tersimpan")');
+  const unchanged = await browser.eval(`getComputedStyle(document.querySelector(".toast-stack")).position === "fixed" &&
+    document.querySelector("h1").getBoundingClientRect().top === ${headingTop}`);
+  if (!unchanged) throw new Error('Notifikasi menggeser halaman.');
+  await browser.screenshot('workspace-success-toast');
+  await browser.until('!document.querySelector("[data-toast][role=status]")');
+}
+
+try {
+  await browser.start();
+  for (const [role, routes] of Object.entries({guest:[['login','/login']],...roles})) {
+    if (role !== 'guest') await browser.login(role);
+    for (const [width,height,mobile] of viewports) {
+      await browser.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+      for (const [page,url] of routes) {
+        await browser.go(url);
+        await layout(role,page,width);
+        if (page === 'outbound' && mobile && !await browser.eval(`
+          (() => {
+            const row = document.querySelector('.outbound-order');
+            const table = document.querySelector('.outbound-order-table');
+            return table && table.scrollWidth <= table.clientWidth + 1 && (!row || getComputedStyle(row).display === 'grid');
+          })()
+        `)) throw new Error('Daftar barang keluar masih melebar pada perangkat kecil.');
+      }
+    }
+    console.log(role+' '+routes.length+' halaman lulus pada 3 ukuran');
+  }
+  await browser.call('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+  await checkDialog();
+  if (browser.errors.length) throw new Error(browser.errors.join('\n'));
+  await writeFile('artifacts/browser-workspace-result.json',JSON.stringify({passed:true,pages,modal:true,validation:true,loading:true,toast:true},null,2));
+  console.log(pages.length+' pemeriksaan halaman lulus. Modal, validasi, status simpan, dan toast lulus.');
+} finally {
+  await browser.stop();
+}

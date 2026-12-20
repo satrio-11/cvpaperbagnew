@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('title','Detail SPK')
 @section('content')
-<a class="back-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks') : route('production.index') }}"><x-icon name="arrow"/>Kembali ke pekerjaan</a><div class="page-heading"><div><div class="detail-title"><h1>{{ $work->number }}</h1><x-badge :value="$work->label"/></div><p>{{ $work->productionRequest->item->name }} · {{ ucfirst($work->productionRequest->type) }}</p></div>
+<a class="back-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks') : route('production.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke pekerjaan</a><div class="page-heading"><div><div class="detail-title"><h1>{{ $work->number }}</h1><x-badge :value="$work->label"/></div><p>{{ $work->productionRequest->item->name }} · {{ ucfirst($work->productionRequest->type) }}</p></div>
 @can('production.print')
 <a class="btn btn-outline" href="{{ route('documents.show',['work',$work->id]) }}" target="_blank"><x-icon name="print"/>Cetak SPK</a>
 @endcan
@@ -26,7 +26,12 @@
     @endcan
 @endif 
 @can('production.view')
-@if($work->agreement)<a class="btn-link section-gap" style="margin-left:15px" href="{{ route('attachments.show',['design',$work->agreement_id]) }}"><x-icon name="download"/>Desain terkunci v{{ $work->agreement->version }}</a><dl class="spec-grid section-gap">
+@if($work->agreement)
+<div class="heading-actions section-gap">
+    <a class="btn-link" href="{{ route('attachments.show',['design',$work->agreement_id,'preview'=>1]) }}" target="_blank" rel="noopener">Pratinjau desain terkunci v{{ $work->agreement->version }}</a>
+    <a class="btn-link" href="{{ route('attachments.show',['design',$work->agreement_id]) }}"><x-icon name="download"/>Unduh desain</a>
+</div>
+<dl class="spec-grid section-gap">
 @foreach($work->agreement->snapshot['specification'] ?? [] as $key=>$value)<div><dt>{{ ['material'=>'Bahan','dimensions'=>'Ukuran','grammage'=>'Gramatur','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'][$key] ?? $key }}</dt><dd>{{ $value }}</dd></div>
 @endforeach</dl>
 @endif<div class="inline-note section-gap"><strong>Standar mutu:</strong> {{ $work->quality_standard }}</div>

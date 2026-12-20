@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('title','Kartu stok')
 @section('content')
-<a class="back-link" href="{{ route('inventory.index') }}"><x-icon name="arrow"/>Kembali ke persediaan</a>
+<a class="back-link" href="{{ route('inventory.index',Illuminate\Support\Arr::only((array) request('list'),['kind','q','filter','page'])) }}"><x-icon name="arrow"/>Kembali ke persediaan</a>
 <div class="page-heading"><div><h1>{{ $item->name }}</h1><p>{{ $item->code }} · {{ $item->unit }} · {{ $item->location }}</p></div><x-badge :value="\App\Models\Item::STOCK_LABELS[$item->stock_state]"/></div>
 <div class="metric-row"><div class="metric"><small>Tersedia</small><strong @class(['text-red'=>in_array($item->stock_state,['empty','low'])])>{{ App\Support\Format::qty($item->available) }} <small>{{ $item->unit }}</small></strong></div><div class="metric"><small>Stok fisik layak</small><strong>{{ App\Support\Format::qty($item->stock) }}</strong></div><div class="metric"><small>Dialokasikan</small><strong>{{ App\Support\Format::qty($item->reserved) }}</strong></div></div>
 @if($purchasePlan)
@@ -45,15 +45,18 @@
 @endforelse</tbody></table></div>{{ $movements->links() }}</section><aside class="detail-stack">
 @can('warehouse.manage')<details class="accordion"><summary>Saldo awal / stock opname</summary><form method="post" action="{{ route('inventory.action',[$item,'adjust']) }}" class="accordion-content" data-confirm="Validasi hasil hitung fisik dan catat koreksi stok?"><x-token/><input type="hidden" name="baseline" value="{{ $item->stock }}"><p class="inline-note" style="margin-bottom:17px">Saldo acuan {{ App\Support\Format::qty($item->stock) }} {{ $item->unit }}. Jika berubah sebelum disimpan, hitung ulang.</p><x-field label="Hasil hitung fisik layak" name="counted" type="number" step="0.001" min="0" :required="true"/><x-field label="Alasan & referensi penghitungan" name="reason" type="textarea" :required="true"/><button class="btn btn-primary btn-block">Validasi penyesuaian</button></form></details>
 @if($item->kind !== 'custom')
-    <details class="accordion" @if($errors->hasAny(['minimum','target'])) open @endif>
-        <summary>{{ $item->target == 0 ? 'Atur target stok' : 'Ubah minimum dan target stok' }}</summary>
-        <form method="post" action="{{ route('inventory.action',[$item,'limits']) }}" class="accordion-content">
-            <x-token/>
+    <button type="button" class="btn btn-outline" data-dialog-open="ubah-batas-stok" aria-haspopup="dialog">{{ $item->target == 0 ? 'Atur target stok' : 'Ubah minimum dan target stok' }}</button>
+    <x-dialog id="ubah-batas-stok" title="Minimum dan target stok">
+        <form method="post" action="{{ route('inventory.action',[$item,'limits']) }}">
+            <x-token/><input type="hidden" name="_dialog" value="ubah-batas-stok">
+            <div class="form-grid">
             <x-field :label="'Batas minimum ('.$item->unit.')'" name="minimum" type="number" :step="$item->kind === 'material' ? '0.001' : '1'" min="0" :value="$item->minimum" :required="true"/>
             <x-field :label="'Target stok ('.$item->unit.')'" name="target" type="number" :step="$item->kind === 'material' ? '0.001' : '1'" min="0" :value="$item->target" :required="true"/>
-            <button class="btn btn-primary btn-block">Simpan batas stok</button>
+            </div>
+            @if(old('_dialog') === 'ubah-batas-stok') @error('operation')<p class="field-error">{{ $message }}</p>@enderror @endif
+            <x-dialog-actions><button class="btn btn-primary">Simpan batas stok</button></x-dialog-actions>
         </form>
-    </details>
+    </x-dialog>
 @endif
 @if($item->kind==='product')<details class="accordion" open><summary>Permintaan Restock</summary><p class="inline-note" style="margin:0 16px 15px">Pasokan terencana {{ $plan['planned'] }} pcs; pesanan menunggu {{ $plan['waiting'] }} pcs; saran {{ $plan['suggested'] }} pcs.</p><form method="post" action="{{ route('inventory.action',[$item,'restock']) }}" class="accordion-content"><x-token/><x-field label="Jumlah produksi (pcs)" name="quantity" type="number" min="1" :value="max(1,$plan['suggested'])" :required="true"/><x-field label="Alasan kebutuhan" name="reason" value="Pengisian stok produk standar" :required="true"/><button class="btn btn-primary btn-block">Kirim kebutuhan produksi</button></form></details>
 @endif

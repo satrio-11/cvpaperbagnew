@@ -10,13 +10,14 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | S-02 | Penjualan | Custom mencatat spesifikasi, jumlah, tarif dan target; harga di luar batas kebijakan ditolak server. |
 | S-03 | Penjualan | Kesepakatan versi menyimpan bukti lengkap, acuan desain, kanal, pihak, waktu dan pencatat. Sebuah berkas dapat memuat bukti sekaligus desain. |
 | S-04 | Penjualan | Penjualan mencatat dana yang sudah diterima dan refund yang telah dilakukan. Bukti sementara baru dihitung setelah dikonfirmasi oleh Penjualan. Refund dibatasi saldo penerimaan bersih. |
-| S-05 | Penjualan | Pengesahan Ready Stock: lunas, cek stok saat eksekusi, reservasi sekali; fisik tidak berubah. |
-| S-06 | Penjualan | Pengesahan Custom: kesepakatan aktif dan DP minimum; satu kebutuhan produksi per detail. SPK belum ada sebelum diterbitkan. |
+| S-05 | Penjualan | Ready Stock disahkan setelah subtotal produk dan ongkir lunas. Sistem memeriksa stok dan mereservasi barang. |
+| S-06 | Penjualan | Custom disahkan dengan kesepakatan aktif dan DP minimum dari subtotal produk. Ongkir dibayar saat pelunasan. Kebutuhan produksi dibuat per detail. |
 | S-07 | Penjualan | Revisi draf Custom mempertahankan bukti versi lama dan meminta kesepakatan ulang. Snapshot harga tidak mengikuti perubahan master. |
 | S-08 | Penjualan / Produksi | Revisi Custom berjalan menahan pekerjaan/pengeluaran baru. Kepala Produksi menilai dampak; penerimaan memerlukan SPK lama tuntas, item/detail versi baru, kesepakatan ulang. Pembayaran dipertahankan. |
 | S-09 | Penjualan | Jumlah draf Ready Stock dapat diubah atau dicatat menunggu restock; uang nyata tetap terlihat dan kelebihan dapat di-refund. |
 | S-10 | Penjualan | Batal sebelum pengeluaran dan setelah dampak SPK tuntas; reservasi dilepas, refund terpisah. |
 | S-11 | Penjualan | Penawaran/nota memakai transaksi dan pembayaran yang sama; tidak membuat tabel Nota. |
+| S-12 | Penjualan | Pilih ambil sendiri, antar, atau ekspedisi. Simpan ongkir dan ketentuan yang disepakati. Revisi sebelum pengeluaran pertama mencatat persetujuan pelanggan. |
 | P-01 | Kepala Produksi | SPK dari Custom/Restock: target, operator aktif, jadwal, standar, bahan dan tahap. Total target dibatasi kebutuhan tersisa. |
 | P-02 | Kepala Produksi | BOM standar per SKU; SPK menyimpan kebutuhan aktual tersendiri. Perubahan BOM tidak mengubah SPK lama. |
 | P-03 | Operator | Tahap dimulai setelah seluruh bahan awal diserahkan, hanya untuk SPK sendiri dan sumber aktif. |
@@ -31,15 +32,16 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | G-05 | Petugas Gudang | Retur supplier dibatasi penerimaan gagal belum diretur. Pengganti melalui penerimaan baru. |
 | G-06 | Gudang | Bahan diserahkan sebagian/penuh, dibatasi kebutuhan/stok; sisa diterima setelah pemeriksaan, dibatasi saldo belum direkonsiliasi. |
 | G-07 | Gudang | Terima hasil maksimal lolos final belum diterima. Custom ke detail asal, Restock menjadi stok umum. |
-| G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas, dibatasi alokasi/sisa, menyimpan penerima dan referensi. |
+| G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas dan dibatasi alokasi. Surat jalan mencatat tujuan, waktu, jumlah, serta ekspedisi/resi bila relevan. |
 | G-09 | Gudang | Retur pelanggan mengacu pengeluaran asal; hanya hasil lolos inspeksi menambah stok layak. |
 | G-10 | Kepala Gudang | Opname memakai saldo acuan; saldo berubah atau hasil di bawah alokasi aktif ditolak. |
+| G-11 | Penjualan | Konfirmasi penerimaan per surat jalan mencatat penerima aktual, tanggal penerimaan, sumber, bukti opsional, pencatat, waktu pencatatan, dan catatan opsional. Pesanan selesai setelah lunas, barang keluar lengkap, dan setiap pengiriman diterima. |
 | B-01 | Pimpinan dan Asisten Pimpinan | Membaca, mencetak, dan mengekspor laporan Penjualan, Produksi, dan Gudang. |
 | B-02 | Semua peran | Izin server untuk URL, perubahan ID, dokumen, lampiran; bukti pembayaran dan PII tidak ditampilkan pada Produksi/QC. |
 | B-03 | Laporan | Periode dan dasar hitung eksplisit; layar/CSV/cetak menggunakan dataset yang sama. Draf/batal bukan penjualan sah. |
 | B-04 | Integritas | Nomor unik, idempotensi, transaksi database, saldo nonnegatif dan jejak pengguna/waktu. |
 | B-05 | Admin Sistem | Mengelola pengguna, identitas perusahaan, dan data produk standar. |
-| B-06 | Asisten Pimpinan | Mencatat ketetapan harga dan kebijakan pembayaran dengan nominal lama, baru, waktu efektif, alasan dan pencatat. |
+| B-06 | Asisten Pimpinan | Mencatat ketetapan harga, pembayaran, dan pengiriman beserta perubahan, waktu efektif, alasan dan pencatat. |
 
 ## Hak akses
 
@@ -47,7 +49,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 
 | Peran | Tindakan |
 |---|---|
-| Admin Penjualan | Pelanggan, pesanan, kesepakatan, pencatatan dan konfirmasi penerimaan serta refund, pembatalan, penawaran/nota. |
+| Admin Penjualan | Pelanggan, pesanan, kesepakatan, pembayaran dan refund, konfirmasi penerimaan barang pelanggan, pembatalan, penawaran/nota. |
 | Pimpinan | Dashboard baca, laporan tiga modul, pembayaran/piutang dan pengadaan. |
 | Asisten Pimpinan | Laporan tiga modul, pemantauan pembayaran, pencatatan harga dan kebijakan, persetujuan pengadaan, serta pengiriman PO. |
 | Admin Sistem | Pengguna, identitas perusahaan dan data produk standar. |
@@ -61,7 +63,8 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 
 | Domain | Status disimpan | Label turunan |
 |---|---|---|
-| Pesanan | draft, confirmed, revision, completed, cancelled | Kesepakatan versi, uang neto, stok, alokasi dan penyerahan. |
+| Pesanan | draft, confirmed, revision, completed, cancelled | Kesepakatan, uang neto, alokasi, Dikirim, Diterima sebagian dan Selesai. |
+| Surat jalan | Waktu kirim dan waktu penerimaan | Diserahkan untuk ambil sendiri. Dikirim selama menunggu penerimaan. Diterima setelah dikonfirmasi Gudang. |
 | Pembayaran | pending, verified, rejected; receipt/refund | Belum/sebagian/lunas berdasarkan verified neto. |
 | SPK | materials, ready, running, closed | Bahan, antrean QC, rework, lolos final, hasil diterima. |
 | QC | Jumlah diajukan, diperiksa, lolos, gagal, rusak/usulan | Menunggu/sebagian/tuntas dari sisa; rework adalah pengajuan baru dengan parent asal. |
@@ -163,7 +166,7 @@ Balancing eksternal: Pelanggan berhubungan 1.0; Supplier dan kedua peran Gudang 
 | 2.2 Kebutuhan/pengadaan | Saldo tersedia dan batas dari 2.1, bahan belum diserahkan per SPK dari 3.2, sisa PO/penerimaan dari 2.3, permintaan Gudang dan keputusan Asisten | D1,D4,D5,D6 | Saran beli, status pasokan, dan peringatan tenggat ke Gudang dan Produksi. PO ke Supplier. Restock ke 3.1. |
 | 2.3 Penerimaan/QC bahan/retur | PO, jumlah lolos/ditolak, alasan penolakan, dokumen Supplier opsional | D5,D4 | Bukti penerimaan bernomor internal, retur, sisa kewajiban supplier, dan stok layak ke 2.1 |
 | 2.4 Bahan/hasil produksi | Kebutuhan awal/tambahan SPK, data fisik, lolos final 3.4 | D4,D6,baca D7 | Penyerahan parsial/penuh, sisa bahan, dan penerimaan hasil ke 3.0 |
-| 2.5 Pemenuhan/laporan Gudang | Pesanan/alokasi/kelayakan 1.3, data penerima/retur | D2,D3,D4,D8,baca D5 | Penyerahan ke 1.4, surat jalan, laporan ke Pimpinan dan Asisten Pimpinan |
+| 2.5 Pemenuhan/laporan Gudang | Pesanan/alokasi/kelayakan 1.3, metode dan alamat, data penyerahan fisik dan retur | D2,D3,D4,D8,baca D5 | Barang keluar dan surat jalan ke 1.4. Penjualan mencatat konfirmasi pelanggan pada 1.4. Laporan ke Pimpinan dan Asisten Pimpinan. |
 | 3.1 Kebutuhan/SPK | Custom 1.3, Restock 2.2, rencana Kepala Produksi | D1,D2,D6 | Tugas/SPK; kebutuhan bahan ke 2.4 |
 | 3.2 Bahan/pelaksanaan | BOM, target, keputusan rusak permanen 3.3, penyerahan 2.4 dan rencana pasokan 2.2 | D6 | Kebutuhan awal dan tambahan ke 2.2/2.4. Pengajuan hasil awal, perbaikan, dan pengganti ke 3.3. |
 | 3.3 QC/rework | Pengajuan, spesifikasi/standar, keputusan QC/rusak, rework | D6,D7 | Hasil/instruksi perbaikan; final ke 3.4 |
@@ -195,18 +198,19 @@ Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan TX
 | KF-07–KF-08 | Integrasi standar bahan | Mengesahkan dan mereservasi pesanan, menangani revisi/pembatalan, dan menerbitkan SPK dari kebutuhan sah dengan acuan BOM bila tersedia. |
 | KF-09 | Rencana, tambahan, dan realisasi | Simpan standar dan awal secara terpisah. Minta serta serahkan tambahan per tahap dan bandingkan pemakaian aktual, retur, dan selisih. |
 | KF-10–KF-13 | QC dan pengganti | Operator menjalankan tahap dan mengajukan hasil. QC menentukan hasil dan Kepala Produksi menindaklanjuti rusak permanen. Pengganti melalui tahap/QC pada SPK yang sama dengan target awal. Gudang menerima hasil lolos final. |
-| KF-14 | Dipermudah | Menampilkan pesanan yang dapat diserahkan langsung pada Barang keluar dan menyediakan surat jalan serta retur berdasarkan pengeluaran. |
+| KF-14 | Pengeluaran dan penerimaan pengiriman | Menampilkan kelayakan pengeluaran, mencatat kirim/ambil, menerbitkan surat jalan dan memungkinkan Admin Penjualan mengonfirmasi penerimaan sebelum menyelesaikan pesanan. Retur merujuk surat jalan. |
 | KF-15 | Pengajuan pembelian dan satu keputusan Asisten | Isi awal formulir berasal dari rekomendasi atau kebutuhan manual. Validasi ulang pasokan saat pengajuan, catat alasan tambahan dan keputusan Asisten dalam riwayat. |
 | KF-16 | Menyatu dengan PO | Menghasilkan PO dari data permintaan, mencatat pengiriman ke supplier serta menyediakan catatan komunikasi opsional. |
 | KF-17 | Penerimaan, inspeksi dan retur supplier | Nomor internal otomatis, dokumen supplier opsional, alasan wajib bila ditolak. Jumlah lolos mengurangi sisa PO dan menambah stok, termasuk saat penggantian pada PO yang sama. |
 | KF-18 | Persediaan dan pengisian stok | Kepala Gudang menetapkan minimum dan target. Sistem menandai bahan/produk habis atau rendah, menyarankan pembelian bahan dan restock produk, serta mendukung kartu stok dan opname. |
-| KF-19 | Diganti dengan pencatatan harga | Menerapkan ketetapan harga dan kebijakan oleh Asisten dan menyimpan harga acuan, harga baru, waktu efektif, alasan serta akun. |
+| KF-19 | Harga, pembayaran, dan pengiriman | Asisten mengatur layanan, minimum antar, gratis ongkir, dan pembayaran langsung ke ekspedisi selain harga dan kebijakan DP. Ketentuan pengiriman disalin ke pesanan saat disepakati. |
 | KF-20 | Diperluas untuk pengawasan | Menyediakan laporan berfilter, cetak dan CSV untuk Pimpinan dengan izin baca. |
 | KF-21 | Dipertahankan | Memvalidasi kuantitas dan izin, mencatat jejak perubahan dan mencegah pengiriman ulang. |
 
 | Aksi tulis | Peran yang berwenang |
 |---|---|
-| Catat dan konfirmasi penerimaan/refund, kesepakatan, serta pengesahan | Admin Penjualan |
+| Catat dan konfirmasi pembayaran/refund, kesepakatan, serta pengesahan | Admin Penjualan |
+| Konfirmasi penerimaan barang pelanggan per surat jalan | Admin Penjualan |
 | Catat harga atau kebijakan pembayaran | Asisten Pimpinan |
 | Ajukan barang, restock atau opname | Kepala Gudang |
 | Putuskan permintaan dan konfirmasi PO ke supplier | Asisten Pimpinan |

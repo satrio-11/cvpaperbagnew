@@ -5,8 +5,15 @@
 <div class="page-heading"><div><h1>Pesanan</h1><p>Dari kesepakatan pelanggan sampai barang diserahkan.</p></div>
 @can('sales.manage')<a class="btn btn-primary" href="{{ route('orders.create') }}"><x-icon name="plus"/>Buat pesanan</a>
 @endcan</div>
-<section class="panel"><nav class="tabs" aria-label="Jenis pesanan"><a class="tab {{ !request('type') ? 'active' : '' }}" href="{{ route('orders.index') }}">Semua pesanan</a><a class="tab {{ request('type')==='ready' ? 'active' : '' }}" href="{{ route('orders.index',['type'=>'ready']) }}">Ready Stock</a><a class="tab {{ request('type')==='custom' ? 'active' : '' }}" href="{{ route('orders.index',['type'=>'custom']) }}">Custom</a></nav>
-<x-filter-bar :action="route('orders.index')" :reset="request()->anyFilled(['q','status']) || request('sort','newest') !== 'newest' ? route('orders.index',['type'=>request('type')]) : null" :count="$orders->total().' pesanan'" label="Filter pesanan">
+<section class="panel">
+<nav class="tabs" aria-label="Jenis pesanan">
+    @foreach([''=>'Semua pesanan','ready'=>'Ready Stock','custom'=>'Custom'] as $type => $label)
+        <a class="tab {{ request('type','') === $type ? 'active' : '' }}"
+            @if(request('type','') === $type) aria-current="page" @endif
+            href="{{ route('orders.index',array_filter(['type'=>$type] + request()->only(['q','status','sort','penerimaan']))) }}">{{ $label }}</a>
+    @endforeach
+</nav>
+<x-filter-bar :action="route('orders.index')" :reset="request()->anyFilled(['q','status','penerimaan']) || request('sort','newest') !== 'newest' ? route('orders.index',['type'=>request('type')]) : null" :count="$orders->total().' pesanan'" label="Filter pesanan">
 <input type="hidden" name="type" value="{{ request('type') }}">
 <x-search-input label="Cari pesanan" placeholder="Cari nomor atau nama" :value="request('q')"/>
 <select name="status" aria-label="Status pesanan"><option value="">Semua status</option>
@@ -15,17 +22,23 @@
 @endforeach</select><select name="sort" aria-label="Urutan pesanan"><option value="newest">Terbaru</option><option value="oldest" 
 @selected(request('sort')==='oldest')>Terlama</option><option value="due" 
 @selected(request('sort')==='due')>Target terdekat</option></select>
+@can('sales.manage')
+<select name="penerimaan" aria-label="Konfirmasi penerimaan">
+    <option value="">Semua pengiriman</option>
+    <option value="menunggu" @selected(request('penerimaan') === 'menunggu')>Menunggu penerimaan</option>
+</select>
+@endcan
 </x-filter-bar>
 <div class="table-wrap" tabindex="0" aria-label="Daftar pesanan"><table class="sales-order-table"><thead><tr><th>Pesanan</th>
 @can('sales.private')<th>Pelanggan</th>
 @endcan<th>Tenggat</th>
 @can('sales.private')<th class="text-right">Total / sisa</th>
 @endcan<th>Status</th><th class="text-right">Aksi</th></tr></thead><tbody>
-@forelse($orders as $order)<tr><td><a class="document-link" href="{{ route('orders.show',$order) }}">{{ $order->number }}</a><span class="subtext">{{ $order->title }}</span><span class="subtext">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td>
+@forelse($orders as $order)<tr><td><a class="document-link" href="{{ route('orders.show',['order'=>$order,'list'=>request()->only(['type','q','status','sort','penerimaan','page'])]) }}">{{ $order->number }}</a><span class="subtext">{{ $order->title }}</span><span class="subtext">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td>
 @can('sales.private')<td>{{ $order->customer_name }}</td>
 @endcan<td>{{ $order->due_date->translatedFormat('d M Y') }}</td>
 @can('sales.private')<td class="money-stack text-right"><strong>{{ App\Support\Format::money($order->total) }}</strong><small>{{ $order->status === 'cancelled' ? 'Dana tersisa '.App\Support\Format::money($order->paid) : 'Sisa '.App\Support\Format::money($order->outstanding) }}</small></td>
-@endcan<td><x-badge :value="$order->label"/></td><td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('orders.show',$order) }}{{ $order->can_confirm ? '#pengesahan' : '' }}" aria-label="Lihat pesanan {{ $order->number }}">{{ $order->can_confirm ? 'Tinjau' : 'Lihat' }}</a></td></tr>
+@endcan<td><x-badge :value="$order->label"/></td><td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('orders.show',['order'=>$order,'list'=>request()->only(['type','q','status','sort','penerimaan','page'])]) }}{{ $order->can_confirm ? '#pengesahan' : '' }}" aria-label="Lihat pesanan {{ $order->number }}">{{ $order->can_confirm ? 'Tinjau' : 'Lihat' }}</a></td></tr>
 @empty<tr><td colspan="{{ auth()->user()->can('sales.private') ? 6 : 4 }}"><x-empty title="Tidak ada pesanan yang sesuai" description="Buat pesanan baru atau ubah filter pencarian."/></td></tr>
 @endforelse</tbody></table></div>{{ $orders->links() }}</section>
 @endsection

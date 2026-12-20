@@ -8,8 +8,11 @@ use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Shipment;
 use App\Services\Sales;
+use App\Support\ShippingTerms;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -19,10 +22,12 @@ class SalesController extends Controller
     public function index(Request $r)
     {
         Gate::authorize('sales.view');
-        $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements'])
+        $r->validate(['q' => 'nullable|string|max:100']);
+        $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements', 'shipments'])
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($q) => $q->where('number', 'like', '%'.$r->q.'%')->orWhere('title', 'like', '%'.$r->q.'%')))
             ->when(in_array($r->type, ['ready', 'custom']), fn ($q) => $q->where('type', $r->type))
             ->when(in_array($r->status, ['draft', 'confirmed', 'completed', 'cancelled']), fn ($q) => $q->where('status', $r->status))
+            ->when($r->penerimaan === 'menunggu', fn ($q) => $q->where('status', 'confirmed')->whereHas('pendingReceipts'))
             ->orderBy(match ($r->sort) {
                 'due' => 'due_date',default => 'id'
             }, $r->sort === 'oldest' || $r->sort === 'due' ? 'asc' : 'desc')->paginate(10)->withQueryString();
@@ -30,19 +35,60 @@ class SalesController extends Controller
         return view('sales.index', compact('orders'));
     }
 
+    public function confirmReceipt(Request $request, Shipment $shipment)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'diterima_oleh' => 'required|string|max:150',
+            'tanggal_diterima' => 'required|date_format:Y-m-d|before_or_equal:today|after_or_equal:'.($shipment->waktu_kirim?->toDateString() ?? '1900-01-01'),
+            'sumber_konfirmasi' => 'required|in:'.implode(',', array_keys(Shipment::CONFIRMATION_SOURCES)),
+            'bukti_penerimaan' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
+                'tanggal_diterima.after_or_equal' => 'Tanggal penerimaan tidak boleh sebelum tanggal kirim.',
+                'tanggal_diterima.before_or_equal' => 'Tanggal penerimaan tidak boleh setelah hari ini.',
+                'bukti_penerimaan.mimes' => 'Unggah bukti JPG, PNG, atau PDF.',
+            ]);
+        $file = $request->file('bukti_penerimaan');
+        $path = $file?->store('customer-receipts', 'local');
+        if ($file && ! $path) {
+            throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
+        }
+        try {
+            $id = (new Sales($request->user()))->confirmReceipt($shipment, $data + ['bukti_penerimaan_path' => $path], $data['operation_token']);
+        } finally {
+            if ($path && ! Shipment::where('bukti_penerimaan_path', $path)->exists()) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+
+        $list = Arr::only((array) $request->query('list'), ['type', 'q', 'status', 'sort', 'penerimaan', 'page']);
+
+        return redirect(route('orders.show', ['order' => $id, 'list' => $list]).'#retur-pelanggan')
+            ->with('success', 'Penerimaan pelanggan tercatat.');
+    }
+
+    public function receiptProof(Shipment $shipment)
+    {
+        $disk = Storage::disk('local');
+        $path = $shipment->bukti_penerimaan_path;
+        abort_unless($path && $disk->exists($path), 404);
+
+        return $disk->download($path, $shipment->number.'-penerimaan.'.pathinfo($path, PATHINFO_EXTENSION),
+            ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function create()
     {
         Gate::authorize('sales.manage');
 
-        return view('sales.create', ['customers' => Customer::orderBy('name')->get(), 'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->get()]);
+        return view('sales.create', ['customers' => Customer::orderBy('name')->get(),
+            'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->get(),
+            'shippingPolicy' => ShippingTerms::policy()]);
     }
 
     public function store(Request $r)
     {
         Gate::authorize('sales.manage');
         $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:customers,id',
-            'title' => 'required|string|max:150', 'address' => 'nullable|string|max:2000', 'delivery_method' => 'required|in:pickup,delivery',
-            'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000'];
+            'title' => 'required|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
+            + $this->shippingRules();
         $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1|max:100000000',
             'specification.material' => 'required|string|max:150', 'specification.dimensions' => 'required|string|max:100',
             'specification.print' => 'required|string|max:200', 'specification.handle' => 'required|string|max:100',
@@ -64,7 +110,8 @@ class SalesController extends Controller
         $order->load(['lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
-        return view('sales.show', compact('order', 'events'));
+        return view('sales.show', ['order' => $order, 'events' => $events,
+            'shippingPolicy' => Gate::allows('sales.manage') ? ShippingTerms::policy() : []]);
     }
 
     public function action(Request $r, Order $order, string $action)
@@ -93,6 +140,11 @@ class SalesController extends Controller
                 $d = $r->validate(['reason' => 'required|string|min:5|max:2000']);
                 $service->cancel($order, $d['reason'], $token);
                 break;
+            case 'revise-shipping':
+                $d = $r->validate($this->shippingRules() + ['disetujui_pelanggan' => 'accepted', 'reason' => 'required|string|min:5|max:2000']);
+                $service->reviseShipping($order, $d, $token);
+
+                return back()->with('success', 'Revisi pengiriman dan saldo tagihan telah diperbarui.');
             case 'agreement':
                 $d = $r->validate(['channel' => 'required|in:WhatsApp,Email,Tatap muka', 'contact' => 'required|string|max:150',
                     'agreed_at' => 'required|date|before_or_equal:now', 'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
@@ -122,6 +174,12 @@ class SalesController extends Controller
         }
 
         return back()->with('success', 'Tindakan tersimpan dan riwayat telah diperbarui.');
+    }
+
+    private function shippingRules(): array
+    {
+        return ['delivery_method' => 'required|in:pickup,delivery,expedition', 'address' => 'nullable|string|max:2000',
+            'ongkos_kirim' => 'nullable|integer|min:0|max:1000000000', 'bayar_ekspedisi_langsung' => 'nullable|boolean'];
     }
 
     private function recordPayment(Request $r, Order $order, Sales $service, string $token)
@@ -187,7 +245,7 @@ class SalesController extends Controller
         return view('sales.payments', compact('payments'));
     }
 
-    public function attachment(string $kind, int $id)
+    public function attachment(Request $request, string $kind, int $id)
     {
         if ($kind === 'payment') {
             Gate::authorize('payments.view');
@@ -205,6 +263,13 @@ class SalesController extends Controller
             }
         }
         abort_unless($path && Storage::exists($path), 404);
+
+        if ($kind === 'design' && $request->boolean('preview')) {
+            $mime = Storage::mimeType($path);
+            abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true), 404);
+
+            return Storage::response($path, null, ['Content-Type' => $mime, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+        }
 
         return Storage::download($path);
     }

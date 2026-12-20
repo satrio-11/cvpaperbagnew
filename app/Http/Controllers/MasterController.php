@@ -49,9 +49,9 @@ class MasterController extends Controller
 
     public function productPhoto(Item $item)
     {
-        Gate::authorize('catalog.view');
         $disk = Storage::disk('local');
-        abort_unless($item->kind === 'product' && $item->photo_path && $item->active
+        abort_unless(Gate::any(['catalog.view', 'products.manage']), 403);
+        abort_unless($item->kind === 'product' && $item->photo_path && ($item->active || Gate::allows('products.manage'))
             && $disk->exists($item->photo_path), 404);
 
         return $disk->response($item->photo_path);

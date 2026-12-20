@@ -27,7 +27,7 @@ class DocumentController extends Controller
     {
         Gate::authorize('sales.private');
 
-        $order = Order::with(['lines.item', 'payments', 'agreements'])->findOrFail($id);
+        $order = Order::with(['lines.item', 'payments', 'agreements', 'shipments'])->findOrFail($id);
         abort_if($kind === 'invoice' && ! $order->confirmed_at, 403);
 
         return $order;

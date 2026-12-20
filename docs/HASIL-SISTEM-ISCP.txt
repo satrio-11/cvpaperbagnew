@@ -14,7 +14,7 @@ Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirma
 PENGGUNA DAN TANGGUNG JAWAB
 
 Pengguna | Tanggung jawab dan batas akses
-Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres pekerjaan dan penyerahan pada pesanan terkait.
+Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres dan mengonfirmasi penerimaan pelanggan pada surat jalan terkait.
 Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul.
 Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Laporan dapat dicetak atau diekspor CSV.
 Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK.
@@ -43,6 +43,16 @@ PRODUKSI, QC DAN PENYELESAIAN
 3. Staf QC memeriksa kuantitas yang diajukan. Hasil lolos dapat diteruskan ke tahap berikutnya. Unit gagal dapat diperbaiki dan diajukan ulang dengan referensi pengajuan asal. Temuan yang tidak dapat diperbaiki diusulkan sebagai rusak permanen agar Kepala Produksi menetapkan keputusannya.
 4. Gudang menerima hasil fisik hingga batas lolos QC final. Custom dialokasikan ke pesanan asal. Restock menambah persediaan standar. Kekurangan terhadap target tetap terlihat setelah penutupan dan dapat ditangani melalui SPK lanjutan dari kebutuhan yang sama.
 5. Panel Penyelesaian produksi menampilkan standar, awal, tambahan, diserahkan, terpakai, rusak, kembali dan selisih. Operator mencatat pemakaian dan kerusakan bahan. Gudang mencatat sisa yang diterima. Kepala Produksi menutup SPK setelah QC, penerimaan hasil dan rekonsiliasi tuntas. Pesanan lunas dan teralokasi dapat dikirim saat SPK terbuka.
+
+PENGIRIMAN DAN ONGKOS KIRIM
+
+Asisten Pimpinan mengatur layanan antar perusahaan dan ekspedisi, biaya minimum antar, ambang gratis ongkir dan pilihan bayar langsung melalui menu Harga dan kebijakan. Penjualan memilih diambil sendiri, diantar perusahaan, atau jasa ekspedisi. Metode kirim memakai alamat tujuan. Ambil sendiri dan pembayaran ekspedisi langsung menghasilkan ongkir perusahaan Rp0. Ongkir melalui perusahaan dibayar bersama pelunasan.
+
+Total tagihan = subtotal produk + ongkos kirim. Ready Stock 100 × Rp2.500 dengan ongkir Rp20.000 harus lunas Rp270.000 sebelum pengesahan. Custom 500 × Rp4.000 dengan ongkir Rp50.000 menghasilkan total Rp2.050.000. DP 50% dari subtotal adalah Rp1.000.000 dan pelunasan Rp1.050.000.
+
+Ketentuan pengiriman yang disepakati disimpan pada pesanan dan terbaca pada rincian, penawaran, nota dan laporan. Jika metode, alamat, atau ongkir berubah, Penjualan mencatat alasan dan persetujuan pelanggan melalui Revisi pengiriman sebelum pengeluaran pertama. Penerimaan, selisih tagihan dan refund tetap ditangani Penjualan.
+
+Gudang memproses pesanan lunas dari Barang keluar dan menerbitkan surat jalan. Ambil sendiri selesai setelah penyerahan lengkap. Kiriman bertahap memakai satu surat jalan per pengeluaran, dengan waktu, penerima, jumlah, dan data ekspedisi atau resi bila tersedia. Surat jalan berstatus Dikirim sampai Admin Penjualan mencatat nama aktual, tanggal, dan sumber konfirmasi. Bukti dan catatan bersifat opsional. Pesanan selesai setelah pembayaran lunas, seluruh jumlah keluar, dan setiap kiriman diterima. Stok fisik berkurang pada pengeluaran dan ongkir hanya ditagihkan sekali per pesanan.
 
 FINALISASI KATALOG, BOM, QC, DAN PENERIMAAN
 
@@ -91,6 +101,8 @@ Laporan layar, cetak dan CSV memakai data dan filter yang sama. PDF menggunakan 
 
 DAMPAK MIGRASI DAN INTEGRITAS DATA
 
+Migrasi 2026_12_21_000040_add_ongkos_dan_penerimaan_pengiriman menambah atribut pada orders dan shipments. Kebijakan dan riwayat memakai settings serta order_revisions. MySQL dan SQLite dicadangkan dan dimigrasikan. Pengecekan sebelum dan sesudah menunjukkan jumlah pesanan, pembayaran, surat jalan, mutasi, tagihan, fisik, dan alokasi lama cocok.
+
 Migrasi 2026_12_20_000030_finalize_material_and_catalog_workflows menambah material_additions untuk permintaan bahan tambahan dan menyesuaikan items, work_orders, material_requirements, serta purchase_receipts. MySQL dan SQLite dicadangkan sebelum migrasi dan ringkasan data aktif MySQL cocok sesudah migrasi. ERD dan schema aktual mencakup 28 tabel bisnis dan otorisasi.
 
 Migrasi 2026_12_19_000020_add_final_workflow_audit_fields menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan. Asisten dapat mencatat ketetapan baru yang merujuk pengajuan tertunda secara eksplisit.
@@ -98,6 +110,12 @@ Migrasi 2026_12_19_000020_add_final_workflow_audit_fields menambah catatan keput
 Status lama approval dan verified pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Penyederhanaan pembayaran memakai skema yang sudah ada. Status pending lama menunggu tindakan Penjualan. Status sah dan ditolak, identitas pemeriksa historis, tanggal, serta lampiran dipertahankan.
 
 Kontrol server meliputi izin per aksi dan dokumen, lampiran privat, transaksi stok, validasi kuantitas, referensi penerimaan per item PO, serta token untuk menangani retry. Saldo tersedia menggunakan fisik dikurangi alokasi. Mutasi fisik dicatat melalui sumber PO, SPK, surat jalan, retur atau opname.
+
+ANTARMUKA, DATA, DAN PRIORITAS KERJA
+
+Penerimaan pelanggan diisi melalui modal surat jalan. Gudang tetap mengeluarkan barang, mencatat penyerahan langsung dan memeriksa retur. Konfirmasi kiriman menyimpan pencatat dan waktu simpan tersendiri, tanpa menambah atau mengurangi stok. Migrasi 2026_12_21_000050_add_bukti_konfirmasi_pelanggan menambah sumber_konfirmasi, bukti_penerimaan_path, dan dikonfirmasi_pada di shipments. Pelanggan memberi informasi melalui kanal yang digunakan perusahaan.
+
+Tambah kontak, pembayaran, refund, pembatalan, dan batas stok memakai modal. Pengisian pesanan, SPK, PO, dan pemeriksaan QC memakai halaman kerja. Filter transaksi dipertahankan saat kembali dari detail. Hasil simpan memakai toast, sedangkan kesalahan validasi juga tampil pada input. Prioritas pekerjaan ditampilkan di dashboard setiap peran.
 
 SKENARIO DEMO DAN ASUMSI
 
@@ -109,6 +127,10 @@ Restock | Tersedia 100 pcs, minimum 120, target 200. Kebutuhan 100 dibuat Gudang
 Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negosiasi 5%. Ready Stock memerlukan pembayaran penuh sebelum pengesahan. Semua pesanan memerlukan pelunasan sebelum penyerahan. Angka tersebut merupakan asumsi demo. Kewenangan Admin Penjualan untuk memeriksa kas atau penerimaan transfer mengikuti penugasan perusahaan. Setiap pencatatan mengacu pada transaksi yang benar-benar terjadi.
 
 VERIFIKASI DAN REFERENSI TEKNIS
+
+Pembaruan penerimaan pelanggan dan antarmuka lulus 56 tes Laravel dengan 987 asersi, 61 pemeriksaan Blade, empat alur end-to-end, dan 14 pemeriksaan integritas. Chrome memeriksa 144 tampilan dari sembilan peran dan halaman login pada 1366 × 768, 1920 × 1080, dan 390 × 844. Ringkasan detail dan batas cakupan ada pada HASIL-UJI.md.
+
+Revisi awal pengiriman lulus 55 tes Laravel dengan 946 asersi, 56 pemeriksaan Blade, 4 alur end-to-end regresi, dan 14 pemeriksaan integritas. Chrome menguji pengiriman ekspedisi dengan dua surat jalan dan dua konfirmasi penerimaan, serta form pada layar 1366 dan 390 px.
 
 Finalisasi katalog, BOM, bahan tambahan, QC dan penerimaan lulus 50 tes Laravel dengan 838 asersi, 55 view Blade, empat alur Chrome end-to-end, 14 pemeriksaan integritas saldo, dan 60 pemeriksaan Chrome. Rincian hasil harapan serta hasil aktual dicatat pada HASIL-UJI.md.
 
@@ -137,7 +159,7 @@ KF-10  Tahap, hambatan, penugasan dan pengajuan QC.
 KF-11  Pemeriksaan sebagian atau penuh dan riwayat mutu.
 KF-12  Rework, QC ulang, keputusan rusak permanen, dan produksi pengganti dengan target SPK tetap.
 KF-13  Penerimaan Gudang hingga batas lolos final.
-KF-14  Daftar barang keluar, penyerahan parsial, surat jalan dan retur.
+KF-14  Daftar barang keluar, pengiriman parsial, surat jalan, konfirmasi penerimaan dan retur.
 KF-15  Pengajuan pembelian dari rekomendasi atau kebutuhan manual dan satu keputusan Asisten.
 KF-16  Pengiriman PO dengan catatan komunikasi opsional dalam detail PO.
 KF-17  Penerimaan bernomor internal, dokumen supplier opsional, pemeriksaan, retur, dan penggantian pada PO asal.

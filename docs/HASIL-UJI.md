@@ -1,5 +1,41 @@
 # Hasil pengujian aktual
 
+## Penerimaan pelanggan dan antarmuka operasional
+
+Baseline sebelum perubahan lulus **55 tes dan 946 asersi**. Hasil akhir lulus **56 tes Laravel, 987 asersi, dan 61 pemeriksaan Blade**, serta pemeriksaan sintaks JavaScript. Aset frontend disajikan langsung dari `public/assets`. Proyek menyediakan `npm run check` untuk pemeriksaan JavaScript dan skrip terpisah untuk kompilasi Blade.
+
+| Cakupan | Hasil aktual |
+|---|---|
+| Hak akses | Admin Penjualan mencatat penerimaan kiriman. POST ditolak untuk delapan peran lain. Bukti penerimaan privat dan tindakan tidak muncul pada halaman Gudang. Pratinjau desain memakai izin desain yang sama dengan unduhan. |
+| Ready Stock dan Custom | Chrome menyelesaikan empat alur end-to-end. Ready Stock diambil pelanggan. Custom melewati SPK, lima tahap QC termasuk rework, penerimaan gudang, pelunasan, antar perusahaan, lalu konfirmasi Penjualan. Skenario restock dan bukti/refund juga lulus. Pemeriksaan database hasil simulasi lulus 14 pemeriksaan integritas. |
+| Ekspedisi parsial | Chrome menerbitkan dua surat jalan. Opsi bayar langsung dan perhitungan ongkir diuji pada formulir. Surat jalan pertama saja masih menyisakan status **Dikirim**. Pesanan berstatus **Selesai** setelah surat jalan kedua dikonfirmasi oleh Penjualan. |
+| Penerimaan, pembayaran dan stok | Tanggal sebelum kirim atau setelah hari ini ditolak. Upload ulang pada retry tidak menggandakan lampiran atau mutasi. Refund setelah pengiriman membuat pesanan tetap berjalan saat tagihan terbuka. Pelunasan berikutnya menutup pesanan yang seluruh syarat fisiknya sudah dipenuhi. Regresi retur tetap memeriksa jumlah layak sebelum stok bertambah. |
+| Antarmuka Chrome | 144 pemeriksaan pada sembilan peran dan halaman login dengan ukuran 1366 × 768, 1920 × 1080, dan 390 × 844. Pemeriksaan smoke tambahan meliputi 62 cek tata letak, filter, katalog PDF, dan stok. Pemeriksaan visual mencakup modal yang terbuka, layar Pembayaran desktop dan Barang keluar mobile. |
+| Modal, validasi dan notifikasi | Chrome menguji Escape dan fokus kembali, modal membuka ulang sesudah respons validasi, pesan di bawah input, indikator tombol menyimpan dan pemulihannya, serta toast sesudah redirect. Toast sukses hilang otomatis tanpa menggeser judul. Pesan kesalahan bisa ditutup. |
+| Migrasi MySQL dan SQLite | Dump dipulihkan ke database MySQL uji sebelum migrasi MySQL aktif. Pemeriksaan sebelum/sesudah menunjukkan 15 pesanan, 15 pembayaran, empat surat jalan dan 25 mutasi. Total tagihan Rp10.425.000, nominal pembayaran Rp8.430.000, jumlah agregat saldo fisik 5.598,2 dan alokasi 795 cocok. SQLite demo berhasil dimigrasikan. Empat akun (Penjualan, Kepala Gudang, Asisten, dan Pimpinan) mencapai halaman berizin lewat localhost MySQL dengan HTTP 200. |
+
+Cadangan ada di `storage/app/backups/penerimaan-20261221-010706/`. Bukti Chrome ada di `artifacts/browser-workspace-result.json`, `artifacts/browser-shipping-result.json`, `artifacts/browser-e2e-result.json`, `artifacts/browser-smoke.json`, dan tangkapan layar di `artifacts/`.
+
+Pelacakan resi dan konfirmasi pelanggan menggunakan input manual. Kiriman gagal sampai sebelum pelanggan menerima belum mempunyai proses balik-ke-pengirim. Uji visual memakai Chrome headless dengan emulasi layar ponsel. Tabel lebar pada layar mobile tertentu menggunakan gulir di area tabel.
+
+## Pengiriman dan ongkos kirim 21 Desember 2026
+
+Baseline **51 tes dan 866 asersi** lulus. Regresi sesudah perubahan lulus **55 tes dan 946 asersi**. Kompilasi Blade lulus untuk **56 view** dan pemeriksaan sintaks JavaScript lulus. Empat alur Chrome end-to-end, 14 cek integritas, dan 60 pemeriksaan smoke lulus. Uji konkurensi stok dan duplikasi pengadaan juga lulus pada salinan MySQL dan SQLite.
+
+| Cakupan | Hasil aktual |
+|---|---|
+| Ready Stock | Ambil sendiri menghasilkan ongkir Rp0. Untuk antar Rp20.000, tagihan Rp270.000. Penerimaan Rp250.000 belum memenuhi syarat pengesahan. |
+| Custom | Subtotal Rp2.000.000 dan ongkir Rp50.000 menghasilkan tagihan Rp2.050.000. DP Rp1.000.000 dapat mengesahkan pesanan dengan bukti kesepakatan. Gudang menolak pengeluaran saat sisa Rp50.000 belum dibayar. |
+| Ekspedisi dan pembayaran langsung | Nama ekspedisi dan resi tersimpan. Pilihan bayar langsung menghasilkan ongkir Rp0 dalam tagihan perusahaan. Nominal berlebih setelah revisi dapat diselesaikan melalui refund. |
+| Kebijakan dan revisi | Tarif negatif, tarif antar di bawah batas, alamat kosong, layanan nonaktif, dan revisi tanpa persetujuan ditolak. Kebijakan baru tidak mengubah snapshot pesanan lama. Ambang gratis ongkir diuji pada nilai minimum yang tepat. |
+| Parsial dan penerimaan | Dua surat jalan tetap memakai satu tagihan. Satu konfirmasi belum menutup pesanan ketika surat jalan kedua masih menunggu. Konfirmasi ulang dengan token sama tidak menggandakan tindakan. Konfirmasi dengan token berbeda setelah diterima ditolak. Saldo stok dan ledger tetap setelah penerimaan. |
+| Pembatalan, retur, dan refund | Pembatalan sebelum pengeluaran lulus dalam regresi. Pembatalan setelah barang keluar ditolak. Retur setelah penerimaan menambah stok layak sesuai hasil pemeriksaan dan refund tercatat sebagai transaksi dana. |
+| Role dan dokumen | Kebijakan hanya dapat disimpan Asisten. Pada rilis tersebut, pengeluaran dan konfirmasi penerimaan tersedia untuk Gudang. Pembagian akses terbaru ada pada bagian sebelumnya. Penawaran dan nota memuat subtotal dan ongkir, surat jalan memuat metode dan status, laporan Penjualan memuat total tagihan, subtotal dan ongkir. |
+| Browser pengiriman | Form ekspedisi muat pada 1366 dan 390 px. Opsional pembayaran langsung menyembunyikan ongkir perusahaan saat dipilih. Uji membuat transaksi dengan ongkir Rp20.000, menerbitkan dua surat jalan, lalu menutupnya setelah kedua penerimaan dikonfirmasi. |
+| Migrasi | MySQL lokal sebelum dan sesudah migrasi menunjukkan 14 pesanan, 14 pembayaran, tiga surat jalan, tiga baris pengiriman, dan 24 mutasi. Total tagihan Rp10.060.000, jumlah nominal pembayaran Rp8.065.000, stok fisik 5.698,2, serta alokasi 795 cocok. Snapshot SQLite demo juga berhasil dimigrasikan. |
+
+Cadangan ada di `storage/app/backups/pengiriman-20261221-003448/`. Bukti browser tersimpan di `artifacts/browser-shipping-result.json` dan tangkapan `shipping-order-1366.png`, `shipping-order-390.png`, serta `shipping-in-transit.png`. Empat halaman peran pada localhost MySQL merespons HTTP 200. Resi dan konfirmasi penerimaan dicatat manual. Kiriman yang gagal sampai ke penerima belum memiliki alur retur khusus.
+
 ## Tindak lanjut penyerahan Ready Stock
 
 **51 tes Laravel lulus dengan 866 asersi** dan 55 view Blade lulus pemeriksaan. Tes baru memeriksa draf yang dibayar sebagian atau lunas, pengesahan oleh Penjualan, pencarian Gudang, dan konfirmasi fisik. Pembayaran sebagian tidak memicu alokasi meskipun konfigurasi DP lama pada Ready Stock berisi 50%. Pesanan lunas baru muncul di Barang keluar setelah disahkan. Pengesahan menambah alokasi, lalu penyerahan mengurangi fisik dan alokasi. Pesanan yang sudah selesai keluar dari antrean.
@@ -147,3 +183,5 @@ Pengujian memakai database `artifacts/browser-e2e-20261216173538.sqlite`; databa
 `artifacts/browser-smoke.json`, `browser-e2e-result.json`, `browser-e2e-database.json`, `concurrency-result.json`, screenshot desktop/mobile, dan PDF menyimpan hasil pemeriksaan. Folder artifacts diabaikan Git karena mengandung database/sesi uji lokal.
 
 Untuk mengulang browser E2E: jalankan `php scripts/prepare-browser-e2e.php`, baca path database dari `artifacts/browser-fixture.json`, jalankan server port 8001 dengan `DB_DATABASE` path itu dan `SESSION_COOKIE=paperbag_e2e_session`, lalu `node scripts/browser-e2e.mjs` dan `php scripts/verify-browser-e2e.php`. Tutup server uji setelah selesai. Gunakan Chrome lokal; jalur dapat diubah lewat CHROME_PATH. Skrip mengoperasikan formulir nyata dan menyetujui dialog konfirmasi hanya di browser/database uji.
+
+Pada server uji yang sama, atur `BROWSER_BASE_URL` ke URL server tersebut sebelum menjalankan `node scripts/browser-workspace.mjs` dan `node scripts/browser-shipping.mjs`. Jalankan pemeriksaan smoke dengan `BROWSER_STOCK_FIXTURE=1` setelah E2E selesai untuk memeriksa status bahan pada saldo hasil simulasi.

@@ -38,7 +38,7 @@
                 $attention = in_array($item->stock_state, ['empty','low'], true);
             @endphp
             <tr>
-                <td><a class="document-link" href="{{ route('inventory.show',$item) }}">{{ $item->name }}</a><span class="subtext">{{ $item->code }} · {{ ['product'=>'Ready Stock','material'=>'Bahan baku','custom'=>'Custom'][$item->kind] }}</span></td>
+                <td><a class="document-link" href="{{ route('inventory.show',['item'=>$item,'list'=>request()->only(['kind','q','filter','page'])]) }}">{{ $item->name }}</a><span class="subtext">{{ $item->code }} · {{ ['product'=>'Ready Stock','material'=>'Bahan baku','custom'=>'Custom'][$item->kind] }}</span></td>
                 <td><strong @class(['text-red'=>$attention])>{{ App\Support\Format::qty($item->available) }} {{ $item->unit }}</strong></td>
                 <td>{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->minimum) }}</td>
                 <td>{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->target) }}</td>
@@ -59,7 +59,7 @@
                     @if(($purchase['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
                         <a class="btn btn-outline btn-sm" href="{{ route('purchases.create',['item_id'=>$item->id,'recommendation'=>1]) }}">Ajukan pembelian</a>
                     @else
-                        <a class="btn btn-outline btn-sm" href="{{ route('inventory.show',$item) }}">Kartu stok</a>
+                        <a class="btn btn-outline btn-sm" href="{{ route('inventory.show',['item'=>$item,'list'=>request()->only(['kind','q','filter','page'])]) }}">Kartu stok</a>
                     @endif
                 </td>
             </tr>

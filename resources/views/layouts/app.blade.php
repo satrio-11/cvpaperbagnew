@@ -81,13 +81,8 @@
 @endcan
 <span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>
 <main id="main" class="main-content">
-@if(session('success'))<div class="alert alert-success" role="status"><x-icon name="check"/><span>{{ session('success') }}</span><button class="icon-button" data-dismiss aria-label="Tutup pesan"><x-icon name="close"/></button></div>
-@endif
-@if($errors->any())<div class="alert alert-error" role="alert"><x-icon name="help"/><div><strong>Periksa kembali isian Anda.</strong><ul>
-@foreach($errors->all() as $error)<li>{{ $error }}</li>
-@endforeach</ul></div></div>
-@endif
 @yield('content')
 <footer class="page-footer"><span>© {{ date('Y') }} CV Paperbag Abadi</span><span>ISCP <span>·</span> Integrated Supply Chain Platform</span></footer></main></div>
+<x-flash-messages/>
 @stack('scripts')
 </body></html>

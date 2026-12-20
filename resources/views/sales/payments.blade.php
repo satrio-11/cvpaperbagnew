@@ -30,6 +30,9 @@
         </div>
         <p class="payment-reference">{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }}</p>
         <p class="subtext">{{ $payment->notes }}</p>
+        <p class="subtext">Total tagihan {{ App\Support\Format::money($payment->order->total) }}
+            @if($payment->order->ongkos_kirim > 0) · Ongkir {{ App\Support\Format::money($payment->order->ongkos_kirim) }} @endif
+        </p>
         <p class="subtext">Pembayaran bersih {{ App\Support\Format::money($payment->order->paid) }}
             @if($payment->order->status !== 'cancelled') · Sisa tagihan {{ App\Support\Format::money($payment->order->outstanding) }} @endif
         </p>

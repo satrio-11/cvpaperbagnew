@@ -253,8 +253,11 @@ class Warehouse extends Operation
             $order = Order::with(['lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
             $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
+            $dispatch = $order->delivery_method !== 'pickup';
+            $this->ensure(! $dispatch || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
             $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
-                'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
+                'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id,
+                'waktu_kirim' => $dispatch ? now() : null, 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
             $sum = 0;
             foreach ($data['lines'] as $row) {
                 $line = $order->lines->firstWhere('id', (int) $row['line_id']);
@@ -271,10 +274,9 @@ class Warehouse extends Operation
                 $line->increment('delivered', $qty);
             }
             $this->ensure($sum > 0, 'Isi setidaknya satu jumlah pengeluaran.');
-            if ($order->lines()->get()->every(fn ($l) => $l->delivered >= $l->quantity)) {
-                $order->update(['status' => 'completed']);
-            }
-            $this->audit('order', $order->id, 'Barang diserahkan', ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
+            $order->completeWhenFulfilled();
+            $this->audit('order', $order->id, $dispatch ? 'Barang dikirim' : 'Barang diserahkan',
+                ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
 
             return $order->id;
         });
@@ -283,7 +285,8 @@ class Warehouse extends Operation
     public function returnCustomer(ShipmentLine $line, int $quantity, int $accepted, string $reason, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'shipment.return.'.$line->id, function () use ($line, $quantity, $accepted, $reason, $token) {
-            $line = $line->fresh();
+            $line = ShipmentLine::lockForUpdate()->findOrFail($line->id);
+            $this->ensure(! $line->shipment->awaiting_receipt, 'Konfirmasi penerimaan pelanggan sebelum mencatat retur pelanggan.');
             $this->ensure($quantity > 0 && $quantity <= $line->quantity - $line->returned && $accepted <= $quantity && $accepted >= 0, 'Retur melebihi pengeluaran asal atau hasil pemeriksaan tidak valid.');
             $line->increment('returned', $quantity);
             Ledger::move($this->actor, $line->orderLine->item, $accepted, 'Retur pelanggan', $line->shipment->number, $token, $reason);

@@ -10,7 +10,9 @@ use App\Models\OrderRevision;
 use App\Models\Payment;
 use App\Models\ProductionRequest;
 use App\Models\Reservation;
+use App\Models\Shipment;
 use App\Support\Settings;
+use App\Support\ShippingTerms;
 use Illuminate\Support\Facades\DB;
 
 class Sales extends Operation
@@ -20,7 +22,6 @@ class Sales extends Operation
         return $this->run('sales.manage', $token, 'order.create', function () use ($data) {
             $customer = Customer::findOrFail($data['customer_id']);
             $address = $data['address'] ?? $customer->address ?? '';
-            $this->ensure($data['delivery_method'] !== 'delivery' || trim($address) !== '', 'Isi alamat pengiriman atau lengkapi alamat pelanggan.');
             $custom = $data['type'] === 'custom';
             $official = null;
             $lines = [];
@@ -45,14 +46,14 @@ class Sales extends Operation
                     $total += $item->price * $line['quantity'];
                 }
             }
-            $order = Order::create(['number' => self::number('SO'), 'type' => $data['type'], 'customer_id' => $customer->id,
-                'customer_name' => $customer->name, 'address' => $address,
-                'delivery_method' => $data['delivery_method'], 'title' => $data['title'], 'due_date' => $data['due_date'],
-                'total' => $total, 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
+            $shipping = ShippingTerms::forOrder($data, $total, $address);
+            $order = Order::create($shipping + ['number' => self::number('SO'), 'type' => $data['type'], 'customer_id' => $customer->id,
+                'customer_name' => $customer->name, 'title' => $data['title'], 'due_date' => $data['due_date'],
+                'total' => $total + $shipping['ongkos_kirim'], 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
                 'official_unit_price' => $official,
                 'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
             $order->lines()->createMany($lines);
-            $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $total]);
+            $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $order->total, 'ongkos_kirim' => $shipping['ongkos_kirim']]);
 
             return $order->id;
         });
@@ -61,13 +62,14 @@ class Sales extends Operation
     public function agreement(Order $order, array $data, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.agreement.'.$order->id, function () use ($order, $data) {
-            $order = $order->fresh();
+            $order = Order::lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Kesepakatan hanya untuk draf Custom.');
             $this->ensure(! $order->current_agreement, 'Versi ini sudah disepakati. Buat revisi untuk perubahan.');
             $this->ensure(! empty($data['proof_path']), 'Unggah bukti kesepakatan yang menyertakan desain final atau lampirkan desainnya.');
             Agreement::create(['order_id' => $order->id, 'version' => $order->version,
                 'snapshot' => ['title' => $order->title, 'specification' => $order->specification, 'lines' => $order->lines->toArray(),
-                    'total' => $order->total, 'official_unit_price' => $order->official_unit_price,
+                    'total' => $order->total, 'subtotal_produk' => $order->subtotal_produk, 'official_unit_price' => $order->official_unit_price,
+                    ...$order->only(['delivery_method', 'address', 'ongkos_kirim', 'ketentuan_pengiriman']),
                     'due_date' => $order->due_date->toDateString(), 'deposit_percent' => $order->deposit_percent],
                 'channel' => $data['channel'], 'contact' => $data['contact'], 'agreed_at' => $data['agreed_at'],
                 'proof_path' => $data['proof_path'], 'design_path' => $data['design_path'] ?? $data['proof_path'], 'created_by' => $this->actor->id]);
@@ -80,7 +82,7 @@ class Sales extends Operation
     public function revise(Order $order, array $data, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.revise.'.$order->id, function () use ($order, $data) {
-            $order = $order->fresh();
+            $order = Order::lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Revisi langsung hanya sebelum pengesahan. Pesanan berjalan memerlukan penyelesaian pekerjaan terdahulu.');
             $before = ['version' => $order->version, 'specification' => $order->specification];
             $quantity = (int) ($data['quantity'] ?? $order->lines->sum('quantity'));
@@ -89,7 +91,7 @@ class Sales extends Operation
             $official = $price === $oldPrice ? $order->official_unit_price : $this->priceAllowed($price);
             $order->lines->first()->update(['quantity' => $quantity, 'unit_price' => $price]);
             $order->update(['version' => $order->version + 1, 'specification' => $data['specification'], 'notes' => $data['reason'],
-                'total' => $quantity * $price, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date]);
+                'total' => $quantity * $price + $order->ongkos_kirim, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date]);
             $this->audit('order', $order->id, 'Revisi spesifikasi; kesepakatan ulang diperlukan', ['before' => $before, 'after' => $data]);
 
             return $order->id;
@@ -99,7 +101,7 @@ class Sales extends Operation
     public function requestRevision(Order $order, array $data, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.revision-request.'.$order->id, function () use ($order, $data) {
-            $order = $order->fresh(['lines']);
+            $order = Order::lockForUpdate()->findOrFail($order->id)->load('lines');
             $this->ensure($order->type === 'custom' && $order->status === 'confirmed', 'Permintaan perubahan hanya untuk Custom yang sedang berjalan.');
             $this->ensure($order->lines->sum('delivered') === 0, 'Barang sudah diserahkan. Selesaikan retur sebelum mengubah kesepakatan.');
             $data['official_unit_price'] = (int) $data['unit_price'] === (int) $order->lines->first()->unit_price
@@ -107,6 +109,29 @@ class Sales extends Operation
             OrderRevision::create(['order_id' => $order->id, 'proposal' => $data, 'reason' => $data['reason'], 'requested_by' => $this->actor->id]);
             $order->update(['status' => 'revision']);
             $this->audit('order', $order->id, 'Perubahan diajukan; produksi baru dan pengeluaran ditahan', ['reason' => $data['reason']]);
+
+            return $order->id;
+        });
+    }
+
+    public function reviseShipping(Order $order, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.shipping-revise.'.$order->id, function () use ($order, $data) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            $this->ensure(in_array($order->status, ['draft', 'confirmed'], true) && ! $order->shipments()->exists(),
+                'Revisi pengiriman tersedia sebelum barang pertama keluar dari Gudang.');
+            $this->ensure(! empty($data['disetujui_pelanggan']) && mb_strlen(trim($data['reason'] ?? '')) >= 5,
+                'Catat kesepakatan pelanggan beserta alasan revisi.');
+            $shipping = ShippingTerms::forOrder($data, $order->subtotal_produk, $data['address'] ?? '');
+            $before = $order->only(array_keys($shipping));
+            $after = $shipping + ['total' => $order->subtotal_produk + $shipping['ongkos_kirim']];
+            $order->update($after);
+            $revision = $order->revisions()->create(['proposal' => ['jenis' => 'pengiriman', 'sebelum' => $before, 'sesudah' => $after],
+                'status' => 'accepted', 'reason' => $data['reason'],
+                'decision_reason' => 'Kesepakatan pelanggan dicatat oleh Penjualan.',
+                'requested_by' => $this->actor->id, 'decided_by' => $this->actor->id, 'decided_at' => now()]);
+            $this->audit('order', $order->id, 'Pengiriman direvisi sesuai kesepakatan pelanggan',
+                ['revision_id' => $revision->id, 'reason' => $data['reason'], 'ongkos_lama' => $before['ongkos_kirim'], 'ongkos_baru' => $after['ongkos_kirim']]);
 
             return $order->id;
         });
@@ -151,6 +176,9 @@ class Sales extends Operation
                 default => 'Bukti pembayaran menunggu konfirmasi',
             };
             $this->audit('order', $order->id, $action, ['payment_id' => $payment->id, 'amount' => $payment->amount, 'kind' => $kind]);
+            if ($confirmed && $kind === 'receipt' && $order->completeWhenFulfilled()) {
+                $this->audit('order', $order->id, 'Pesanan selesai setelah pelunasan');
+            }
 
             return $order->id;
         });
@@ -178,8 +206,33 @@ class Sales extends Operation
             };
             $this->audit('order', $payment->order_id, $action,
                 ['payment_id' => $payment->id, 'amount' => $payment->amount, 'reason' => $note]);
+            if ($accepted && $payment->kind === 'receipt' && $order->completeWhenFulfilled()) {
+                $this->audit('order', $order->id, 'Pesanan selesai setelah pelunasan');
+            }
 
             return $payment->order_id;
+        });
+    }
+
+    public function confirmReceipt(Shipment $shipment, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'shipment.received.'.$shipment->id, function () use ($shipment, $data) {
+            $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
+            $shipment = $shipment->fresh();
+            $this->ensure($order->status === 'confirmed' && $shipment->awaiting_receipt,
+                'Surat jalan ini tidak sedang menunggu konfirmasi penerimaan.');
+            $this->ensure($data['tanggal_diterima'] >= $shipment->waktu_kirim->toDateString()
+                && $data['tanggal_diterima'] <= today()->toDateString(), 'Tanggal penerimaan harus antara tanggal kirim dan hari ini.');
+            $this->ensure(isset(Shipment::CONFIRMATION_SOURCES[$data['sumber_konfirmasi']]), 'Pilih sumber konfirmasi yang sesuai.');
+            $shipment->update(['waktu_diterima' => $data['tanggal_diterima'].' 00:00:00', 'diterima_oleh' => $data['diterima_oleh'],
+                'dikonfirmasi_oleh' => $this->actor->id, 'dikonfirmasi_pada' => now(), 'sumber_konfirmasi' => $data['sumber_konfirmasi'],
+                'bukti_penerimaan_path' => $data['bukti_penerimaan_path'] ?? null, 'catatan_penerimaan' => $data['catatan_penerimaan'] ?? null]);
+            $completed = $order->completeWhenFulfilled();
+            $this->audit('order', $order->id, 'Barang diterima pelanggan', ['shipment_id' => $shipment->id,
+                'recipient' => $shipment->diterima_oleh, 'tanggal_diterima' => $data['tanggal_diterima'],
+                'sumber_konfirmasi' => $data['sumber_konfirmasi'], 'pesanan_selesai' => $completed]);
+
+            return $order->id;
         });
     }
 
@@ -252,7 +305,7 @@ class Sales extends Operation
     public function adjustReady(Order $order, array $rows, string $reason, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.adjust-ready.'.$order->id, function () use ($order, $rows, $reason) {
-            $order = $order->fresh(['lines']);
+            $order = Order::lockForUpdate()->findOrFail($order->id)->load('lines');
             $this->ensure($order->type === 'ready' && $order->status === 'draft', 'Kuantitas hanya dapat diubah sebelum pesanan disahkan.');
             $this->ensure(count($rows) === $order->lines->count(), 'Semua baris pesanan harus disertakan.');
             $before = $order->lines->map->only(['id', 'quantity', 'unit_price'])->all();
@@ -263,7 +316,7 @@ class Sales extends Operation
                 $line->update(['quantity' => $row['quantity']]);
                 $total += $row['quantity'] * $line->unit_price;
             }
-            $order->update(['total' => $total, 'version' => $order->version + 1]);
+            $order->update(['total' => $total + $order->ongkos_kirim, 'version' => $order->version + 1]);
             $this->audit('order', $order->id, 'Jumlah Ready Stock direvisi sesuai keputusan pelanggan', ['before' => $before, 'total' => $total, 'reason' => $reason]);
 
             return $order->id;

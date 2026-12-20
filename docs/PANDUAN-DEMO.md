@@ -101,6 +101,14 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 4. Jika 195 dari 200 unit lolos, **QC** mencatat lima gagal beserta cacat dan penyebab. Unit yang masih dapat diperbaiki diajukan ulang oleh Operator. Untuk lima unit rusak permanen, QC mengusulkan dan Kepala Produksi menetapkan. Kepala Produksi menyiapkan tambahan, menunggu penyerahan, lalu membuka pengganti pada SPK yang sama. Operator memproses lima unit lewat tahap yang berlaku, QC memeriksa, dan Gudang menerima hasil lolos. Target tetap 200.
 5. Pada PO yang sudah dikirim, **Petugas Gudang** membuka penerimaan. Uji 1.198 lembar dengan 1.000 lolos dan 198 ditolak. Nomor surat jalan boleh kosong. Isi alasan ditolak. Sistem menerbitkan nomor penerimaan internal dan menambah stok 1.000. Catat pengiriman pengganti sebagai penerimaan baru pada PO yang sama, misalnya 100 lalu 98 lembar yang lolos.
 
+## Demo pengiriman dan ongkos kirim
+
+1. Masuk sebagai Asisten Pimpinan dan buka **Pengaturan harga → Kebijakan pengiriman**. Tentukan layanan aktif, biaya minimum antar, ambang gratis ongkir, dan pilihan bayar langsung ke ekspedisi. Isikan alasan sebelum menyimpan.
+2. Sebagai Penjualan, buat Ready Stock 100 pcs × Rp2.500, pilih antar perusahaan, periksa alamat, dan isi ongkir Rp20.000 sesuai kebijakan uji. Setelah Rp270.000 benar-benar diterima, gunakan **Catat pembayaran & sahkan**.
+3. Untuk Custom 500 pcs × Rp4.000 dengan ongkir Rp50.000 dan DP 50%, catat Rp1.000.000 setelah dana diterima. Pesanan dapat disahkan saat desain sudah disepakati. Pelunasan sebelum pengiriman adalah Rp1.050.000. Untuk ekspedisi yang dibayar langsung, pilih opsi tersebut dan periksa ongkir tagihan perusahaan Rp0.
+4. Gudang membuka **Barang keluar**, lalu memproses jumlah fisik yang siap. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Surat jalan dapat dicetak setiap kali barang keluar. Setelah pelanggan menerima, buka bagian **Penyerahan & retur** dan pilih **Konfirmasi barang diterima** pada surat jalan bersangkutan.
+5. Uji pengiriman parsial dengan dua surat jalan. Pesanan menjadi **Selesai** setelah seluruh jumlah keluar dan kedua penerimaan dicatat. Ongkir tetap satu kali pada tagihan. Jika metode, alamat, atau ongkir berubah sebelum barang pertama keluar, gunakan **Revisi pengiriman** dan catat persetujuan serta alasannya.
+
 ## Backup dan pemulihan
 
 Untuk MySQL, ekspor database dari phpMyAdmin atau `mysqldump --single-transaction` dan cadangkan folder lampiran privat secara terpisah pada waktu yang sama. Pulihkan ke database dan folder lampiran terpisah, jalankan migrasi di salinan, lalu periksa jumlah dokumen, saldo, izin, dan sampel lampiran sebelum mengarahkan aplikasi ke salinan tersebut.
@@ -117,6 +125,13 @@ php artisan demo:restore demo-YYYYMMDD-HHMMSS-xxxx
 Backup tersimpan di `storage/app/backups/` dan menggunakan SQLite `VACUUM INTO`, bukan menyalin file database ketika WAL masih aktif. Lampiran privat dan checksum SHA-256 disertakan.
 
 Restore memverifikasi checksum dan integritas SQLite, lalu menulis **database baru** bernama `database/restore-....sqlite` dan **folder lampiran baru** di `storage/app/restores/`. Database aktif tidak ditimpa. Untuk memakai hasil restore, hentikan server, salin nilai `DB_DATABASE` dan `PRIVATE_STORAGE_PATH` yang dicetak perintah ke `.env`, jalankan `php artisan config:clear`, lalu `php artisan serve`. Jangan memakai Start-Demo.ps1 untuk restore karena skrip itu memilih demo.sqlite.
+
+## Simulasi penerimaan pelanggan
+
+1. Buat pesanan **Diantar perusahaan** atau **Jasa ekspedisi**. Sahkan sesuai jenis transaksi dan lunasi tagihan sebelum barang keluar.
+2. Sebagai Petugas Gudang, buka **Barang keluar**, cari pesanan, masukkan jumlah yang diserahkan, lalu catat pengiriman. Tunjukkan status **Dikirim** dan surat jalan. Buat dua surat jalan bila ingin memperagakan pengiriman sebagian.
+3. Sebagai Admin Penjualan, buka **Pesanan → Menunggu penerimaan**, pilih surat jalan yang sesuai, lalu pilih **Konfirmasi penerimaan**. Periksa nama dan jumlah dari surat jalan. Isi tanggal serta sumber informasi pelanggan. Tambahkan catatan atau bukti bila ada.
+4. Tunjukkan surat jalan berstatus **Diterima**. Pesanan berubah ke **Selesai** setelah semua barang keluar, semua kiriman diterima, dan pembayaran lunas. Untuk **Diambil pelanggan**, Petugas Gudang mencatat penerima saat penyerahan fisik.
 
 ## Database operasional kosong
 

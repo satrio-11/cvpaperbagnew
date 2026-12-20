@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\PriceProposal;
 use App\Services\Pricing;
 use App\Support\Settings;
+use App\Support\ShippingTerms;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +23,10 @@ class PricingController extends Controller
         $deposit = Settings::get('deposit_percent', 50);
         $discount = Settings::get('discount_percent', 5);
 
-        return view('pricing', compact('products', 'history', 'source', 'policies', 'deposit', 'discount'));
+        $shipping = ShippingTerms::policy();
+        $shippingHistory = AuditEvent::with('user')->where('subject_type', 'shipping_policy')->latest('id')->limit(5)->get();
+
+        return view('pricing', compact('products', 'history', 'source', 'policies', 'deposit', 'discount', 'shipping', 'shippingHistory'));
     }
 
     public function store(Request $request)
@@ -43,5 +47,20 @@ class PricingController extends Controller
         (new Pricing($request->user()))->paymentPolicy($data['deposit_percent'], $data['discount_percent'], $data['reason'], $data['operation_token']);
 
         return back()->with('success', 'Kebijakan pembayaran diperbarui untuk transaksi baru.');
+    }
+
+    public function shippingPolicy(Request $request)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'antar_aktif' => 'required|boolean',
+            'ekspedisi_aktif' => 'required|boolean', 'minimum_antar' => 'required|integer|min:0|max:1000000000',
+            'gratis_ongkir' => 'required|boolean', 'minimum_belanja_gratis' => 'required|integer|min:0|max:1000000000000',
+            'boleh_bayar_langsung' => 'required|boolean', 'reason' => 'required|string|min:5|max:2000']);
+        $policy = [];
+        foreach (ShippingTerms::DEFAULTS as $key => $default) {
+            $policy[$key] = is_bool($default) ? (bool) $data[$key] : (int) $data[$key];
+        }
+        (new Pricing($request->user()))->shippingPolicy($policy, $data['reason'], $data['operation_token']);
+
+        return back()->with('success', 'Kebijakan pengiriman berlaku untuk kesepakatan berikutnya.');
     }
 }

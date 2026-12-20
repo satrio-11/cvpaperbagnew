@@ -1,0 +1,76 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {Browser} from './browser-client.mjs';
+
+const fixture = JSON.parse(await readFile('artifacts/browser-fixture.json', 'utf8'));
+const browser = new Browser(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:8004', 9337);
+const create = '/penjualan/pesanan';
+const checks = [];
+
+try {
+  await browser.start();
+  await browser.login('sales');
+  await browser.go(create+'/buat');
+  const product = await browser.eval('(() => { const options = document.querySelector("[data-order-type=ready] select").options; return [...options].filter(option => Number(option.dataset.stock) >= 2).map(option=>({id:Number(option.value),price:Number(option.dataset.price)})); })()');
+  const selected = product.find(row => row.id !== fixture.product_id);
+  if (!selected) throw new Error('Produk uji pengiriman terpisah belum tersedia.');
+  const fee = 20000;
+  const total = selected.price*2 + fee;
+  await browser.fill(create, {type:'ready',customer_id:fixture.customer_id,title:'E2E Pengiriman Ekspedisi',
+    due_date:fixture.due_date,delivery_method:'expedition',address:'Alamat tujuan simulasi',
+    'lines[0][item_id]':selected.id,'lines[0][quantity]':2,bayar_ekspedisi_langsung:1});
+  await browser.until('document.querySelector("[data-shipping-charge]").hidden');
+  await browser.fill(create, {bayar_ekspedisi_langsung:0,ongkos_kirim:fee});
+  await browser.until('Number(document.querySelector("[data-total]").textContent.replace(/[^0-9]/g,"")) === '+total);
+
+  for (const [width,height,mobile] of [[1366,768,false],[390,844,true]]) {
+    await browser.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+    if (await browser.eval('document.documentElement.scrollWidth > innerWidth')) throw new Error('Formulir melebar pada '+width);
+    await browser.screenshot('shipping-order-'+width);
+    checks.push('Formulir ekspedisi '+width+' px dan ringkasan ongkir sesuai.');
+  }
+  await browser.submit(create);
+  const order = await browser.eval('location.pathname');
+  const number = await browser.eval('document.querySelector("h1").textContent.trim()');
+  await browser.submit(order+'/payment',{amount:total,method:'cash',reference:'E2E-SHIPPING-CASH'},'confirm_order');
+
+  await browser.login('clerk');
+  await browser.go('/gudang/pekerjaan?group=out&q='+encodeURIComponent(number));
+  await browser.until('document.querySelector("#pengiriman tbody a.document-link")?.pathname === '+JSON.stringify(order));
+  await browser.go(order);
+  const dispatch = '/gudang/pengeluaran/'+order.split('/').at(-1);
+  for (const sequence of [1,2]) {
+    await browser.submit(dispatch,{recipient:'Penerima simulasi','lines[0][quantity]':1,nama_ekspedisi:'Ekspedisi Simulasi',reference:'RESI-E2E-'+sequence});
+  }
+  await browser.until('document.querySelector(".detail-title .badge").textContent.includes("Dikirim")');
+  if (await browser.eval('[...document.forms].some(form=>new URL(form.action).pathname.endsWith("/diterima"))')) throw new Error('Gudang dapat membuka konfirmasi pelanggan.');
+  await browser.login('sales');
+  await browser.go('/penjualan/pesanan?penerimaan=menunggu&q='+encodeURIComponent(number));
+  await browser.until('document.querySelector(".sales-order-table a.document-link")?.pathname === '+JSON.stringify(order));
+  await browser.eval('document.querySelector(".sales-order-table a.document-link").click()');
+  await browser.until('location.pathname === '+JSON.stringify(order));
+  await browser.until('document.querySelector(".back-link").href.includes("penerimaan=menunggu")');
+  await browser.until('[...document.forms].filter(form=>new URL(form.action).pathname.endsWith("/diterima")).length === 2');
+  const receipts = await browser.eval('[...document.forms].filter(form=>new URL(form.action).pathname.endsWith("/diterima")).map(form=>new URL(form.action).pathname)');
+  if (receipts.length !== 2) throw new Error('Dua surat jalan belum siap dikonfirmasi.');
+  await browser.screenshot('shipping-in-transit');
+  await browser.eval('document.querySelector("[data-dialog-open^=terima-]").click()');
+  await browser.until('document.querySelector("dialog[open] .receipt-summary")?.textContent.includes("1 pcs") && document.querySelector("dialog[open] [name=diterima_oleh]").value === "Penerima simulasi"');
+  await browser.until(`(() => {
+    const dialog = document.querySelector('dialog[open]');
+    const confirm = dialog.querySelector('.dialog-actions .btn-primary');
+    return confirm.getBoundingClientRect().bottom <= dialog.getBoundingClientRect().bottom;
+  })()`);
+  await browser.screenshot('shipping-receipt-dialog');
+  await browser.eval('document.querySelector("dialog[open]").close()');
+  await browser.submit(receipts[0],{diterima_oleh:'Penerima aktual pertama',sumber_konfirmasi:'resi',catatan_penerimaan:'Konfirmasi pelanggan.'});
+  await browser.until('document.querySelector(".detail-title .badge").textContent.includes("Dikirim")');
+  await browser.submit(receipts[1],{diterima_oleh:'Penerima aktual kedua',sumber_konfirmasi:'whatsapp',catatan_penerimaan:'Konfirmasi pelanggan.'});
+  await browser.until('document.querySelector(".detail-title .badge").textContent.includes("Selesai")');
+  checks.push('Dua surat jalan diterbitkan. Pesanan baru selesai setelah kedua penerimaan dicatat.');
+
+  if (browser.errors.length) throw new Error(browser.errors.join('\n'));
+  await writeFile('artifacts/browser-shipping-result.json', JSON.stringify({passed:true,checks,order,total,fee,itemId:selected.id},null,2));
+  console.log(checks.join('\n'));
+} finally {
+  await browser.stop();
+}

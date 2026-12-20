@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Pengaturan harga')
 @section('content')
-<div class="page-heading"><div><h1>Harga dan kebijakan pembayaran</h1><p>Catat ketetapan perusahaan. Perubahan berlaku untuk transaksi baru sejak disimpan.</p></div></div>
+<div class="page-heading"><div><h1>Harga dan kebijakan</h1><p>Atur harga, pembayaran, dan pengiriman untuk kesepakatan berikutnya.</p></div></div>
 
 <div class="work-list">
 <form class="form-panel" method="post" action="{{ route('pricing.store') }}">
@@ -31,6 +31,35 @@
         <div class="full-width"><x-field label="Alasan atau referensi kebijakan" name="reason" type="textarea" :required="true"/></div>
         <div><button class="btn btn-primary">Simpan kebijakan</button></div>
     </div>
+</form>
+
+<form class="form-panel" method="post" action="{{ route('pricing.shipping') }}">
+    <x-token/><h2>Kebijakan pengiriman</h2>
+    <div class="form-grid section-gap">
+        @foreach(['antar_aktif'=>'Antar perusahaan','ekspedisi_aktif'=>'Jasa ekspedisi','gratis_ongkir'=>'Gratis ongkir melalui perusahaan','boleh_bayar_langsung'=>'Pembayaran langsung ke ekspedisi'] as $key=>$label)
+            <x-field :label="$label" :name="$key">
+                <select id="{{ $key }}" name="{{ $key }}">
+                    <option value="1" @selected((bool) old($key,$shipping[$key]))>Aktif</option>
+                    <option value="0" @selected(! (bool) old($key,$shipping[$key]))>Nonaktif</option>
+                </select>
+            </x-field>
+        @endforeach
+        <x-field label="Biaya minimum antar perusahaan (Rp)" name="minimum_antar" type="number" min="0" :value="$shipping['minimum_antar']" :required="true"/>
+        <x-field label="Subtotal produk minimum untuk gratis ongkir (Rp)" name="minimum_belanja_gratis" type="number" min="0" :value="$shipping['minimum_belanja_gratis']"
+            :required="true" hint="Rp0 berlaku untuk semua nilai pesanan saat kebijakan diaktifkan."/>
+        <p class="inline-note full-width">Ongkir melalui perusahaan dibayar saat pelunasan. DP Custom dihitung dari subtotal produk.</p>
+        <div class="full-width"><x-field label="Alasan ketetapan pengiriman" name="reason" input-id="shipping-policy-reason" type="textarea" :required="true"/></div>
+    </div>
+    <button class="btn btn-primary">Simpan kebijakan pengiriman</button>
+    @if($shippingHistory->isNotEmpty())
+        <details class="accordion section-gap"><summary>Perubahan kebijakan pengiriman terbaru</summary>
+            <div class="accordion-content">
+            @foreach($shippingHistory as $entry)
+                <p class="subtext">{{ $entry->created_at->format('d/m/Y H:i') }} · {{ $entry->user->name }} · {{ $entry->data['reason'] }}</p>
+            @endforeach
+            </div>
+        </details>
+    @endif
 </form>
 
 <section class="panel">

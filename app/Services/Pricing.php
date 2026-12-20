@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Item;
 use App\Models\PriceProposal;
 use App\Support\Settings;
+use App\Support\ShippingTerms;
 use Illuminate\Support\Facades\DB;
 
 class Pricing extends Operation
@@ -58,5 +59,20 @@ class Pricing extends Operation
         DB::table('settings')->insertOrIgnore(['key' => $key, 'value' => (string) $default]);
 
         return (int) DB::table('settings')->where('key', $key)->lockForUpdate()->value('value');
+    }
+
+    public function shippingPolicy(array $policy, string $reason, string $token): int
+    {
+        return $this->run('prices.manage', $token, 'price.shipping-policy', function () use ($policy, $reason) {
+            DB::table('settings')->insertOrIgnore(['key' => ShippingTerms::SETTING, 'value' => json_encode(ShippingTerms::DEFAULTS, JSON_THROW_ON_ERROR)]);
+            DB::table('settings')->where('key', ShippingTerms::SETTING)->lockForUpdate()->first();
+            $before = ShippingTerms::policy();
+            $after = array_replace(ShippingTerms::DEFAULTS, $policy);
+            $this->ensure($before !== $after, 'Isi perubahan kebijakan sebelum menyimpan.');
+            Settings::put(ShippingTerms::SETTING, json_encode($after, JSON_THROW_ON_ERROR));
+            $this->audit('shipping_policy', 0, 'Kebijakan pengiriman diperbarui', compact('before', 'after', 'reason'));
+
+            return 0;
+        });
     }
 }

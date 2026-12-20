@@ -1,7 +1,8 @@
 
-@if($order->revisions->isNotEmpty())
+@php($designRevisions = $order->revisions->reject(fn ($revision) => ($revision->proposal['jenis'] ?? null) === 'pengiriman'))
+@if($designRevisions->isNotEmpty())
 <section class="panel"><div class="panel-header"><h2>Peninjauan perubahan Custom</h2><span class="tag">VERSI LAMA TETAP TERSIMPAN</span></div><div class="panel-body">
-@foreach($order->revisions as $revision)<div class="inline-note" style="margin-bottom:15px"><strong>Permintaan #{{ $revision->id }} · {{ ['pending'=>'Menunggu penilaian Produksi','accepted'=>'Diterima','rejected'=>'Ditolak'][$revision->status] }}</strong><p>{{ $revision->reason }}</p><p>Usulan: {{ $revision->proposal['quantity'] }} pcs · target {{ $revision->proposal['due_date'] }}.</p>
+@foreach($designRevisions as $revision)<div class="inline-note" style="margin-bottom:15px"><strong>Permintaan #{{ $revision->id }} · {{ ['pending'=>'Menunggu penilaian Produksi','accepted'=>'Diterima','rejected'=>'Ditolak'][$revision->status] }}</strong><p>{{ $revision->reason }}</p><p>Usulan: {{ $revision->proposal['quantity'] }} pcs · target {{ $revision->proposal['due_date'] }}.</p>
 @can('sales.private')<p>Harga usulan {{ App\Support\Format::money($revision->proposal['unit_price']) }}/pcs.</p>
 @endcan 
 @if($revision->decision_reason)<p>Keputusan: {{ $revision->decision_reason }}</p>

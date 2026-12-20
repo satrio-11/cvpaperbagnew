@@ -37,7 +37,7 @@ class DashboardController extends Controller
         $role = $user->role;
         $orders = collect();
         if ($user->canAny(['sales.view', 'warehouse.execute'])) {
-            $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements'])
+            $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements', 'shipments'])
                 ->when($user->cannot('sales.view'), fn ($query) => $query->whereIn('status', ['confirmed', 'completed']))
                 ->latest('id')->get();
         }
@@ -53,6 +53,9 @@ class DashboardController extends Controller
         $qc = $user->can('quality.manage') ? (int) QcSubmission::selectRaw('COALESCE(SUM(quantity - reviewed),0) as total')->value('total') : 0;
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
         $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
+        $readyOrders = $user->can('warehouse.execute')
+            ? $orders->where('status', 'confirmed')->filter(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0)->count()
+            : 0;
         $month = $orders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth() && in_array($o->status, ['confirmed', 'completed']));
         $cards = match ($role) {
             'sales' => [
@@ -79,7 +82,7 @@ class DashboardController extends Controller
                 ['label' => 'Bahan habis atau rendah', 'value' => $low, 'icon' => 'box', 'note' => $low ? 'Periksa stok dan pasokan aktif' : 'Tidak ada bahan di bawah batas', 'tone' => 'yellow', 'href' => route('inventory.index', ['kind' => 'material', 'filter' => 'attention'])],
                 ['label' => 'PO terbuka', 'value' => $openPurchases, 'icon' => 'truck', 'note' => 'Menunggu pemenuhan supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
                 ['label' => 'Menunggu bahan', 'value' => $awaitingMaterials, 'icon' => 'factory', 'note' => 'SPK membutuhkan penyerahan', 'tone' => 'purple', 'href' => route('warehouse.tasks', ['group' => 'out'])],
-                ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding === 0 && $o->available_to_ship > 0)->count(), 'icon' => 'bag', 'note' => 'Lunas dan memiliki alokasi barang', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'out'])],
+                ['label' => 'Siap diserahkan', 'value' => $readyOrders, 'icon' => 'bag', 'note' => 'Lunas dan memiliki alokasi barang', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'out'])],
             ],
         };
         $priorities = [];
@@ -87,6 +90,11 @@ class DashboardController extends Controller
             $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
         }
         if ($user->can('sales.manage')) {
+            $pendingReceipts = $orders->where('status', 'confirmed')->sum(fn ($order) => $order->shipments->where('awaiting_receipt')->count());
+            if ($pendingReceipts) {
+                $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $pendingReceipts.' pengiriman menunggu konfirmasi pelanggan',
+                    'description' => 'Catat penerimaan sesuai nomor surat jalan.', 'href' => route('orders.index', ['penerimaan' => 'menunggu'])];
+            }
             $readyToConfirm = $orders->filter(fn ($order) => $order->can_confirm);
             if ($readyToConfirm->isNotEmpty()) {
                 $priorities[] = ['icon' => 'check', 'tone' => 'green', 'title' => $readyToConfirm->count().' pesanan siap disahkan',
@@ -99,12 +107,43 @@ class DashboardController extends Controller
             if ($unpaid->count()) {
                 $priorities[] = ['icon' => 'clock', 'tone' => 'blue', 'title' => $unpaid->count().' pesanan belum lunas', 'description' => 'Catat pelunasan sebelum penyerahan barang.', 'href' => route('orders.index', ['status' => 'confirmed'])];
             }
+            $readyCustom = $orders->where('type', 'custom')->where('status', 'confirmed')->filter(fn ($order) => $order->available_to_ship > 0 && $order->outstanding === 0)->count();
+            if ($readyCustom) {
+                $priorities[] = ['icon' => 'box', 'tone' => 'green', 'title' => $readyCustom.' pesanan Custom siap diserahkan',
+                    'description' => 'Hasil produksi tersedia dan pembayaran lunas.', 'href' => route('orders.index', ['type' => 'custom', 'status' => 'confirmed'])];
+            }
         }
         if ($needs->count()) {
             $priorities[] = ['icon' => 'factory', 'tone' => 'purple', 'title' => $needs->count().' kebutuhan produksi baru', 'description' => 'Tentukan operator, bahan, dan target melalui SPK.', 'href' => route('production.index').'#needs'];
         }
         if ($role === 'qc' && $qc) {
             $priorities[] = ['icon' => 'check', 'tone' => 'purple', 'title' => $qc.' unit menunggu pemeriksaan', 'description' => 'Hasil baru dan perbaikan ada di antrean QC.', 'href' => route('quality.index')];
+        }
+        if (in_array($role, ['production', 'operator'], true)) {
+            $readyWorks = $works->where('status', 'ready')->count();
+            $rework = $works->sum(fn ($work) => $work->stages->sum(fn ($stage) => $stage->rework));
+            if ($readyWorks) {
+                $priorities[] = ['icon' => 'factory', 'tone' => 'blue', 'title' => $readyWorks.' SPK siap dikerjakan',
+                    'description' => 'Bahan sudah diserahkan oleh Gudang.', 'href' => route('production.index')];
+            }
+            if ($rework) {
+                $priorities[] = ['icon' => 'tool', 'tone' => 'yellow', 'title' => $rework.' unit perlu perbaikan',
+                    'description' => 'Periksa catatan QC pada tahap terkait.', 'href' => route('production.index')];
+            }
+        }
+        if ($user->can('warehouse.execute')) {
+            if ($awaitingMaterials) {
+                $priorities[] = ['icon' => 'factory', 'tone' => 'yellow', 'title' => $awaitingMaterials.' SPK menunggu bahan',
+                    'description' => 'Siapkan bahan sesuai kebutuhan SPK.', 'href' => route('warehouse.tasks', ['group' => 'out'])];
+            }
+            if ($readyOrders) {
+                $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $readyOrders.' pesanan siap dikeluarkan',
+                    'description' => 'Periksa jumlah dan metode penyerahan sebelum membuat surat jalan.', 'href' => route('warehouse.tasks', ['group' => 'out']).'#pengiriman'];
+            }
+            if ($readyOutputs = $works->filter(fn ($work) => $work->final_passed > $work->received)->count()) {
+                $priorities[] = ['icon' => 'box', 'tone' => 'green', 'title' => $readyOutputs.' SPK memiliki hasil siap diterima',
+                    'description' => 'Terima fisik hasil yang lolos QC final.', 'href' => route('warehouse.tasks', ['group' => 'in'])];
+            }
         }
         if ($user->can('purchase.request')) {
             $materials = Item::where('kind', 'material')->orderBy('name')->get();
