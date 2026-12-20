@@ -1,5 +1,19 @@
 # Hasil pengujian aktual
 
+## Rekomendasi pembelian, batas stok, dan antarmuka 20 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Baseline | 43 tes Laravel lulus dengan 625 asersi sebelum perubahan. |
+| Regresi Laravel | 46 tes lulus dengan 709 asersi. Kasus A–F mencakup batas 0, stok rendah dan tepat minimum, stok aman dengan kekurangan SPK, PO terlambat dan ditutup, permintaan ditolak, penerimaan parsial, retur, serta restock produk. Hak akses, presisi, audit, dan pengajuan ulang diuji di server. |
+| Blade dan JavaScript | 51 view lulus kompilasi dan lint. Pemeriksaan sintaks skrip aplikasi dan browser lulus. |
+| Chrome smoke | 51 pemeriksaan pada sembilan peran. Sampel mencakup login, dashboard, Penjualan, QC, detail SPK, laporan persediaan, pengadaan, daftar stok rendah, kartu stok, dan formulir rekomendasi. Layar Gudang diperiksa pada 1366 × 768, 768 × 1024, 320 × 720, 360 × 780, dan 390 × 844. Tidak ditemukan error JavaScript, respons HTTP 500, filter tidak sejajar, atau halaman melebar. |
+| Chrome end-to-end | Empat alur lulus pada salinan SQLite. Alur mencakup Ready Stock, Custom dengan PO parsial dan QC ulang, Restock, serta pembayaran sementara dan refund oleh Admin Penjualan. |
+| Verifikasi saldo | 14 pemeriksaan lulus. Saldo akhir bahan 30 lembar, sisa PO 10 lembar, hasil QC final unik 500 pcs, Ready Stock kembali 200 pcs, saldo ledger dan alokasi cocok. |
+| Konkurensi MySQL dan SQLite | Dua proses mencoba pengajuan terpisah dari saran 220 lembar yang sama. Satu permintaan tersimpan dan satu ditolak pada masing-masing database. Stok fisik bahan tetap 80. Uji alokasi juga lulus dengan satu konfirmasi dari dua pesanan terhadap stok fisik 200 pcs. |
+
+Cadangan SQL, snapshot SQLite, dan lampiran privat tersimpan di `storage/app/backups/pengadaan-20261220-132110/`. Pengujian menulis ke salinan SQLite dan MySQL yang terpisah. Pembaruan tidak memerlukan migrasi. Screenshot pembanding dari regresi sebelumnya tersedia di `artifacts/pengadaan-before/`; tangkapan terbaru ada di `artifacts/`. Halaman rekomendasi dan filter stok rendah merupakan tampilan baru. Pemeriksaan memakai Chrome lokal, dan belum mencakup uji beban produksi, perangkat fisik kedua, atau LAN.
+
 ## Penyederhanaan pembayaran 20 Desember 2026
 
 | Pemeriksaan | Hasil |

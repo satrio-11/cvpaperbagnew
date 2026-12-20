@@ -6,13 +6,24 @@
 @csrf<div class="form-layout"><section class="form-panel"><div class="form-grid"><x-field label="Nama" name="name" :value="$row->name" :required="true"/>
 @if(in_array($kind,['customers','suppliers']))<x-field label="Nomor telepon / WhatsApp" name="phone" :value="$row->phone"/><div class="full-width"><x-field label="Alamat" name="address" type="textarea" :value="$row->address"/></div><div class="full-width"><x-field label="Catatan" name="notes" type="textarea" :value="$row->notes"/></div>
 @endif
-@if(in_array($kind,['items','products']))<x-field label="Kode unik" name="code" :value="$row->code" :required="true"/><x-field label="Satuan" name="unit"><select name="unit">
+@if(in_array($kind,['items','products']))<x-field label="Kode unik" name="code" :value="$row->code" :required="true"/>
+@if($row->exists)
+    <x-field label="Satuan" name="unit_display" :value="$row->unit" disabled/>
+@else
+<x-field label="Satuan" name="unit"><select name="unit">
 @foreach($kind==='products' ? ['pcs'] : ['lembar','kg','gram','meter','liter','pcs'] as $unit)<option value="{{ $unit }}" 
 @selected(old('unit',$row->unit)===$unit)>{{ $unit }}</option>
-@endforeach</select></x-field><x-field label="Bahan / jenis" name="material" :value="$row->material"/><x-field label="Dimensi" name="dimensions" :value="$row->dimensions"/><x-field label="Warna ilustrasi" name="color"><select name="color">
+@endforeach</select></x-field>
+@endif
+<x-field label="Bahan / jenis" name="material" :value="$row->material"/><x-field label="Dimensi" name="dimensions" :value="$row->dimensions"/><x-field label="Warna ilustrasi" name="color"><select name="color">
 @foreach(['kraft'=>'Kraft','cream'=>'Krem','navy'=>'Biru tua','white'=>'Putih'] as $v=>$label)<option value="{{ $v }}" 
 @selected(old('color',$row->color)===$v)>{{ $label }}</option>
-@endforeach</select></x-field><x-field label="Stok minimum" name="minimum" type="number" step="0.001" min="0" :value="$row->minimum ?? 0" :required="true"/><x-field label="Target stok" name="target" type="number" step="0.001" min="0" :value="$row->target ?? 0" :required="true"/><x-field label="Lokasi penyimpanan" name="location" :value="$row->location ?? 'Gudang utama'" :required="true"/><x-field label="Supplier utama (opsional)" name="supplier_id"><select name="supplier_id"><option value="">Tidak ditetapkan</option>
+@endforeach</select></x-field>
+@if($kind === 'items')
+    <x-field label="Stok minimum" name="minimum" type="number" step="0.001" min="0" :value="$row->minimum ?? 0" :required="true"/>
+    <x-field label="Target stok" name="target" type="number" step="0.001" min="0" :value="$row->target ?? 0" :required="true"/>
+@endif
+<x-field label="Lokasi penyimpanan" name="location" :value="$row->location ?? 'Gudang utama'" :required="true"/><x-field label="Supplier utama (opsional)" name="supplier_id"><select name="supplier_id"><option value="">Tidak ditetapkan</option>
 @foreach($suppliers as $s)<option value="{{ $s->id }}" 
 @selected(old('supplier_id',$row->supplier_id)==$s->id)>{{ $s->name }}</option>
 @endforeach</select></x-field>

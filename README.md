@@ -14,7 +14,7 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 
 - Penjualan: Ready Stock/Custom, kesepakatan versi, konfirmasi dana diterima dan refund oleh Penjualan, revisi, penawaran dan nota.
 - Produksi: SPK Custom/Restock, BOM, bahan, operator, tahap, QC sebagian, rework, rusak permanen.
-- Gudang: PO, penerimaan parsial, retur, persediaan/alokasi, kartu stok, bahan keluar/kembali, hasil, pengeluaran, opname.
+- Gudang mengelola batas stok, rekomendasi pembelian bahan dari kebutuhan SPK dan sisa PO, restock produk standar, penerimaan parsial, retur, kartu stok, serta transaksi fisik.
 - Asisten Pimpinan mencatat ketetapan harga dan kebijakan, menyetujui pengadaan satu tahap, serta memantau pembayaran. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola pengguna dan identitas.
 - Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
 

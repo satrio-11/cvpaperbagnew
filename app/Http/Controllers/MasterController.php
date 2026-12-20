@@ -75,10 +75,14 @@ class MasterController extends Controller
         }
         if (in_array($kind, ['items', 'products'])) {
             $rules += ['code' => ['required', 'string', 'max:40', Rule::unique('items')->ignore($id)],
-                'unit' => 'required|in:pcs,lembar,kg,gram,meter,liter', 'material' => 'nullable|string|max:150', 'dimensions' => 'nullable|string|max:100',
-                'color' => 'required|in:kraft,cream,navy,white', 'minimum' => 'required|numeric|decimal:0,3|min:0|max:10000000',
-                'target' => 'required|numeric|decimal:0,3|gte:minimum|max:10000000', 'location' => 'required|string|max:150',
+                'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : ($kind === 'products' ? 'required|in:pcs' : 'required|in:pcs,lembar,kg,gram,meter,liter'),
+                'material' => 'nullable|string|max:150', 'dimensions' => 'nullable|string|max:100',
+                'color' => 'required|in:kraft,cream,navy,white', 'location' => 'required|string|max:150',
                 'supplier_id' => 'nullable|exists:suppliers,id'];
+        }
+        if ($kind === 'items') {
+            $rules += ['minimum' => 'required|numeric|decimal:0,3|min:0|max:10000000',
+                'target' => 'required|numeric|decimal:0,3|min:0|gte:minimum|max:10000000'];
         }
         if ($kind === 'users') {
             $rules += ['email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($id)],

@@ -1,5 +1,14 @@
 # Audit finalisasi dan riwayat keputusan
 
+## Rekomendasi pembelian dan tampilan 20 Desember 2026
+
+- Master bahan sebelumnya sudah menyimpan minimum, target, supplier utama opsional, dan satuan. Persediaan kini memiliki filter empat kondisi stok dan pengaturan minimum serta target dengan audit. Kepala Gudang mengubah batas stok. Petugas Gudang membaca; Pimpinan dan Asisten memantau melalui laporan. Produk standar memakai jumlah bulat dan bahan hingga tiga desimal. Satuan item yang tersimpan dipertahankan.
+- `MaterialPurchasePlan` membaca stok tersedia (S), sisa kebutuhan SPK yang dapat menerima bahan (D), sisa PO yang sudah dikirim (P), dan jumlah pengajuan aktif sebelum PO dikirim (Q). D memakai jumlah dibutuhkan dikurangi diserahkan, sehingga penyerahan yang sudah mengurangi stok fisik tidak dihitung dua kali. PO ditolak, ditutup, selesai, dan batal keluar dari rencana.
+- Proyeksi akhir = S + P − D. Ketika proyeksi di bawah minimum atau negatif, kebutuhan pengisian = maksimum dari 0 dan target dikurangi proyeksi. Saran pengajuan baru mengurangi Q, dengan batas bawah nol. Proyeksi tepat di batas minimum menghasilkan saran nol. Target nol memakai kebutuhan nyata dan minimum yang tercatat. Status stok memakai S dan tetap terlihat selama menunggu penerimaan.
+- Sisa PO memakai jumlah dipesan dikurangi jumlah yang diterima layak. PO terlambat tetap terlihat sebagai kewajiban terbuka dalam proyeksi akhir. Proyeksi tenggat per SPK mengabaikan PO lewat jadwal atau dijadwalkan setelah kebutuhan; pengguna melihat peringatan untuk menindaklanjuti supplier. Saran dibuka pada formulir pengadaan yang sudah ada. Saat diajukan, server mengunci item, menghitung ulang pasokan, dan meminta alasan jika permintaan tambahan melampaui saran ketika masih ada pengajuan/PO aktif. Token yang sama mengembalikan dokumen yang sama.
+- Palet bersama di `public/assets/app.css` dan label di komponen badge dipakai lintas modul. Form pencarian, filter, dan navigasi yang sudah ada dipakai kembali. Audit kode mencakup model stok/pasokan, layanan Gudang dan laporan, halaman dashboard/Persediaan/SPK/pengadaan, serta tes Laravel, Chrome dan konkurensi.
+- MySQL, SQLite dan lampiran dicadangkan sebelum implementasi. Perhitungan memakai tabel yang ada, sehingga ERD dan skema tidak memerlukan perubahan. Alur pembayaran Admin Penjualan dan satu keputusan pengadaan oleh Asisten berlanjut.
+
 ## Penyederhanaan pembayaran 20 Desember 2026
 
 Sebelumnya, satu penerimaan rutin dari Penjualan melewati Asisten dan operator kembali ke Penjualan untuk pengesahan atau kelanjutan transaksi. Sekarang satu Admin Penjualan mencatat penerimaan yang sudah diperiksa, atau mengonfirmasi bukti sementara jika diperlukan. Alur Ready Stock menyediakan tindakan **Catat & sahkan** dengan dua transaksi terpisah agar penerimaan aktual tetap tersimpan saat pengesahan terhambat stok.

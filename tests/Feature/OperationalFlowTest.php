@@ -21,6 +21,7 @@ use App\Services\Reports;
 use App\Services\Sales;
 use App\Services\Warehouse;
 use App\Support\Access;
+use App\Support\MaterialPurchasePlan;
 use App\Support\Settings;
 use App\Support\StockPlan;
 use Database\Seeders\DemoSeeder;
@@ -791,7 +792,7 @@ class OperationalFlowTest extends TestCase
             'lines' => [['item_id' => $this->material->id, 'quantity' => 20, 'unit_price' => 12345]]];
         $released = PurchaseOrder::findOrFail($warehouse->purchase($data, $this->token()));
         $this->releasePurchase($released);
-        $pending = PurchaseOrder::findOrFail($warehouse->purchase($data, $this->token()));
+        $pending = PurchaseOrder::findOrFail($warehouse->purchase($data + ['supply_override' => 'Pengadaan terpisah untuk sampel supplier.'], $this->token()));
 
         $this->actingAs($this->users['clerk'])->get(route('purchases.index'))->assertOk()
             ->assertSee($released->number)->assertDontSee($pending->number)->assertDontSee('Nilai PO');
@@ -802,6 +803,120 @@ class OperationalFlowTest extends TestCase
         $this->actingAs($this->users['assistant'])->get(route('purchases.show', $pending))->assertOk()->assertSee('Rp246.900');
         $this->get(route('purchases.index'))->assertOk()->assertSee($pending->number)->assertSee($released->number);
         $this->actingAs($this->users['warehouse'])->get(route('documents.show', ['purchase', $released->id]))->assertOk()->assertSee('Rp12.345');
+    }
+
+    public function test_stock_limits_are_audited_and_only_warehouse_head_can_change_them(): void
+    {
+        $url = route('inventory.action', [$this->material, 'limits']);
+        $data = ['minimum' => '300.000', 'target' => '410.125', 'operation_token' => $this->token()];
+        $balance = $this->material->fresh()->only(['stock', 'reserved', 'unit', 'price']);
+        $movements = StockMovement::count();
+        foreach (['clerk', 'leader', 'assistant', 'production', 'admin'] as $role) {
+            $this->actingAs($this->users[$role])->post($url, $data)->assertForbidden();
+            $this->get(route('purchases.create', ['item_id' => $this->material->id, 'recommendation' => 1]))->assertForbidden();
+        }
+        $this->actingAs($this->users['warehouse']);
+        $this->get(route('inventory.show', $this->material))->assertOk()->assertSee('Atur target stok');
+        $this->post($url, array_replace($data, ['minimum' => '-1']))->assertSessionHasErrors('minimum');
+        $this->post($url, array_replace($data, ['target' => '299.900']))->assertSessionHasErrors('target');
+        $this->post($url, array_replace($data, ['target' => '410.0123']))->assertSessionHasErrors('target');
+        $this->post(route('inventory.action', [$this->product, 'limits']), $data)->assertSessionHasErrors('target');
+        $this->post($url, $data)->assertRedirect(route('inventory.show', $this->material));
+        $this->get(route('inventory.index', ['kind' => 'material', 'filter' => 'minimum']))->assertOk()->assertSee('Batas minimum')->assertSee($this->material->name);
+        $this->assertSame('minimum', $this->material->fresh()->stock_state);
+        $this->assertSame($balance, $this->material->fresh()->only(['stock', 'reserved', 'unit', 'price']));
+        $this->assertSame($movements, StockMovement::count());
+        $this->assertDatabaseHas('audit_events', ['subject_type' => 'item', 'subject_id' => $this->material->id, 'action' => 'Batas stok diperbarui']);
+        $this->assertDatabaseCount('purchase_orders', 0);
+        $this->actingAs($this->users['clerk'])->get(route('inventory.show', $this->material))->assertOk()->assertSee('Batas minimum')->assertDontSee('Simpan batas stok');
+        $this->actingAs($this->users['leader'])->get(route('reports', ['module' => 'inventory']))->assertOk()->assertSee('Batas minimum');
+        $empty = Item::create(['kind' => 'material', 'name' => 'Bahan kosong', 'code' => 'KOSONG']);
+        $this->assertSame('empty', $empty->fresh()->stock_state);
+        $this->assertSame(0.0, MaterialPurchasePlan::forItems(collect([$empty->fresh()]))[$empty->id]['suggested']);
+    }
+
+    public function test_material_purchase_suggestion_tracks_approval_receipts_and_closed_remainders(): void
+    {
+        $head = new Warehouse($this->users['warehouse']);
+        $assistant = new Warehouse($this->users['assistant']);
+        $head->adjust($this->material, 300, 80, 'Hitung ulang Kraft untuk uji', $this->token());
+        $head->stockLimits($this->material, 100, 300, $this->token());
+        $this->material->update(['supplier_id' => $this->supplier->id]);
+        $plan = fn () => MaterialPurchasePlan::forItems(collect([$this->material->fresh()]))[$this->material->id];
+        $this->assertSame('low', $this->material->fresh()->stock_state);
+        $this->assertSame(220.0, $plan()['suggested']);
+        $this->actingAs($this->users['warehouse'])->get(route('dashboard'))->assertOk()->assertSee('Saran beli 220 lembar');
+        $this->get(route('purchases.create', ['item_id' => $this->material->id, 'recommendation' => 1]))->assertOk()->assertSee('Saran pembelian Kraft 150 gsm 220 lembar');
+        $this->assertDatabaseCount('purchase_orders', 0);
+        $request = ['supplier_id' => $this->supplier->id, 'expected_date' => today()->toDateString(), 'reason' => 'Stok Kraft rendah', 'channel' => 'Email',
+            'recommendation_item_id' => $this->material->id, 'lines' => [['item_id' => $this->material->id, 'quantity' => 220, 'unit_price' => 1000]]];
+        $token = $this->token();
+        $pending = PurchaseOrder::findOrFail($head->purchase($request, $token));
+        $this->assertSame($pending->id, $head->purchase($request, $token));
+        $this->assertSame(220.0, $plan()['pending']);
+        $this->assertSame(80.0, $plan()['projection']);
+        $this->assertSame(0.0, $plan()['suggested']);
+        $this->invalid(fn () => $head->purchase($request, $this->token()), 'saran terbaru 0 lembar');
+        $assistant->reviewPurchase($pending, false, 'Periksa penawaran lain.', $this->token());
+        $this->assertSame(220.0, $plan()['suggested']);
+
+        foreach ([150, 20] as $quantity) {
+            $request['lines'][0]['quantity'] = $quantity;
+            $sent = PurchaseOrder::findOrFail($head->purchase($request, $this->token()));
+            $assistant->reviewPurchase($sent, true, 'Sesuai kebutuhan.', $this->token());
+            $this->assertSame((float) $quantity, $plan()['pending']);
+            $this->assertSame(0.0, $plan()['ordered']);
+            $assistant->contactSupplier($sent, ['channel' => 'Email'], true, $this->token());
+            $this->assertSame(80.0 + $quantity, $plan()['projection']);
+            $this->assertSame(0.0, $plan()['suggested']);
+            $this->assertSame('low', $this->material->fresh()->stock_state);
+            if ($quantity === 20) {
+                $line = $sent->lines()->firstOrFail();
+                $this->warehouse()->receivePurchase($line, ['accepted' => 9.5, 'rejected' => 2, 'reference' => 'PAR-20', 'notes' => 'Parsial layak dan ditolak.'], $this->token());
+                $this->assertSame(89.5, $this->material->fresh()->available);
+                $this->assertSame(10.5, $plan()['ordered']);
+                $this->assertSame(100.0, $plan()['projection']);
+                $this->warehouse()->returnSupplier($line->receipts()->firstOrFail(), 2, 'Bahan ditolak dikembalikan.', $this->token());
+                $this->assertSame(10.5, $plan()['ordered']);
+                $this->assertSame(89.5, $this->material->fresh()->available);
+            }
+            $head->closePurchase($sent, 'Supplier tidak melanjutkan sisa PO.', $this->token());
+            $this->assertSame(0.0, $plan()['ordered']);
+        }
+        $this->assertSame(210.5, $plan()['suggested']);
+    }
+
+    public function test_material_plan_counts_remaining_spk_demand_and_checks_po_deadline(): void
+    {
+        $head = new Warehouse($this->users['warehouse']);
+        $head->stockLimits($this->material, 100, 300, $this->token());
+        $work = $this->work($this->confirmedCustom());
+        $plan = fn () => MaterialPurchasePlan::forItems(collect([$this->material->fresh()]))[$this->material->id];
+        $this->assertSame('safe', $this->material->fresh()->stock_state);
+        $this->assertSame(220.0, $plan()['shortage']);
+        $this->assertSame(520.0, $plan()['suggested']);
+        $this->assertSame($work->id, $plan()['work']->id);
+        $this->actingAs($this->users['production'])->get(route('production.show', $work))->assertOk()->assertSee('Kurang 220 lembar untuk SPK ini');
+        $this->warehouse()->issueMaterial($work->materials()->firstOrFail(), 100, $this->token());
+        $this->assertSame(420.0, $plan()['demand']);
+        $this->assertSame(-220.0, $plan()['projection']);
+        $sent = PurchaseOrder::findOrFail($head->purchase(['supplier_id' => $this->supplier->id, 'expected_date' => $work->due_date->copy()->addDay()->toDateString(),
+            'work_order_id' => $work->id, 'reason' => 'Kebutuhan produksi Kraft', 'channel' => 'Email',
+            'lines' => [['item_id' => $this->material->id, 'quantity' => 520, 'unit_price' => 1000]]], $this->token()));
+        $this->releasePurchase($sent);
+        $this->assertSame(0.0, $plan()['suggested']);
+        $this->assertSame(220.0, $plan()['deadline_gap']);
+        $sent->update(['expected_date' => $work->due_date]);
+        $this->assertSame(0.0, $plan()['deadline_gap']);
+        $sent->update(['expected_date' => today()->subDay()]);
+        $this->assertSame(520.0, $plan()['overdue']);
+        $this->assertSame(220.0, $plan()['deadline_gap']);
+        $this->assertSame(0.0, $plan()['suggested']);
+        $order = $this->ready();
+        $this->pay($order, 250000);
+        $this->sales()->confirm($order, $this->token());
+        $this->assertSame(100, StockPlan::for($this->product)['suggested']);
+        $this->assertCount(0, MaterialPurchasePlan::forItems(collect([$this->product->fresh()])));
     }
 
     public function test_report_export_and_screen_share_the_same_confirmed_sales_query(): void

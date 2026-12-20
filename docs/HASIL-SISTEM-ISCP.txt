@@ -20,7 +20,7 @@ Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi
 Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK.
 Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework dan pencatatan bahan terpakai serta waste.
 Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen.
-Kepala Gudang | Master bahan dan supplier, persediaan, permintaan pengadaan, restock, opname, penutupan sisa PO serta tindakan fisik Gudang dengan validasi yang sama.
+Kepala Gudang | Master bahan dan supplier, minimum dan target stok, rekomendasi pembelian, permintaan pengadaan, restock, opname, penutupan sisa PO serta tindakan fisik Gudang.
 Petugas Gudang | Barang masuk, barang keluar, retur, penerimaan supplier, penyerahan bahan, penerimaan hasil dan sisa produksi. Melihat PO yang telah dikirim dengan rincian kuantitas.
 Admin Sistem | Pengguna, role, identitas dan data produk standar. Harga jual dan kebijakan pembayaran dikelola Asisten Pimpinan.
 
@@ -50,13 +50,28 @@ Pengadaan. Kepala Gudang mengajukan barang dari kebutuhan stok atau SPK. Asisten
 
 Harga dan kebijakan. Asisten mencatat ketetapan perusahaan dari luar aplikasi. Produk standar dan tarif Custom menampilkan harga acuan dan nilai baru, alasan, waktu berlaku, serta identitas pencatat. Harga dan kebijakan efektif saat disimpan dan diterapkan pada transaksi berikutnya. Riwayat ketetapan DP dan batas negosiasi menampilkan nilai lama dan baru. Produk standar yang baru dibuat tersedia untuk penjualan setelah harga resmi dicatat.
 
+PERSEDIAAN DAN REKOMENDASI PEMBELIAN
+
+Kepala Gudang mengubah batas minimum dan target di kartu stok. Bahan mendukung tiga desimal dan jumlah produk standar harus bulat. Perubahan tercatat di audit. Stok tersedia dihitung dari fisik layak dikurangi alokasi. Persediaan menampilkan Habis, Stok rendah, Batas minimum, dan Aman, dengan filter jenis item dan kondisi stok.
+
+Proyeksi bahan = stok tersedia + sisa PO yang telah dikirim − kebutuhan bahan SPK yang belum diserahkan. Bila proyeksi kurang dari minimum atau negatif, kebutuhan dihitung hingga target. Sisa pengajuan aktif sebelum PO dikirim mengurangi saran pengajuan baru. Sisa PO dihitung dari jumlah dipesan dikurangi jumlah diterima layak. Pasokan yang direncanakan setelah tenggat SPK dan PO lewat jadwal memunculkan peringatan. Stok aktual diperbarui setelah kejadian fisik.
+
+A. Kraft 80 lembar, minimum 100, target 300 menghasilkan saran beli 220 lembar.
+B. Dengan PO terkirim 150 lembar, proyeksi 230 dan saran tambahan nol.
+C. Dengan PO terkirim 20 lembar, proyeksi tepat minimum 100 dan saran tambahan nol.
+D. Stok 300 dengan kebutuhan SPK 520, minimum 100 dan target 300 menghasilkan kurang 220 dan saran beli 520 lembar.
+E. Pengajuan aktif 220 pada kasus A membuat saran tambahan nol. Jika ditolak, saran kembali 220 selama data lain sama.
+F. Ready Stock fisik 200 pcs, alokasi 100, minimum 120, target 200 menghasilkan saran restock 100 pcs bila belum ada rencana produksi.
+
+Dashboard Kepala Gudang menampilkan bahan yang perlu diperiksa. Tombol Ajukan pembelian mengisi formulir dengan bahan, satuan, jumlah, alasan, supplier utama bila ada, dan SPK bila sumbernya tunggal. Kepala Gudang dapat menyesuaikan isi. Server memeriksa data terbaru saat permintaan dikirim. Klik ulang dengan token yang sama menghasilkan dokumen yang sama. Pengajuan tambahan ketika pasokan aktif sudah cukup memerlukan alasan yang dicatat. Asisten memutuskan dan mengonfirmasi pengiriman PO. Petugas Gudang mencatat penerimaan dan pemeriksaan bahan.
+
 LAPORAN DAN KELUARAN
 
 Layanan | Keluaran
 Penjualan | Nilai pesanan sah menurut tanggal pengesahan, penerimaan bersih menurut tanggal konfirmasi, tagihan, pemenuhan dan filter Ready Stock/Custom.
 Pembayaran dan piutang | Rincian penerimaan dan refund aktual, serta posisi piutang pesanan berjalan.
 Produksi | Target, hasil final, hasil diterima, kekurangan, status aktif atau selesai, serta keterlambatan dan temuan QC.
-Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, stok tersedia serta stok rendah.
+Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, minimum, target, serta status stok tersedia.
 Pengadaan | Permintaan, keputusan, PO, penerimaan dan retur supplier.
 Dokumen | Penawaran, nota, SPK, PO dan surat jalan dari transaksi sumber yang sama.
 
@@ -83,6 +98,8 @@ VERIFIKASI DAN REFERENSI TEKNIS
 
 Penyederhanaan pembayaran lulus 43 tes Laravel (625 asersi), empat skenario browser end-to-end, 14 pemeriksaan database browser, delapan pemeriksaan pembayaran MySQL, dan uji alokasi bersamaan pada MySQL serta SQLite.
 
+Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat skenario end-to-end, 14 pemeriksaan integritas, dan pengujian alokasi serta pengajuan PO serentak pada MySQL dan SQLite. Pembaruan memakai kolom dan tabel yang sudah ada.
+
 - Hasil pengujian aktual (HASIL-UJI.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
 - Panduan demo, LAN dan pemulihan (PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
 - Rancangan, matriks peran, DFD, ERD dan peta KF (RANCANGAN-SISTEM.md) memuat perubahan desain.
@@ -105,10 +122,10 @@ KF-11  Pemeriksaan sebagian atau penuh dan riwayat mutu.
 KF-12  Rework, QC ulang dan keputusan rusak permanen.
 KF-13  Penerimaan Gudang hingga batas lolos final.
 KF-14  Daftar barang keluar, penyerahan parsial, surat jalan dan retur.
-KF-15  Persetujuan pengadaan satu tahap oleh Asisten.
+KF-15  Pengajuan pembelian dari rekomendasi atau kebutuhan manual dan satu keputusan Asisten.
 KF-16  Pengiriman PO dengan catatan komunikasi opsional dalam detail PO.
 KF-17  Penerimaan, pemeriksaan, retur dan penggantian supplier.
-KF-18  Persediaan, rekomendasi restock, kartu stok dan opname.
+KF-18  Pengaturan minimum dan target, indikator stok habis/rendah, saran pembelian bahan dan restock produk, kartu stok dan opname.
 KF-19  Ketetapan harga langsung dengan pencatat, waktu berlaku, dan histori.
 KF-20  Ringkasan dan laporan Pimpinan dengan akses baca, cetak dan CSV.
 KF-21  Validasi kuantitas, audit dan idempotensi.

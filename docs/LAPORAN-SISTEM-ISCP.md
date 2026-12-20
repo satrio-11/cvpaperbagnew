@@ -21,7 +21,7 @@ Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirma
 | Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK. |
 | Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework dan pencatatan bahan terpakai serta waste. |
 | Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen. |
-| Kepala Gudang | Master bahan dan supplier, persediaan, permintaan pengadaan, restock, opname, penutupan sisa PO serta tindakan fisik Gudang dengan validasi yang sama. |
+| Kepala Gudang | Master bahan dan supplier, minimum dan target stok, rekomendasi pembelian, permintaan pengadaan, restock, opname, penutupan sisa PO, serta tindakan fisik Gudang. |
 | Petugas Gudang | Barang masuk, barang keluar, retur, penerimaan supplier, penyerahan bahan, penerimaan hasil dan sisa produksi. Melihat PO yang telah dikirim dengan rincian kuantitas. |
 | Admin Sistem | Pengguna, role, identitas dan data produk standar. Harga jual dan kebijakan pembayaran dikelola Asisten Pimpinan. |
 
@@ -51,6 +51,22 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 
 **Harga dan kebijakan.** Asisten mencatat ketetapan perusahaan dari luar aplikasi. Produk standar dan tarif Custom menampilkan harga acuan dan nilai baru, alasan, waktu berlaku, serta identitas pencatat. Harga dan kebijakan efektif saat disimpan dan diterapkan pada transaksi berikutnya. Riwayat ketetapan DP dan batas negosiasi menampilkan nilai lama dan baru. Produk standar yang baru dibuat tersedia untuk penjualan setelah harga resmi dicatat.
 
+## Persediaan dan rekomendasi pembelian
+
+Kepala Gudang mengatur minimum dan target pada kartu stok. Bahan mendukung tiga desimal, produk standar memakai jumlah bulat, dan perubahan tercatat dalam audit. Stok tersedia adalah fisik layak dikurangi alokasi. Persediaan memuat empat kondisi berlabel, yaitu Habis, Stok rendah, Batas minimum, dan Aman. Habis dan rendah ditandai merah, batas minimum berwarna amber. Dashboard menautkan bahan yang perlu ditangani.
+
+Untuk bahan, sistem memproyeksikan stok tersedia ditambah sisa PO yang sudah dikirim, dikurangi kebutuhan SPK yang belum diserahkan. Proyeksi di bawah minimum atau negatif memicu saran pemenuhan hingga target. Pengajuan aktif yang belum dikirim mengurangi saran baru dan tampil terpisah. PO yang terlambat tetap menjadi kewajiban supplier dan memunculkan peringatan jika kebutuhan SPK belum tercakup pada tenggat. Saat target nol, sistem memakai kebutuhan dan batas yang tercatat serta menampilkan ajakan menetapkan target.
+
+| Contoh | Hasil |
+|---|---|
+| Kraft 80 lembar, minimum 100, target 300 | Stok rendah. Saran beli 220 lembar. |
+| Kraft yang sama dengan sisa PO terkirim 150 atau 20 lembar | Saran tambahan 0. Proyeksi masing-masing 230 dan 100. Stok aktual tetap rendah. |
+| Stok bahan 300, minimum 100, target 300, kebutuhan SPK 520 | Kekurangan produksi 220 lembar. Saran beli 520 lembar. |
+| Kraft 80 lembar dengan pengajuan aktif 220 | Saran tambahan 0. Saran kembali menjadi 220 bila pengajuan ditolak dan saldo tetap. |
+| Produk standar fisik 200 pcs, alokasi 100, minimum 120, target 200 | Saran restock 100 pcs jika belum ada pasokan terencana. |
+
+Tombol **Ajukan pembelian** mengisi bahan, jumlah, satuan, supplier utama jika tersedia, alasan, dan SPK jika sumbernya tunggal. Kepala Gudang memastikan harga, kuantitas, serta jadwal, kemudian mengirim permintaan untuk satu keputusan Asisten. Saat disimpan, sistem menghitung ulang pasokan dan mencatat alasan pengajuan tambahan. Penerimaan parsial yang lolos mengurangi sisa PO dan menambah stok; barang ditolak dicatat di penerimaan asal. Produk Custom dipenuhi dari SPK dan dialokasikan ke pesanan masing-masing.
+
 ## Laporan dan keluaran
 
 | Layanan | Keluaran |
@@ -58,7 +74,7 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 | Penjualan | Nilai pesanan sah menurut tanggal pengesahan, penerimaan bersih menurut tanggal konfirmasi, tagihan, pemenuhan dan filter Ready Stock/Custom. |
 | Pembayaran dan piutang | Rincian penerimaan dan refund aktual, serta posisi piutang pesanan berjalan. |
 | Produksi | Target, hasil final, hasil diterima, kekurangan, status aktif atau selesai, serta keterlambatan dan temuan QC. |
-| Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, stok tersedia serta stok rendah. |
+| Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, minimum, target, serta status stok tersedia. |
 | Pengadaan | Permintaan, keputusan, PO, penerimaan dan retur supplier. |
 | Dokumen | Penawaran, nota, SPK, PO dan surat jalan dari transaksi sumber yang sama. |
 
@@ -85,6 +101,8 @@ Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negos
 ## Verifikasi dan referensi teknis
 
 Penyederhanaan pembayaran lulus 43 tes Laravel (625 asersi), empat skenario browser end-to-end, 14 pemeriksaan database browser, delapan pemeriksaan pembayaran MySQL, dan uji alokasi bersamaan pada MySQL serta SQLite.
+
+Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat skenario end-to-end dan 14 pemeriksaan saldo/integritas. Uji serentak di MySQL dan SQLite mengonfirmasi satu pengajuan dari dua percobaan pembelian pada saran yang sama, serta satu alokasi pesanan saat stok terbatas. Catatan tampilan dan lingkungan pengujian ada di dokumen hasil uji.
 
 - [Hasil pengujian aktual](HASIL-UJI.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
 - [Panduan demo, LAN dan pemulihan](PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.

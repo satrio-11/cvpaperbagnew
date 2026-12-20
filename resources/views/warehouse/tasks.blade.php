@@ -14,8 +14,12 @@
 <section class="panel" style="margin-bottom:23px"><div class="panel-header"><div><h2>Serahkan bahan ke produksi</h2><p>Penyerahan dapat dilakukan bertahap sesuai ketersediaan.</p></div><span class="count-pill">{{ $materials->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK</th><th>Bahan</th><th>Kebutuhan / diserahkan</th><th>Tersedia</th><th>Tindakan</th></tr></thead><tbody>
 @forelse($materials as $m)<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a></td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}</td><td><strong>{{ App\Support\Format::qty($m->item->available) }}</strong></td><td><form method="post" action="{{ route('warehouse.material',[$m,'issue']) }}" class="heading-actions" data-confirm="Konfirmasi bahan fisik telah diserahkan ke produksi?"><x-token/><input class="input" style="width:100px" type="number" step="0.001" name="quantity" min="0.001" value="{{ $m->quantity-$m->issued }}" aria-label="Jumlah diserahkan" required><button class="btn btn-primary btn-sm">Serahkan</button></form>
 @if($m->item->available < $m->quantity-$m->issued)
-@can('warehouse.manage')<a class="btn-link" style="margin-top:9px" href="{{ route('purchases.create',['work_order_id'=>$m->work_order_id,'item_id'=>$m->item_id,'quantity'=>max(1,$m->quantity-$m->issued-$m->item->available)]) }}">Beli kekurangan <x-icon name="arrow"/></a>
-@endcan
+<span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity-$m->issued-$m->item->available) }} {{ $m->item->unit }}</span>
+@if(($purchasePlans->get($m->item_id)['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
+    <a class="btn-link section-gap" href="{{ route('purchases.create',['item_id'=>$m->item_id,'recommendation'=>1]) }}">Ajukan pembelian <x-icon name="arrow"/></a>
+@else
+    <a class="btn-link section-gap" href="{{ route('inventory.show',$m->item) }}#rencana-pasokan">Lihat rencana pasokan <x-icon name="arrow"/></a>
+@endif
 @endif</td></tr>
 @empty<tr><td colspan="5"><x-empty title="Tidak ada bahan menunggu penyerahan" description="Kebutuhan bahan muncul dari SPK yang diterbitkan."/></td></tr>
 @endforelse</tbody></table></div></section>

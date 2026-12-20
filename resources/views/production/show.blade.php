@@ -32,6 +32,15 @@
 @endcan
 @unless(auth()->user()->can('quality.manage'))
 <span class="subtext">Tersedia {{ App\Support\Format::qty($m->item->available) }} {{ $m->item->unit }}</span>
+@if($purchasePlans->has($m->item_id) && $work->status !== 'closed' && $m->quantity > $m->issued)
+    @php($supply = $purchasePlans->get($m->item_id))
+    @if($m->quantity - $m->issued > $m->item->available)
+        <span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity-$m->issued-$m->item->available) }} {{ $m->item->unit }} untuk SPK ini</span>
+    @endif
+    @if($supply['ordered'] > 0)<span class="subtext">PO aktif · {{ App\Support\Format::qty($supply['ordered']) }} {{ $m->item->unit }}</span>@endif
+    @if($supply['pending'] > 0)<span class="subtext">Pengajuan aktif · {{ App\Support\Format::qty($supply['pending']) }} {{ $m->item->unit }}</span>@endif
+    @if($supply['deadline_gap'] > 0)<span class="subtext text-red">Pasokan bahan belum cukup untuk seluruh tenggat</span>@endif
+@endif
 @endunless
 </td><td>{{ App\Support\Format::qty($m->quantity) }}</td><td>{{ App\Support\Format::qty($m->issued) }}</td><td>{{ App\Support\Format::qty($m->consumed) }}</td><td>{{ App\Support\Format::qty($m->waste) }}</td><td>{{ App\Support\Format::qty($m->returned) }}</td><td><strong>{{ App\Support\Format::qty($m->unreconciled) }} {{ $m->item->unit }}</strong></td></tr>
 @endforeach</tbody></table></div><div class="panel-body">

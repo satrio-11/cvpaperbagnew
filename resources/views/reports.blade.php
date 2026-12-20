@@ -33,7 +33,11 @@
 @foreach($data['columns'] as $column)<th>{{ $column }}</th>
 @endforeach</tr></thead><tbody>
 @forelse($data['rows'] as $row)<tr>
-@foreach($row as $cell)<td>{{ $cell }}</td>
+@foreach($row as $cell)<td>
+    @if($module === 'inventory' && $loop->last)<x-badge :value="$cell"/>
+    @else{{ $cell }}
+    @endif
+</td>
 @endforeach</tr>
 @empty<tr><td colspan="{{ count($data['columns']) }}"><x-empty title="Tidak ada transaksi pada periode ini" description="Coba rentang tanggal lain." icon="chart"/></td></tr>
 @endforelse</tbody></table></div></section>

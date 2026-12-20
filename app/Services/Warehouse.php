@@ -14,6 +14,8 @@ use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
+use App\Support\Format;
+use App\Support\MaterialPurchasePlan;
 
 class Warehouse extends Operation
 {
@@ -36,10 +38,24 @@ class Warehouse extends Operation
     public function purchase(array $data, string $token): int
     {
         return $this->run('purchase.request', $token, 'purchase.create', function () use ($data) {
+            $itemIds = array_column($data['lines'], 'item_id');
+            // Lock before the first consistent read so a waiting MySQL transaction sees the latest request.
+            $items = Item::where('kind', 'material')->whereIn('id', $itemIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             Supplier::findOrFail($data['supplier_id']);
+            $this->ensure($items->count() === count($itemIds), 'Setiap baris pengadaan harus berupa bahan baku yang berbeda.');
+            $plans = MaterialPurchasePlan::forItems($items);
+            $recommendation = $data['recommendation_item_id'] ?? null;
+            $this->ensure($recommendation === null || $items->has($recommendation), 'Sertakan bahan asal rekomendasi atau buka formulir pengadaan manual.');
+            $override = trim($data['supply_override'] ?? '');
             $total = 0;
             foreach ($data['lines'] as $line) {
-                Item::where('kind', 'material')->findOrFail($line['item_id']);
+                $item = $items[$line['item_id']];
+                $plan = $plans[$item->id];
+                if (($plan['purchases']->isNotEmpty() && (float) $line['quantity'] > $plan['suggested'])
+                    || ($recommendation == $item->id && $plan['suggested'] <= 0)) {
+                    $this->ensure(mb_strlen($override) >= 10, $item->name.': saran terbaru '.Format::qty($plan['suggested']).' '.$item->unit
+                        .'. Periksa pasokan aktif dan isi alasan pembelian tambahan jika masih dibutuhkan.');
+                }
                 $total += (int) round($line['quantity'] * $line['unit_price']);
             }
             $po = PurchaseOrder::create(['number' => self::number('PO'), 'supplier_id' => $data['supplier_id'],
@@ -47,9 +63,27 @@ class Warehouse extends Operation
                 'total' => $total, 'reason' => $data['reason'], 'status' => 'requested',
                 'channel' => $data['channel'], 'created_by' => $this->actor->id]);
             $po->lines()->createMany($data['lines']);
-            $this->audit('purchase', $po->id, 'Permintaan barang diajukan', ['total' => $total, 'status' => $po->status]);
+            $this->audit('purchase', $po->id, 'Permintaan barang diajukan',
+                ['total' => $total, 'status' => $po->status, 'reason' => $override !== '' ? 'Pembelian tambahan: '.$override : $data['reason']]);
 
             return $po->id;
+        });
+    }
+
+    public function stockLimits(Item $item, float $minimum, float $target, string $token): int
+    {
+        return $this->run('warehouse.manage', $token, 'stock.limits.'.$item->id, function () use ($item, $minimum, $target) {
+            $item = Item::lockForUpdate()->findOrFail($item->id);
+            $this->ensure(in_array($item->kind, ['material', 'product'], true), 'Batas stok tersedia untuk bahan baku dan produk standar.');
+            $precision = $item->kind === 'material' ? 3 : 0;
+            $this->ensure($minimum >= 0 && $target >= $minimum && $target <= 10000000
+                && round($minimum, $precision) === $minimum && round($target, $precision) === $target,
+                'Target minimal sebesar batas minimum dan harus mengikuti presisi satuan barang.');
+            $before = $item->only(['minimum', 'target']);
+            $item->update(['minimum' => $minimum, 'target' => $target]);
+            $this->audit('item', $item->id, 'Batas stok diperbarui', ['before' => $before, 'after' => $item->only(['minimum', 'target'])]);
+
+            return $item->id;
         });
     }
 

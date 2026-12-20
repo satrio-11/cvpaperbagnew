@@ -13,6 +13,7 @@ use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Production;
+use App\Support\MaterialPurchasePlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -65,8 +66,10 @@ class ProductionController extends Controller
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }
         $events = AuditEvent::with('user')->where('subject_type', 'work')->where('subject_id', $work->id)->latest()->get();
+        $purchasePlans = auth()->user()->canAny(['production.manage', 'warehouse.execute'])
+            ? MaterialPurchasePlan::forItems($work->materials->pluck('item')) : collect();
 
-        return view('production.show', compact('work', 'events'));
+        return view('production.show', compact('work', 'events', 'purchasePlans'));
     }
 
     public function stageAction(Request $r, Stage $stage, string $action)

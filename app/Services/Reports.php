@@ -59,10 +59,10 @@ class Reports
         if ($module === 'inventory') {
             $items = Item::where('kind', '!=', 'custom')->orderBy('name')->get();
 
-            return ['columns' => ['Kode', 'Item', 'Satuan', 'Fisik layak', 'Alokasi', 'Tersedia', 'Minimum', 'Status'],
+            return ['columns' => ['Kode', 'Item', 'Satuan', 'Fisik layak', 'Alokasi', 'Tersedia', 'Minimum', 'Target', 'Status'],
                 'rows' => $items->map(fn ($item) => [$item->code, $item->name, $item->unit, $item->stock, $item->reserved, $item->available, $item->minimum,
-                    $item->available < $item->minimum ? 'Stok rendah' : 'Tersedia']),
-                'summary' => ['Item dipantau' => $items->count(), 'Stok rendah' => $items->filter(fn ($item) => $item->available < $item->minimum)->count()],
+                    $item->target, Item::STOCK_LABELS[$item->stock_state]]),
+                'summary' => ['Item dipantau' => $items->count(), 'Habis atau stok rendah' => $items->filter(fn ($item) => in_array($item->stock_state, ['empty', 'low']))->count()],
                 'basis' => 'Saldo dan stok minimum adalah posisi saat laporan dibuka. Barang Custom dipantau melalui pesanan asal.'];
         }
         if ($module === 'procurement') {

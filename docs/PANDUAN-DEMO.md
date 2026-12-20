@@ -85,6 +85,14 @@ Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpina
 
 Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil uji](HASIL-UJI.md) untuk hasil aktual.
 
+## Demo rekomendasi pembelian bahan
+
+Jalankan simulasi pada database demo yang terpisah. Masuk sebagai Kepala Gudang, buka **Persediaan → Bahan baku**, lalu pilih **Habis dan stok rendah**. Pada kartu stok, buka pengaturan minimum dan target. Contoh Kraft dengan stok tersedia 80 lembar, minimum 100, dan target 300 memberi saran 220 lembar.
+
+Pilih **Ajukan pembelian**. Tinjau jumlah, supplier, harga satuan aktual, perkiraan tiba, dan alasan. Formulir memakai supplier utama bila tersedia. Setelah diajukan, jumlah 220 masuk ke pengajuan aktif dan saran tambahan menjadi nol. Masuk sebagai Asisten Pimpinan untuk menyetujui, lalu konfirmasi pengiriman PO. Masuk sebagai Petugas Gudang untuk menerima bahan. Jumlah yang lolos pemeriksaan menaikkan fisik dan mengurangi sisa PO dalam jumlah yang sama.
+
+Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih diproses. Bila pasokan tiba melewati tenggat, tindak lanjuti jadwal melalui pengadaan. Untuk produk standar, pilih Ready Stock dan buka kartu stok untuk membuat kebutuhan Restock.
+
 ## Backup dan pemulihan
 
 Untuk MySQL, ekspor database dari phpMyAdmin atau `mysqldump --single-transaction` dan cadangkan folder lampiran privat secara terpisah pada waktu yang sama. Pulihkan ke database dan folder lampiran terpisah, jalankan migrasi di salinan, lalu periksa jumlah dokumen, saldo, izin, dan sampel lampiran sebelum mengarahkan aplikasi ke salinan tersebut.

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEvent;
 use App\Models\Item;
+use App\Models\MaterialRequirement;
 use App\Models\Order;
 use App\Models\OrderRevision;
 use App\Models\Payment;
@@ -13,6 +14,7 @@ use App\Models\QcSubmission;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Support\Format;
+use App\Support\MaterialPurchasePlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -43,13 +45,14 @@ class DashboardController extends Controller
             ? WorkOrder::with(['stages.submissions'])->where('status', '!=', 'closed')
                 ->when($role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->get()
             : collect();
-        $low = $user->can('warehouse.view') ? Item::where('kind', '!=', 'custom')->whereRaw('stock - reserved < minimum')->get() : collect();
+        $low = $user->can('warehouse.view') ? Item::where('kind', 'material')->stockCondition('attention')->count() : 0;
+        $awaitingMaterials = $user->can('warehouse.execute') ? MaterialRequirement::awaitingIssue()->distinct()->count('work_order_id') : 0;
         $needs = $user->can('production.manage')
             ? ProductionRequest::with(['workOrders', 'orderLine.order'])->get()->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
             : collect();
         $qc = $user->can('quality.manage') ? (int) QcSubmission::selectRaw('COALESCE(SUM(quantity - reviewed),0) as total')->value('total') : 0;
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
-        $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', ['ordered', 'partial'])->count() : 0;
+        $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
         $month = $orders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth() && in_array($o->status, ['confirmed', 'completed']));
         $cards = match ($role) {
             'sales' => [
@@ -73,9 +76,9 @@ class DashboardController extends Controller
                 ['label' => 'Siap diterima', 'value' => $works->sum(fn ($w) => $w->final_passed - $w->received), 'icon' => 'box', 'note' => 'Unit lolos QC final', 'tone' => 'green', 'href' => route('production.index')],
             ],
             default => [
-                ['label' => 'Perlu restock', 'value' => $low->count(), 'icon' => 'box', 'note' => 'Di bawah stok minimum', 'tone' => 'yellow', 'href' => route('inventory.index', ['filter' => 'low'])],
+                ['label' => 'Bahan habis atau rendah', 'value' => $low, 'icon' => 'box', 'note' => $low ? 'Periksa stok dan pasokan aktif' : 'Tidak ada bahan di bawah batas', 'tone' => 'yellow', 'href' => route('inventory.index', ['kind' => 'material', 'filter' => 'attention'])],
                 ['label' => 'PO terbuka', 'value' => $openPurchases, 'icon' => 'truck', 'note' => 'Menunggu pemenuhan supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
-                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'factory', 'note' => 'SPK membutuhkan penyerahan', 'tone' => 'purple', 'href' => route('warehouse.tasks')],
+                ['label' => 'Menunggu bahan', 'value' => $awaitingMaterials, 'icon' => 'factory', 'note' => 'SPK membutuhkan penyerahan', 'tone' => 'purple', 'href' => route('warehouse.tasks', ['group' => 'out'])],
                 ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding === 0 && $o->available_to_ship > 0)->count(), 'icon' => 'bag', 'note' => 'Lunas dan memiliki alokasi barang', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'out'])],
             ],
         };
@@ -103,8 +106,29 @@ class DashboardController extends Controller
         if ($role === 'qc' && $qc) {
             $priorities[] = ['icon' => 'check', 'tone' => 'purple', 'title' => $qc.' unit menunggu pemeriksaan', 'description' => 'Hasil baru dan perbaikan ada di antrean QC.', 'href' => route('quality.index')];
         }
-        if ($low->count()) {
-            $priorities[] = ['icon' => 'box', 'tone' => 'yellow', 'title' => $low->count().' item mendekati batas stok', 'description' => $low->take(2)->pluck('name')->join(', '), 'href' => route('inventory.index', ['filter' => 'low'])];
+        if ($user->can('purchase.request')) {
+            $materials = Item::where('kind', 'material')->orderBy('name')->get();
+            $plans = MaterialPurchasePlan::forItems($materials);
+            $supplies = $materials->filter(fn ($item) => $plans[$item->id]['deadline_gap'] > 0 || $plans[$item->id]['overdue'] > 0
+                || $plans[$item->id]['suggested'] > 0 || in_array($item->stock_state, ['empty', 'low']))
+                ->sortBy(fn ($item) => match (true) {
+                    $plans[$item->id]['deadline_gap'] > 0 || $plans[$item->id]['overdue'] > 0 => 0,
+                    $item->stock_state === 'empty' => 1,
+                    $item->stock_state === 'low' => 2,
+                    default => 3,
+                });
+            foreach ($supplies->take(4) as $item) {
+                $plan = $plans[$item->id];
+                $notes = [Item::STOCK_LABELS[$item->stock_state].' · '.Format::qty($item->available).' '.$item->unit];
+                if ($plan['suggested'] > 0) {
+                    $notes[] = 'Saran beli '.Format::qty($plan['suggested']).' '.$item->unit;
+                }
+                if ($plan['deadline_gap'] > 0 || $plan['overdue'] > 0) {
+                    $notes[] = 'Periksa tenggat pasokan';
+                }
+                $priorities[] = ['icon' => 'box', 'tone' => 'yellow', 'title' => $item->name, 'description' => implode(' · ', $notes),
+                    'href' => route('inventory.show', $item).'#rencana-pasokan'];
+            }
         }
         if (in_array($role, ['warehouse', 'clerk']) && $openPurchases) {
             $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $openPurchases.' PO belum terpenuhi', 'description' => 'Catat jumlah datang, lolos, dan ditolak.', 'href' => route('purchases.index')];

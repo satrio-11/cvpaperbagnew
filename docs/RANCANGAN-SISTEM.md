@@ -24,9 +24,9 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | P-05 | QC | Pemeriksaan sebagian: diperiksa = lolos + gagal, tidak melebihi sisa. Catat cacat, sebab, pemeriksa dan waktu; Operator tidak memutuskan QC. |
 | P-06 | QC / Kepala Produksi | Usulan dan keputusan rusak permanen terpisah; unit rusak tidak masuk stok layak. |
 | P-07 | Operator / Kepala Produksi | Konsumsi/waste dicatat; tutup SPK hanya sesudah QC, penerimaan dan rekonsiliasi bahan. Kekurangan hasil tetap menjadi kebutuhan. |
-| G-01 | Gudang | Master bahan/supplier, saldo awal, minimum, target, lokasi. Katalog membaca saldo yang sama. |
-| G-02 | Kepala Gudang | Restock tanpa pelanggan; saran memperhitungkan tersedia, target, pasokan terbuka dan pesanan yang memilih menunggu. |
-| G-03 | Kepala Gudang, Asisten | Permintaan dari stok, SPK atau kebutuhan manual. Asisten menyetujui satu tahap dan mencatat pengiriman PO. |
+| G-01 | Gudang | Master bahan/supplier, kartu stok, filter Habis/Stok rendah/Batas minimum/Aman. Kepala Gudang mengubah batas minimum dan target dengan audit. |
+| G-02 | Kepala Gudang | Saran beli bahan dari stok tersedia, sisa SPK dan sisa PO. Restock produk standar memperhitungkan tersedia, target, rencana produksi terbuka dan pesanan yang memilih menunggu. |
+| G-03 | Kepala Gudang, Asisten | Permintaan dari rekomendasi, SPK atau kebutuhan manual. Asisten mengambil satu keputusan dan mencatat pengiriman PO. |
 | G-04 | Petugas Gudang | PO parsial mencatat lolos/ditolak. Hanya lolos menambah stok; gagal tidak menutup kewajiban. |
 | G-05 | Petugas Gudang | Retur supplier dibatasi penerimaan gagal belum diretur. Pengganti melalui penerimaan baru. |
 | G-06 | Gudang | Bahan diserahkan sebagian/penuh, dibatasi kebutuhan/stok; sisa diterima setelah pemeriksaan, dibatasi saldo belum direkonsiliasi. |
@@ -54,7 +54,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | Kepala Produksi | BOM, SPK, keputusan rusak/revisi, penutupan SPK. |
 | Operator | Tahap/pengajuan QC/rework SPK sendiri, hambatan, realisasi bahan. |
 | Staf QC | Pemeriksaan dan usulan rusak permanen. |
-| Kepala Gudang | Master bahan/supplier, PO, restock, opname, seluruh konfirmasi Gudang. |
+| Kepala Gudang | Master bahan/supplier, batas minimum dan target, tindak lanjut rekomendasi, PO, restock, opname, seluruh konfirmasi Gudang. |
 | Petugas Gudang | Penerimaan/inbound QC, bahan keluar/kembali, hasil, pengeluaran dan retur. |
 
 ## Status dan integritas
@@ -159,13 +159,13 @@ Balancing eksternal: Pelanggan berhubungan 1.0; Supplier dan kedua peran Gudang 
 | 1.2 Catat pesanan/penawaran | Pesanan, spesifikasi/desain, katalog | D1,D2 | Draf/penawaran ke Pelanggan, revisi versi ke 1.3 |
 | 1.3 Kesepakatan, pembayaran/pengesahan | Kesepakatan, bukti pelanggan, penerimaan/refund yang dikonfirmasi Penjualan, kebijakan pembayaran | D2,D3,D4 | Saldo pembayaran bersih. Custom sah ke 3.1. Alokasi dan kelayakan pemenuhan ke 2.5. |
 | 1.4 Pemenuhan/laporan Penjualan | Progres 3.0, penyerahan 2.0, periode | D2,D3,D8 | Status/nota ke Pelanggan; laporan ke Pimpinan dan Asisten Pimpinan |
-| 2.1 Master/persediaan | Master bahan/supplier, opname/validasi | D1,D4 | Informasi stok/minimum/kartu stok ke Gudang/2.2 |
-| 2.2 Kebutuhan/pengadaan | Minimum, kebutuhan SPK, kebutuhan manual dan persetujuan Asisten | D1,D4,D5,D6 | PO ke Supplier; Restock ke 3.1 |
+| 2.1 Master/persediaan | Master bahan/supplier, perubahan minimum dan target, opname/validasi | D1,D4 | Indikator dan kartu stok ke Gudang, saldo dan batas stok ke 2.2 |
+| 2.2 Kebutuhan/pengadaan | Saldo tersedia dan batas dari 2.1, bahan belum diserahkan per SPK dari 3.2, sisa PO/penerimaan dari 2.3, permintaan Gudang dan keputusan Asisten | D1,D4,D5,D6 | Saran beli, status pasokan, dan peringatan tenggat ke Gudang dan Produksi. PO ke Supplier. Restock ke 3.1. |
 | 2.3 Penerimaan/QC bahan/retur | PO, dokumen Supplier, datang/inspeksi/tanggapan | D5,D4 | Konfirmasi/retur ke Supplier; stok layak ke 2.1 |
 | 2.4 Bahan/hasil produksi | Permintaan bahan, data fisik, lolos final 3.4 | D4,D6,baca D7 | Data bahan keluar/kembali/penerimaan hasil ke 3.0 |
 | 2.5 Pemenuhan/laporan Gudang | Pesanan/alokasi/kelayakan 1.3, data penerima/retur | D2,D3,D4,D8,baca D5 | Penyerahan ke 1.4, surat jalan, laporan ke Pimpinan dan Asisten Pimpinan |
 | 3.1 Kebutuhan/SPK | Custom 1.3, Restock 2.2, rencana Kepala Produksi | D1,D2,D6 | Tugas/SPK; kebutuhan bahan ke 2.4 |
-| 3.2 Bahan/pelaksanaan | BOM, penyerahan 2.4, tugas/hambatan Operator | D6 | Progres/pengajuan ke 3.3 |
+| 3.2 Bahan/pelaksanaan | BOM, penyerahan 2.4, rencana pasokan 2.2, tugas/hambatan Operator | D6 | Kebutuhan bahan belum diserahkan ke 2.2. Progres dan pengajuan ke 3.3. |
 | 3.3 QC/rework | Pengajuan, spesifikasi/standar, keputusan QC/rusak, rework | D6,D7 | Hasil/instruksi perbaikan; final ke 3.4 |
 | 3.4 Hasil/rekonsiliasi/laporan | Final, penerimaan Gudang, konsumsi/waste/kembali, penutupan | D6,D7,baca D4 | Hasil final ke 2.4; progres/kekurangan ke 1.4; laporan ke Pimpinan dan Asisten Pimpinan |
 
@@ -195,9 +195,10 @@ Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan TX
 | KF-09 | Digabung dalam penyelesaian SPK | Menampilkan bahan diserahkan, terpakai, waste, kembali dan selisih per satuan serta memvalidasi penutupan. |
 | KF-10–KF-13 | Dipertahankan | Pelaksanaan tahap, antrean dan pemeriksaan QC, rework, rusak permanen serta penerimaan fisik hasil lolos final. |
 | KF-14 | Dipermudah | Menampilkan pesanan yang dapat diserahkan langsung pada Barang keluar dan menyediakan surat jalan serta retur berdasarkan pengeluaran. |
-| KF-15 | Satu keputusan Asisten | Menyimpan permintaan pengadaan Gudang dan keputusan Asisten yang dapat ditelusuri. |
+| KF-15 | Pengajuan pembelian dan satu keputusan Asisten | Isi awal formulir berasal dari rekomendasi atau kebutuhan manual. Validasi ulang pasokan saat pengajuan, catat alasan tambahan dan keputusan Asisten dalam riwayat. |
 | KF-16 | Menyatu dengan PO | Menghasilkan PO dari data permintaan, mencatat pengiriman ke supplier serta menyediakan catatan komunikasi opsional. |
-| KF-17–KF-18 | Dipertahankan | Mencatat penerimaan, retur, saldo, mutasi, restock dan opname dengan satu buku persediaan. |
+| KF-17 | Penerimaan, inspeksi dan retur supplier | Jumlah lolos mengurangi sisa PO dan menambah stok. Retur barang ditolak tercatat pada penerimaan asal. |
+| KF-18 | Persediaan dan pengisian stok | Kepala Gudang menetapkan minimum dan target. Sistem menandai bahan/produk habis atau rendah, menyarankan pembelian bahan dan restock produk, serta mendukung kartu stok dan opname. |
 | KF-19 | Diganti dengan pencatatan harga | Menerapkan ketetapan harga dan kebijakan oleh Asisten dan menyimpan harga acuan, harga baru, waktu efektif, alasan serta akun. |
 | KF-20 | Diperluas untuk pengawasan | Menyediakan laporan berfilter, cetak dan CSV untuk Pimpinan dengan izin baca. |
 | KF-21 | Dipertahankan | Memvalidasi kuantitas dan izin, mencatat jejak perubahan dan mencegah pengiriman ulang. |

@@ -28,6 +28,8 @@ class PurchaseOrder extends Record
 
     public const RELEASED = ['ordered', 'partial', 'completed', 'closed'];
     public const AWAITING_APPROVAL = ['requested', 'approval', 'verified'];
+    public const OPEN_SENT = ['ordered', 'partial'];
+    public const OPEN_UNSENT = [...self::AWAITING_APPROVAL, 'supplier'];
 
     public const STATUSES = [
         'requested' => 'Menunggu persetujuan Asisten', 'approval' => 'Menunggu persetujuan Asisten',

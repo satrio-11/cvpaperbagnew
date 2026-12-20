@@ -6,7 +6,6 @@ use App\Models\AuditEvent;
 use App\Models\Item;
 use App\Models\MaterialRequirement;
 use App\Models\Order;
-use App\Models\ProductionRequest;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
@@ -14,33 +13,41 @@ use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Services\Warehouse;
+use App\Support\MaterialPurchasePlan;
 use App\Support\StockPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class WarehouseController extends Controller
 {
     public function inventory(Request $r)
     {
         Gate::authorize('warehouse.view');
-        $items = Item::with('supplier')->when($r->filled('q'), fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$r->q.'%')->orWhere('code', 'like', '%'.$r->q.'%')))
-            ->when(in_array($r->kind, ['product', 'material', 'custom']), fn ($q) => $q->where('kind', $r->kind))
-            ->when($r->filter === 'low', fn ($q) => $q->whereRaw('stock - reserved < minimum'))
+        $filters = $r->validate(['q' => 'nullable|string|max:100', 'kind' => 'nullable|in:product,material,custom',
+            'filter' => 'nullable|in:attention,empty,low,minimum,safe']);
+        $condition = $filters['filter'] ?? null;
+        $items = Item::query()->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
+            ->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+            ->stockCondition($condition)
+            ->when($condition === 'attention', fn ($q) => $q->orderByRaw('CASE WHEN ROUND(stock - reserved, 3) <= 0 THEN 0 ELSE 1 END'))
             ->orderBy('kind')->orderBy('name')->paginate(12)->withQueryString();
-        $low = Item::where('kind', '!=', 'custom')->whereRaw('stock - reserved < minimum')->count();
-        $restocks = ProductionRequest::with('workOrders')->where('type', 'restock')->get()->groupBy('item_id');
-        $incoming = PurchaseLine::whereHas('purchaseOrder', fn ($q) => $q->whereIn('status', ['ordered', 'partial']))->get()->groupBy('item_id');
+        $low = Item::where('kind', 'material')->stockCondition('attention')->count();
+        $purchases = MaterialPurchasePlan::forItems($items->getCollection());
+        $restocks = StockPlan::forItems($items->getCollection());
 
-        return view('warehouse.inventory', compact('items', 'low', 'restocks', 'incoming'));
+        return view('warehouse.inventory', compact('items', 'low', 'restocks', 'purchases'));
     }
 
     public function item(Item $item)
     {
         Gate::authorize('warehouse.view');
         $movements = $item->movements()->with('creator')->latest()->paginate(15);
-        $plan = StockPlan::for($item);
+        $item->load('supplier');
+        $plan = StockPlan::forItems(collect([$item]))->get($item->id);
+        $purchasePlan = MaterialPurchasePlan::forItems(collect([$item]))->get($item->id);
 
-        return view('warehouse.item', compact('item', 'movements', 'plan'));
+        return view('warehouse.item', compact('item', 'movements', 'plan', 'purchasePlan'));
     }
 
     public function itemAction(Request $r, Item $item, string $action)
@@ -53,6 +60,14 @@ class WarehouseController extends Controller
         } elseif ($action === 'restock') {
             $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'reason' => 'required|string|min:5|max:2000']);
             $service->restock($item, $d['quantity'], $d['reason'], $r->operation_token);
+        } elseif ($action === 'limits') {
+            Gate::authorize('warehouse.manage');
+            $quantity = $item->kind === 'material' ? 'numeric|decimal:0,3' : 'integer';
+            $d = $r->validate(['minimum' => "required|$quantity|min:0|max:10000000",
+                'target' => "required|$quantity|min:0|gte:minimum|max:10000000"]);
+            $service->stockLimits($item, $d['minimum'], $d['target'], $r->operation_token);
+
+            return redirect()->route('inventory.show', $item)->with('success', 'Stok minimum dan target diperbarui.');
         } else {
             abort(404);
         }
@@ -68,19 +83,21 @@ class WarehouseController extends Controller
         $outputs = collect();
         $orders = collect();
         $returns = collect();
+        $purchasePlans = collect();
         if ($group === 'in') {
             $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
                 ->filter(fn ($material) => $material->unreconciled > 0);
         } elseif ($group === 'out') {
-            $materials = MaterialRequirement::with(['item', 'workOrder'])->whereColumn('issued', '<', 'quantity')->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed'))->get();
+            $materials = MaterialRequirement::with(['item', 'workOrder'])->awaitingIssue()->get();
+            $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
             $orders = Order::with(['lines.reservation', 'payments'])->where('status', 'confirmed')->latest()->get()
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
         } else {
             $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         }
 
-        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns'));
+        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'purchasePlans'));
     }
 
     public function material(Request $r, MaterialRequirement $material, string $action)
@@ -141,13 +158,28 @@ class WarehouseController extends Controller
     {
         Gate::authorize('purchase.request');
 
-        return view('warehouse.purchase-create', ['suppliers' => Supplier::orderBy('name')->get(), 'materials' => Item::where('kind', 'material')->get(),
-            'works' => WorkOrder::where('status', '!=', 'closed')->get()]);
+        $selected = $r->validate(['item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'material')],
+            'work_order_id' => 'nullable|integer|exists:work_orders,id', 'quantity' => 'nullable|numeric|decimal:0,3|min:0.001|max:10000000',
+            'recommendation' => 'nullable|boolean']);
+        $materials = Item::where('kind', 'material')->orderBy('name')->get();
+        $material = $materials->find($selected['item_id'] ?? 0);
+        $recommendation = ! empty($selected['recommendation']) && $material
+            ? MaterialPurchasePlan::forItems(collect([$material]))->get($material->id) : null;
+        $work = $selected['work_order_id'] ?? ($recommendation['work'] ?? null)?->id;
+        $quantity = $recommendation ? ($recommendation['suggested'] ?: null) : ($selected['quantity'] ?? null);
+        $reason = $work || ($recommendation['shortage'] ?? 0) > 0
+            ? 'Kekurangan bahan untuk SPK'
+            : ($recommendation ? 'Proyeksi stok bahan di bawah minimum' : '');
+
+        return view('warehouse.purchase-create', ['suppliers' => Supplier::orderBy('name')->get(), 'materials' => $materials,
+            'works' => WorkOrder::where('status', '!=', 'closed')->get(), 'material' => $material,
+            'recommendation' => $recommendation, 'work' => $work, 'quantity' => $quantity, 'reason' => $reason]);
     }
 
     public function storePurchase(Request $r)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'supplier_id' => 'required|exists:suppliers,id', 'work_order_id' => 'nullable|exists:work_orders,id',
+            'recommendation_item_id' => 'nullable|integer|exists:items,id', 'supply_override' => 'nullable|string|min:10|max:2000',
             'expected_date' => 'required|date|after_or_equal:today', 'reason' => 'required|string|min:5|max:2000', 'channel' => 'required|in:WhatsApp,Email,Tatap muka',
             'lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id',
             'lines.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'lines.*.unit_price' => 'required|integer|min:1|max:100000000']);
