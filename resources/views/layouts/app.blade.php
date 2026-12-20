@@ -24,7 +24,7 @@
     <a class="nav-link {{ request()->routeIs('production.*') && (!auth()->user()->can('production.operate') || request('status') !== 'closed') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
 @can('production.manage')
     <a class="nav-link" href="{{ route('production.index') }}#needs"><x-icon name="clipboard"/>Kebutuhan produksi</a>
-    <a class="nav-link {{ request()->routeIs('catalog', 'bom.*') ? 'active' : '' }}" href="{{ route('catalog') }}"><x-icon name="clipboard"/>BOM produk</a>
+    <a class="nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}" href="{{ route('bom.index') }}"><x-icon name="clipboard"/>Standar bahan (BOM)</a>
 @endcan
 @can('production.operate')
     <a class="nav-link {{ request()->routeIs('production.index') && request('status') === 'closed' ? 'active' : '' }}" href="{{ route('production.index',['status'=>'closed']) }}"><x-icon name="clipboard"/>Riwayat pekerjaan</a>

@@ -19,6 +19,11 @@ class WorkOrder extends Record
         return $this->belongsTo(Agreement::class);
     }
 
+    public function bomProduct()
+    {
+        return $this->belongsTo(Item::class, 'bom_item_id');
+    }
+
     public function operator()
     {
         return $this->belongsTo(User::class, 'operator_id');
@@ -27,6 +32,11 @@ class WorkOrder extends Record
     public function materials()
     {
         return $this->hasMany(MaterialRequirement::class);
+    }
+
+    public function materialAdditions()
+    {
+        return $this->hasManyThrough(MaterialAddition::class, MaterialRequirement::class);
     }
 
     public function stages()
@@ -43,12 +53,27 @@ class WorkOrder extends Record
 
     public function hasInitialMaterials(): bool
     {
-        return $this->materials->every(fn ($material) => $material->issued >= $material->quantity);
+        return $this->materials->every(fn ($material) => $material->initial_remaining <= 0);
     }
 
     public function stageCapacity(Stage $stage): int
     {
-        return $this->stages->firstWhere('position', $stage->position - 1)?->passed ?? $this->quantity;
+        return $this->stages->firstWhere('position', $stage->position - 1)?->passed ?? ($this->quantity + $this->replacement_quantity);
+    }
+
+    public function getScrappedAttribute(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->submissions->sum('scrapped'));
+    }
+
+    public function getUnplannedReplacementAttribute(): int
+    {
+        return max(0, $this->scrapped - $this->replacement_quantity);
+    }
+
+    public function replacementMaterialsReady(): bool
+    {
+        return $this->materialAdditions->where('reason', 'scrap')->every(fn ($addition) => $addition->remaining <= 0);
     }
 
     public function getFinalPassedAttribute(): int

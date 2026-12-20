@@ -1,5 +1,31 @@
 # Hasil pengujian aktual
 
+## Tindak lanjut penyerahan Ready Stock
+
+**51 tes Laravel lulus dengan 866 asersi** dan 55 view Blade lulus pemeriksaan. Tes baru memeriksa draf yang dibayar sebagian atau lunas, pengesahan oleh Penjualan, pencarian Gudang, dan konfirmasi fisik. Pembayaran sebagian tidak memicu alokasi meskipun konfigurasi DP lama pada Ready Stock berisi 50%. Pesanan lunas baru muncul di Barang keluar setelah disahkan. Pengesahan menambah alokasi, lalu penyerahan mengurangi fisik dan alokasi. Pesanan yang sudah selesai keluar dari antrean.
+
+Pemeriksaan baca di MySQL lokal membuka pesanan siap disahkan, pesanan dengan stok 50 dari kebutuhan 450 pcs, serta hasil pencarian Barang keluar dengan tindakan penyerahan aktif. Ketiga halaman merespons HTTP 200 untuk peran masing-masing.
+
+## Finalisasi katalog, BOM, QC, dan penerimaan
+
+Baseline 46 tes dan 709 asersi lulus. Setelah perubahan, regresi Laravel lulus **50 tes dengan 838 asersi**, kompilasi dan lint lulus untuk **55 view Blade**, dan sintaks JavaScript lulus. Chrome mencatat **60 pemeriksaan** tanpa respons 500, error JavaScript, atau overflow di sampel yang diperiksa. Empat skenario end-to-end dan **14 pemeriksaan integritas data** lulus di salinan SQLite. Migrasi lulus pada salinan MySQL dari cadangan, MySQL lokal, dan SQLite demo.
+
+| Skenario | Hasil yang diharapkan | Hasil aktual | Status |
+|---|---|---|---|
+| 1–4 · Antarmuka | Daftar pesanan muat di 1366 × 768. Aksi pembayaran dan layar tiap peran dapat digunakan. | Chrome menampilkan daftar tanpa scroll horizontal pada 1366 px. Seluruh tombol pembayaran berada di dalam panel pada 1366, 768, dan 390 px. Detail SPK, daftar kebutuhan, BOM, dan dashboard sembilan peran terbuka. Sampel Gudang juga diperiksa pada 320 dan 360 px. | Lulus |
+| 5–8 · Katalog PDF | Ketiga cakupan dapat diunduh, produk aktif tersaring, gambar dan isi utuh pada A4. | Ketiga respons menghasilkan lampiran PDF bernama dan berukuran A4. Sampel tujuh produk terbuka sebagai dua halaman di Chrome. Foto PNG uji tertanam, ilustrasi tampil pada produk tanpa foto, dan teks harga/spesifikasi terbaca melalui ekstraksi PDF. Produk nonaktif diabaikan dan akses di luar Penjualan ditolak. | Lulus |
+| 9–12 · BOM dan SPK | Produksi menyimpan BOM; Restock memakai standar; Custom dapat menyesuaikan; snapshot lama tetap. | BOM 1,04 × 200 mengisi 208 lembar, lalu SPK menyimpan standar 208 dan awal 210. Setelah BOM menjadi 1,08, SPK lama tetap 208. Custom 30 pcs memakai standar 32,4 dan menyimpan 36 lembar awal dengan BOM master tetap 1,08. | Lulus |
+| 13–15 · Pemenuhan dan realisasi | Gudang menyerahkan sesuai saldo, kekurangan masuk rencana pengadaan, dan pemakaian terlihat terpisah. | Penyerahan tidak terjadi saat SPK terbit. Kasus stok kosong ditolak saat penyerahan dan menambah saran pengadaan. Realisasi memperlihatkan 195 terpakai dari 200 diserahkan serta selisih −15 terhadap kebutuhan awal 210. | Lulus |
+| 16, 22 · Rework | Barang perbaikan diajukan ulang dan hasil baik dihitung sekali. | Alur Custom di Chrome mengubah 480 lolos dan 20 gagal menjadi 500 lolos setelah perbaikan. Verifikasi basis data menyatakan hasil final unik 500. | Lulus |
+| 17–21, 23 · Tambahan dan pengganti | Tambahan terlacak, pengganti mengikuti tahap, target 200 tetap, penutupan hanya setelah tuntas. | Penyerahan tambahan 2 + 3 memperbarui status dan saldo. Pengganti ditolak saat bahan masih kurang dan sebelum tahap sebelumnya lulus. Setelah lima pengganti melewati QC, 195 + 5 diterima dan SPK 200 ditutup sesudah rekonsiliasi. Permintaan kedua untuk kebutuhan aktif dan otorisasi pengganti yang berlebih ditolak. | Lulus |
+| 24–26 · Penerimaan supplier | Nomor supplier opsional, pemeriksaan 1.198 lembar, dan penggantian melalui PO yang sama. | Diterima 1.000 dan ditolak 198 tanpa nomor supplier. Penerimaan memiliki nomor PB. Pengiriman pengganti 100 + 98 menutup PO asal. Total stok bertambah hanya 1.198 lembar yang lolos. Alasan kosong saat ada penolakan ditolak. | Lulus |
+| 27–29 · Kontrol dan otorisasi | Saldo tidak negatif, klik ulang sekali tercatat, dan peran dipisah. | Stok kosong tidak dapat diserahkan. Pengulangan token tidak membuat tambahan atau penerimaan ganda. Operator tidak bisa mengajukan tambahan. Penjualan tidak bisa menerima PO atau membaca buktinya. | Lulus |
+| Migrasi data lama | Jumlah dan saldo operasional dipertahankan. | MySQL lokal sebelum/seusai migrasi berisi 9 pengguna, 13 pesanan, 13 pembayaran, 5 SPK, 5 kebutuhan bahan, 17 inspeksi QC, 4 PO, 3 penerimaan, dan 23 mutasi. Ringkasan saldo fisik dan alokasi per basis data tetap sama. | Lulus |
+
+Pemeriksaan Chrome terarah pada salinan terpisah juga lulus. Mengubah target menjadi 10 pcs mengisi 10,4 lembar dengan standar 1,04. Isian manual 11 tetap saat target berubah lagi. Kepala Produksi mengajukan satu lembar, Gudang menyerahkan 0,5, dan detail SPK menampilkan status Terpenuhi sebagian. Pada localhost dengan MySQL aktif, daftar pesanan, katalog dan PDF, daftar BOM/SPK, pengadaan, serta Barang keluar merespons HTTP 200 dengan peran masing-masing.
+
+Cadangan dan lampiran sebelum migrasi berada di `storage/app/backups/finalisasi-20261220-170913/`. Artefak uji lokal berada di `artifacts/`, termasuk `orders-final-1366.png`, `order-payment-390.png`, `bom-desktop.png`, `spk-additional-material.png`, dan PDF katalog. Uji katalog menggunakan produk demo dan foto uji; foto produksi perlu diunggah oleh pengguna berwenang. Uji beban katalog besar dan akses LAN dari perangkat fisik lain belum dilakukan.
+
 ## Rekomendasi pembelian, batas stok, dan antarmuka 20 Desember 2026
 
 | Pemeriksaan | Hasil |

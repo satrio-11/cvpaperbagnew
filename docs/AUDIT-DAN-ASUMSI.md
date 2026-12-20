@@ -1,5 +1,25 @@
 # Audit finalisasi dan riwayat keputusan
 
+## Finalisasi katalog, BOM, QC, dan penerimaan
+
+| Area | Audit awal | Keputusan implementasi |
+|---|---|---|
+| Penjualan | Tabel daftar memisahkan jenis pesanan, tombol pembayaran memakai ruang horizontal sempit, dan katalog hanya tersedia di layar. | Jenis dipindah ke ringkasan pesanan, tombol pembayaran disusun vertikal, dan katalog PDF dapat diekspor dalam tiga cakupan. Admin Sistem mengelola foto JPG/PNG dan status aktif produk. |
+| BOM | Produksi memakai tampilan katalog. Nilai BOM hanya mengisi formulir sekali, tanpa menyimpan jumlah standar terpisah dari nilai awal SPK. | Menu berupa tabel kerja Produksi. Target memperbarui baris standar yang belum diedit. Server menyimpan jumlah standar dan jumlah awal secara terpisah, serta melacak produk referensi. |
+| Bahan dan QC | Bahan hanya direncanakan saat SPK terbit. Rework punya asal pengajuan, tetapi unit rusak permanen mengurangi peluang mencapai target pada SPK yang sama. | Kepala Produksi meminta tambahan per bahan dan tahap. Gudang menyerahkan sebagian atau penuh. Kepala Produksi dapat membuka jumlah pengganti sesuai jumlah rusak permanen yang telah ditetapkan. Pengganti kembali ke tahap awal dan mengikuti QC. |
+| Penerimaan | Nomor supplier dan catatan wajib. Penerimaan parsial sudah menambah stok layak dan menyisakan kewajiban PO. | Penerimaan memakai nomor internal berbasis ID. Bukti, catatan, dan dokumen supplier opsional. Alasan penolakan wajib ketika jumlah ditolak positif. Pengganti diperiksa lewat PO yang sama. |
+
+- Perhitungan BOM memakai satuan master. Total standar dibulatkan ke atas sampai 0,001 satuan. Bahan yang diganti atau dihapus dari rencana awal masih dapat ditampilkan sebagai acuan. SPK lama tanpa snapshot menampilkan tanda pisah pada kolom standar dan memakai jumlah lama sebagai kebutuhan awal.
+- Tahap kerusakan, hasil QC, dan catatan bahan menjadi dasar penilaian pengganti. Kepala Produksi menulis rencana atau hasil pemeriksaan komponen yang masih layak. Komponen yang dipakai ulang dalam SPK tidak dicatat lagi sebagai stok masuk. Penutupan kurang target membutuhkan konfirmasi Kepala Produksi. Kekurangan tetap tercatat untuk tindak lanjut.
+- Satu permintaan aktif per bahan/SPK, dengan token tindakan dan penguncian transaksi. Pembatalan setelah penyerahan parsial mengurangi sisa kebutuhan, sementara jumlah yang sudah diserahkan tetap harus direkonsiliasi. Nomor dokumen supplier bila diisi dicek per baris PO. Penerimaan tanpa dokumen eksternal dilindungi dari retry token yang sama. Pengiriman fisik yang berbeda memakai entri baru.
+- Migrasi menambah satu tabel `material_additions` dan kolom pelengkap pada `items`, `work_orders`, `material_requirements`, dan `purchase_receipts`. Foreign key mengikat tambahan ke kebutuhan, tahap, pengajuan QC opsional, dan pencatat. Nomor internal penerimaan berasal dari ID yang sudah dijamin unik.
+- Akun aplikasi MySQL dibatasi untuk operasi harian. Migrasi dijalankan dengan akun pemeliharaan lokal yang berizin mengubah skema. Hak akun aplikasi tetap dibatasi setelah migrasi selesai.
+- PDF dibuat dengan Dompdf lokal. Katalog menampilkan data siap dibagikan dan ilustrasi bila foto belum diunggah. Pengiriman file dilakukan pengguna melalui kanal pilihannya. BOM tidak menampilkan estimasi HPP karena sistem tidak memiliki standar biaya bahan yang ditetapkan.
+
+Perubahan source mencakup route `routes/web.php`; controller `DashboardController`, `MasterController`, `SalesController`, `ProductionController`, dan `WarehouseController`; model `Bom`, `Item`, `MaterialAddition`, `MaterialRequirement`, `PurchaseReceipt`, dan `WorkOrder`; layanan `Production`, `Sales`, `Warehouse` dan helper `Access`, `CatalogPdf`; migrasi `2026_12_20_000030_finalize_material_and_catalog_workflows.php`; serta dependensi di `composer.json` dan `composer.lock`.
+
+Tampilan terkait berada di `resources/views/master/{bom-index,bom,catalog,form}.blade.php`, `production/{create,show,material-additions}.blade.php`, `warehouse/{tasks,purchase-show,material-issue}.blade.php`, `sales/{index,show,payment-form}.blade.php`, `documents/catalog.blade.php`, `components/bag.blade.php`, dan `layouts/app.blade.php`. Aset bersama berada di `public/assets/app.css` dan `app.js`. Pengujian terotomasi diperbarui di `tests/Feature/OperationalFlowTest.php`, `scripts/browser-client.mjs`, `browser-e2e.mjs`, dan `browser-smoke.mjs`.
+
 ## Rekomendasi pembelian dan tampilan 20 Desember 2026
 
 - Master bahan sebelumnya sudah menyimpan minimum, target, supplier utama opsional, dan satuan. Persediaan kini memiliki filter empat kondisi stok dan pengaturan minimum serta target dengan audit. Kepala Gudang mengubah batas stok. Petugas Gudang membaca; Pimpinan dan Asisten memantau melalui laporan. Produk standar memakai jumlah bulat dan bahan hingga tiga desimal. Satuan item yang tersimpan dipertahankan.

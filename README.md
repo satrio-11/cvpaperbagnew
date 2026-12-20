@@ -12,9 +12,10 @@ Jika dependensi belum ada: `composer install`; buat `.env` dari `.env.example` b
 
 Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php artisan serve --host=127.0.0.1 --port=8000`. Untuk akses dari perangkat satu jaringan, ganti nilai `--host` dengan IPv4 laptop server. Pada Laragon dengan MySQL, database dapat dikelola melalui [phpMyAdmin lokal](http://127.0.0.1/phpmyadmin/). `Start-Demo.ps1` khusus membuka database SQLite demo. Gunakan menu **Export** phpMyAdmin untuk mencadangkan database MySQL.
 
-- Penjualan: Ready Stock/Custom, kesepakatan versi, konfirmasi dana diterima dan refund oleh Penjualan, revisi, penawaran dan nota.
-- Produksi: SPK Custom/Restock, BOM, bahan, operator, tahap, QC sebagian, rework, rusak permanen.
+- Penjualan mengelola Ready Stock dan Custom, konfirmasi pembayaran dan refund, revisi, penawaran, nota, serta katalog PDF A4 untuk pelanggan.
+- Produksi memakai standar bahan per unit sebagai acuan SPK, mencatat bahan tambahan dan realisasi, serta menangani rework dan pengganti pada SPK yang sama.
 - Gudang mengelola batas stok, rekomendasi pembelian bahan dari kebutuhan SPK dan sisa PO, restock produk standar, penerimaan parsial, retur, kartu stok, serta transaksi fisik.
+- Nomor penerimaan supplier dibuat otomatis. Surat jalan dan bukti opsional, alasan penolakan wajib jika ada bahan gagal. Penggantian tetap mengikuti PO asal.
 - Asisten Pimpinan mencatat ketetapan harga dan kebijakan, menyetujui pengadaan satu tahap, serta memantau pembayaran. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola pengguna dan identitas.
 - Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
 

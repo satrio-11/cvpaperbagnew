@@ -179,9 +179,12 @@ class DashboardController extends Controller
         if ($user->can('warehouse.view')) {
             $items = Item::where(fn ($query) => $query->where('name', 'like', $q)->orWhere('code', 'like', $q))->limit(12)->get();
             $results[] = ['label' => 'Item persediaan', 'rows' => $items, 'route' => 'inventory.show', 'icon' => 'box'];
-        } elseif ($user->can('catalog.view')) {
-            $items = Item::where('kind', 'product')->where(fn ($query) => $query->where('name', 'like', $q)->orWhere('code', 'like', $q))->limit(12)->get();
-            $results[] = ['label' => 'Produk katalog', 'rows' => $items, 'route' => $user->can('production.manage') ? 'bom.edit' : 'catalog', 'icon' => 'box'];
+        } elseif ($user->canAny(['catalog.view', 'production.manage'])) {
+            $isProduction = $user->can('production.manage');
+            $items = Item::where('kind', 'product')->when(! $isProduction, fn ($query) => $query->where('active', true))
+                ->where(fn ($query) => $query->where('name', 'like', $q)->orWhere('code', 'like', $q))->limit(12)->get();
+            $results[] = ['label' => $isProduction ? 'Standar bahan produk' : 'Produk katalog',
+                'rows' => $items, 'route' => $isProduction ? 'bom.edit' : 'catalog', 'icon' => 'box'];
         }
         if ($user->can('purchase.view')) {
             $purchases = PurchaseOrder::where('number', 'like', $q)

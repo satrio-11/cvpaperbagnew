@@ -8,6 +8,11 @@ class Item extends Record
 {
     public const STOCK_LABELS = ['empty' => 'Habis', 'low' => 'Stok rendah', 'minimum' => 'Batas minimum', 'safe' => 'Aman'];
 
+    protected function casts(): array
+    {
+        return ['active' => 'boolean', 'bom_updated_at' => 'datetime'];
+    }
+
     public function getAvailableAttribute(): float
     {
         return round($this->stock - $this->reserved, 3);
@@ -45,6 +50,11 @@ class Item extends Record
     public function bom()
     {
         return $this->hasMany(Bom::class);
+    }
+
+    public function standardMaterials(int $target): array
+    {
+        return $this->bom->mapWithKeys(fn (Bom $line) => [$line->material_id => $line->quantityFor($target)])->all();
     }
 
     public function movements()

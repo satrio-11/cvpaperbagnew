@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Item;
+use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\Order;
 use App\Models\ProductionRequest;
@@ -123,13 +124,19 @@ class Warehouse extends Operation
             $po = PurchaseOrder::lockForUpdate()->findOrFail($line->purchase_order_id);
             $line = PurchaseLine::lockForUpdate()->findOrFail($line->id);
             $this->ensure(in_array($po->status, ['ordered', 'partial']), 'PO belum diterbitkan atau sudah ditutup.');
-            $this->ensure(! $line->receipts()->where('reference', $data['reference'])->exists(), 'Referensi penerimaan ini sudah dicatat untuk bahan yang sama.');
+            $reference = trim($data['reference'] ?? '') ?: null;
+            $notes = $data['notes'] ?? null;
+            $rejection = $data['rejected'] > 0 ? trim($data['rejection_reason'] ?? $notes ?? '') : null;
+            $this->ensure($data['accepted'] >= 0 && $data['rejected'] >= 0, 'Jumlah hasil pemeriksaan harus nol atau lebih.');
+            $this->ensure($rejection === null || mb_strlen($rejection) >= 5, 'Isi alasan untuk bahan yang ditolak.');
+            $this->ensure($reference === null || ! $line->receipts()->where('reference', $reference)->exists(), 'Referensi penerimaan ini sudah dicatat untuk bahan yang sama.');
             $arrived = round($data['accepted'] + $data['rejected'], 3);
             $this->ensure($arrived > 0 && $arrived <= round($line->quantity - $line->accepted, 3), 'Barang datang melebihi sisa kewajiban PO.');
-            $receipt = $line->receipts()->create(['reference' => $data['reference'], 'accepted' => $data['accepted'],
-                'rejected' => $data['rejected'], 'notes' => $data['notes'], 'received_by' => $this->actor->id]);
+            $receipt = $line->receipts()->create(['reference' => $reference, 'accepted' => $data['accepted'],
+                'rejected' => $data['rejected'], 'notes' => $notes, 'rejection_reason' => $rejection,
+                'proof_path' => $data['proof_path'] ?? null, 'received_by' => $this->actor->id]);
             $line->update(['accepted' => round($line->accepted + $data['accepted'], 3)]);
-            Ledger::move($this->actor, $line->item, $data['accepted'], 'Penerimaan supplier', $po->number, $token, $data['notes']);
+            Ledger::move($this->actor, $line->item, $data['accepted'], 'Penerimaan supplier', $po->number, $token, $receipt->number.($notes ? ' · '.$notes : ''));
             $po->update(['status' => $po->lines()->get()->every(fn ($l) => $l->accepted >= $l->quantity) ? 'completed' : 'partial']);
             $this->audit('purchase', $po->id, 'Bahan datang dan inbound QC dicatat', ['receipt_id' => $receipt->id, 'accepted' => $data['accepted'], 'rejected' => $data['rejected']]);
 
@@ -140,7 +147,7 @@ class Warehouse extends Operation
     public function returnSupplier(PurchaseReceipt $receipt, float $quantity, string $reason, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'purchase.return.'.$receipt->id, function () use ($receipt, $quantity, $reason) {
-            $receipt = $receipt->fresh();
+            $receipt = PurchaseReceipt::lockForUpdate()->findOrFail($receipt->id);
             $this->ensure($quantity > 0 && $quantity <= round($receipt->rejected - $receipt->returned, 3), 'Retur melebihi barang ditolak yang belum dikembalikan.');
             $receipt->update(['returned' => round($receipt->returned + $quantity, 3)]);
             $this->audit('purchase', $receipt->purchaseLine->purchase_order_id, 'Barang gagal dikembalikan ke supplier', ['receipt_id' => $receipt->id, 'quantity' => $quantity, 'reason' => $reason]);
@@ -152,7 +159,8 @@ class Warehouse extends Operation
     public function closePurchase(PurchaseOrder $po, string $reason, string $token): int
     {
         return $this->run('warehouse.manage', $token, 'purchase.close.'.$po->id, function () use ($po, $reason) {
-            $this->ensure(in_array($po->fresh()->status, ['ordered', 'partial']), 'PO sudah ditutup atau belum diterbitkan.');
+            $po = PurchaseOrder::lockForUpdate()->findOrFail($po->id);
+            $this->ensure(in_array($po->status, PurchaseOrder::OPEN_SENT, true), 'PO sudah ditutup atau belum diterbitkan.');
             $po->update(['status' => 'closed', 'closing_reason' => $reason]);
             $this->audit('purchase', $po->id, 'Sisa PO ditutup', ['reason' => $reason]);
 
@@ -163,15 +171,12 @@ class Warehouse extends Operation
     public function issueMaterial(MaterialRequirement $requirement, float $quantity, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'material.issue.'.$requirement->id, function () use ($requirement, $quantity, $token) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($requirement->work_order_id);
             $requirement = $requirement->fresh();
-            $work = $requirement->workOrder;
-            $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
-            $sourceOrder = $work->productionRequest->orderLine?->order;
-            $this->ensure(! $sourceOrder || $sourceOrder->status === 'confirmed', 'Pesanan sedang direvisi atau tidak aktif. Penyerahan bahan baru ditahan.');
-            $this->ensure($quantity > 0 && $quantity <= round($requirement->quantity - $requirement->issued, 3), 'Jumlah melebihi sisa kebutuhan bahan.');
+            $this->checkMaterialHandover($work, $quantity, $requirement->initial_remaining);
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
             $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
-            if ($work->materials()->get()->every(fn ($m) => $m->issued >= $m->quantity)) {
+            if ($work->status === 'materials' && $work->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
             }
             $this->audit('work', $work->id, 'Bahan diserahkan', ['requirement_id' => $requirement->id, 'quantity' => $quantity]);
@@ -180,11 +185,35 @@ class Warehouse extends Operation
         });
     }
 
+    public function issueAddition(MaterialAddition $addition, float $quantity, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'material.addition-issue.'.$addition->id, function () use ($addition, $quantity, $token) {
+            $work = WorkOrder::whereHas('materialAdditions', fn ($rows) => $rows->whereKey($addition->id))->lockForUpdate()->firstOrFail();
+            $addition = $addition->fresh(['requirement.item']);
+            $requirement = $addition->requirement;
+            $this->checkMaterialHandover($work, $quantity, $addition->remaining);
+            $this->ensure($requirement->initial_remaining <= 0, 'Serahkan sisa bahan awal ini sebelum memenuhi tambahan.');
+            Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token);
+            $addition->increment('issued', $quantity);
+            $requirement->increment('issued', $quantity);
+            $this->audit('work', $work->id, 'Bahan tambahan diserahkan', ['addition_id' => $addition->id, 'quantity' => $quantity]);
+
+            return $work->id;
+        });
+    }
+
+    private function checkMaterialHandover(WorkOrder $work, float $quantity, float $remaining): void
+    {
+        $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
+        $this->ensure(! $work->isHeld(), 'Pesanan sedang direvisi atau tidak aktif. Penyerahan bahan baru ditahan.');
+        $this->ensure($quantity > 0 && $quantity <= $remaining && round($quantity, 3) === $quantity, 'Jumlah melebihi sisa kebutuhan bahan atau presisinya tidak valid.');
+    }
+
     public function returnMaterial(MaterialRequirement $requirement, float $quantity, string $notes, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'material.return.'.$requirement->id, function () use ($requirement, $quantity, $notes, $token) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($requirement->work_order_id);
             $requirement = $requirement->fresh();
-            $work = $requirement->workOrder;
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $remaining = $requirement->unreconciled;
             $this->ensure($quantity > 0 && $quantity <= $remaining, 'Pengembalian melebihi sisa bahan yang belum direkonsiliasi.');
@@ -199,7 +228,7 @@ class Warehouse extends Operation
     public function receiveOutput(WorkOrder $work, int $quantity, string $notes, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'work.receive.'.$work->id, function () use ($work, $quantity, $notes, $token) {
-            $work = $work->fresh(['stages.submissions', 'productionRequest.orderLine']);
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['stages.submissions', 'productionRequest.orderLine']);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($quantity > 0 && $quantity <= $work->final_passed - $work->received, 'Hasil diterima melebihi sisa lolos QC final.');
             $request = $work->productionRequest;

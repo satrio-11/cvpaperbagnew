@@ -95,6 +95,11 @@ class Order extends Record
         return (int) $this->lines->sum(fn ($line) => min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0));
     }
 
+    public function getConfirmationAmountAttribute(): int
+    {
+        return $this->type === 'ready' ? (int) $this->total : (int) ceil($this->total * $this->deposit_percent / 100);
+    }
+
     public function getLabelAttribute(): string
     {
         if ($this->status === 'cancelled') {
@@ -113,7 +118,7 @@ class Order extends Record
             if ($this->type === 'ready' && $this->lines->contains(fn ($l) => $l->item->available < $l->quantity)) {
                 return 'Menunggu stok';
             }
-            if ($this->paid >= ceil($this->total * $this->deposit_percent / 100)) {
+            if ($this->paid >= $this->confirmation_amount) {
                 return 'Siap disahkan';
             }
 

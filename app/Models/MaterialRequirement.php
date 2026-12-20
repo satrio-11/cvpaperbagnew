@@ -19,6 +19,21 @@ class MaterialRequirement extends Record
         return round($this->issued - $this->consumed - $this->waste - $this->returned, 3);
     }
 
+    public function getInitialAttribute(): float
+    {
+        return (float) ($this->initial_quantity ?? $this->quantity);
+    }
+
+    public function getInitialRemainingAttribute(): float
+    {
+        return max(0.0, round($this->initial - $this->issued, 3));
+    }
+
+    public function additions()
+    {
+        return $this->hasMany(MaterialAddition::class);
+    }
+
     public function item()
     {
         return $this->belongsTo(Item::class);

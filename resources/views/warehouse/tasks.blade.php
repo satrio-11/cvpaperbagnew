@@ -3,7 +3,10 @@
 @section('title', ['in'=>'Barang masuk','out'=>'Barang keluar','returns'=>'Retur pelanggan'][$group])
 @section('content')
 <div class="page-heading"><div><h1>@yield('title')</h1><p>Konfirmasi pergerakan barang berdasarkan pesanan, SPK, atau PO sumber.</p></div>
-@if($group === 'in')<a class="btn btn-outline" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Penerimaan supplier</a>@endif
+@if($group === 'in')<div class="heading-actions">
+    <a class="btn btn-outline" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Penerimaan supplier</a>
+    <a class="btn btn-outline" href="{{ route('warehouse.tasks',['group'=>'out']) }}#pengiriman"><x-icon name="bag"/>Pesanan pelanggan</a>
+</div>@endif
 </div>
 <nav class="tabs panel section-gap" aria-label="Pekerjaan gudang">
 @foreach(['in'=>'Barang masuk','out'=>'Barang keluar','returns'=>'Retur pelanggan'] as $tab=>$label)
@@ -11,8 +14,50 @@
 @endforeach
 </nav>
 @if($group === 'out')
-<section class="panel" style="margin-bottom:23px"><div class="panel-header"><div><h2>Serahkan bahan ke produksi</h2><p>Penyerahan dapat dilakukan bertahap sesuai ketersediaan.</p></div><span class="count-pill">{{ $materials->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK</th><th>Bahan</th><th>Kebutuhan / diserahkan</th><th>Tersedia</th><th>Tindakan</th></tr></thead><tbody>
-@forelse($materials as $m)<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a></td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}</td><td><strong>{{ App\Support\Format::qty($m->item->available) }}</strong></td><td><form method="post" action="{{ route('warehouse.material',[$m,'issue']) }}" class="heading-actions" data-confirm="Konfirmasi bahan fisik telah diserahkan ke produksi?"><x-token/><input class="input" style="width:100px" type="number" step="0.001" name="quantity" min="0.001" value="{{ $m->quantity-$m->issued }}" aria-label="Jumlah diserahkan" required><button class="btn btn-primary btn-sm">Serahkan</button></form>
+<section class="panel section-gap" id="pengiriman">
+    <div class="panel-header"><div><h2>Penyerahan pesanan pelanggan</h2><p>Ready Stock muncul setelah Penjualan mengesahkan pesanan. Pesanan siap diserahkan tampil lebih dahulu.</p></div></div>
+    <x-filter-bar :action="route('warehouse.tasks').'#pengiriman'" :reset="request()->filled('q') ? route('warehouse.tasks',['group'=>'out']).'#pengiriman' : null" :count="$orders->count().' pesanan'" label="Cari pesanan untuk diserahkan">
+        <input type="hidden" name="group" value="out">
+        <x-search-input label="Nomor pesanan atau pelanggan" placeholder="Nomor atau pelanggan" :value="request('q')"/>
+    </x-filter-bar>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Pesanan / produk</th><th>Pelanggan</th><th>Teralokasi</th><th>Status penyerahan</th><th>Metode</th><th class="text-right">Tindakan</th></tr></thead>
+        <tbody>
+        @forelse($orders as $order)
+            @php($readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0)
+            <tr>
+                <td><a class="document-link" href="{{ route('orders.show',$order) }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
+                <td>{{ $order->customer_name }}</td><td>{{ $order->available_to_ship }} pcs</td>
+                <td><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi')" :tone="$readyToShip ? 'green' : 'yellow'"/></td>
+                <td>{{ $order->delivery_method==='pickup' ? 'Diambil' : 'Dikirim' }}</td>
+                <td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('orders.show',$order) }}#pengiriman">{{ $readyToShip ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
+            </tr>
+        @empty
+            <tr><td colspan="6"><x-empty title="Tidak ada pesanan yang sesuai" :description="request()->filled('q') ? 'Periksa nomor pesanan atau nama pelanggan.' : 'Pesanan muncul setelah disahkan oleh Penjualan.'" icon="bag"/></td></tr>
+        @endforelse
+        </tbody>
+    </table></div>
+</section>
+<section class="panel section-gap"><div class="panel-header"><div><h2>Serahkan bahan ke produksi</h2><p>Penyerahan dapat dilakukan bertahap sesuai ketersediaan.</p></div><span class="count-pill">{{ $materials->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK</th><th>Bahan</th><th>Kebutuhan / diserahkan</th><th>Tersedia</th><th>Tindakan</th></tr></thead><tbody>
+@forelse($materials as $m)<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a></td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}<span class="subtext">Awal {{ App\Support\Format::qty($m->initial) }} · tambahan {{ App\Support\Format::qty($m->quantity-$m->initial) }}</span></td><td><strong>{{ App\Support\Format::qty($m->item->available) }}</strong></td><td>
+@if($m->initial_remaining > 0)
+    <span class="subtext">Bahan awal · sisa {{ App\Support\Format::qty($m->initial_remaining) }} {{ $m->item->unit }}</span>
+    @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material',[$m,'issue']),'quantity'=>$m->initial_remaining,'item'=>$m->item])
+@endif
+@foreach($m->additions->filter(fn ($addition) => $addition->remaining > 0) as $addition)
+    <details class="accordion material-task">
+        <summary>{{ App\Models\MaterialAddition::REASONS[$addition->reason] }} · {{ App\Support\Format::qty($addition->remaining) }} {{ $m->item->unit }}</summary>
+        <div class="accordion-content">
+            <p class="subtext">{{ $addition->stage->name }}{{ $addition->qc_submission_id ? ' · QC #'.$addition->qc_submission_id : '' }}</p>
+            @if($addition->notes)<p class="subtext">{{ $addition->notes }}</p>@endif
+            @if($m->initial_remaining > 0)
+                <p class="subtext">Serahkan bahan awal terlebih dahulu.</p>
+            @else
+                @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material.addition',$addition),'quantity'=>$addition->remaining,'item'=>$m->item])
+            @endif
+        </div>
+    </details>
+@endforeach
 @if($m->item->available < $m->quantity-$m->issued)
 <span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity-$m->issued-$m->item->available) }} {{ $m->item->unit }}</span>
 @if(($purchasePlans->get($m->item_id)['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
@@ -36,12 +81,7 @@
 @empty<tr><td colspan="4"><x-empty title="Belum ada sisa bahan untuk ditinjau" description="SPK yang sudah menyerahkan hasil dengan selisih bahan tampil di sini."/></td></tr>
 @endforelse</tbody></table></div></section>
 @endif
-@if($group === 'out')
-<section class="panel" id="pengiriman"><div class="panel-header"><div><h2>Penyerahan pesanan pelanggan</h2><p>Pesanan yang lunas dan memiliki barang teralokasi ditampilkan lebih dahulu.</p></div><span class="count-pill">{{ $orders->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>Pesanan / produk</th><th>Pelanggan</th><th>Teralokasi untuk dikirim</th><th>Pembayaran</th><th>Metode</th><th></th></tr></thead><tbody>
-@forelse($orders as $order)<tr><td><a class="document-link" href="{{ route('orders.show',$order) }}">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td><td>{{ $order->customer_name }}</td><td>{{ $order->available_to_ship }} pcs</td><td><x-badge :value="$order->outstanding===0 ? 'Lunas':'Menunggu pelunasan'" :tone="$order->outstanding===0 ? 'green':'yellow'"/></td><td>{{ $order->delivery_method==='pickup' ? 'Diambil' : 'Dikirim' }}</td><td><a class="btn btn-outline btn-sm" href="{{ route('orders.show',$order) }}#pengiriman">{{ $order->outstanding===0 && $order->available_to_ship > 0 ? 'Serahkan pesanan' : 'Lihat status' }}</a></td></tr>
-@empty<tr><td colspan="5"><x-empty title="Belum ada pesanan untuk disiapkan" description="Pesanan yang disahkan Penjualan akan muncul di sini." icon="bag"/></td></tr>
-@endforelse</tbody></table></div></section>
-@endif
+
 @if($group === 'returns')
 <section class="panel section-gap"><div class="panel-header"><h2>Pesanan dengan riwayat penyerahan</h2></div><div class="table-wrap"><table><thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Surat jalan</th><th></th></tr></thead><tbody>
 @forelse($orders as $order)

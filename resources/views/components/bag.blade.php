@@ -1,7 +1,7 @@
 
 @props(['color'=>'kraft','large'=>false])
 @php($palette=match($color){'cream'=>['#e5d9c0','#d3c2a4','#f1e8d6'],'navy'=>['#233b56','#132a42','#354f6a'],'white'=>['#eceeeb','#d0d8d4','#ffffff'],default=>['#cfa579','#b68959','#e1bd95']})
-<svg {{ $attributes->class(['bag-art']) }} viewBox="0 0 260 250" fill="none" role="img" aria-label="Ilustrasi paperbag {{ $color }}">
+<svg {{ $attributes->class(['bag-art']) }} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 250" fill="none" role="img" aria-label="Ilustrasi paperbag {{ $color }}">
     <ellipse cx="137" cy="225" rx="83" ry="10" fill="#243b4c" opacity=".08"/>
     <path d="M74 70L173 57L207 83L108 101Z" fill="{{ $palette[2] }}"/>
     <path d="M74 70L108 101L112 224L65 199Z" fill="{{ $palette[1] }}"/>

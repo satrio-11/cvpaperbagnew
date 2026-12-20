@@ -34,7 +34,7 @@ class SalesController extends Controller
     {
         Gate::authorize('sales.manage');
 
-        return view('sales.create', ['customers' => Customer::orderBy('name')->get(), 'products' => Item::where('kind', 'product')->where('price', '>', 0)->get()]);
+        return view('sales.create', ['customers' => Customer::orderBy('name')->get(), 'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->get()]);
     }
 
     public function store(Request $r)
@@ -51,7 +51,11 @@ class SalesController extends Controller
         $data = $r->validate($rules);
         $id = (new Sales($r->user()))->create($data, $data['operation_token']);
 
-        return redirect()->route('orders.show', $id)->with('success', 'Pesanan tersimpan. Lanjutkan melalui panel tindakan di bawah.');
+        $message = $data['type'] === 'ready'
+            ? 'Draf tersimpan. Setelah dana diterima dan stok cukup, pilih Catat pembayaran & sahkan untuk meneruskan pesanan ke Barang keluar.'
+            : 'Pesanan tersimpan. Lanjutkan melalui panel tindakan di bawah.';
+
+        return redirect()->route('orders.show', $id)->with('success', $message);
     }
 
     public function show(Order $order)
@@ -70,7 +74,11 @@ class SalesController extends Controller
         $service = new Sales($r->user());
         $token = $r->operation_token;
         switch ($action) {
-            case 'confirm': $service->confirm($order, $token);
+            case 'confirm':
+                $service->confirm($order, $token);
+                if ($order->type === 'ready') {
+                    return back()->with('success', 'Pesanan disahkan. Gudang dapat mencarinya di Barang keluar.');
+                }
                 break;
             case 'wait-stock':
                 $d = $r->validate(['reason' => 'required|string|min:5|max:2000']);
@@ -146,12 +154,13 @@ class SalesController extends Controller
                 return back()->with('success', 'Pembayaran diterima dan tersimpan. Pengesahan perlu ditindaklanjuti.')->withErrors($e->errors());
             }
 
-            return back()->with('success', 'Pembayaran diterima dan pesanan disahkan.');
+            return back()->with('success', 'Pembayaran diterima dan pesanan disahkan. Gudang dapat mencarinya di Barang keluar.');
         }
 
         $message = match (true) {
             $d['kind'] === 'refund' => 'Refund tercatat. Saldo pembayaran diperbarui.',
             $d['intent'] === 'pending' => 'Bukti tersimpan dan menunggu konfirmasi Penjualan.',
+            $order->type === 'ready' && $order->fresh()->can_confirm => 'Pembayaran diterima. Pilih Sahkan pesanan untuk meneruskannya ke Barang keluar.',
             default => 'Pembayaran diterima dan tercatat.',
         };
 

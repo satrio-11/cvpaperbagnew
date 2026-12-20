@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEvent;
 use App\Models\Item;
+use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
@@ -16,6 +17,7 @@ use App\Services\Production;
 use App\Support\MaterialPurchasePlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class ProductionController extends Controller
 {
@@ -36,12 +38,15 @@ class ProductionController extends Controller
         return view('production.index', compact('works', 'needs', 'revisions'));
     }
 
-    public function create(ProductionRequest $need)
+    public function create(Request $r, ProductionRequest $need)
     {
         Gate::authorize('production.manage');
         $need->load(['item.bom.material', 'workOrders', 'orderLine.order.agreements']);
+        $reference = $r->validate(['bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')]])['bom_item_id'] ?? null;
+        $bom = $need->type === 'restock' ? $need->item : ($reference ? Item::with('bom.material')->findOrFail($reference) : null);
+        $bomProducts = $need->type === 'custom' ? Item::where('kind', 'product')->whereHas('bom')->orderBy('name')->get() : collect();
 
-        return view('production.create', ['need' => $need, 'materials' => Item::where('kind', 'material')->get(),
+        return view('production.create', ['need' => $need, 'bom' => $bom, 'bomProducts' => $bomProducts, 'materials' => Item::where('kind', 'material')->orderBy('name')->get(),
             'operators' => User::where('role', 'operator')->where('active', true)->get()]);
     }
 
@@ -50,6 +55,7 @@ class ProductionController extends Controller
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000',
             'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
+            'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
             'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'stages' => 'required|array|min:1|max:10', 'stages.*' => 'required|string|max:150']);
@@ -61,7 +67,8 @@ class ProductionController extends Controller
     public function show(WorkOrder $work)
     {
         Gate::authorize('work.read', $work);
-        $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'operator', 'stages.submissions.inspections', 'stages.submissions.reworks']);
+        $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
+            'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections', 'stages.submissions.reworks']);
         if (auth()->user()->can('warehouse.execute')) {
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }
@@ -69,7 +76,36 @@ class ProductionController extends Controller
         $purchasePlans = auth()->user()->canAny(['production.manage', 'warehouse.execute'])
             ? MaterialPurchasePlan::forItems($work->materials->pluck('item')) : collect();
 
-        return view('production.show', compact('work', 'events', 'purchasePlans'));
+        $materials = auth()->user()->can('production.manage') ? Item::where('kind', 'material')->orderBy('name')->get() : collect();
+
+        return view('production.show', compact('work', 'events', 'purchasePlans', 'materials'));
+    }
+
+    public function requestMaterial(Request $r, WorkOrder $work)
+    {
+        $d = $r->validate(['operation_token' => 'required|uuid', 'item_id' => ['required', Rule::exists('items', 'id')->where('kind', 'material')],
+            'stage_id' => 'required|integer|exists:stages,id', 'qc_submission_id' => 'nullable|integer|exists:qc_submissions,id',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'reason' => ['required', Rule::in(array_keys(MaterialAddition::REASONS))], 'notes' => 'nullable|string|max:2000']);
+        (new Production($r->user()))->requestMaterial($work, $d, $d['operation_token']);
+
+        return redirect(route('production.show', $work).'#bahan-tambahan')->with('success', 'Permintaan bahan tambahan diteruskan ke Gudang.');
+    }
+
+    public function cancelMaterial(Request $r, MaterialAddition $addition)
+    {
+        $d = $r->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
+        $workId = (new Production($r->user()))->cancelMaterial($addition, $d['reason'], $d['operation_token']);
+
+        return redirect(route('production.show', $workId).'#bahan-tambahan')->with('success', 'Sisa bahan yang belum diserahkan dibatalkan.');
+    }
+
+    public function replacement(Request $r, WorkOrder $work)
+    {
+        $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000', 'reason' => 'required|string|min:5|max:2000']);
+        (new Production($r->user()))->authorizeReplacement($work, $d['quantity'], $d['reason'], $d['operation_token']);
+
+        return redirect(route('production.show', $work).'#bahan-tambahan')->with('success', 'Operator dapat memulai produksi pengganti pada SPK ini.');
     }
 
     public function stageAction(Request $r, Stage $stage, string $action)
@@ -161,8 +197,8 @@ class ProductionController extends Controller
 
     public function close(Request $r, WorkOrder $work)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
-        (new Production($r->user()))->close($work, $d['reason'], $d['operation_token']);
+        $d = $r->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000', 'allow_shortage' => 'nullable|boolean']);
+        (new Production($r->user()))->close($work, $d['reason'], $d['operation_token'], (bool) ($d['allow_shortage'] ?? false));
 
         return back()->with('success', 'SPK ditutup. Kekurangan hasil tetap muncul pada kebutuhan produksi.');
     }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Item;
+use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
@@ -16,7 +17,7 @@ class Production extends Operation
     public function issue(ProductionRequest $request, array $data, string $token): int
     {
         return $this->run('production.manage', $token, 'production.issue.'.$request->id, function () use ($request, $data) {
-            $request = $request->fresh(['workOrders', 'orderLine.order.agreements']);
+            $request = ProductionRequest::lockForUpdate()->findOrFail($request->id)->load(['workOrders', 'orderLine.order.agreements']);
             $this->ensure($data['quantity'] <= $request->remaining && $data['quantity'] > 0, 'Target SPK melebihi kebutuhan yang belum direncanakan.');
             $agreement = null;
             if ($request->type === 'custom') {
@@ -25,22 +26,90 @@ class Production extends Operation
                 $agreement = $order->current_agreement;
                 $this->ensure((bool) $agreement, 'Desain belum disepakati.');
             }
+            $bomId = $request->type === 'restock' ? $request->item_id : ($data['bom_item_id'] ?? null);
+            $bom = $bomId ? Item::where('kind', 'product')->with('bom')->findOrFail($bomId) : null;
+            $standard = $bom?->standardMaterials((int) $data['quantity']) ?? [];
             $this->ensure(User::whereKey($data['operator_id'])->where('role', 'operator')->where('active', true)->exists(), 'Operator tidak valid.');
             $work = WorkOrder::create(['number' => self::number('SPK'), 'production_request_id' => $request->id,
-                'agreement_id' => $agreement?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
+                'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
                 'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
                 'priority' => $data['priority'], 'created_by' => $this->actor->id]);
             $this->ensure(count($data['materials']) > 0, 'Tentukan kebutuhan bahan sebelum menerbitkan SPK.');
-            foreach ($data['materials'] as $m) {
-                $item = Item::where('kind', 'material')->findOrFail($m['item_id']);
-                $work->materials()->create(['item_id' => $item->id, 'quantity' => $m['quantity']]);
+            $initial = collect($data['materials'])->pluck('quantity', 'item_id')->all();
+            $itemIds = array_keys($initial + $standard);
+            $this->ensure(Item::where('kind', 'material')->whereIn('id', $itemIds)->count() === count($itemIds)
+                && count($initial) === count($data['materials']) && min($initial) > 0, 'Periksa bahan dan jumlah awal setiap baris.');
+            foreach ($itemIds as $itemId) {
+                $quantity = $initial[$itemId] ?? 0;
+                $work->materials()->create(['item_id' => $itemId, 'quantity' => $quantity, 'initial_quantity' => $quantity,
+                    'standard_quantity' => $standard[$itemId] ?? null]);
             }
             $names = $data['stages'] ?? ['Potong & persiapan', 'Cetak', 'Lipat & rekat', 'Pasang tali', 'Pra-packing & QC final'];
             $this->ensure(count($names) > 0, 'Minimal satu tahap dan QC final wajib tersedia.');
             foreach (array_values($names) as $i => $name) {
                 $work->stages()->create(['name' => $name, 'position' => $i + 1, 'is_final' => $i === count($names) - 1]);
             }
-            $this->audit('work', $work->id, 'SPK diterbitkan', ['source' => $request->number, 'agreement_id' => $agreement?->id]);
+            $this->audit('work', $work->id, 'SPK diterbitkan', ['source' => $request->number, 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id]);
+
+            return $work->id;
+        });
+    }
+
+    public function requestMaterial(WorkOrder $work, array $data, string $token): int
+    {
+        return $this->run('production.manage', $token, 'work.material-addition.'.$work->id, function () use ($work, $data) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id);
+            $this->notHeld($work);
+            $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
+            $this->ensure(array_key_exists($data['reason'], MaterialAddition::REASONS)
+                && $data['quantity'] > 0 && round($data['quantity'], 3) == $data['quantity'], 'Alasan dan jumlah bahan tambahan harus valid.');
+            $stage = $work->stages()->whereKey($data['stage_id'])->first();
+            $this->ensure($stage !== null, 'Tahap harus berasal dari SPK ini.');
+            $reference = $data['qc_submission_id'] ?? null;
+            if ($reference) {
+                $submission = QcSubmission::whereKey($reference)->whereHas('stage', fn ($stages) => $stages->where('work_order_id', $work->id))->first();
+                $this->ensure($submission && $submission->failed > 0, 'Pilih hasil QC gagal dari SPK ini.');
+                $this->ensure($data['reason'] !== 'scrap' || $submission->scrapped > 0, 'Hasil QC tersebut belum ditetapkan rusak permanen.');
+            }
+            $item = Item::where('kind', 'material')->findOrFail($data['item_id']);
+            $requirement = $work->materials()->firstOrCreate(['item_id' => $item->id], ['quantity' => 0, 'initial_quantity' => 0]);
+            $this->ensure(! $requirement->additions()->whereNull('cancelled_at')->whereColumn('issued', '<', 'quantity')->exists(),
+                'Bahan ini sudah memiliki permintaan tambahan yang belum terpenuhi.');
+            $addition = $requirement->additions()->create(['stage_id' => $stage->id, 'qc_submission_id' => $reference,
+                'quantity' => $data['quantity'], 'reason' => $data['reason'], 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
+            $requirement->update(['initial_quantity' => $requirement->initial, 'quantity' => round($requirement->quantity + $addition->quantity, 3)]);
+            $this->audit('work', $work->id, 'Bahan tambahan diminta', ['addition_id' => $addition->id, 'quantity' => $addition->quantity,
+                'stage' => $stage->name, 'reason' => MaterialAddition::REASONS[$addition->reason], 'submission_id' => $reference]);
+
+            return $work->id;
+        });
+    }
+
+    public function cancelMaterial(MaterialAddition $addition, string $reason, string $token): int
+    {
+        return $this->run('production.manage', $token, 'work.material-cancel.'.$addition->id, function () use ($addition, $reason) {
+            $work = WorkOrder::whereHas('materialAdditions', fn ($rows) => $rows->whereKey($addition->id))->lockForUpdate()->firstOrFail();
+            $addition = $addition->fresh(['requirement']);
+            $this->ensure($work->status !== 'closed' && $addition->remaining > 0, 'Tidak ada permintaan aktif yang bisa dibatalkan.');
+            $requirement = $addition->requirement;
+            $requirement->update(['quantity' => round($requirement->quantity - $addition->remaining, 3)]);
+            $addition->update(['cancelled_at' => now()]);
+            $this->audit('work', $work->id, 'Sisa permintaan bahan dibatalkan', ['addition_id' => $addition->id, 'reason' => $reason]);
+
+            return $work->id;
+        });
+    }
+
+    public function authorizeReplacement(WorkOrder $work, int $quantity, string $reason, string $token): int
+    {
+        return $this->run('production.manage', $token, 'work.replacement.'.$work->id, function () use ($work, $quantity, $reason) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id);
+            $this->notHeld($work);
+            $this->ensure($work->status !== 'closed' && $quantity > 0 && $quantity <= $work->unplanned_replacement,
+                'Jumlah pengganti melebihi rusak permanen yang belum direncanakan.');
+            $this->ensure($work->replacementMaterialsReady(), 'Tuntaskan penyerahan bahan tambahan untuk produksi pengganti.');
+            $work->increment('replacement_quantity', $quantity);
+            $this->audit('work', $work->id, 'Produksi pengganti dibuka', ['quantity' => $quantity, 'reason' => $reason]);
 
             return $work->id;
         });
@@ -49,8 +118,8 @@ class Production extends Operation
     public function start(Stage $stage, string $token, ?string $obstacle = null): int
     {
         return $this->run('production.operate', $token, 'stage.start.'.$stage->id, function () use ($stage, $obstacle) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($stage->work_order_id);
             $stage = $stage->fresh();
-            $work = $stage->workOrder;
             $this->operator($work);
             $this->notHeld($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
@@ -67,8 +136,8 @@ class Production extends Operation
     public function submit(Stage $stage, int $quantity, ?int $parentId, string $notes, string $token): int
     {
         return $this->run('production.operate', $token, 'stage.submit.'.$stage->id, function () use ($stage, $quantity, $parentId, $notes) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($stage->work_order_id);
             $stage = $stage->fresh(['submissions']);
-            $work = $stage->workOrder;
             $this->operator($work);
             $this->notHeld($work);
             $this->ensure($work->status !== 'closed' && (bool) $stage->started_at, 'Mulai tahap sebelum mengajukan QC.');
@@ -77,6 +146,9 @@ class Production extends Operation
                 $this->ensure((bool) $parent, 'Sumber rework bukan milik tahap ini.');
                 $this->ensure($quantity <= $parent->availableForRework(), 'Jumlah rework melebihi unit gagal yang belum ditangani.');
             } else {
+                if ($stage->position === 1 && $quantity > $stage->remainingFresh($work->quantity)) {
+                    $this->ensure($work->replacementMaterialsReady(), 'Bahan tambahan untuk produksi pengganti belum terpenuhi.');
+                }
                 $this->ensure($quantity <= $stage->remainingFresh($work->stageCapacity($stage)), 'Pengajuan melebihi hasil lolos tahap sebelumnya atau sudah diajukan.');
             }
             $this->ensure($quantity > 0, 'Jumlah harus positif.');
@@ -90,12 +162,14 @@ class Production extends Operation
     public function inspect(QcSubmission $submission, array $data, string $token): int
     {
         return $this->run('quality.manage', $token, 'qc.inspect.'.$submission->id, function () use ($submission, $data) {
+            $work = $this->lockSubmissionWork($submission);
             $submission = $submission->fresh();
-            $work = $submission->stage->workOrder;
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($submission->submitted_by !== $this->actor->id, 'Pengaju hasil tidak dapat memeriksa hasilnya sendiri.');
             $count = $data['passed'] + $data['failed'];
             $this->ensure($count > 0 && $count <= $submission->quantity - $submission->reviewed, 'Jumlah diperiksa melebihi sisa antrean atau kosong.');
+            $this->ensure(! $submission->stage->is_final || $work->final_passed + $data['passed'] <= $work->quantity,
+                'Jumlah lolos final melebihi target SPK.');
             $this->ensure(! $data['failed'] || (! empty($data['defect']) && ! empty($data['cause'])), 'Jenis cacat dan penyebab wajib untuk hasil gagal.');
             $submission->inspections()->create(['passed' => $data['passed'], 'failed' => $data['failed'], 'defect' => $data['defect'] ?? null,
                 'cause' => $data['cause'] ?? null, 'notes' => $data['notes'] ?? null, 'inspected_by' => $this->actor->id]);
@@ -109,8 +183,9 @@ class Production extends Operation
     public function proposeScrap(QcSubmission $submission, int $quantity, string $reason, string $token): int
     {
         return $this->run('quality.manage', $token, 'qc.scrap-propose.'.$submission->id, function () use ($submission, $quantity, $reason) {
+            $work = $this->lockSubmissionWork($submission);
             $submission = $submission->fresh();
-            $this->ensure($submission->stage->workOrder->status !== 'closed', 'SPK sudah ditutup.');
+            $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $available = $submission->availableForRework();
             $this->ensure($quantity > 0 && $quantity <= $available, 'Jumlah usulan melebihi sisa unit gagal.');
             $submission->increment('scrap_proposed', $quantity);
@@ -123,8 +198,9 @@ class Production extends Operation
     public function decideScrap(QcSubmission $submission, bool $accepted, string $reason, string $token): int
     {
         return $this->run('production.manage', $token, 'qc.scrap-decide.'.$submission->id, function () use ($submission, $accepted, $reason) {
+            $work = $this->lockSubmissionWork($submission);
             $submission = $submission->fresh();
-            $this->ensure($submission->scrap_proposed > 0, 'Tidak ada usulan rusak permanen.');
+            $this->ensure($work->status !== 'closed' && $submission->scrap_proposed > 0, 'Tidak ada usulan rusak permanen pada SPK aktif.');
             $quantity = $submission->scrap_proposed;
             $submission->update(['scrapped' => $submission->scrapped + ($accepted ? $quantity : 0), 'scrap_proposed' => 0]);
             $this->audit('work', $submission->stage->work_order_id, $accepted ? 'Rusak permanen ditetapkan' : 'Usulan rusak ditolak', ['submission_id' => $submission->id, 'quantity' => $quantity, 'reason' => $reason]);
@@ -136,8 +212,8 @@ class Production extends Operation
     public function reconcile(MaterialRequirement $material, float $consumed, float $waste, string $token): int
     {
         return $this->run('production.operate', $token, 'material.reconcile.'.$material->id, function () use ($material, $consumed, $waste) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($material->work_order_id);
             $material = $material->fresh();
-            $work = $material->workOrder;
             $this->operator($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($consumed >= 0 && $waste >= 0 && round($consumed + $waste + $material->returned, 3) <= $material->issued, 'Realisasi melebihi bahan yang diserahkan.');
@@ -148,12 +224,15 @@ class Production extends Operation
         });
     }
 
-    public function close(WorkOrder $work, string $reason, string $token): int
+    public function close(WorkOrder $work, string $reason, string $token, bool $allowShortage = false): int
     {
-        return $this->run('production.manage', $token, 'work.close.'.$work->id, function () use ($work, $reason) {
-            $work = $work->fresh(['materials.item', 'stages.submissions']);
+        return $this->run('production.manage', $token, 'work.close.'.$work->id, function () use ($work, $reason, $allowShortage) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['materials.item', 'materialAdditions', 'stages.submissions']);
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $this->ensure($work->final_passed == $work->received, 'Masih ada hasil baik yang belum diterima Gudang.');
+            $this->ensure($work->received >= $work->quantity || $allowShortage || $work->isHeld(),
+                'Target hasil belum tercapai. Selesaikan pengganti atau catat penutupan dengan kekurangan.');
+            $this->ensure($work->materialAdditions->every(fn ($addition) => $addition->remaining <= 0), 'Tuntaskan atau batalkan sisa permintaan bahan tambahan.');
             $this->ensure($work->stages->every(fn ($s) => $s->pending === 0 && $s->rework === 0 && $s->submissions->sum('scrap_proposed') === 0), 'Antrean QC, perbaikan, atau keputusan rusak belum selesai.');
             $unreconciled = $work->materials->first(fn ($m) => $m->unreconciled != 0);
             if ($unreconciled) {
@@ -165,6 +244,11 @@ class Production extends Operation
 
             return $work->id;
         });
+    }
+
+    private function lockSubmissionWork(QcSubmission $submission): WorkOrder
+    {
+        return WorkOrder::whereHas('stages.submissions', fn ($rows) => $rows->whereKey($submission->id))->lockForUpdate()->firstOrFail();
     }
 
     private function operator(WorkOrder $work): void

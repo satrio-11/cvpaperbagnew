@@ -56,6 +56,23 @@ erDiagram
         integer supplier_id FK
         datetime created_at
         datetime updated_at
+        tinyint_1_ active
+        varchar photo_path
+        datetime bom_updated_at
+    }
+    material_additions {
+        integer id PK
+        integer material_requirement_id FK
+        integer stage_id FK
+        integer qc_submission_id FK
+        numeric quantity
+        numeric issued
+        varchar reason
+        text notes
+        integer created_by FK
+        datetime cancelled_at
+        datetime created_at
+        datetime updated_at
     }
     material_requirements {
         integer id PK
@@ -68,6 +85,8 @@ erDiagram
         numeric waste
         datetime created_at
         datetime updated_at
+        numeric initial_quantity
+        numeric standard_quantity
     }
     operations {
         varchar token PK
@@ -207,6 +226,8 @@ erDiagram
         integer received_by FK
         datetime created_at
         datetime updated_at
+        text rejection_reason
+        varchar proof_path
     }
     qc_inspections {
         integer id PK
@@ -327,6 +348,8 @@ erDiagram
         integer created_by FK
         datetime created_at
         datetime updated_at
+        integer bom_item_id FK
+        integer replacement_quantity
     }
     users ||--o{ agreements : "created_by"
     orders ||--o{ agreements : "order_id"
@@ -334,6 +357,10 @@ erDiagram
     items ||--o{ boms : "material_id"
     items ||--o{ boms : "item_id"
     suppliers |o--o{ items : "supplier_id"
+    users ||--o{ material_additions : "created_by"
+    qc_submissions |o--o{ material_additions : "qc_submission_id"
+    stages ||--o{ material_additions : "stage_id"
+    material_requirements ||--o{ material_additions : "material_requirement_id"
     items ||--o{ material_requirements : "item_id"
     work_orders ||--o{ material_requirements : "work_order_id"
     users ||--o{ operations : "user_id"
@@ -359,8 +386,8 @@ erDiagram
     users ||--o{ purchase_orders : "created_by"
     work_orders |o--o{ purchase_orders : "work_order_id"
     suppliers ||--o{ purchase_orders : "supplier_id"
-    users ||--o{ purchase_receipts : "received_by"
     purchase_lines ||--o{ purchase_receipts : "purchase_line_id"
+    users ||--o{ purchase_receipts : "received_by"
     users ||--o{ qc_inspections : "inspected_by"
     qc_submissions ||--o{ qc_inspections : "qc_submission_id"
     users ||--o{ qc_submissions : "submitted_by"
@@ -375,7 +402,8 @@ erDiagram
     work_orders ||--o{ stages : "work_order_id"
     users ||--o{ stock_movements : "created_by"
     items ||--o{ stock_movements : "item_id"
-    users ||--o{ work_orders : "created_by"
-    users ||--o{ work_orders : "operator_id"
-    agreements |o--o{ work_orders : "agreement_id"
+    items |o--o{ work_orders : "bom_item_id"
     production_requests ||--o{ work_orders : "production_request_id"
+    agreements |o--o{ work_orders : "agreement_id"
+    users ||--o{ work_orders : "operator_id"
+    users ||--o{ work_orders : "created_by"

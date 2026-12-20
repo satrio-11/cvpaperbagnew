@@ -488,6 +488,30 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 17,
+                "name": "active",
+                "type": "tinyint(1)",
+                "notnull": 1,
+                "dflt_value": "'1'",
+                "pk": 0
+            },
+            {
+                "cid": 18,
+                "name": "photo_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 19,
+                "name": "bom_updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -518,6 +542,149 @@
                 ]
             }
         ]
+    },
+    "material_additions": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "material_requirement_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "stage_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "qc_submission_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "quantity",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "issued",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "reason",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "notes",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "created_by",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "cancelled_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "qc_submissions",
+                "from": "qc_submission_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 2,
+                "seq": 0,
+                "table": "stages",
+                "from": "stage_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 3,
+                "seq": 0,
+                "table": "material_requirements",
+                "from": "material_requirement_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            }
+        ],
+        "indexes": []
     },
     "material_requirements": {
         "columns": [
@@ -597,6 +764,22 @@
                 "cid": 9,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "initial_quantity",
+                "type": "numeric",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "standard_quantity",
+                "type": "numeric",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -1899,7 +2082,7 @@
                 "cid": 2,
                 "name": "reference",
                 "type": "varchar",
-                "notnull": 1,
+                "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
             },
@@ -1931,7 +2114,7 @@
                 "cid": 6,
                 "name": "notes",
                 "type": "TEXT",
-                "notnull": 1,
+                "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
             },
@@ -1958,14 +2141,30 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "rejection_reason",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "proof_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
             {
                 "id": 0,
                 "seq": 0,
-                "table": "users",
-                "from": "received_by",
+                "table": "purchase_lines",
+                "from": "purchase_line_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1974,8 +2173,8 @@
             {
                 "id": 1,
                 "seq": 0,
-                "table": "purchase_lines",
-                "from": "purchase_line_id",
+                "table": "users",
+                "from": "received_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3039,14 +3238,30 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 16,
+                "name": "bom_item_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 17,
+                "name": "replacement_quantity",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
             }
         ],
         "foreign_keys": [
             {
                 "id": 0,
                 "seq": 0,
-                "table": "users",
-                "from": "created_by",
+                "table": "items",
+                "from": "bom_item_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3055,8 +3270,8 @@
             {
                 "id": 1,
                 "seq": 0,
-                "table": "users",
-                "from": "operator_id",
+                "table": "production_requests",
+                "from": "production_request_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3075,8 +3290,18 @@
             {
                 "id": 3,
                 "seq": 0,
-                "table": "production_requests",
-                "from": "production_request_id",
+                "table": "users",
+                "from": "operator_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 4,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",

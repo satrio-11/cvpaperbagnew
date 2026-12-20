@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('title',$label)
 @section('content')
-<a class="back-link" href="{{ route('master.index',$kind) }}"><x-icon name="arrow"/>Kembali ke {{ strtolower($label) }}</a><div class="page-heading"><div><h1>{{ $row->exists ? 'Ubah':'Tambah' }} {{ strtolower($label) }}</h1><p>Data historis transaksi tetap menggunakan snapshot pada saat dibuat.</p></div></div><form method="post" action="{{ route('master.save',array_filter([$kind,$row->id])) }}">
+<a class="back-link" href="{{ route('master.index',$kind) }}"><x-icon name="arrow"/>Kembali ke {{ strtolower($label) }}</a><div class="page-heading"><div><h1>{{ $row->exists ? 'Ubah':'Tambah' }} {{ strtolower($label) }}</h1><p>Data historis transaksi tetap menggunakan snapshot pada saat dibuat.</p></div></div><form method="post" enctype="multipart/form-data" action="{{ route('master.save',array_filter([$kind,$row->id])) }}">
 @csrf<div class="form-layout"><section class="form-panel"><div class="form-grid"><x-field label="Nama" name="name" :value="$row->name" :required="true"/>
 @if(in_array($kind,['customers','suppliers']))<x-field label="Nomor telepon / WhatsApp" name="phone" :value="$row->phone"/><div class="full-width"><x-field label="Alamat" name="address" type="textarea" :value="$row->address"/></div><div class="full-width"><x-field label="Catatan" name="notes" type="textarea" :value="$row->notes"/></div>
 @endif
@@ -28,6 +28,11 @@
 @selected(old('supplier_id',$row->supplier_id)==$s->id)>{{ $s->name }}</option>
 @endforeach</select></x-field>
 @if($kind==='products')
+<x-field label="Status katalog" name="active"><select name="active" id="active">
+    <option value="1" @selected((bool) old('active',$row->active ?? true))>Aktif</option>
+    <option value="0" @selected(! (bool) old('active',$row->active ?? true))>Nonaktif</option>
+</select></x-field>
+<x-field label="Foto produk (opsional)" name="photo" type="file" accept=".jpg,.jpeg,.png" :hint="$row->photo_path ? 'Foto tersimpan. Unggah untuk mengganti.' : 'JPG atau PNG, maksimal 4 MB dan 2400 × 2400 piksel.'"/>
 @if($row->exists)
 <p class="inline-note">Harga berlaku {{ App\Support\Format::money($row->price) }} / pcs. Asisten Pimpinan mengelola harga jual.</p>
 @else

@@ -5,14 +5,14 @@
 @can('sales.view')
 <a class="back-link" href="{{ route('orders.index') }}"><x-icon name="arrow"/>Kembali ke pesanan</a>
 @else
-<a class="back-link" href="{{ auth()->user()->can('production.manage') ? route('production.index') : route('warehouse.tasks') }}"><x-icon name="arrow"/>Kembali ke pekerjaan</a>
+<a class="back-link" href="{{ auth()->user()->can('production.manage') ? route('production.index') : route('warehouse.tasks',['group'=>'out']).'#pengiriman' }}"><x-icon name="arrow"/>Kembali ke pekerjaan</a>
 @endcan
 <div class="page-heading"><div><div class="detail-title"><h1>{{ $order->number }}</h1><x-badge :value="$order->label"/></div><p>{{ $order->title }} · {{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $order->version }}</p></div>
 @can('sales.private')<div class="heading-actions"><a class="btn btn-outline" href="{{ route('documents.show',['quotation',$order->id]) }}" target="_blank"><x-icon name="file"/>Penawaran</a>
 @if($order->confirmed_at)<a class="btn btn-primary" href="{{ route('documents.show',['invoice',$order->id]) }}" target="_blank"><x-icon name="print"/>Nota</a>@endif
 </div>
 @endcan</div>
-<div class="detail-layout"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview">
+<div class="detail-layout order-detail"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview">
 @can('sales.fulfillment')<div><dt>Pelanggan</dt><dd>{{ $order->customer_name }}</dd></div>
 @endcan<div><dt>Target selesai</dt><dd>{{ $order->due_date->translatedFormat('d M Y') }}</dd></div><div><dt>Jumlah</dt><dd>{{ $order->lines->sum('quantity') }} pcs</dd></div><div><dt>Diserahkan</dt><dd>{{ $order->lines->sum('delivered') }} pcs</dd></div>
 @can('sales.private')<div><dt>Pembayaran</dt><dd>{{ $order->payment_label }}</dd></div>
@@ -92,17 +92,39 @@
 @endcan
 </div>
 <aside class="detail-stack">
-@include('sales.stock-options')
-
 @can('sales.manage')
-@if($order->status==='draft')<section class="action-panel"><span class="eyebrow">LANGKAH BERIKUTNYA</span><h3>{{ $order->type==='custom' && !$order->current_agreement ? 'Catat kesepakatan pelanggan' : $order->label }}</h3><p>
-@if($order->type==='custom')DP minimum {{ App\Support\Format::money(ceil($order->total*$order->deposit_percent/100)) }} ({{ $order->deposit_percent }}%).
-@else Pembayaran penuh diperlukan sebelum alokasi stok.
-@endif</p>@if($order->can_confirm)<form method="post" action="{{ route('orders.action',[$order,'confirm']) }}" data-confirm="Sahkan pesanan ini? Ready Stock akan dialokasikan; Custom akan menjadi kebutuhan produksi."><x-token/><button class="btn btn-primary">Sahkan pesanan <x-icon name="arrow"/></button></form>@endif</section>
+@if($order->status==='draft')
+<section class="action-panel" id="pengesahan">
+    <h3>{{ $order->type==='custom' && !$order->current_agreement ? 'Catat kesepakatan pelanggan' : $order->label }}</h3>
+    @if($order->type==='custom')
+        <p>DP minimum {{ App\Support\Format::money($order->confirmation_amount) }} ({{ $order->deposit_percent }}%).</p>
+    @elseif($order->can_confirm)
+        <p>Pembayaran sudah lunas dan stok cukup. Sahkan agar pesanan muncul di Barang keluar Gudang.</p>
+    @elseif($order->label === 'Menunggu stok')
+        @foreach($order->lines->filter(fn ($line) => $line->item->available < $line->quantity) as $line)
+            <p>{{ $line->name }} · {{ App\Support\Format::qty($line->item->available) }} pcs tersedia dari {{ $line->quantity }} pcs dibutuhkan.</p>
+        @endforeach
+        <p>Sesuaikan jumlah sesuai kesepakatan pelanggan atau catat pilihan menunggu restock.</p>
+    @elseif($order->label === 'Menunggu konfirmasi pembayaran')
+        <p>Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Periksa bukti dan konfirmasi setelah dana diterima.</p>
+        <a class="btn btn-outline" href="{{ route('payments.index',['q'=>$order->number,'status'=>'pending']) }}">Tinjau bukti pembayaran</a>
+    @else
+        <p>Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Setelah dana diterima, pilih Catat pembayaran &amp; sahkan.</p>
+        <a class="btn btn-outline" href="#catat-pembayaran">Buka form pembayaran</a>
+    @endif
+    @if($order->can_confirm)
+        <form method="post" action="{{ route('orders.action',[$order,'confirm']) }}" data-confirm="{{ $order->type === 'ready' ? 'Sahkan pesanan, alokasikan stok, dan teruskan ke Barang keluar?' : 'Sahkan pesanan dan teruskan kebutuhan ke Produksi?' }}">
+            <x-token/><button class="btn btn-primary">Sahkan pesanan <x-icon name="arrow"/></button>
+        </form>
+    @endif
+</section>
+@elseif($order->type === 'ready' && $order->status === 'confirmed')
+    <section class="action-panel"><h3>{{ $order->label }}</h3><p>Pesanan sudah tercantum di Barang keluar Gudang. Gunakan nomor {{ $order->number }} untuk mencarinya.</p></section>
 @endif
 @if($order->type==='custom' && $order->status==='draft' && !$order->current_agreement)<details class="accordion" open><summary>Kesepakatan pelanggan</summary><form class="accordion-content" method="post" enctype="multipart/form-data" action="{{ route('orders.action',[$order,'agreement']) }}"><x-token/><x-field label="Kanal kesepakatan" name="channel"><select name="channel"><option>WhatsApp</option><option>Email</option><option>Tatap muka</option></select></x-field><x-field label="Nama pihak yang menyepakati" name="contact" :value="$order->customer_name" :required="true"/><x-field label="Waktu persetujuan" name="agreed_at" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" :required="true"/><x-field label="Bukti kesepakatan lengkap" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" :required="true" hint="Sertakan desain final, spesifikasi, jumlah, harga, dan tenggat. Jika hanya mengunggah satu berkas, Produksi menggunakan berkas ini sebagai acuan desain. Maks. 5 MB."/><x-field label="Desain terpisah (opsional)" name="design" type="file" accept=".jpg,.jpeg,.png,.pdf" hint="Gunakan ini bila Produksi perlu berkas desain tersendiri. Maks. 10 MB."/><button class="btn btn-primary btn-block">Simpan kesepakatan v{{ $order->version }}</button></form></details>
 @endif
 @if($order->status !== 'cancelled') @include('sales.payment-form', ['kind'=>'receipt']) @endif
+@include('sales.stock-options')
 @if($order->paid > 0) @include('sales.payment-form', ['kind'=>'refund']) @endif
 @if($order->type==='custom' && in_array($order->status,['draft','confirmed']))<details class="accordion"><summary>Revisi desain, spesifikasi & kesepakatan</summary><form class="accordion-content" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}"><x-token/>
 @foreach(['material'=>'Bahan','grammage'=>'Gramatur (gsm)','dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'] as $k=>$label)<x-field :label="$label" name="specification[{{ $k }}]" :value="$order->specification[$k] ?? ''" :required="true"/>

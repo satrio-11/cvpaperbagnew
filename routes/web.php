@@ -31,11 +31,16 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/penjualan/pembayaran/{payment}/verifikasi', [SalesController::class, 'verify'])->can('payments.verify')->name('payments.verify');
     Route::get('/lampiran/{kind}/{id}', [SalesController::class, 'attachment'])->name('attachments.show');
     Route::get('/penjualan/katalog', [MasterController::class, 'catalog'])->name('catalog');
+    Route::get('/penjualan/katalog/pdf', [MasterController::class, 'catalogPdf'])->can('sales.manage')->name('catalog.pdf');
+    Route::get('/penjualan/katalog/foto/{item}', [MasterController::class, 'productPhoto'])->name('catalog.photo');
     Route::get('/produksi', [ProductionController::class, 'index'])->name('production.index');
     Route::get('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'create'])->name('production.create');
     Route::post('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'store'])->can('production.manage')->name('production.store');
     Route::get('/produksi/spk/{work}', [ProductionController::class, 'show'])->name('production.show');
     Route::post('/produksi/spk/{work}/tutup', [ProductionController::class, 'close'])->can('production.manage')->name('production.close');
+    Route::post('/produksi/spk/{work}/bahan-tambahan', [ProductionController::class, 'requestMaterial'])->can('production.manage')->name('production.material.request');
+    Route::post('/produksi/bahan-tambahan/{addition}/batalkan', [ProductionController::class, 'cancelMaterial'])->can('production.manage')->name('production.material.cancel');
+    Route::post('/produksi/spk/{work}/pengganti', [ProductionController::class, 'replacement'])->can('production.manage')->name('production.replacement');
     Route::post('/produksi/revisi/{revision}', [ProductionController::class, 'decideRevision'])->can('production.manage')->name('revisions.decide');
     Route::post('/produksi/tahap/{stage}/{action}', [ProductionController::class, 'stageAction'])->can('production.operate')->name('stages.action');
     Route::get('/produksi/qc', [ProductionController::class, 'quality'])->name('quality.index');
@@ -46,6 +51,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/gudang/persediaan/{item}/{action}', [WarehouseController::class, 'itemAction'])->can('warehouse.manage')->name('inventory.action');
     Route::get('/gudang/pekerjaan', [WarehouseController::class, 'tasks'])->name('warehouse.tasks');
     Route::post('/gudang/bahan/{material}/{action}', [WarehouseController::class, 'material'])->can('warehouse.execute')->name('warehouse.material');
+    Route::post('/gudang/bahan-tambahan/{addition}', [WarehouseController::class, 'issueAddition'])->can('warehouse.execute')->name('warehouse.material.addition');
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('warehouse.execute')->name('warehouse.ship');
     Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');
@@ -55,11 +61,13 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/gudang/pengadaan/{purchase}', [WarehouseController::class, 'purchase'])->name('purchases.show');
     Route::post('/gudang/pengadaan/{purchase}/{action}', [WarehouseController::class, 'purchaseAction'])->name('purchases.action');
     Route::post('/gudang/penerimaan/{line}', [WarehouseController::class, 'receivePurchase'])->can('warehouse.execute')->name('purchases.receive');
+    Route::get('/gudang/penerimaan/{receipt}/bukti', [WarehouseController::class, 'receiptProof'])->name('purchases.receipt.proof');
     Route::post('/gudang/retur-supplier/{receipt}', [WarehouseController::class, 'supplierReturn'])->can('warehouse.execute')->name('purchases.return');
     Route::get('/master/{kind}', [MasterController::class, 'index'])->name('master.index');
     Route::get('/master/{kind}/buat', [MasterController::class, 'form'])->name('master.create');
     Route::get('/master/{kind}/{id}/ubah', [MasterController::class, 'form'])->name('master.edit');
     Route::post('/master/{kind}/{id?}', [MasterController::class, 'save'])->name('master.save');
+    Route::get('/bom', [MasterController::class, 'bomIndex'])->name('bom.index');
     Route::get('/bom/{item}', [MasterController::class, 'bom'])->name('bom.edit');
     Route::post('/bom/{item}', [MasterController::class, 'saveBom'])->name('bom.save');
     Route::get('/pengaturan', [MasterController::class, 'settings'])->name('settings');

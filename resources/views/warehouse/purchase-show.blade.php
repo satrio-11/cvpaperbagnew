@@ -41,7 +41,12 @@
 </tr>
 @endforeach</tbody></table></div></section>
 @foreach($purchase->lines as $line)<section class="form-panel"><h2>{{ $line->item->name }}</h2>
-@forelse($line->receipts as $receipt)<div class="inline-note section-gap"><strong>{{ $receipt->reference }}</strong> · {{ $receipt->created_at->format('d/m/Y H:i') }}<p>Lolos {{ App\Support\Format::qty($receipt->accepted) }} · Ditolak {{ App\Support\Format::qty($receipt->rejected) }} · Diretur {{ App\Support\Format::qty($receipt->returned) }} {{ $line->item->unit }}</p><p>{{ $receipt->notes }}</p>
+@forelse($line->receipts as $receipt)<div class="inline-note section-gap"><strong>{{ $receipt->number }}</strong> · {{ $receipt->created_at->format('d/m/Y H:i') }}
+@if($receipt->reference)<p>Dokumen supplier {{ $receipt->reference }}</p>@endif
+<p>Lolos {{ App\Support\Format::qty($receipt->accepted) }} · Ditolak {{ App\Support\Format::qty($receipt->rejected) }} · Diretur {{ App\Support\Format::qty($receipt->returned) }} {{ $line->item->unit }}</p>
+@if($receipt->rejection_reason)<p>Alasan ditolak {{ $receipt->rejection_reason }}</p>@endif
+@if($receipt->notes)<p>{{ $receipt->notes }}</p>@endif
+@if($receipt->proof_path)<a class="btn-link" href="{{ route('purchases.receipt.proof',$receipt) }}"><x-icon name="download"/>Unduh bukti penerimaan</a>@endif
 @can('warehouse.execute')
 @if($receipt->rejected > $receipt->returned)<details class="accordion section-gap"><summary>Catat retur barang ditolak</summary><form class="accordion-content compact-form" method="post" action="{{ route('purchases.return',$receipt) }}" data-confirm="Konfirmasi barang ditolak benar-benar dikembalikan ke supplier?"><x-token/><x-field label="Jumlah dikembalikan" name="quantity" type="number" step="0.001" min="0.001" :max="$receipt->rejected-$receipt->returned" :value="$receipt->rejected-$receipt->returned" :required="true"/><x-field label="Alasan / tanggapan supplier" name="reason" :required="true"/><button class="btn btn-primary full-width">Simpan retur supplier</button></form></details>
 @endif
@@ -49,7 +54,19 @@
 @empty<p class="muted section-gap"><small>Belum ada barang datang.</small></p>
 @endforelse
 @can('warehouse.execute')
-@if(in_array($purchase->status,['ordered','partial']) && $line->accepted<$line->quantity)<details class="accordion section-gap" open><summary>Catat penerimaan & inbound QC</summary><form method="post" action="{{ route('purchases.receive',$line) }}" class="accordion-content compact-form" data-confirm="Konfirmasi barang datang dan hasil pemeriksaan? Hanya bahan lolos yang menambah stok."><x-token/><x-field label="Jumlah lolos" name="accepted" type="number" step="0.001" min="0" :max="$line->quantity-$line->accepted" value="0" :required="true"/><x-field label="Jumlah ditolak" name="rejected" type="number" step="0.001" min="0" :max="$line->quantity-$line->accepted" value="0" :required="true"/><div class="full-width"><x-field label="Nomor dokumen supplier / pengiriman pengganti" name="reference" :required="true"/></div><div class="full-width"><x-field label="Kondisi bahan & catatan pemeriksaan" name="notes" type="textarea" :required="true"/></div><button class="btn btn-primary full-width">Konfirmasi penerimaan</button></form></details>
+@if(in_array($purchase->status,['ordered','partial']) && $line->accepted<$line->quantity)
+    <details class="accordion section-gap" open><summary>Catat penerimaan dan pemeriksaan</summary>
+        <form method="post" enctype="multipart/form-data" action="{{ route('purchases.receive',$line) }}" class="accordion-content compact-form" data-receipt-form data-confirm="Konfirmasi jumlah sesuai barang fisik yang telah diperiksa?">
+            <x-token/>
+            <x-field :label="'Jumlah lolos ('.$line->item->unit.')'" name="accepted" :input-id="'accepted-'.$line->id" type="number" step="0.001" min="0" :max="$line->quantity-$line->accepted" value="0" :required="true"/>
+            <x-field :label="'Jumlah ditolak ('.$line->item->unit.')'" name="rejected" :input-id="'rejected-'.$line->id" type="number" step="0.001" min="0" :max="$line->quantity-$line->accepted" value="0" :required="true"/>
+            <div class="full-width"><x-field label="Alasan penolakan (wajib jika ada yang ditolak)" name="rejection_reason" :input-id="'rejection-'.$line->id" minlength="5"/></div>
+            <x-field label="Nomor surat jalan / nota supplier (opsional)" name="reference" :input-id="'supplier-reference-'.$line->id"/>
+            <x-field label="Bukti dokumen (opsional)" name="proof" :input-id="'receipt-proof-'.$line->id" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+            <div class="full-width"><x-field label="Catatan tambahan (opsional)" name="notes" :input-id="'receipt-note-'.$line->id" type="textarea"/></div>
+            <button class="btn btn-primary full-width">Konfirmasi penerimaan</button>
+        </form>
+    </details>
 @endif
 @endcan</section>
 @endforeach

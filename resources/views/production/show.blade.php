@@ -7,7 +7,17 @@
 <a class="btn btn-outline" href="{{ route('documents.show',['work',$work->id]) }}" target="_blank"><x-icon name="print"/>Cetak SPK</a>
 @endcan
 </div>
-<div class="detail-layout"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview"><div><dt>Target</dt><dd>{{ $work->quantity }} pcs</dd></div><div><dt>Lolos final</dt><dd>{{ $work->final_passed }} pcs</dd></div><div><dt>Diterima Gudang</dt><dd>{{ $work->received }} pcs</dd></div><div><dt>Operator</dt><dd>{{ $work->operator->name }}</dd></div><div><dt>Tenggat</dt><dd>{{ $work->due_date->translatedFormat('d M Y') }}</dd></div></dl><div class="progress-track section-gap"><div class="progress-fill" style="width:{{ min(100,$work->received/$work->quantity*100) }}%"></div></div>
+<div class="detail-layout production-detail"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview"><div><dt>Target</dt><dd>{{ $work->quantity }} pcs</dd></div><div><dt>Lolos final</dt><dd>{{ $work->final_passed }} pcs</dd></div><div><dt>Diterima Gudang</dt><dd>{{ $work->received }} pcs</dd></div><div><dt>Operator</dt><dd>{{ $work->operator->name }}</dd></div><div><dt>Tenggat</dt><dd>{{ $work->due_date->translatedFormat('d M Y') }}</dd></div></dl>
+<div class="heading-actions section-gap">
+    @if($work->scrapped > 0)<x-badge :value="$work->scrapped.' rusak permanen'" tone="red"/><x-badge :value="max(0,$work->quantity-$work->final_passed).' pcs belum lolos final'" tone="yellow"/>@endif
+    @if($work->replacement_quantity > 0)<x-badge :value="$work->replacement_quantity.' pcs pengganti direncanakan'"/>@endif
+    @can('production.manage')
+        @if($work->status !== 'closed' && ! $work->isHeld())<a class="btn btn-outline btn-sm" href="#bahan-tambahan" data-open-addition>Minta bahan tambahan</a>@endif
+    @endcan
+    @if($work->status !== 'closed' && $work->final_passed > $work->received && auth()->user()->can('warehouse.execute'))
+        <a class="btn btn-primary btn-sm" href="#terima-hasil">Terima hasil produksi</a>
+    @endif
+</div>
 @if($order = $work->productionRequest->orderLine?->order)
     @can('order.read', $order)
         <a class="btn-link section-gap" href="{{ route('orders.show', $order) }}"><x-icon name="link"/>{{ $order->number }}</a>
@@ -23,7 +33,7 @@
 @endcan
 </section>
 @unless(auth()->user()->can('quality.manage'))
-<section class="panel" id="realisasi-bahan"><div class="panel-header"><div><h2>Penyelesaian produksi</h2><p>Operator mencatat bahan terpakai dan waste. Gudang mencatat sisa bahan yang diterima kembali.</p></div></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Kebutuhan</th><th>Diserahkan</th><th>Terpakai</th><th>Waste</th><th>Kembali</th><th>Selisih</th></tr></thead><tbody>
+<section class="panel" id="realisasi-bahan"><div class="panel-header"><div><h2>Penyelesaian produksi</h2><p>{{ $work->bomProduct ? 'Acuan saat SPK terbit · '.$work->bomProduct->name : 'Kebutuhan awal dan pemakaian aktual pada SPK ini.' }}</p></div></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Standar</th><th>Awal / tambahan</th><th>Diserahkan</th><th>Pemakaian</th><th>Selisih</th></tr></thead><tbody>
 @foreach($work->materials as $m)<tr><td>
 @can('warehouse.view')
 <a class="document-link" href="{{ route('inventory.show',$m->item) }}">{{ $m->item->name }}</a>
@@ -42,18 +52,26 @@
     @if($supply['deadline_gap'] > 0)<span class="subtext text-red">Pasokan bahan belum cukup untuk seluruh tenggat</span>@endif
 @endif
 @endunless
-</td><td>{{ App\Support\Format::qty($m->quantity) }}</td><td>{{ App\Support\Format::qty($m->issued) }}</td><td>{{ App\Support\Format::qty($m->consumed) }}</td><td>{{ App\Support\Format::qty($m->waste) }}</td><td>{{ App\Support\Format::qty($m->returned) }}</td><td><strong>{{ App\Support\Format::qty($m->unreconciled) }} {{ $m->item->unit }}</strong></td></tr>
+</td><td>{{ $m->standard_quantity === null ? '—' : App\Support\Format::qty($m->standard_quantity) }}</td>
+<td>{{ App\Support\Format::qty($m->initial) }} / {{ App\Support\Format::qty($m->quantity-$m->initial) }}<span class="subtext">{{ $m->item->unit }}</span></td>
+<td>{{ App\Support\Format::qty($m->issued) }}</td>
+<td>{{ App\Support\Format::qty($m->consumed) }} terpakai<span class="subtext">{{ App\Support\Format::qty($m->waste) }} rusak · {{ App\Support\Format::qty($m->returned) }} kembali</span></td>
+<td>{{ App\Support\Format::qty($m->consumed-$m->initial) }} terhadap awal<span class="subtext">{{ App\Support\Format::qty($m->unreconciled) }} belum direkonsiliasi</span></td></tr>
 @endforeach</tbody></table></div><div class="panel-body">
 @if($work->status!=='closed')
 @foreach($work->materials as $m)
-@can('warehouse.execute')<details class="accordion section-gap"><summary>{{ $m->item->name }} · Serahkan / terima sisa</summary><div class="accordion-content">
-@if($m->issued < $m->quantity)<form method="post" action="{{ route('warehouse.material',[$m,'issue']) }}" class="compact-form" data-confirm="Konfirmasi bahan fisik diserahkan ke produksi?"><x-token/><x-field label="Jumlah diserahkan ({{ $m->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :value="$m->quantity - $m->issued" :required="true"/><button class="btn btn-primary">Serahkan bahan</button></form>
-@endif<form method="post" action="{{ route('warehouse.material',[$m,'return']) }}" class="compact-form section-gap" data-confirm="Konfirmasi sisa bahan telah diterima dan layak kembali ke stok?"><x-token/><x-field label="Sisa diterima ({{ $m->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :required="true"/><x-field label="Hasil pemeriksaan & catatan" name="notes" :required="true"/><button class="btn btn-outline full-width">Terima sisa bahan</button></form></div></details>
+@can('warehouse.execute')@if(($m->initial_remaining > 0 && ! $work->isHeld()) || $m->unreconciled > 0)<details class="accordion"><summary>{{ $m->item->name }} · Serahkan / terima sisa</summary><div class="accordion-content">
+@if($m->initial_remaining > 0 && ! $work->isHeld())
+    @include('warehouse.material-issue', ['issueUrl'=>route('warehouse.material',[$m,'issue']), 'quantity'=>$m->initial_remaining, 'item'=>$m->item])
+@endif
+@if($m->unreconciled > 0)<form method="post" action="{{ route('warehouse.material',[$m,'return']) }}" class="compact-form section-gap" data-confirm="Konfirmasi sisa bahan telah diterima dan layak kembali ke stok?"><x-token/><x-field label="Sisa diterima ({{ $m->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$m->unreconciled" :required="true"/><x-field label="Hasil pemeriksaan & catatan" name="notes" :required="true"/><button class="btn btn-outline full-width">Terima sisa bahan</button></form>@endif
+</div></details>@endif
 @endcan 
-@can('production.operate')<details class="accordion section-gap"><summary>{{ $m->item->name }} · Catat pemakaian aktual</summary><form method="post" action="{{ route('materials.reconcile',$m) }}" class="accordion-content compact-form"><x-token/><x-field label="Total terpakai ({{ $m->item->unit }})" name="consumed" type="number" step="0.001" min="0" :value="$m->consumed" :required="true"/><x-field label="Total rusak / waste" name="waste" type="number" step="0.001" min="0" :value="$m->waste" :required="true"/><button class="btn btn-primary full-width">Simpan realisasi kumulatif</button></form></details>
+@can('production.operate')@if($m->issued > 0)<details class="accordion"><summary>{{ $m->item->name }} · Catat pemakaian aktual</summary><form method="post" action="{{ route('materials.reconcile',$m) }}" class="accordion-content compact-form"><x-token/><x-field label="Total terpakai ({{ $m->item->unit }})" name="consumed" type="number" step="0.001" min="0" :value="$m->consumed" :required="true"/><x-field label="Total bahan rusak" name="waste" type="number" step="0.001" min="0" :value="$m->waste" :required="true"/><button class="btn btn-primary full-width">Simpan realisasi kumulatif</button></form></details>@endif
 @endcan
 @endforeach
 @endif</div></section>
+@include('production.material-additions')
 @endunless
 @can('production.view')
 <section class="form-panel"><div class="form-section-heading"><span class="stat-icon tone-purple"><x-icon name="factory"/></span><div><h2>Tahap produksi & QC</h2><p>Hasil lolos dapat diteruskan ke tahap berikutnya. Staf QC memeriksa hasil yang sudah dikirim Operator.</p></div></div>
@@ -84,7 +102,8 @@
             </form>
         @endcan
     @else
-        @php($fresh = $stage->remainingFresh($work->stageCapacity($stage)))
+        @php($capacity = $stage->position === 1 && ! $work->replacementMaterialsReady() ? $work->quantity : $work->stageCapacity($stage))
+        @php($fresh = $stage->remainingFresh($capacity))
         @php($reworks = $stage->submissions->filter(fn ($submission) => $submission->availableForRework() > 0))
         @if($fresh > 0 || $reworks->isNotEmpty())
             @can('production.operate')
@@ -117,7 +136,7 @@
     @endif
 @endif
 @foreach($stage->submissions as $submission)<details class="accordion" style="margin-top:12px" @if(auth()->user()->can('quality.manage') && $submission->reviewed < $submission->quantity) open @endif><summary>#{{ $submission->id }} · {{ $submission->parent_id ? 'QC ulang' : 'Pengajuan' }} {{ $submission->quantity }} pcs · {{ $submission->reviewed }} diperiksa</summary><div class="accordion-content"><p class="inline-note">{{ $submission->notes }}<br>Lolos {{ $submission->passed }} · Gagal {{ $submission->failed }} · Rusak permanen {{ $submission->scrapped }}</p>
-@foreach($submission->inspections as $inspection)<p class="subtext">{{ $inspection->created_at->format('d/m H:i') }} · Lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }} · {{ $inspection->defect }} {{ $inspection->notes }}</p>
+@foreach($submission->inspections as $inspection)<p class="subtext">{{ $inspection->created_at->format('d/m H:i') }} · Lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }} · {{ $inspection->defect }} {{ $inspection->cause }} {{ $inspection->notes }}</p>
 @endforeach
 @if($work->status!=='closed')
 @can('quality.manage')
@@ -138,7 +157,7 @@
 <section class="panel"><div class="panel-header"><h2>Jejak produksi</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>
 @endcan
 </div>
-<aside class="detail-stack"><section class="action-panel"><span class="eyebrow">STATUS PEKERJAAN</span><h3>{{ $work->label }}</h3><p>{{ $work->quantity-$work->received }} pcs dari target belum diterima Gudang. Hasil baik hanya menambah stok setelah diterima fisik.</p><div class="summary-row"><span>Sumber</span><strong>{{ $work->productionRequest->number }}</strong></div><div class="summary-row"><span>Prioritas</span><strong>{{ $work->priority==='high' ? 'Tinggi' : 'Normal' }}</strong></div></section>
+<aside class="detail-stack">
 @if($order && $work->received > 0)
 <section class="form-panel">
     <h3>Pengiriman pelanggan</h3>
@@ -163,14 +182,18 @@
 @if($work->status!=='closed')
 @can('warehouse.execute')
 @if($work->final_passed > $work->received)
-<details class="accordion" open><summary>Terima hasil produksi</summary><form method="post" class="accordion-content" action="{{ route('warehouse.output',$work) }}" data-confirm="Konfirmasi penerimaan fisik hasil yang lolos QC final? Stok akan bertambah."><x-token/><p class="inline-note" style="margin-bottom:16px">Sisa lolos final: {{ $work->final_passed-$work->received }} pcs.</p><x-field label="Jumlah diterima (pcs)" name="quantity" type="number" min="1" :max="$work->final_passed-$work->received" :required="true"/><x-field label="Hasil pemeriksaan fisik / selisih" name="notes" type="textarea" :required="true"/><button class="btn btn-primary btn-block">Konfirmasi penerimaan</button></form></details>
+<details class="accordion" id="terima-hasil" open><summary>Terima hasil produksi</summary><form method="post" class="accordion-content" action="{{ route('warehouse.output',$work) }}" data-confirm="Konfirmasi penerimaan fisik hasil yang lolos QC final? Stok akan bertambah."><x-token/><p class="inline-note" style="margin-bottom:16px">Sisa lolos final {{ $work->final_passed-$work->received }} pcs.</p><x-field label="Jumlah diterima (pcs)" name="quantity" type="number" min="1" :max="$work->final_passed-$work->received" :required="true"/><x-field label="Hasil pemeriksaan fisik / selisih" name="notes" type="textarea" :required="true"/><button class="btn btn-primary btn-block">Konfirmasi penerimaan</button></form></details>
 @endif
 @endcan
 @can('production.manage')
 @if($work->materials->contains(fn ($m) => $m->unreconciled != 0))
 <section class="form-panel"><h3>Penutupan SPK menunggu realisasi bahan</h3><p class="subtext section-gap">Cocokkan jumlah yang diserahkan dengan bahan terpakai, waste, dan sisa yang kembali.</p><a class="btn-link section-gap" href="#realisasi-bahan">Lihat selisih bahan <x-icon name="arrow"/></a></section>
 @else
-<details class="accordion"><summary>Tutup SPK</summary><form method="post" class="accordion-content" action="{{ route('production.close',$work) }}" data-confirm="Tutup SPK setelah QC, penerimaan, dan rekonsiliasi bahan selesai?"><x-token/><p class="inline-note" style="margin-bottom:16px">QC dan bahan harus tuntas. Hasil kurang target tetap menjadi kebutuhan yang belum terpenuhi.</p><x-field label="Catatan penyelesaian / alasan kurang target" name="reason" type="textarea" :required="true"/><button class="btn btn-primary btn-block">Tutup SPK</button></form></details>
+<details class="accordion"><summary>Tutup SPK</summary><form method="post" class="accordion-content" action="{{ route('production.close',$work) }}" data-confirm="Tutup SPK setelah QC, penerimaan, dan rekonsiliasi bahan selesai?"><x-token/>
+@if($work->received < $work->quantity && ! $work->isHeld())
+    <label class="checkbox"><input type="checkbox" name="allow_shortage" value="1">Setujui penutupan dengan kekurangan {{ $work->quantity - $work->received }} pcs untuk ditindaklanjuti</label>
+@endif
+<x-field label="Catatan penyelesaian / alasan kurang target" name="reason" type="textarea" :required="true"/><button class="btn btn-primary">Tutup SPK</button></form></details>
 @endif
 @endcan 
 @else<section class="form-panel"><h3>Catatan penutupan</h3><p class="muted section-gap"><small>{{ $work->closing_reason }}</small></p></section>

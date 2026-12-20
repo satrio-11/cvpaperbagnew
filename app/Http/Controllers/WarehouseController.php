@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEvent;
 use App\Models\Item;
+use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\Order;
 use App\Models\PurchaseLine;
@@ -17,6 +18,7 @@ use App\Support\MaterialPurchasePlan;
 use App\Support\StockPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class WarehouseController extends Controller
@@ -78,7 +80,8 @@ class WarehouseController extends Controller
     public function tasks(Request $request)
     {
         Gate::authorize('warehouse.execute');
-        $group = $request->validate(['group' => 'nullable|in:in,out,returns'])['group'] ?? 'in';
+        $filters = $request->validate(['group' => 'nullable|in:in,out,returns', 'q' => 'nullable|string|max:100']);
+        $group = $filters['group'] ?? 'in';
         $materials = collect();
         $outputs = collect();
         $orders = collect();
@@ -89,15 +92,26 @@ class WarehouseController extends Controller
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
                 ->filter(fn ($material) => $material->unreconciled > 0);
         } elseif ($group === 'out') {
-            $materials = MaterialRequirement::with(['item', 'workOrder'])->awaitingIssue()->get();
+            $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
-            $orders = Order::with(['lines.reservation', 'payments'])->where('status', 'confirmed')->latest()->get()
+            $orders = Order::with(['lines.reservation', 'payments'])->where('status', 'confirmed')
+                ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
+                    ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
+                ->latest()->get()
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
         } else {
             $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         }
 
         return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'purchasePlans'));
+    }
+
+    public function issueAddition(Request $r, MaterialAddition $addition)
+    {
+        $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000']);
+        (new Warehouse($r->user()))->issueAddition($addition, $d['quantity'], $d['operation_token']);
+
+        return back()->with('success', 'Penyerahan bahan tambahan tercatat.');
     }
 
     public function material(Request $r, MaterialRequirement $material, string $action)
@@ -225,10 +239,30 @@ class WarehouseController extends Controller
     public function receivePurchase(Request $r, PurchaseLine $line)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'accepted' => 'required|numeric|decimal:0,3|min:0|max:10000000',
-            'rejected' => 'required|numeric|decimal:0,3|min:0|max:10000000', 'reference' => 'required|string|max:150', 'notes' => 'required|string|min:5|max:2000']);
-        (new Warehouse($r->user()))->receivePurchase($line, $d, $d['operation_token']);
+            'rejected' => 'required|numeric|decimal:0,3|min:0|max:10000000', 'reference' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000',
+            'rejection_reason' => [Rule::requiredIf((float) $r->input('rejected') > 0), 'nullable', 'string', 'min:5', 'max:2000'],
+            'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120']);
+        $proof = $r->file('proof')?->store('supplier-receipts', 'local');
+        if ($r->hasFile('proof') && ! $proof) {
+            return back()->withInput()->withErrors(['proof' => 'Bukti penerimaan gagal disimpan. Coba unggah kembali.']);
+        }
+        try {
+            (new Warehouse($r->user()))->receivePurchase($line, $d + ['proof_path' => $proof], $d['operation_token']);
+        } finally {
+            if ($proof && ! PurchaseReceipt::where('proof_path', $proof)->exists()) {
+                Storage::disk('local')->delete($proof);
+            }
+        }
 
         return back()->with('success', 'Penerimaan tersimpan. Hanya bahan lolos yang menambah stok.');
+    }
+
+    public function receiptProof(PurchaseReceipt $receipt)
+    {
+        Gate::authorize('purchase.read', $receipt->purchaseLine->purchaseOrder);
+        abort_unless($receipt->proof_path && Storage::disk('local')->exists($receipt->proof_path), 404);
+
+        return Storage::disk('local')->download($receipt->proof_path, $receipt->number.'.'.pathinfo($receipt->proof_path, PATHINFO_EXTENSION));
     }
 
     public function supplierReturn(Request $r, PurchaseReceipt $receipt)

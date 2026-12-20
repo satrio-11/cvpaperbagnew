@@ -59,6 +59,43 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+  const catalogExport = document.querySelector('[data-catalog-export]');
+  document.querySelector('a[href="#katalog-pdf"]')?.addEventListener('click', () => {
+    if (catalogExport) catalogExport.open = true;
+  });
+  const workPlan = document.querySelector('[data-work-plan]');
+  const workTarget = workPlan?.querySelector('[name="quantity"]');
+  workPlan?.addEventListener('input', event => {
+    if (event.target === workTarget && workTarget.checkValidity()) {
+      workPlan.querySelectorAll('[data-bom-rate]').forEach(row => {
+        const scaled = Number(row.dataset.bomRate) * Number(workTarget.value) * 1000;
+        row.querySelector('input[type="number"]').value = Math.ceil(Math.round(scaled * 1000000) / 1000000) / 1000;
+      });
+    } else {
+      event.target.closest('[data-bom-rate]')?.removeAttribute('data-bom-rate');
+    }
+  });
+  document.querySelector('[data-open-addition]')?.addEventListener('click', () => {
+    const details = document.querySelector('[data-addition-form]');
+    if (details) details.open = true;
+  });
+  const extraMaterial = document.querySelector('[data-extra-material]');
+  function showMaterialEstimate() {
+    const item = extraMaterial.querySelector('[name="item_id"]').selectedOptions[0];
+    const estimate = Number(item?.dataset.estimate || 0);
+    const hint = extraMaterial.querySelector('[data-replacement-estimate]');
+    hint.hidden = extraMaterial.querySelector('[name="reason"]').value !== 'scrap' || estimate <= 0;
+    if (!hint.hidden) hint.textContent = 'Acuan untuk pengganti yang belum direncanakan: '+new Intl.NumberFormat('id-ID').format(estimate)+' dalam satuan bahan yang dipilih. Sesuaikan menurut tahap dan komponen yang masih layak.';
+  }
+  extraMaterial?.addEventListener('change', showMaterialEstimate);
+  if (extraMaterial) showMaterialEstimate();
+  document.querySelectorAll('[data-receipt-form]').forEach(form => {
+    const rejected = form.querySelector('[name="rejected"]');
+    const reason = form.querySelector('[name="rejection_reason"]');
+    const requireReason = () => { reason.required = Number(rejected.value) > 0; };
+    rejected.addEventListener('input', requireReason);
+    requireReason();
+  });
   const currency = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
   const orderForm=document.querySelector('[data-order-form]');
   function calculate() {

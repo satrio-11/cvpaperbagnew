@@ -8,10 +8,13 @@ use App\Models\Item;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\CatalogPdf;
 use App\Support\Settings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class MasterController extends Controller
@@ -19,11 +22,47 @@ class MasterController extends Controller
     public function catalog(Request $r)
     {
         Gate::authorize('catalog.view');
-        $items = Item::where('kind', 'product')->when($r->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$r->q.'%'))
-            ->when($r->filter === 'available', fn ($q) => $q->whereRaw('stock > reserved'))
-            ->orderBy('name')->paginate(9)->withQueryString();
+        $filters = $r->validate(['q' => 'nullable|string|max:100', 'filter' => 'nullable|in:available']);
+        $items = $this->catalogItems($filters)->paginate(9)->withQueryString();
+        $choices = $r->user()->can('sales.manage') ? $this->catalogItems()->get(['id', 'code', 'name']) : collect();
 
-        return view('master.catalog', compact('items'));
+        return view('master.catalog', compact('items', 'choices'));
+    }
+
+    public function catalogPdf(Request $r)
+    {
+        Gate::authorize('sales.manage');
+        $data = $r->validate(['scope' => 'required|in:all,filtered,selected', 'q' => 'nullable|string|max:100',
+            'filter' => 'nullable|in:available', 'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
+        $items = $this->catalogItems($data['scope'] === 'filtered' ? $data : [])
+            ->when($data['scope'] === 'selected', fn ($query) => $query->whereKey($data['ids']))->get();
+        if ($items->isEmpty()) {
+            return redirect()->route('catalog')->withErrors(['catalog' => 'Tidak ada produk aktif untuk pilihan tersebut.']);
+        }
+
+        return response(CatalogPdf::render($items), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="Katalog_Produk_Paperbag_Abadi_'.today()->toDateString().'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function productPhoto(Item $item)
+    {
+        Gate::authorize('catalog.view');
+        $disk = Storage::disk('local');
+        abort_unless($item->kind === 'product' && $item->photo_path && $item->active
+            && $disk->exists($item->photo_path), 404);
+
+        return $disk->response($item->photo_path);
+    }
+
+    private function catalogItems(array $filters = []): Builder
+    {
+        return Item::where('kind', 'product')->where('active', true)
+            ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
+            ->when(($filters['filter'] ?? null) === 'available', fn ($q) => $q->whereRaw('stock > reserved'))
+            ->orderBy('name')->orderBy('id');
     }
 
     private function resource(string $kind): array
@@ -84,6 +123,10 @@ class MasterController extends Controller
             $rules += ['minimum' => 'required|numeric|decimal:0,3|min:0|max:10000000',
                 'target' => 'required|numeric|decimal:0,3|min:0|gte:minimum|max:10000000'];
         }
+        if ($kind === 'products') {
+            $rules += ['active' => 'sometimes|required|boolean',
+                'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:4096|dimensions:max_width=2400,max_height=2400'];
+        }
         if ($kind === 'users') {
             $rules += ['email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($id)],
                 'role' => ['required', Rule::in(array_keys(Access::ROLES))], 'password' => ($id ? 'nullable' : 'required').'|string|min:10|max:100', 'active' => 'required|boolean'];
@@ -100,12 +143,32 @@ class MasterController extends Controller
         if (in_array($kind, ['items', 'products'])) {
             $data['kind'] = $kind === 'items' ? 'material' : 'product';
         }
-        DB::transaction(function () use ($row, $data, $kind, $r) {
-            $row->fill($data)->save();
-            $safe = $data;
-            unset($safe['password']);
-            AuditEvent::create(['subject_type' => $kind, 'subject_id' => $row->id, 'action' => 'Master diperbarui', 'data' => $safe, 'user_id' => $r->user()->id]);
-        });
+        $photo = $data['photo'] ?? null;
+        unset($data['photo']);
+        $newPhoto = $photo?->store('product-photos', 'local');
+        if ($photo && ! $newPhoto) {
+            return back()->withInput()->withErrors(['photo' => 'Foto produk gagal disimpan.']);
+        }
+        try {
+            $oldPhoto = DB::transaction(function () use ($row, $data, $kind, $r, $newPhoto) {
+                $record = $row->exists ? $row->newQuery()->lockForUpdate()->findOrFail($row->id) : $row;
+                $previous = $newPhoto ? $record->photo_path : null;
+                $changes = $newPhoto ? $data + ['photo_path' => $newPhoto] : $data;
+                $record->fill($changes)->save();
+                unset($changes['password']);
+                AuditEvent::create(['subject_type' => $kind, 'subject_id' => $record->id, 'action' => 'Master diperbarui', 'data' => $changes, 'user_id' => $r->user()->id]);
+
+                return $previous;
+            });
+        } catch (\Throwable $e) {
+            if ($newPhoto) {
+                Storage::disk('local')->delete($newPhoto);
+            }
+            throw $e;
+        }
+        if ($oldPhoto) {
+            Storage::disk('local')->delete($oldPhoto);
+        }
 
         return redirect()->route('master.index', $kind)->with('success', $label.' tersimpan.');
     }
@@ -131,6 +194,17 @@ class MasterController extends Controller
         return back()->with('success', 'Identitas perusahaan tersimpan.');
     }
 
+    public function bomIndex(Request $r)
+    {
+        Gate::authorize('production.manage');
+        $term = $r->validate(['q' => 'nullable|string|max:100'])['q'] ?? null;
+        $items = Item::where('kind', 'product')->withCount('bom')
+            ->when($term, fn ($q) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
+            ->orderBy('name')->paginate(12)->withQueryString();
+
+        return view('master.bom-index', compact('items'));
+    }
+
     public function bom(Item $item)
     {
         Gate::authorize('production.manage');
@@ -146,8 +220,10 @@ class MasterController extends Controller
         $d = $r->validate(['materials' => 'required|array|min:1|max:20', 'materials.*.material_id' => ['required', 'distinct', Rule::exists('items', 'id')->where('kind', 'material')],
             'materials.*.per_unit' => 'required|numeric|decimal:0,5|min:0.00001|max:10000']);
         DB::transaction(function () use ($item, $d, $r) {
+            $item = Item::lockForUpdate()->findOrFail($item->id);
             $item->bom()->delete();
             $item->bom()->createMany($d['materials']);
+            $item->update(['bom_updated_at' => now()]);
             AuditEvent::create(['subject_type' => 'item', 'subject_id' => $item->id, 'action' => 'BOM standar diperbarui', 'data' => $d, 'user_id' => $r->user()->id]);
         });
 

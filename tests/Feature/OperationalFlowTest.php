@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Agreement;
 use App\Models\Customer;
 use App\Models\Item;
+use App\Models\MaterialAddition;
 use App\Models\Order;
 use App\Models\OrderRevision;
 use App\Models\PriceProposal;
 use App\Models\ProductionRequest;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseReceipt;
 use App\Models\ShipmentLine;
 use App\Models\StockMovement;
 use App\Models\Supplier;
@@ -427,6 +429,40 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals(100, $this->product->fresh()->reserved);
     }
 
+    public function test_ready_stock_appears_in_outbound_queue_after_full_payment_and_sales_confirmation(): void
+    {
+        $order = $this->ready();
+        $order->update(['deposit_percent' => 50]);
+        $confirm = route('orders.action', [$order, 'confirm']);
+        $queue = route('warehouse.tasks', ['group' => 'out', 'q' => $order->number]);
+        $handoverLink = 'href="'.route('orders.show', $order).'#pengiriman"';
+        $this->pay($order, 125000);
+        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
+            ->assertSee('Catat pembayaran & sahkan')->assertDontSee($confirm, false);
+        $this->post($confirm, ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
+        $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertDontSee($handoverLink, false);
+        $this->assertEquals(0, $this->product->fresh()->reserved);
+
+        $this->pay($order, 125000);
+        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
+            ->assertSee('Pembayaran sudah lunas dan stok cukup')->assertSee($confirm, false);
+        $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertDontSee($handoverLink, false);
+        $this->actingAs($this->users['sales'])->post($confirm, ['operation_token' => $this->token()])
+            ->assertSessionHas('success', 'Pesanan disahkan. Gudang dapat mencarinya di Barang keluar.');
+        $this->assertEquals(200, $this->product->fresh()->stock);
+        $this->assertEquals(100, $this->product->fresh()->reserved);
+
+        $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertSee($handoverLink, false)
+            ->assertSee('Siap diserahkan')->assertSee('Serahkan pesanan');
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('Konfirmasi barang keluar');
+        $this->post(route('warehouse.ship', $order), ['operation_token' => $this->token(), 'recipient' => 'Penerima uji',
+            'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 100]]])->assertSessionHasNoErrors();
+        $this->get($queue)->assertOk()->assertDontSee($handoverLink, false);
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertEquals(100, $this->product->fresh()->stock);
+        $this->assertEquals(0, $this->product->fresh()->reserved);
+    }
+
     public function test_refund_after_partial_shipment_rechecks_funds_without_reversing_stock(): void
     {
         $order = $this->ready();
@@ -588,7 +624,7 @@ class OperationalFlowTest extends TestCase
         $this->production()->decideScrap($sub, true, 'Sobek dan tidak layak dipakai', $this->token());
         $this->warehouse()->receiveOutput($w, 8, '8 hasil baik diterima', $this->token());
         $this->operator()->reconcile($m, 8, 2, $this->token());
-        $this->production()->close($w, 'Kurang 2 pcs akibat rusak permanen', $this->token());
+        $this->production()->close($w, 'Kurang 2 pcs akibat rusak permanen', $this->token(), allowShortage: true);
         $this->assertEquals(2, $w->productionRequest->fresh()->remaining);
     }
 
@@ -665,12 +701,12 @@ class OperationalFlowTest extends TestCase
 
     public function test_role_navigation_and_module_urls_use_the_same_permissions(): void
     {
-        $modules = ['orders.index', 'catalog', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
+        $modules = ['orders.index', 'catalog', 'bom.index', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
         $allowed = [
             'sales' => ['orders.index', 'catalog', 'reports', 'payments.index'],
             'leader' => ['reports'],
             'assistant' => ['reports', 'purchases.index', 'pricing.index', 'payments.index'],
-            'production' => ['catalog', 'production.index', 'reports'],
+            'production' => ['bom.index', 'production.index', 'reports'],
             'operator' => ['production.index'],
             'qc' => ['production.index', 'quality.index'],
             'warehouse' => ['inventory.index', 'purchases.index', 'warehouse.tasks', 'reports'],
@@ -937,6 +973,168 @@ class OperationalFlowTest extends TestCase
         $this->get(route('documents.show', ['invoice', $a->id]))->assertForbidden();
         $this->actingAs($this->users['sales'])->get(route('documents.show', ['invoice', $a->id]))->assertOk()->assertSee('Rp250.000');
         $this->actingAs($this->users['sales'])->get(route('reports', ['module' => 'warehouse']))->assertForbidden();
+    }
+
+    public function test_catalog_exports_a4_active_products_in_all_filtered_and_selected_scopes(): void
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAJUlEQVR4nGOYUeBAU8QwasGoBaMWjFowasGoBaMWjFowY0hYAAA3XNgumwPVSQAAAABJRU5ErkJggg==');
+        $this->actingAs($this->users['admin'])->post(route('master.save', ['products', $this->product->id]), [
+            'name' => $this->product->name, 'code' => $this->product->code, 'color' => 'kraft', 'active' => '1',
+            'material' => 'Kraft 150 gsm', 'dimensions' => '25 × 12 × 32 cm', 'location' => 'INTERNAL-ONLY',
+            'photo' => UploadedFile::fake()->createWithContent('produk.png', $png),
+        ])->assertRedirect(route('master.index', 'products'));
+        Storage::disk('local')->assertExists($this->product->fresh()->photo_path);
+        foreach (range(1, 4) as $i) {
+            Item::create(['kind' => 'product', 'code' => 'PDF-'.$i, 'name' => 'Varian katalog '.$i, 'price' => 3000]);
+        }
+        $inactive = Item::create(['kind' => 'product', 'code' => 'PDF-OFF', 'name' => 'Produk arsip PDF', 'active' => false]);
+        $this->actingAs($this->users['sales'])->get(route('catalog'))->assertOk()
+            ->assertSee('Unduh katalog PDF')->assertDontSee($inactive->name)->assertDontSee('INTERNAL-ONLY');
+        $this->get(route('catalog.photo', $this->product))->assertOk()->assertHeader('Content-Type', 'image/png');
+        foreach ([
+            [['scope' => 'all'], 2],
+            [['scope' => 'filtered', 'q' => 'Kraft', 'filter' => 'available'], 1],
+            [['scope' => 'selected', 'ids' => [$this->product->id, $inactive->id]], 1],
+        ] as [$query, $pages]) {
+            $response = $this->get(route('catalog.pdf', $query))->assertOk()->assertHeader('Content-Type', 'application/pdf')
+                ->assertHeader('Content-Disposition', 'attachment; filename="Katalog_Produk_Paperbag_Abadi_'.today()->toDateString().'.pdf"');
+            $this->assertStringStartsWith('%PDF-', $response->getContent());
+            $this->assertSame($pages, preg_match_all('/\/Type\s*\/Page\b/', $response->getContent()));
+            $this->assertStringContainsString('/MediaBox [0.000 0.000 595.280 841.890]', $response->getContent());
+            $this->assertTrue(str_contains($response->getContent(), '/Subtype /Image'), 'Foto produk harus tertanam di PDF.');
+        }
+        $this->get(route('catalog.pdf', ['scope' => 'selected', 'ids' => [$inactive->id]]))->assertRedirect(route('catalog'))->assertSessionHasErrors('catalog');
+        foreach (['production', 'qc', 'clerk', 'leader'] as $role) {
+            $this->actingAs($this->users[$role])->get(route('catalog.pdf', ['scope' => 'all']))->assertForbidden();
+        }
+    }
+
+    public function test_bom_reference_keeps_spk_standard_and_approved_requirements_separate(): void
+    {
+        $saved = fn ($quantity) => ['materials' => [['material_id' => $this->material->id, 'per_unit' => $quantity]]];
+        $this->actingAs($this->users['sales'])->post(route('bom.save', $this->product), $saved('1.04000'))->assertForbidden();
+        $this->actingAs($this->users['production'])->post(route('bom.save', $this->product), $saved('1.04000'))->assertRedirect();
+        $this->get(route('bom.index'))->assertOk()->assertSee('Terisi')->assertSee($this->product->name);
+        $restock = ProductionRequest::findOrFail((new Warehouse($this->users['warehouse']))->restock($this->product, 200, 'Bahan standar uji', $this->token()));
+        $this->get(route('production.create', $restock))->assertOk()->assertSee('value="208"', false);
+        $data = ['quantity' => 200, 'operator_id' => $this->users['operator']->id, 'start_date' => today(),
+            'due_date' => today()->addDays(7), 'priority' => 'normal', 'quality_standard' => 'Rapi dan sesuai contoh standar.',
+            'materials' => [['item_id' => $this->material->id, 'quantity' => 210]], 'stages' => ['Potong', 'QC final']];
+        $work = WorkOrder::findOrFail($this->production()->issue($restock, $data, $this->token()));
+        $material = $work->materials()->firstOrFail();
+        $this->assertEquals(208, $material->standard_quantity);
+        $this->assertSame(210.0, $material->initial);
+        $this->assertSame(300.0, $this->material->fresh()->available);
+        $this->post(route('bom.save', $this->product), $saved('1.08000'))->assertRedirect();
+        $this->assertEquals(208, $material->fresh()->standard_quantity);
+        $this->assertSame(210.0, $material->fresh()->initial);
+        $order = $this->confirmedCustom(30);
+        $custom = $order->lines()->firstOrFail()->productionRequest;
+        $this->actingAs($this->users['production'])->get(route('production.create', [$custom, 'bom_item_id' => $this->product->id]))
+            ->assertOk()->assertSee('value="32.4"', false);
+        $customWork = WorkOrder::findOrFail($this->production()->issue($custom, array_replace($data, ['quantity' => 30,
+            'bom_item_id' => $this->product->id, 'materials' => [['item_id' => $this->material->id, 'quantity' => 36]]]), $this->token()));
+        $this->assertEquals(32.4, $customWork->materials()->firstOrFail()->standard_quantity);
+        $this->assertSame(36.0, $customWork->materials()->firstOrFail()->initial);
+        $this->assertEquals(1.08, $this->product->bom()->firstOrFail()->per_unit);
+        $this->warehouse()->issueMaterial($material, 200, $this->token());
+        $this->operator()->reconcile($material, 195, 5, $this->token());
+        $this->get(route('production.show', $work))->assertOk()->assertSee('195 terpakai')->assertSee('-15 terhadap awal');
+    }
+
+    public function test_five_replacements_complete_the_original_200_piece_spk_after_partial_material_handover(): void
+    {
+        $work = $this->work($this->confirmedCustom(200), 200, ['Potong', 'QC final']);
+        $requirement = $work->materials()->firstOrFail();
+        $this->warehouse()->issueMaterial($requirement, 200, $this->token());
+        [$first, $final] = $work->stages;
+        $this->operator()->start($first, $this->token());
+        $this->operator()->submit($first, 200, null, 'Tahap potong batch awal', $this->token());
+        $this->qc()->inspect($first->submissions()->firstOrFail(), ['passed' => 200, 'failed' => 0], $this->token());
+        $this->operator()->start($final, $this->token());
+        $this->operator()->submit($final, 200, null, 'Tahap akhir batch awal', $this->token());
+        $failed = $final->submissions()->firstOrFail();
+        $this->qc()->inspect($failed, ['passed' => 195, 'failed' => 5, 'defect' => 'Sobek', 'cause' => 'proses'], $this->token());
+        $this->qc()->proposeScrap($failed, 5, 'Sobek tidak dapat diperbaiki.', $this->token());
+        $this->production()->decideScrap($failed, true, 'Lima unit rusak permanen.', $this->token());
+        $this->warehouse()->receiveOutput($work, 195, 'Batch awal diterima.', $this->token());
+        $this->assertSame(5, $work->fresh()->unplanned_replacement);
+        $this->invalid(fn () => $this->operator()->submit($first, 5, null, 'Belum dibuka', $this->token()));
+        $this->invalid(fn () => $this->production()->close($work, 'Target belum cukup', $this->token()), 'Target hasil belum tercapai');
+
+        $data = ['item_id' => $this->material->id, 'quantity' => 5, 'stage_id' => $first->id,
+            'qc_submission_id' => $failed->id, 'reason' => 'scrap', 'notes' => 'Gunakan kembali tali yang diperiksa layak.', 'operation_token' => $this->token()];
+        $url = route('production.material.request', $work);
+        $this->actingAs($this->users['operator'])->post($url, $data)->assertForbidden();
+        $this->actingAs($this->users['production'])->post($url, $data)->assertRedirect();
+        $this->post($url, $data)->assertRedirect();
+        $this->assertDatabaseCount('material_additions', 1);
+        $this->invalid(fn () => $this->production()->requestMaterial($work, $data, $this->token()), 'permintaan tambahan yang belum terpenuhi');
+        $addition = MaterialAddition::firstOrFail();
+        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee('Produk rusak permanen')
+            ->assertSee('action="'.route('warehouse.material.addition', $addition).'"', false);
+        $this->post(route('warehouse.material.addition', $addition), ['quantity' => 2, 'operation_token' => $this->token()])->assertRedirect();
+        $this->assertSame('Terpenuhi sebagian', $addition->fresh()->label);
+        $this->invalid(fn () => $this->production()->authorizeReplacement($work, 5, 'Bahan belum lengkap', $this->token()));
+        $this->warehouse()->issueAddition($addition, 3, $this->token());
+        $this->assertSame(95.0, $this->material->fresh()->available);
+        $this->assertEquals(205, $requirement->fresh()->issued);
+
+        $empty = Item::create(['kind' => 'material', 'name' => 'Tali kosong', 'code' => 'TALI-UJI', 'unit' => 'pcs']);
+        $this->production()->requestMaterial($work, array_replace($data, ['item_id' => $empty->id, 'reason' => 'damage', 'quantity' => 2]), $this->token());
+        $emptyRequest = MaterialAddition::whereKeyNot($addition->id)->firstOrFail();
+        $this->invalid(fn () => $this->warehouse()->issueAddition($emptyRequest, 1, $this->token()));
+        $this->assertSame(2.0, MaterialPurchasePlan::forItems(collect([$empty->fresh()]))[$empty->id]['suggested']);
+        $this->production()->cancelMaterial($emptyRequest, 'Tali lama telah diperiksa dan layak.', $this->token());
+        $this->assertSame(0.0, MaterialPurchasePlan::forItems(collect([$empty->fresh()]))[$empty->id]['suggested']);
+        $this->production()->authorizeReplacement($work, 5, 'Kertas baru, tali lama diperiksa layak.', $this->token());
+        $this->invalid(fn () => $this->production()->authorizeReplacement($work, 1, 'Tidak boleh ganda', $this->token()));
+        $this->assertSame(195, $work->fresh()->final_passed);
+        $this->invalid(fn () => $this->operator()->submit($final, 5, null, 'Belum lolos tahap pertama', $this->token()));
+        $this->operator()->submit($first, 5, null, 'Pengganti tahap potong', $this->token());
+        $this->qc()->inspect($first->submissions()->latest('id')->firstOrFail(), ['passed' => 5, 'failed' => 0], $this->token());
+        $this->operator()->submit($final, 5, null, 'Pengganti siap QC final', $this->token());
+        $this->qc()->inspect($final->submissions()->latest('id')->firstOrFail(), ['passed' => 5, 'failed' => 0], $this->token());
+        $this->assertSame(200, $work->fresh()->final_passed);
+        $this->assertEquals(200, $work->fresh()->quantity);
+        $this->warehouse()->receiveOutput($work, 5, 'Pengganti diterima.', $this->token());
+        $this->operator()->reconcile($requirement, 200, 5, $this->token());
+        $this->production()->close($work, 'Target awal sudah terpenuhi.', $this->token());
+        $this->assertSame('closed', $work->fresh()->status);
+    }
+
+    public function test_supplier_receipt_uses_internal_number_and_keeps_replacement_on_the_original_po(): void
+    {
+        $po = PurchaseOrder::findOrFail((new Warehouse($this->users['warehouse']))->purchase(['supplier_id' => $this->supplier->id,
+            'expected_date' => today(), 'reason' => 'Uji QC bahan supplier', 'channel' => 'Email',
+            'lines' => [['item_id' => $this->material->id, 'quantity' => 1198, 'unit_price' => 1100]]], $this->token()));
+        $this->releasePurchase($po);
+        $line = $po->lines()->firstOrFail();
+        $url = route('purchases.receive', $line);
+        $first = ['accepted' => 1000, 'rejected' => 198, 'operation_token' => $this->token()];
+        $this->actingAs($this->users['sales'])->post($url, $first)->assertForbidden();
+        $this->actingAs($this->users['clerk'])->post($url, $first)->assertSessionHasErrors('rejection_reason');
+        $first['rejection_reason'] = 'Kertas basah saat tiba.';
+        $first['proof'] = UploadedFile::fake()->createWithContent('nota.pdf', "%PDF-1.4\n%%EOF");
+        $this->post($url, $first)->assertRedirect();
+        $this->post($url, $first)->assertRedirect();
+        $receipt = PurchaseReceipt::firstOrFail();
+        $this->assertDatabaseCount('purchase_receipts', 1);
+        $this->assertMatchesRegularExpression('/^PB-\d{8}$/', $receipt->number);
+        $this->assertNull($receipt->reference);
+        $this->assertNull($receipt->notes);
+        $this->get(route('purchases.receipt.proof', $receipt))->assertDownload($receipt->number.'.pdf');
+        $this->assertSame(1300.0, $this->material->fresh()->available);
+        $this->assertSame('partial', $po->fresh()->status);
+        foreach ([100, 98] as $quantity) {
+            $this->post($url, ['accepted' => $quantity, 'rejected' => 0, 'operation_token' => $this->token()])->assertRedirect();
+        }
+        $this->assertSame('completed', $po->fresh()->status);
+        $this->assertEquals(1198, $line->fresh()->accepted);
+        $this->assertSame(1498.0, $this->material->fresh()->available);
+        $this->assertDatabaseCount('purchase_orders', 1);
+        $this->assertDatabaseCount('purchase_receipts', 3);
+        $this->actingAs($this->users['sales'])->get(route('purchases.receipt.proof', $receipt))->assertForbidden();
     }
 
     public function test_running_revision_holds_new_work_and_acceptance_preserves_old_version_item(): void

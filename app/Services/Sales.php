@@ -39,6 +39,7 @@ class Sales extends Operation
             } else {
                 foreach ($data['lines'] as $line) {
                     $item = Item::where('kind', 'product')->findOrFail($line['item_id']);
+                    $this->ensure($item->active, 'Produk sudah nonaktif untuk pesanan baru.');
                     $this->ensure($item->price > 0, 'Harga resmi '.$item->name.' belum tersedia.');
                     $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $line['quantity'], 'unit_price' => $item->price];
                     $total += $item->price * $line['quantity'];
@@ -192,7 +193,9 @@ class Sales extends Operation
         return $this->run('sales.manage', $token, 'order.confirm.'.$order->id, function () use ($order) {
             $order = Order::with(['lines.item', 'payments', 'agreements'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->status === 'draft', 'Pesanan sudah disahkan atau tidak dapat diproses.');
-            $this->ensure($order->paid >= (int) ceil($order->total * $order->deposit_percent / 100), 'Pembayaran yang diterima belum memenuhi syarat pengesahan.');
+            $this->ensure($order->paid >= $order->confirmation_amount, $order->type === 'ready'
+                ? 'Pembayaran belum memenuhi syarat pengesahan. Lunasi Ready Stock sebelum diteruskan ke Gudang.'
+                : 'Pembayaran yang diterima belum memenuhi syarat pengesahan.');
             if ($order->type === 'custom') {
                 $this->ensure((bool) $order->current_agreement, 'Kesepakatan versi desain terbaru belum dicatat.');
                 foreach ($order->lines as $line) {

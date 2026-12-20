@@ -25,6 +25,36 @@ async function checkPage(url, role, width, expected, name) {
   checks.push({role,page:url,width,overflow:await evaluate('document.documentElement.scrollWidth > innerWidth')});
   await screenshot(name);
 }
+async function checkSalesDetails(role) {
+  await go('/penjualan/pesanan?status=draft');
+  const order = await evaluate('document.querySelector(".sales-order-table .document-link")?.pathname');
+  if (!order) throw new Error('No draft available for payment layout check');
+  for (const [width,height,mobile] of [[1366,768,false],[768,1024,false],[390,844,true]]) {
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+    await checkPage('/penjualan/pesanan',role,width,'Pesanan','orders-final-'+width);
+    const tableOverflow = await evaluate('(() => { const area=document.querySelector(".sales-order-table").parentElement; return area.scrollWidth > area.clientWidth+1; })()');
+    if (width === 1366 && tableOverflow) throw new Error('Sales table still scrolls at 1366px');
+    await checkPage(order,role,width,'Catat pembayaran','order-detail-'+width);
+    const clipped = await evaluate('(() => { const actions=document.querySelector(".payment-form-actions"); if (!actions) return true; actions.closest("details").open=true; actions.scrollIntoView({block:"center"}); const box=actions.getBoundingClientRect(); return [...actions.children].some(button=>button.getBoundingClientRect().right > box.right+1 || button.scrollWidth > button.clientWidth+1); })()');
+    if (clipped) throw new Error('Payment action is clipped at '+width+'px');
+    await screenshot('order-payment-'+width);
+  }
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+}
+async function checkCatalogPdf(role) {
+  await go('/penjualan/katalog');
+  await evaluate('document.querySelector(\'a[href="#katalog-pdf"]\').click()');
+  if (!await evaluate('document.querySelector("[data-catalog-export]").open')) throw new Error('Catalog export options did not open');
+  const pick = await evaluate('(() => { const item=document.querySelector("#catalog-ids option"); return {id:item.value,code:item.textContent.trim().split(" · ")[0]}; })()');
+  for (const [scope,query] of [['all',''],['filtered','&q='+encodeURIComponent(pick.code)],['selected','&ids%5B%5D='+pick.id]]) {
+    const url = '/penjualan/katalog/pdf?scope='+scope+query;
+    const file = await evaluate('(async () => { const response=await fetch('+JSON.stringify(url)+'); if (!response.ok) throw new Error("Catalog export: "+response.status); const bytes=await response.blob(); return {name:response.headers.get("Content-Disposition"), type:bytes.type, data:await new Promise(resolve=>{const reader=new FileReader(); reader.onload=()=>resolve(reader.result.split(",")[1]); reader.readAsDataURL(bytes);})}; })()');
+    const bytes = Buffer.from(file.data,'base64');
+    if (file.type !== 'application/pdf' || !file.name.includes('Katalog_Produk_Paperbag_Abadi_') || bytes.subarray(0,5).toString() !== '%PDF-') throw new Error('Invalid catalog attachment '+scope);
+    await writeFile(path.join(output,'catalog-'+scope+'.pdf'),bytes);
+    checks.push({role,page:url,pdf:true});
+  }
+}
 async function checkFilters(url, role) {
   await go(url);
   await waitFor(`location.pathname === ${JSON.stringify(new URL(url,base).pathname)} && !!document.querySelector('.filters')`);
@@ -64,8 +94,13 @@ try {
       await waitFor(`location.search.includes('status=verified') && document.querySelector('.filters input[type=search]')?.value === 'SO'`);
       if (!await evaluate(`new URL(document.querySelector('a[aria-label="Reset filter"]').href).search === ''`)) throw new Error('Payment reset does not clear the filters');
     }
+    if (role==='sales' && stockFixture) {
+      await checkSalesDetails(role);
+      await checkCatalogPdf(role);
+    }
     if(role==='production'){
       await checkFilters('/produksi',role);await screenshot('production-desktop');
+      await checkPage('/bom',role,1366,'Standar bahan produksi','bom-desktop');
       const work=await evaluate('document.querySelector(\'main a[href*="/produksi/spk/"]\')?.pathname');
       if (work) await checkPage(work,role,1366,'Tahap produksi','spk-desktop');
     }

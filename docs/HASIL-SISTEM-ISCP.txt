@@ -42,7 +42,19 @@ PRODUKSI, QC DAN PENYELESAIAN
 2. Gudang menyerahkan bahan. Kekurangan tercantum pada daftar Barang keluar dan dapat dirujuk ketika mengajukan pengadaan. Operator melihat tahap yang siap dikerjakan, lalu memasukkan hasil ketika siap diperiksa.
 3. Staf QC memeriksa kuantitas yang diajukan. Hasil lolos dapat diteruskan ke tahap berikutnya. Unit gagal dapat diperbaiki dan diajukan ulang dengan referensi pengajuan asal. Temuan yang tidak dapat diperbaiki diusulkan sebagai rusak permanen agar Kepala Produksi menetapkan keputusannya.
 4. Gudang menerima hasil fisik hingga batas lolos QC final. Custom dialokasikan ke pesanan asal. Restock menambah persediaan standar. Kekurangan terhadap target tetap terlihat setelah penutupan dan dapat ditangani melalui SPK lanjutan dari kebutuhan yang sama.
-5. Panel Penyelesaian produksi menampilkan bahan diserahkan, terpakai, waste, kembali dan selisih. Operator mencatat terpakai dan waste. Gudang mencatat sisa yang diterima. Kepala Produksi menutup SPK setelah QC, penerimaan hasil dan rekonsiliasi tuntas. Pesanan lunas dan teralokasi tetap dapat dikirim saat SPK terbuka.
+5. Panel Penyelesaian produksi menampilkan standar, awal, tambahan, diserahkan, terpakai, rusak, kembali dan selisih. Operator mencatat pemakaian dan kerusakan bahan. Gudang mencatat sisa yang diterima. Kepala Produksi menutup SPK setelah QC, penerimaan hasil dan rekonsiliasi tuntas. Pesanan lunas dan teralokasi dapat dikirim saat SPK terbuka.
+
+FINALISASI KATALOG, BOM, QC, DAN PENERIMAAN
+
+Katalog PDF. Admin Penjualan membuka Katalog produk dan memilih semua produk aktif, hasil filter, atau produk tertentu. PDF A4 memuat logo, identitas, nama, kode, foto atau ilustrasi, bahan, ukuran, harga, dan informasi ketersediaan. Admin Sistem mengatur foto dan status katalog dari master produk. Katalog pelanggan hanya memuat informasi produk yang dapat dibagikan.
+
+Standar bahan dan SPK. Kepala Produksi menyusun BOM per unit pada menu Standar bahan. Restock mengambil BOM produk asal dan menghitung standar dari kebutuhan per unit dikali target produksi. Custom dapat memilih acuan BOM atau menyusun kebutuhan khusus sesuai desain. Hasil standar dan kebutuhan awal yang disetujui tersimpan terpisah pada SPK. Perubahan BOM berikutnya hanya memengaruhi rencana baru.
+
+Bahan tambahan. Kepala Produksi memilih bahan, jumlah, tahap, dan alasan dari detail SPK aktif. Referensi hasil QC serta catatan bersifat opsional. Gudang melihat antrean, memenuhi sebagian/penuh, atau menindaklanjuti kekurangan melalui pengadaan. Tambahan dihitung dalam kebutuhan SPK dan mengurangi fisik hanya saat benar-benar diserahkan. SPK membandingkan standar, kebutuhan awal, tambahan, diserahkan, dipakai, rusak, kembali, dan selisih.
+
+Rework dan pengganti. QC mencatat hasil, cacat, dan penyebab. Barang yang dapat diperbaiki diperiksa ulang dengan referensi pengajuan awal. Pada SPK 200 pcs dengan 195 lolos dan 5 rusak permanen, Kepala Produksi menyiapkan bahan yang diperlukan dan membuka lima pengganti pada SPK yang sama. Pengganti mengikuti tahap produksi dan QC, dengan target tetap 200. Komponen yang diperiksa layak dapat digunakan kembali di SPK. Gudang menerima hasil lolos final, kemudian produksi direkonsiliasi sebelum penutupan.
+
+Penerimaan bahan supplier. Petugas mencatat lolos dan ditolak, serta alasan wajib bila ada penolakan. Nomor internal PB diterbitkan otomatis. Nomor surat jalan atau nota supplier, bukti, dan catatan tambahan opsional. Untuk PO 1.198 lembar dengan 1.000 lolos dan 198 ditolak, stok bertambah 1.000 dan kewajiban sisa 198. Penggantian diperiksa dan dicatat pada PO asal, termasuk ketika datang dua kali.
 
 PENGADAAN DAN HARGA
 
@@ -79,6 +91,8 @@ Laporan layar, cetak dan CSV memakai data dan filter yang sama. PDF menggunakan 
 
 DAMPAK MIGRASI DAN INTEGRITAS DATA
 
+Migrasi 2026_12_20_000030_finalize_material_and_catalog_workflows menambah material_additions untuk permintaan bahan tambahan dan menyesuaikan items, work_orders, material_requirements, serta purchase_receipts. MySQL dan SQLite dicadangkan sebelum migrasi dan ringkasan data aktif MySQL cocok sesudah migrasi. ERD dan schema aktual mencakup 28 tabel bisnis dan otorisasi.
+
 Migrasi 2026_12_19_000020_add_final_workflow_audit_fields menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan. Asisten dapat mencatat ketetapan baru yang merujuk pengajuan tertunda secara eksplisit.
 
 Status lama approval dan verified pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Penyederhanaan pembayaran memakai skema yang sudah ada. Status pending lama menunggu tindakan Penjualan. Status sah dan ditolak, identitas pemeriksa historis, tanggal, serta lampiran dipertahankan.
@@ -96,6 +110,8 @@ Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negos
 
 VERIFIKASI DAN REFERENSI TEKNIS
 
+Finalisasi katalog, BOM, bahan tambahan, QC dan penerimaan lulus 50 tes Laravel dengan 838 asersi, 55 view Blade, empat alur Chrome end-to-end, 14 pemeriksaan integritas saldo, dan 60 pemeriksaan Chrome. Rincian hasil harapan serta hasil aktual dicatat pada HASIL-UJI.md.
+
 Penyederhanaan pembayaran lulus 43 tes Laravel (625 asersi), empat skenario browser end-to-end, 14 pemeriksaan database browser, delapan pemeriksaan pembayaran MySQL, dan uji alokasi bersamaan pada MySQL serta SQLite.
 
 Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat skenario end-to-end, 14 pemeriksaan integritas, dan pengujian alokasi serta pengajuan PO serentak pada MySQL dan SQLite. Pembaruan memakai kolom dan tabel yang sudah ada.
@@ -110,21 +126,21 @@ PETA KEBUTUHAN FUNGSIONAL
 
 KF-01  Sesi login, logout, dan pemeriksaan akun aktif.
 KF-02  Master pelanggan, supplier, pengguna, produk dan bahan sesuai peran.
-KF-03  Katalog, harga resmi, pencarian dan stok tersedia.
+KF-03  Katalog, harga resmi, pencarian, stok tersedia, dan ekspor PDF dalam tiga cakupan.
 KF-04  Ready Stock dan Custom dengan nomor unik, snapshot harga dan alamat.
 KF-05  Kesepakatan berversi dengan satu bukti lengkap dan desain opsional.
 KF-06  Admin Penjualan mencatat dan mengonfirmasi penerimaan dan refund aktual dengan jejak riwayat.
 KF-07  Pengesahan, reservasi, pembatalan dan revisi dengan jejak versi.
-KF-08  Kebutuhan produksi dan SPK dari Custom atau Restock.
-KF-09  Kebutuhan bahan dan penyelesaian dalam satu panel SPK.
+KF-08  SPK Custom atau Restock dengan standar BOM dan kebutuhan awal yang disetujui.
+KF-09  Kebutuhan awal, permintaan tambahan, penyerahan sebagian dan realisasi bahan per SPK.
 KF-10  Tahap, hambatan, penugasan dan pengajuan QC.
 KF-11  Pemeriksaan sebagian atau penuh dan riwayat mutu.
-KF-12  Rework, QC ulang dan keputusan rusak permanen.
+KF-12  Rework, QC ulang, keputusan rusak permanen, dan produksi pengganti dengan target SPK tetap.
 KF-13  Penerimaan Gudang hingga batas lolos final.
 KF-14  Daftar barang keluar, penyerahan parsial, surat jalan dan retur.
 KF-15  Pengajuan pembelian dari rekomendasi atau kebutuhan manual dan satu keputusan Asisten.
 KF-16  Pengiriman PO dengan catatan komunikasi opsional dalam detail PO.
-KF-17  Penerimaan, pemeriksaan, retur dan penggantian supplier.
+KF-17  Penerimaan bernomor internal, dokumen supplier opsional, pemeriksaan, retur, dan penggantian pada PO asal.
 KF-18  Pengaturan minimum dan target, indikator stok habis/rendah, saran pembelian bahan dan restock produk, kartu stok dan opname.
 KF-19  Ketetapan harga langsung dengan pencatat, waktu berlaku, dan histori.
 KF-20  Ringkasan dan laporan Pimpinan dengan akses baca, cetak dan CSV.
