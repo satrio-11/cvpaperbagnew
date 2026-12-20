@@ -28,7 +28,7 @@ class Reports
             return ['columns' => ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Nilai sah (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)', 'Dipesan (pcs)', 'Diserahkan (pcs)'],
                 'rows' => $orders->map(fn ($o) => [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total, $o->paid, $o->outstanding, $o->lines->sum('quantity'), $o->lines->sum('delivered')]),
                 'summary' => ['Pesanan sah' => $orders->count(), 'Penjualan sah' => Format::money($orders->sum('total')), 'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)), 'Tagihan saat ini' => Format::money($orders->sum('outstanding'))],
-                'basis' => 'Nilai pesanan mengikuti tanggal pengesahan. Penerimaan bersih mengikuti tanggal verifikasi. Saldo tagihan dan pemenuhan adalah posisi saat laporan dibuka.'];
+                'basis' => 'Nilai pesanan mengikuti tanggal pengesahan. Penerimaan bersih mengikuti tanggal konfirmasi dana, termasuk verifikasi historis. Saldo tagihan dan pemenuhan adalah posisi saat laporan dibuka.'];
         }
         if ($module === 'payments') {
             $payments = Payment::with('order')->where('status', 'verified')->whereBetween('verified_at', [$start, $end])
@@ -36,13 +36,13 @@ class Reports
             $open = Order::with('payments')->whereIn('status', ['confirmed', 'revision'])
                 ->when($type, fn ($q) => $q->where('type', $type))->get()->filter(fn ($o) => $o->outstanding > 0);
 
-            return ['columns' => ['Pesanan', 'Jenis pesanan', 'Tanggal verifikasi', 'Jenis pembayaran', 'Nominal (Rp)'],
+            return ['columns' => ['Pesanan', 'Jenis pesanan', 'Tanggal konfirmasi', 'Jenis pembayaran', 'Nominal (Rp)'],
                 'rows' => $payments->map(fn ($p) => [$p->order->number, $p->order->type === 'custom' ? 'Custom' : 'Ready Stock',
                     $p->verified_at?->format('d/m/Y H:i'), $p->kind === 'refund' ? 'Refund' : 'Penerimaan', $p->amount]),
                 'summary' => ['Pembayaran masuk' => Format::money($payments->where('kind', 'receipt')->sum('amount')),
                     'Refund' => Format::money($payments->where('kind', 'refund')->sum('amount')),
                     'Piutang berjalan' => Format::money($open->sum('outstanding')), 'Pesanan berpiutang' => $open->count()],
-                'basis' => 'Penerimaan dan refund memakai tanggal verifikasi. Piutang menghitung posisi seluruh pesanan sah berjalan saat ini sesuai jenis yang dipilih.'];
+                'basis' => 'Penerimaan dan refund memakai tanggal konfirmasi yang tercatat, termasuk verifikasi historis. Piutang menghitung posisi seluruh pesanan sah berjalan saat ini sesuai jenis yang dipilih.'];
         }
         if ($module === 'production') {
             $works = WorkOrder::with(['productionRequest', 'stages.submissions'])->whereBetween('created_at', [$start, $end])->get();

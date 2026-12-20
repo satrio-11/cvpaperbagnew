@@ -54,6 +54,27 @@ class Order extends Record
         return max(0, $this->total - $this->paid);
     }
 
+    public function getOverpaidAttribute(): int
+    {
+        return max(0, $this->paid - $this->total);
+    }
+
+    public function getPaymentLabelAttribute(): string
+    {
+        if ($this->status === 'cancelled') {
+            return $this->paid > 0 ? 'Dana tersisa' : 'Saldo pembayaran nol';
+        }
+        if ($this->outstanding === 0) {
+            return 'Lunas';
+        }
+        if ($this->paid <= 0) {
+            return 'Belum dibayar';
+        }
+
+        return $this->status === 'draft' && $this->type === 'custom' && $this->paid >= ceil($this->total * $this->deposit_percent / 100)
+            ? 'DP diterima' : 'Dibayar sebagian';
+    }
+
     public function getCurrentAgreementAttribute()
     {
         return $this->agreements->firstWhere('version', $this->version);
@@ -97,7 +118,7 @@ class Order extends Record
             }
 
             return $this->payments->contains(fn ($payment) => $payment->status === 'pending' && $payment->kind === 'receipt')
-                ? 'Menunggu verifikasi pembayaran' : 'Menunggu pembayaran';
+                ? 'Menunggu konfirmasi pembayaran' : 'Menunggu pembayaran';
         }
         if ($this->ready) {
             return $this->outstanding === 0 ? 'Siap diserahkan' : 'Menunggu pelunasan';

@@ -12,6 +12,7 @@ use App\Services\Sales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class SalesController extends Controller
 {
@@ -56,7 +57,7 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
-        $order->load(['lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'shipments.lines.orderLine', 'revisions']);
+        $order->load(['lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
         return view('sales.show', compact('order', 'events'));
@@ -108,23 +109,53 @@ class SalesController extends Controller
                 } else {
                     $service->requestRevision($order, $d, $token);
                 } break;
-            case 'payment':
-                $d = $r->validate(['amount' => 'required|integer|min:1|max:100000000000', 'kind' => 'required|in:receipt,refund',
-                    'method' => 'required|in:cash,transfer', 'reference' => 'required|string|min:3|max:150', 'notes' => 'required|string|min:5|max:2000',
-                    'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120']);
-                // A verified bank reference is accepted as evidence; cash notes identify the receiving officer.
-                $d['proof_path'] = $r->file('proof')?->store('payments');
-                try {
-                    $service->payment($order, $d, $token);
-                } catch (\Throwable $e) {
-                    if ($d['proof_path']) {
-                        Storage::delete($d['proof_path']);
-                    } throw $e;
-                } break;
+            case 'payment': return $this->recordPayment($r, $order, $service, $token);
             default: abort(404);
         }
 
         return back()->with('success', 'Tindakan tersimpan dan riwayat telah diperbarui.');
+    }
+
+    private function recordPayment(Request $r, Order $order, Sales $service, string $token)
+    {
+        $d = $r->validate(['amount' => 'required|integer|min:1|max:100000000000', 'kind' => 'required|in:receipt,refund',
+            'intent' => 'required|in:pending,received,confirm_order', 'confirmation_token' => 'nullable|required_if:intent,confirm_order|uuid',
+            'method' => 'required|in:cash,transfer', 'reference' => 'required|string|min:3|max:150',
+            'notes' => 'nullable|required_if:kind,refund|string|min:5|max:2000', 'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120']);
+        if ($d['intent'] === 'confirm_order' && ($d['kind'] !== 'receipt' || $order->type !== 'ready')) {
+            throw ValidationException::withMessages(['operation' => 'Catat dan sahkan hanya tersedia untuk penerimaan Ready Stock.']);
+        }
+
+        $proof = $r->file('proof');
+        $d['proof_path'] = $proof?->store('payments');
+        if ($proof && ! $d['proof_path']) {
+            throw ValidationException::withMessages(['proof' => 'Bukti pembayaran belum berhasil disimpan. Coba ulangi.']);
+        }
+        try {
+            $service->payment($order, $d, $token, $d['intent'] !== 'pending');
+        } finally {
+            if ($d['proof_path'] && ! $order->payments()->where('proof_path', $d['proof_path'])->exists()) {
+                Storage::delete($d['proof_path']);
+            }
+        }
+
+        if ($d['intent'] === 'confirm_order') {
+            try {
+                $service->confirm($order, $d['confirmation_token']);
+            } catch (ValidationException $e) {
+                return back()->with('success', 'Pembayaran diterima dan tersimpan. Pengesahan perlu ditindaklanjuti.')->withErrors($e->errors());
+            }
+
+            return back()->with('success', 'Pembayaran diterima dan pesanan disahkan.');
+        }
+
+        $message = match (true) {
+            $d['kind'] === 'refund' => 'Refund tercatat. Saldo pembayaran diperbarui.',
+            $d['intent'] === 'pending' => 'Bukti tersimpan dan menunggu konfirmasi Penjualan.',
+            default => 'Pembayaran diterima dan tercatat.',
+        };
+
+        return back()->with('success', $message);
     }
 
     public function verify(Request $r, Payment $payment)
@@ -133,7 +164,7 @@ class SalesController extends Controller
             'note' => 'nullable|required_if:decision,reject|string|min:5|max:2000']);
         (new Sales($r->user()))->verify($payment, $d['decision'] === 'accept', $d['operation_token'], $d['note'] ?? null);
 
-        return back()->with('success', 'Keputusan pembayaran tersimpan.');
+        return back()->with('success', $d['decision'] === 'accept' ? 'Konfirmasi pembayaran tersimpan.' : 'Bukti pembayaran ditolak.');
     }
 
     public function payments(Request $r)
@@ -141,7 +172,8 @@ class SalesController extends Controller
         $d = $r->validate(['status' => 'nullable|in:pending,verified,rejected', 'q' => 'nullable|string|max:100']);
         $payments = Payment::with(['order.payments', 'creator', 'verifier'])
             ->when($d['q'] ?? null, fn ($q, $value) => $q->whereHas('order', fn ($order) => $order->where('number', 'like', '%'.$value.'%')))
-            ->where('status', $d['status'] ?? 'pending')->latest('id')->paginate(10)->withQueryString();
+            ->when($d['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->latest('id')->paginate(10)->withQueryString();
 
         return view('sales.payments', compact('payments'));
     }

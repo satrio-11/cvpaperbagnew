@@ -187,7 +187,7 @@ class Warehouse extends Operation
     public function ship(Order $order, array $data, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'order.ship.'.$order->id, function () use ($order, $data, $token) {
-            $order = $order->fresh(['lines.reservation', 'payments']);
+            $order = Order::with(['lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
             $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
             $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],

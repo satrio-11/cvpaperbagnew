@@ -17,7 +17,7 @@
 @endcan
 @endcan
 @can('payments.view')
-<a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}"><x-icon name="wallet"/>{{ auth()->user()->can('payments.verify') ? 'Verifikasi pembayaran' : 'Pembayaran' }}</a>
+<a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}"><x-icon name="wallet"/>{{ auth()->user()->can('payments.verify') ? 'Pembayaran' : 'Riwayat pembayaran' }}</a>
 @endcan
 @can('production.view')
     <p class="nav-label">PRODUKSI</p>

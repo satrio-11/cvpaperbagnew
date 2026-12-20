@@ -111,12 +111,10 @@ class OperationalFlowTest extends TestCase
             'specification' => ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25x12x32', 'print' => 'Logo', 'handle' => 'Pilin', 'finishing' => 'Tanpa laminasi']], $this->token()));
     }
 
-    private function pay(Order $order, int $amount, bool $verify = true, string $kind = 'receipt'): void
+    private function pay(Order $order, int $amount, bool $confirmed = true, string $kind = 'receipt'): void
     {
-        $this->sales()->payment($order, ['amount' => $amount, 'method' => 'transfer', 'reference' => 'BANK-TEST', 'kind' => $kind, 'notes' => 'Diterima petugas uji'], $this->token());
-        if ($verify) {
-            (new Sales($this->users['assistant']))->verify($order->payments()->latest('id')->first(), true, $this->token());
-        }
+        $this->sales()->payment($order, ['amount' => $amount, 'method' => 'transfer', 'reference' => 'BANK-TEST-'.($order->payments()->count() + 1),
+            'kind' => $kind, 'notes' => 'Transaksi aktual simulasi'], $this->token(), $confirmed);
     }
 
     private function agree(Order $order): void
@@ -186,13 +184,16 @@ class OperationalFlowTest extends TestCase
         $this->invalid(fn () => $this->sales()->confirm($o, $this->token()));
         $this->assertEquals(0, $o->fresh()->paid);
         $this->assertEquals(0, $this->product->fresh()->reserved);
+        $this->pay($o, 100000);
+        $this->assertSame(100000, $o->fresh()->paid);
+        $this->invalid(fn () => $this->sales()->confirm($o, $this->token()), 'belum memenuhi syarat pengesahan');
     }
 
     public function test_rejected_payment_does_not_count(): void
     {
         $o = $this->ready();
         $this->pay($o, 250000, false);
-        (new Sales($this->users['assistant']))->verify($o->payments()->first(), false, $this->token());
+        $this->sales()->verify($o->payments()->first(), false, $this->token(), 'Dana tidak masuk');
         $this->assertEquals(0, $o->fresh()->paid);
         $this->invalid(fn () => $this->sales()->confirm($o, $this->token()));
     }
@@ -368,7 +369,7 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals(2800, $this->ready()->lines()->first()->unit_price);
     }
 
-    public function test_assistant_verifies_private_payment_through_queue_while_sales_only_records(): void
+    public function test_sales_confirms_legacy_evidence_and_assistant_can_only_monitor(): void
     {
         $order = $this->ready();
         $this->pay($order, 250000, false);
@@ -378,16 +379,74 @@ class OperationalFlowTest extends TestCase
         $url = route('payments.verify', $payment);
         $proof = route('attachments.show', ['payment', $payment->id]);
         $data = ['operation_token' => $this->token(), 'decision' => 'accept'];
-        foreach (['sales', 'leader', 'admin', 'qc'] as $role) {
+        foreach (['assistant', 'leader', 'admin', 'qc', 'clerk'] as $role) {
             $this->actingAs($this->users[$role])->post($url, $data)->assertForbidden();
         }
         $this->get($proof)->assertForbidden();
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()->assertDontSee($url, false);
         $this->actingAs($this->users['assistant'])->get($proof)->assertDownload();
-        $this->get(route('payments.index'))->assertOk()->assertSee($order->number)->assertSee($url, false);
+        $this->get(route('payments.index'))->assertOk()->assertSee($order->number)->assertDontSee($url, false);
+        $this->assertEquals('pending', $payment->fresh()->status);
+        $this->assertNull($payment->fresh()->verified_at);
+        $this->assertEquals(0, $order->fresh()->paid);
+        $this->actingAs($this->users['sales'])->get(route('payments.index'))->assertOk()->assertSee($url, false);
+        $this->post($url, $data)->assertSessionHasNoErrors();
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->assertEquals(250000, $order->fresh()->paid);
-        $this->assertEquals($this->users['assistant']->id, $payment->fresh()->verified_by);
+        $this->assertEquals($this->users['sales']->id, $payment->fresh()->verified_by);
+    }
+
+    public function test_sales_records_received_money_once_and_keeps_it_if_combined_confirmation_runs_out_of_stock(): void
+    {
+        $existing = $this->ready(150);
+        $this->pay($existing, 375000);
+        $this->sales()->confirm($existing, $this->token());
+        $order = $this->ready();
+        $url = route('orders.action', [$order, 'payment']);
+        $form = ['operation_token' => $this->token(), 'confirmation_token' => $this->token(), 'intent' => 'confirm_order',
+            'kind' => 'receipt', 'method' => 'transfer', 'amount' => 250000, 'reference' => 'MUTASI-001'];
+        $this->actingAs($this->users['assistant'])->post($url, $form)->assertForbidden();
+        $this->actingAs($this->users['sales'])->post($url, $form)->assertSessionHasErrors('operation');
+        $this->assertEquals('draft', $order->fresh()->status);
+        $this->assertSame(250000, $order->fresh()->paid);
+        $this->assertEquals(150, $this->product->fresh()->reserved);
+        $payment = $order->payments()->sole();
+        $this->assertEquals($this->users['sales']->id, $payment->verified_by);
+        $this->assertNotNull($payment->verified_at);
+        $this->post($url, $form)->assertSessionHasErrors('operation');
+        $this->post($url, array_replace($form, ['operation_token' => $this->token(), 'intent' => 'received',
+            'reference' => 'mutasi-001']))->assertSessionHasErrors('operation');
+        $this->assertCount(1, $order->payments()->get());
+
+        $this->sales()->cancel($existing, 'Stok simulasi dilepas', $this->token());
+        $this->post($url, $form)->assertSessionHasNoErrors();
+        $this->assertEquals('confirmed', $order->fresh()->status);
+        $this->assertCount(1, $order->payments()->get());
+        $this->assertEquals(200, $this->product->fresh()->stock);
+        $this->assertEquals(100, $this->product->fresh()->reserved);
+    }
+
+    public function test_refund_after_partial_shipment_rechecks_funds_without_reversing_stock(): void
+    {
+        $order = $this->ready();
+        $this->pay($order, 250000);
+        $this->sales()->confirm($order, $this->token());
+        $line = $order->lines()->first();
+        $ship = ['recipient' => 'Pelanggan', 'lines' => [['line_id' => $line->id, 'quantity' => 25]]];
+        $this->warehouse()->ship($order, $ship, $this->token());
+        $url = route('orders.action', [$order, 'payment']);
+        $refund = ['operation_token' => $this->token(), 'intent' => 'received', 'kind' => 'refund',
+            'amount' => 50000, 'method' => 'transfer', 'reference' => 'PENGEMBALIAN-1', 'notes' => 'Refund simulasi telah ditransfer'];
+        $this->actingAs($this->users['sales'])->post($url, array_replace($refund, ['intent' => 'pending']))->assertSessionHasErrors('operation');
+        $this->post($url, array_replace($refund, ['amount' => 250001]))->assertSessionHasErrors('operation');
+        $this->post($url, $refund)->assertSessionHasNoErrors();
+        $this->post($url, $refund)->assertSessionHasNoErrors();
+        $this->assertSame(200000, $order->fresh()->paid);
+        $this->assertEquals(25, $line->fresh()->delivered);
+        $this->assertEquals(175, $this->product->fresh()->stock);
+        $this->assertEquals(75, $this->product->fresh()->reserved);
+        $this->invalid(fn () => $this->warehouse()->ship($order, $ship, $this->token()), 'belum lunas');
+        $this->assertEquals(1, $order->shipments()->count());
     }
 
     public function test_payment_policy_only_changes_future_custom_orders(): void
@@ -608,7 +667,7 @@ class OperationalFlowTest extends TestCase
         $modules = ['orders.index', 'catalog', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
         $allowed = [
             'sales' => ['orders.index', 'catalog', 'reports', 'payments.index'],
-            'leader' => ['reports', 'purchases.index'],
+            'leader' => ['reports'],
             'assistant' => ['reports', 'purchases.index', 'pricing.index', 'payments.index'],
             'production' => ['catalog', 'production.index', 'reports'],
             'operator' => ['production.index'],

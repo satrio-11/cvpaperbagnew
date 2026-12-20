@@ -1,5 +1,21 @@
 # Hasil pengujian aktual
 
+## Penyederhanaan pembayaran 20 Desember 2026
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Baseline sebelum perubahan | 41 tes lulus, 585 asersi. |
+| Regresi Laravel | 43 tes lulus, 625 asersi. Termasuk bukti sementara, pembayaran kurang, referensi ganda, retry, stok habis saat catat & sahkan, serta refund setelah penyerahan parsial. |
+| Blade dan JavaScript | 51 view Blade lulus pemeriksaan. Sintaks JavaScript aplikasi dan skrip browser lulus. |
+| Chrome end-to-end | Empat skenario lulus. Ready Stock dicatat dan disahkan oleh Penjualan. DP dan pelunasan Custom dicatat langsung. Restock dan persetujuan PO tetap berjalan. Bukti sementara dikonfirmasi Penjualan dan refund dicatat terpisah. |
+| Verifikasi database browser | 14 pemeriksaan lulus, termasuk rekonsiliasi bahan, QC final 500 pcs, ledger, reservasi, refund aktual, dan pembayaran lama yang tetap tertunda. |
+| Chrome desktop dan seluler | 34 pemeriksaan lulus pada sembilan peran. Pemeriksaan mencakup menu pembayaran, filter, fokus dan tata letak hingga 320 px. |
+| Salinan MySQL dari cadangan | Delapan pemeriksaan lulus, termasuk penolakan tindakan pembayaran Asisten, idempotensi, referensi ganda, saldo setelah refund, dan kesamaan seluruh baris pembayaran lama di salinan. |
+| Konkurensi MySQL dan SQLite | Pada kedua database, dari stok fisik 200 pcs hanya satu dari dua transaksi memperoleh alokasi 150 pcs. Tersedia 50 pcs. |
+| Pemeriksaan MySQL localhost | Dasbor dan laporan Pimpinan, riwayat baca Asisten, serta tindakan konfirmasi Penjualan dapat dibuka sesuai peran. Satu pembayaran tertunda dan tujuh pembayaran sah tetap sama seperti sebelum perubahan. |
+
+Cadangan SQL MySQL, snapshot SQLite demo, dan lampiran privat disimpan lokal sebelum implementasi. Pembaruan memakai skema yang sudah ada. Pengujian transaksi memakai database terpisah. LAN antarpiranti fisik dan kesiapan beban produksi belum diuji.
+
 ## Konsistensi antarmuka 20 Desember 2026
 
 | Pemeriksaan | Hasil |

@@ -1,6 +1,6 @@
 LAPORAN FINALISASI ISCP CV PAPERBAG ABADI
 
-19 Desember 2026
+20 Desember 2026
 Integrated Supply Chain Platform
 
 RINGKASAN
@@ -9,14 +9,14 @@ ISCP menghubungkan Penjualan, Produksi dan QC, serta Gudang. Ketiga modul menggu
 
 Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta. Instalasi Laragon memakai MySQL cvpaperbagnew melalui aplikasi di http://127.0.0.1:8000. SQLite tersedia sebagai database demo terpisah.
 
-Pimpinan membaca ringkasan dan laporan. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memverifikasi pembayaran yang dicatat Penjualan, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
+Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
 PENGGUNA DAN TANGGUNG JAWAB
 
 Pengguna | Tanggung jawab dan batas akses
-Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres pekerjaan dan penyerahan pada pesanan terkait.
-Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, verifikasi pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul.
-Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Akses baca nilai dan riwayat PO serta fungsi cetak dan CSV.
+Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres pekerjaan dan penyerahan pada pesanan terkait.
+Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul.
+Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Laporan dapat dicetak atau diekspor CSV.
 Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK.
 Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework dan pencatatan bahan terpakai serta waste.
 Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen.
@@ -28,11 +28,11 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 
 PENJUALAN DAN PEMBAYARAN
 
-Ready Stock. Admin Penjualan memilih pelanggan dan produk. Sistem mengambil harga resmi dari katalog, menyimpan snapshot harga dan alamat, serta mengecek stok tersedia. Asisten memverifikasi pembayaran penuh. Saat pengesahan, sistem memeriksa ulang stok dan menambah reservasi secara atomik. Saldo fisik baru berkurang setelah penyerahan Gudang. Jika stok belum cukup, pembayaran yang terverifikasi tetap tercatat dan dapat ditindaklanjuti melalui restock, penyesuaian pemenuhan atau refund.
+Ready Stock. Admin Penjualan memilih pelanggan dan produk. Sistem mengambil harga resmi dari katalog, menyimpan snapshot harga dan alamat, serta mengecek stok tersedia. Admin Penjualan mencatat pembayaran penuh yang sudah diterima. Ready Stock dapat memakai Catat & sahkan pada detail pesanan. Saat pengesahan, sistem memeriksa ulang stok dan menambah reservasi secara atomik. Saldo fisik baru berkurang setelah penyerahan Gudang. Jika stok belum cukup, pembayaran yang diterima tetap tercatat dan dapat ditindaklanjuti melalui restock, penyesuaian pemenuhan atau refund.
 
-Custom. Penjualan menyusun penawaran dari spesifikasi, kuantitas, harga satuan dan tenggat. Satu bukti lengkap cukup jika sudah memuat desain final dan kesepakatan. Berkas desain tersendiri dapat dilampirkan agar Produksi memakai acuan desain terpisah. Setelah DP minimum terverifikasi, Penjualan mengesahkan dan kebutuhan produksi muncul otomatis. Setiap perubahan kesepakatan membuat versi baru. Kepala Produksi menilai revisi yang berdampak pada pekerjaan berjalan. Harga kesepakatan lama serta bukti versi terdahulu tersimpan.
+Custom. Penjualan menyusun penawaran dari spesifikasi, kuantitas, harga satuan dan tenggat. Satu bukti lengkap cukup jika sudah memuat desain final dan kesepakatan. Berkas desain tersendiri dapat dilampirkan agar Produksi memakai acuan desain terpisah. Setelah DP minimum diterima dan dicatat, Penjualan mengesahkan dan kebutuhan produksi muncul otomatis. Setiap perubahan kesepakatan membuat versi baru. Kepala Produksi menilai revisi yang berdampak pada pekerjaan berjalan. Harga kesepakatan lama serta bukti versi terdahulu tersimpan.
 
-Pembayaran. Penjualan mencatat penerimaan atau refund tunai dan transfer. Asisten memeriksa bukti atau referensi yang tersedia, lalu memverifikasi atau menolak. Pencatat, pemeriksa, waktu dan alasan penolakan tercatat. Jumlah dibayar dihitung dari penerimaan terverifikasi dikurangi refund terverifikasi. Refund diverifikasi hingga batas saldo yang dapat dikembalikan. Bukti pembayaran privat hanya dapat diakses oleh peran pembayaran yang berwenang.
+Pembayaran. Admin Penjualan mencatat dana yang sudah diterima, baik tunai maupun transfer, dengan referensi dan waktu konfirmasi. Bukti sementara tetap menunggu konfirmasi Penjualan dan tidak menambah saldo. Refund dicatat melalui tindakan khusus setelah uang benar-benar dikembalikan, dengan alasan serta referensi. Pembayaran bersih dihitung dari penerimaan yang dikonfirmasi dikurangi refund aktual. Referensi ganda dalam satu pesanan dan jenis transaksi ditolak, sementara token tindakan melindungi klik ulang. Lampiran privat dapat dibaca peran pembayaran yang berwenang.
 
 Penyerahan. Gudang membuka daftar Barang keluar dan melihat metode, alokasi serta kelunasan. Pesanan sah dan lunas dapat diserahkan bertahap hingga batas alokasi. Dokumen surat jalan merekam jumlah fisik, waktu, penerima dan referensi. Penjualan mencetak penawaran dari draf dan nota dari pesanan yang telah disahkan. Retur mengacu pada penyerahan asal. Retur Custom tetap pada item Custom.
 
@@ -53,8 +53,8 @@ Harga dan kebijakan. Asisten mencatat ketetapan perusahaan dari luar aplikasi. P
 LAPORAN DAN KELUARAN
 
 Layanan | Keluaran
-Penjualan | Nilai pesanan sah menurut tanggal pengesahan, penerimaan bersih menurut tanggal verifikasi, tagihan, pemenuhan dan filter Ready Stock/Custom.
-Pembayaran dan piutang | Rincian penerimaan dan refund terverifikasi, serta posisi piutang pesanan berjalan.
+Penjualan | Nilai pesanan sah menurut tanggal pengesahan, penerimaan bersih menurut tanggal konfirmasi, tagihan, pemenuhan dan filter Ready Stock/Custom.
+Pembayaran dan piutang | Rincian penerimaan dan refund aktual, serta posisi piutang pesanan berjalan.
 Produksi | Target, hasil final, hasil diterima, kekurangan, status aktif atau selesai, serta keterlambatan dan temuan QC.
 Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, stok tersedia serta stok rendah.
 Pengadaan | Permintaan, keputusan, PO, penerimaan dan retur supplier.
@@ -66,22 +66,22 @@ DAMPAK MIGRASI DAN INTEGRITAS DATA
 
 Migrasi 2026_12_19_000020_add_final_workflow_audit_fields menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan. Asisten dapat mencatat ketetapan baru yang merujuk pengajuan tertunda secara eksplisit.
 
-Status lama approval dan verified pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Keputusan pembayaran lama dan transaksi terdahulu tetap tercatat.
+Status lama approval dan verified pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Penyederhanaan pembayaran memakai skema yang sudah ada. Status pending lama menunggu tindakan Penjualan. Status sah dan ditolak, identitas pemeriksa historis, tanggal, serta lampiran dipertahankan.
 
 Kontrol server meliputi izin per aksi dan dokumen, lampiran privat, transaksi stok, validasi kuantitas, referensi penerimaan per item PO, serta token untuk menangani retry. Saldo tersedia menggunakan fisik dikurangi alokasi. Mutasi fisik dicatat melalui sumber PO, SPK, surat jalan, retur atau opname.
 
 SKENARIO DEMO DAN ASUMSI
 
 Skenario | Hasil yang diperiksa
-Ready Stock | Stok awal 200 pcs. Pesanan 100 × Rp2.500 dilunasi dan diverifikasi. Pengesahan mempertahankan fisik 200 serta mengalokasikan 100. Penyerahan menghasilkan fisik 100 dan alokasi 0.
+Ready Stock | Stok awal 200 pcs. Pesanan 100 × Rp2.500 dilunasi dan dicatat oleh Penjualan. Pengesahan mempertahankan fisik 200 serta mengalokasikan 100. Penyerahan menghasilkan fisik 100 dan alokasi 0.
 Custom | Pesanan 500 × Rp4.000, DP Rp1.000.000 dan pelunasan Rp1.000.000. PO 250 lembar diterima 240 layak dan 10 ditolak. Saldo bahan 540 sebelum 520 diserahkan. QC mengolah 480 lolos dan 20 rework menjadi 500 unit baik. Contoh rekonsiliasi memakai 500 lembar terpakai, 10 waste dan 10 kembali. Saldo akhir bahan 30 lembar.
 Restock | Tersedia 100 pcs, minimum 120, target 200. Kebutuhan 100 dibuat Gudang, diproduksi dan diterima. Saldo kembali 200 pcs.
 
-Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negosiasi 5%. Ready Stock memerlukan pembayaran penuh sebelum pengesahan. Semua pesanan memerlukan pelunasan sebelum penyerahan. Angka tersebut merupakan asumsi demo. Setiap transaksi fisik dicatat berdasarkan kondisi nyata.
+Nilai awal simulasi adalah tarif Custom Rp4.000, DP minimum 50%, dan batas negosiasi 5%. Ready Stock memerlukan pembayaran penuh sebelum pengesahan. Semua pesanan memerlukan pelunasan sebelum penyerahan. Angka tersebut merupakan asumsi demo. Kewenangan Admin Penjualan untuk memeriksa kas atau penerimaan transfer mengikuti penugasan perusahaan. Setiap pencatatan mengacu pada transaksi yang benar-benar terjadi.
 
 VERIFIKASI DAN REFERENSI TEKNIS
 
-Finalisasi lulus 41 tes Laravel (585 asersi), tiga skenario browser, 11 pemeriksaan basis data, 23 pemeriksaan tampilan, serta uji alokasi bersamaan pada MySQL dan SQLite.
+Penyederhanaan pembayaran lulus 43 tes Laravel (625 asersi), empat skenario browser end-to-end, 14 pemeriksaan database browser, delapan pemeriksaan pembayaran MySQL, dan uji alokasi bersamaan pada MySQL serta SQLite.
 
 - Hasil pengujian aktual (HASIL-UJI.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
 - Panduan demo, LAN dan pemulihan (PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
@@ -96,7 +96,7 @@ KF-02  Master pelanggan, supplier, pengguna, produk dan bahan sesuai peran.
 KF-03  Katalog, harga resmi, pencarian dan stok tersedia.
 KF-04  Ready Stock dan Custom dengan nomor unik, snapshot harga dan alamat.
 KF-05  Kesepakatan berversi dengan satu bukti lengkap dan desain opsional.
-KF-06  Penjualan mencatat, Asisten memverifikasi penerimaan dan refund.
+KF-06  Admin Penjualan mencatat dan mengonfirmasi penerimaan dan refund aktual dengan jejak riwayat.
 KF-07  Pengesahan, reservasi, pembatalan dan revisi dengan jejak versi.
 KF-08  Kebutuhan produksi dan SPK dari Custom atau Restock.
 KF-09  Kebutuhan bahan dan penyelesaian dalam satu panel SPK.

@@ -22,12 +22,11 @@ class DashboardController extends Controller
     {
         $user = $r->user();
         if ($user->can('reports.all')) {
-            $pendingPayments = Payment::where('status', 'pending')->count();
             $pendingPurchases = PurchaseOrder::awaitingApproval()->count();
             $approvedPurchases = PurchaseOrder::where('status', 'supplier')->count();
             $activeWorks = WorkOrder::where('status', '!=', 'closed')->count();
 
-            return view('management-dashboard', compact('pendingPayments', 'pendingPurchases', 'approvedPurchases', 'activeWorks'));
+            return view('management-dashboard', compact('pendingPurchases', 'approvedPurchases', 'activeWorks'));
         }
         if ($user->can('settings.manage')) {
             return redirect()->route('settings');
@@ -57,7 +56,7 @@ class DashboardController extends Controller
                 ['label' => 'Penjualan bulan ini', 'value' => Format::short($month->sum('total')), 'icon' => 'wallet', 'note' => $month->count().' pesanan disahkan', 'tone' => 'blue', 'href' => route('orders.index')],
                 ['label' => 'Pesanan berjalan', 'value' => $orders->where('status', 'confirmed')->count(), 'icon' => 'bag', 'note' => 'Pantau proses pemenuhan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'confirmed'])],
                 ['label' => 'Pesanan Custom berjalan', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->count(), 'icon' => 'bag', 'note' => 'Lihat progres dari detail pesanan', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom'])],
-                ['label' => 'Pembayaran menunggu verifikasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Tinjau bukti pembayaran', 'tone' => 'green', 'href' => route('orders.index')],
+                ['label' => 'Bukti menunggu konfirmasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Cocokkan dengan penerimaan dana', 'tone' => 'yellow', 'href' => route('payments.index', ['status' => 'pending'])],
             ],
             'production','operator' => [
                 ['label' => 'SPK aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => 'Pekerjaan yang sedang berjalan', 'tone' => 'blue', 'href' => route('production.index')],
@@ -77,7 +76,7 @@ class DashboardController extends Controller
                 ['label' => 'Perlu restock', 'value' => $low->count(), 'icon' => 'box', 'note' => 'Di bawah stok minimum', 'tone' => 'yellow', 'href' => route('inventory.index', ['filter' => 'low'])],
                 ['label' => 'PO terbuka', 'value' => $openPurchases, 'icon' => 'truck', 'note' => 'Menunggu pemenuhan supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
                 ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'factory', 'note' => 'SPK membutuhkan penyerahan', 'tone' => 'purple', 'href' => route('warehouse.tasks')],
-                ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->ready)->count(), 'icon' => 'bag', 'note' => 'Periksa pelunasan sebelum keluar', 'tone' => 'green', 'href' => route('warehouse.tasks')],
+                ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding === 0 && $o->available_to_ship > 0)->count(), 'icon' => 'bag', 'note' => 'Lunas dan memiliki alokasi barang', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'out'])],
             ],
         };
         $priorities = [];
@@ -85,8 +84,13 @@ class DashboardController extends Controller
             $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
         }
         if ($user->can('sales.manage')) {
+            $readyToConfirm = $orders->filter(fn ($order) => $order->can_confirm);
+            if ($readyToConfirm->isNotEmpty()) {
+                $priorities[] = ['icon' => 'check', 'tone' => 'green', 'title' => $readyToConfirm->count().' pesanan siap disahkan',
+                    'description' => $readyToConfirm->take(3)->pluck('number')->join(', '), 'href' => route('orders.index', ['status' => 'draft'])];
+            }
             if ($pendingPayments) {
-                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' pembayaran menunggu Asisten', 'description' => 'Pantau hasil verifikasi sebelum mengesahkan pesanan.', 'href' => route('payments.index')];
+                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' bukti menunggu konfirmasi', 'description' => 'Konfirmasi setelah dana diterima.', 'href' => route('payments.index', ['status' => 'pending'])];
             }
             $unpaid = $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding > 0);
             if ($unpaid->count()) {

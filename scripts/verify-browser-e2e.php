@@ -24,12 +24,19 @@ $ready = Order::find(basename($result['ready']['path']));
 $custom = Order::find(basename($result['custom']['path']));
 $work = WorkOrder::with('materials', 'stages.submissions')->find(basename($result['work']));
 $restock = WorkOrder::find(basename($result['restockWork']));
+$exception = Order::findOrFail(basename($result['exception']['path']));
 $product = Item::find($fixture['product_id']);
 $material = Item::find($fixture['material_id']);
 $po = PurchaseOrder::with('lines.receipts')->where('work_order_id', $work->id)->first();
 $checks = [
     'ready_completed' => $ready->status === 'completed' && $ready->paid === 250000 && $ready->lines->sum('delivered') === 100,
     'custom_completed' => $custom->status === 'completed' && $custom->paid === 2000000 && $custom->outstanding === 0 && $custom->lines->sum('delivered') === 500,
+    'sales_confirms_financial_transactions' => collect([$ready, $custom, $exception])->flatMap(fn ($order) => $order->payments)
+        ->every(fn ($payment) => $payment->status === 'verified' && $payment->verified_by === $payment->created_by
+            && $payment->creator->role === 'sales' && $payment->verified_at !== null),
+    'refund_is_traced_separately' => $exception->status === 'cancelled' && $exception->paid === 0
+        && $exception->payments()->where('kind', 'refund')->where('amount', 62500)->count() === 1,
+    'historical_pending_remains_pending' => Order::where('title', 'Kemasan buket Bloom Florist')->firstOrFail()->payments()->where('status', 'pending')->count() === 1,
     'custom_stock_zero' => $custom->lines->first()->item->stock == 0 && $custom->lines->first()->item->reserved == 0,
     'unique_final_qc_500' => $work->final_passed === 500 && $work->stages->first()->passed === 500 && $work->stages->first()->submissions->sum('quantity') === 520,
     'material_30' => $material->stock == 30,

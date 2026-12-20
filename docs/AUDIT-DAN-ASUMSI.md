@@ -1,5 +1,13 @@
 # Audit finalisasi dan riwayat keputusan
 
+## Penyederhanaan pembayaran 20 Desember 2026
+
+Sebelumnya, satu penerimaan rutin dari Penjualan melewati Asisten dan operator kembali ke Penjualan untuk pengesahan atau kelanjutan transaksi. Sekarang satu Admin Penjualan mencatat penerimaan yang sudah diperiksa, atau mengonfirmasi bukti sementara jika diperlukan. Alur Ready Stock menyediakan tindakan **Catat & sahkan** dengan dua transaksi terpisah agar penerimaan aktual tetap tersimpan saat pengesahan terhambat stok.
+
+Asisten memantau riwayat pembayaran, menetapkan harga dan kebijakan, serta memutuskan pengadaan. Pimpinan membuka dashboard dan laporan. Pembayaran lama dipertahankan dengan identitas pemeriksa dan waktu asal. Status pending tidak diperbarui massal. Kode memakai tabel dan kolom yang sudah ada, termasuk penanda internal `verified`, `verified_by` dan `verified_at`.
+
+Asumsi operasionalnya, Admin Penjualan memperoleh penugasan untuk memeriksa kas atau mutasi rekening melalui akses yang sah. Refund dicatat setelah dana benar-benar keluar, dengan alasan, referensi, dan maksimum saldo bersih. Perusahaan perlu mengonfirmasi penugasan itu untuk pemakaian operasional. Nilai DP simulasi dan aturan lunas sebelum penyerahan mengikuti kebijakan yang sudah disetujui untuk demo.
+
 ## Konsistensi antarmuka 20 Desember 2026
 
 Audit dimulai dari input pencarian Pembayaran yang masih memakai gaya bawaan browser. Pembayaran, Pesanan, Katalog, data master, SPK, Persediaan, Pengadaan dan Laporan kini memakai baris filter yang sama. Kontrol sejajar pada desktop, membungkus di layar sempit, mempertahankan filter ketika berpindah halaman, dan menyediakan Reset untuk filter aktif.

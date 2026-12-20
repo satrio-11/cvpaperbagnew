@@ -39,7 +39,7 @@ Kata sandi semua akun: **`PaperbagDemo!2026`**. Ini khusus simulasi lokal, bukan
 
 Pilihan peran pada login hanya mengisi kredensial di lingkungan lokal dengan DEMO_MODE aktif. Pengguna tetap menekan Masuk. Gunakan profil browser berbeda atau perangkat berbeda agar tiap peran memiliki sesi sendiri.
 
-Pimpinan dan Asisten Pimpinan langsung membuka laporan Penjualan, Produksi, dan Gudang. Keduanya dapat memilih periode serta mencetak atau mengekspor CSV. Asisten mencatat harga dan kebijakan, memverifikasi pembayaran, menyetujui permintaan Gudang dan mencatat pengiriman PO. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola akun dan identitas.
+Pimpinan dan Asisten Pimpinan membuka dashboard dan laporan Penjualan, Produksi, serta Gudang. Asisten mencatat harga dan kebijakan, membaca riwayat pembayaran, menyetujui permintaan Gudang dan mencatat pengiriman PO. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola akun dan identitas.
 
 Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:seed --class=AccessDemoSeeder --force` dengan `.env` yang mengarah ke database demo tersebut. Perintah ini menambah akun Asisten Pimpinan dan Admin Sistem bila emailnya belum terdaftar.
 
@@ -62,26 +62,28 @@ Semua harga, kontak, alamat, bukti, dan logo adalah simulasi. PNG kesepakatan de
 - Custom Nusantara: 500 pcs × Rp4.000, DP Rp1.000.000, desain v1 disepakati, satu SPK dengan kebutuhan 520 lembar Kraft. Bahan awal 300; PO 250 sudah diterima 240 baik/10 gagal. Saldo Kraft 540; kewajiban PO masih 10.
 - Studio Ruang: contoh QC tahap 190 lolos/10 gagal yang memerlukan rework.
 - Sampel QC rusak permanen: 20 diajukan, 18 lolos, 2 ditetapkan rusak oleh Kepala Produksi; tersedia untuk latihan penerimaan hasil parsial dan sisa kebutuhan.
-- Bloom Florist: pembayaran tercatat namun belum diverifikasi.
+- Bloom Florist: bukti pembayaran menunggu konfirmasi. Gunakan akun Penjualan untuk memeriksa dan mengonfirmasi setelah memastikan dana masuk.
 - Roti Senja: contoh pesanan selesai serta draf Custom baru.
-- Event: pembayaran nyata simulasi sudah diverifikasi tetapi stok tidak mencukupi untuk pengesahan.
+- Event: pembayaran simulasi sudah dikonfirmasi tetapi stok tidak mencukupi untuk pengesahan.
 - Goodie bag revisi: versi desain berubah sebelum SPK; bukti versi lama dipertahankan, versi baru belum disepakati.
 
 Data draf dapat dipakai untuk latihan; transaksi baru dari UI menggunakan logika yang sama. Jumlah transaksi demo awal tidak dimaksudkan sebagai penjualan historis perusahaan.
 
-## Skenario lengkap A / B / C
+## Skenario lengkap A / B / C / D
 
 Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, memilih **Mulai tahap**, lalu mengisi jumlah dan catatan saat memilih **Kirim hasil ke QC**. Staf QC membuka **Pemeriksaan QC** untuk mencatat jumlah lolos dan gagal. Jika antrean kosong, bagian **Menunggu hasil dari Operator** menampilkan SPK yang sudah dapat menghasilkan pengajuan. Setelah ada unit yang lolos, Operator bisa mengerjakan unit tersebut di tahap berikutnya. Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan memilih sumber hasil perbaikan.
 
 Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
 
-**A, Ready Stock.** Buat pesanan Kraft 100 pcs. Penjualan mencatat Rp250.000. Asisten memverifikasi pembayaran dari antrean, lalu Penjualan mengesahkan pesanan. Stok fisik tetap 200, alokasi menjadi 100. Gudang menyerahkan 100; stok fisik menjadi 100 dan pesanan selesai. Alternatif: batalkan sebelum pengeluaran, kemudian catat dan verifikasi refund.
+**A, Ready Stock.** Buat pesanan Kraft 100 pcs. Penjualan mengisi Rp250.000 yang sudah diterima, lalu memilih Catat & sahkan atau mencatat dana diterima dan mengesahkan secara terpisah. Stok fisik tetap 200, alokasi menjadi 100. Gudang menyerahkan 100; stok fisik menjadi 100 dan pesanan selesai. Alternatif: batalkan sebelum pengeluaran, kemudian catat refund setelah dana dikembalikan.
 
-**B, Custom.** Buat Custom 500 pcs sesuai spesifikasi Nusantara; catat satu bukti lengkap yang sudah memuat desain final. Penjualan mencatat DP Rp1.000.000, Asisten memverifikasi, lalu Penjualan mengesahkan. Kepala Produksi menerbitkan SPK 500 dengan kebutuhan Kraft 520 lembar. Kepala Gudang mengajukan 250 lembar. Asisten menyetujui dan mengonfirmasi PO yang dikirim; penerimaan 240 baik/10 ditolak membuat saldo 540. Retur 10 ditolak tidak mengubah saldo layak. Serahkan 520 → saldo 20. Operator menjalankan tiap tahap; Staf QC memeriksa 480 lolos/20 gagal pada satu tahap. Operator rework 20 dan mengajukan ulang; QC meloloskan 20. Lolos unik tahap = 500. Selesaikan semua tahap dan final. Gudang menerima 500 produk Custom, seluruhnya teralokasi pada pesanan asal. Gudang menerima sisa 10 lembar → saldo 30. Operator mencatat 500 terpakai dan 10 waste. Setelah Asisten memverifikasi pelunasan Rp1.000.000, Gudang menyerahkan 500. Penutupan SPK dapat dilakukan setelah rekonsiliasi tuntas. Tagihan nol, stok item Custom nol. PO masih menyisakan kewajiban 10 sampai supplier mengganti atau Kepala Gudang menutup dengan alasan resmi.
+**B, Custom.** Buat Custom 500 pcs sesuai spesifikasi Nusantara; catat satu bukti lengkap yang sudah memuat desain final. Penjualan mencatat DP Rp1.000.000 yang sudah diterima dan mengesahkan pesanan. Kepala Produksi menerbitkan SPK 500 dengan kebutuhan Kraft 520 lembar. Kepala Gudang mengajukan 250 lembar. Asisten menyetujui dan mengonfirmasi PO yang dikirim; penerimaan 240 baik/10 ditolak membuat saldo 540. Retur 10 ditolak tidak mengubah saldo layak. Serahkan 520 → saldo 20. Operator menjalankan tiap tahap; Staf QC memeriksa 480 lolos/20 gagal pada satu tahap. Operator rework 20 dan mengajukan ulang; QC meloloskan 20. Lolos unik tahap = 500. Selesaikan semua tahap dan final. Gudang menerima 500 produk Custom, seluruhnya teralokasi pada pesanan asal. Gudang menerima sisa 10 lembar → saldo 30. Operator mencatat 500 terpakai dan 10 waste. Setelah Penjualan mencatat pelunasan Rp1.000.000 yang sudah diterima, Gudang menyerahkan 500. Penutupan SPK dapat dilakukan setelah rekonsiliasi tuntas. Tagihan nol, stok item Custom nol. PO masih menyisakan kewajiban 10 sampai supplier mengganti atau Kepala Gudang menutup dengan alasan resmi.
 
 **C, Restock.** Setelah A, stok tersedia 100, minimum 120, target 200, tidak ada restock terbuka: saran 100 pcs. Kepala Gudang membuat kebutuhan restock; Produksi menerbitkan SPK tanpa pelanggan, menentukan bahan, menjalankan tahap dan QC. Gudang menerima 100 baik → Ready Stock menjadi 200. Siapkan saldo/pengadaan bahan terpisah agar tidak mengubah rekonsiliasi skenario B.
 
-Skrip `scripts/browser-e2e.mjs` menguji A/B/C tersebut melalui formulir browser pada salinan database terpisah. Lihat HASIL-UJI untuk hasil aktual.
+**D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Pembayaran → Menunggu konfirmasi** sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
+
+Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil uji](HASIL-UJI.md) untuk hasil aktual.
 
 ## Backup dan pemulihan
 
@@ -105,3 +107,5 @@ Restore memverifikasi checksum dan integritas SQLite, lalu menulis **database ba
 Gunakan `.env.example`, `DEMO_MODE=false`, dan database operasional yang terpisah. Jalankan `php artisan migrate`, lalu `php artisan app:create-admin admin@perusahaan --name="Nama Admin Sistem"`. Masukkan kata sandi saat diminta di terminal. Pada instalasi lama yang sudah punya akun Pimpinan, buat Admin Sistem dengan perintah yang sama.
 
 Admin Sistem mengisi identitas dan akun/peran. Asisten memasukkan harga awal produk, mencatat perubahan harga, dan menetapkan kebijakan pembayaran berdasarkan ketetapan perusahaan. Gudang mengisi supplier, bahan, dan saldo awal. Penjualan mengisi pelanggan. Kepala Produksi mengisi BOM produk melalui katalog. Jalankan DemoSeeder hanya pada database demo. Simpan kredensial, .env, database, dan lampiran privat di lingkungan masing-masing.
+
+Pembaruan pembayaran 20 Desember memakai skema lama. Untuk instalasi yang sudah berada pada skema finalisasi, cadangkan database dan lampiran, perbarui kode server, lalu uji akun Penjualan, Asisten dan Pimpinan. Riwayat dan bukti sementara memakai status yang tersimpan. Jika perlu mengembalikan versi aplikasi, pulihkan kode rilis sebelumnya tanpa menimpa database transaksi. Uji pemulihan data pada salinan terpisah jika diperlukan.

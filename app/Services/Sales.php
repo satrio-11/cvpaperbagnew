@@ -120,21 +120,36 @@ class Sales extends Operation
         return $tariff;
     }
 
-    public function payment(Order $order, array $data, string $token): int
+    public function payment(Order $order, array $data, string $token, bool $confirmed = false): int
     {
-        return $this->run('sales.manage', $token, 'order.payment.'.$order->id, function () use ($order, $data) {
-            $order = $order->fresh();
-            $kind = $data['kind'] ?? 'receipt';
+        $kind = $data['kind'] ?? 'receipt';
+        $scope = 'order.payment.'.$order->id.'.'.$kind.'.'.($confirmed ? 'confirmed' : 'pending');
+
+        return $this->run('sales.manage', $token, $scope, function () use ($order, $data, $kind, $confirmed) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            $reference = trim($data['reference']);
             $this->ensure($data['amount'] > 0, 'Nominal pembayaran harus positif.');
+            $this->ensure($reference !== '', 'Isi referensi penerimaan atau pengembalian yang bisa diperiksa.');
             if ($kind === 'refund') {
+                $this->ensure($confirmed, 'Catat refund setelah pengembalian benar-benar dilakukan.');
+                $this->ensure(mb_strlen(trim($data['notes'] ?? '')) >= 5, 'Catat alasan pengembalian dana.');
                 $this->ensure($data['amount'] <= $order->paid, 'Pengembalian melebihi uang yang telah diterima.');
             }
             if ($kind === 'receipt') {
                 $this->ensure($order->status !== 'cancelled', 'Pesanan batal hanya dapat menerima pengembalian dana.');
             }
+            $this->ensure(! $this->paymentByReference($order, $kind, $reference)->whereIn('status', ['pending', 'verified'])->exists(),
+                'Referensi ini sudah tercatat untuk pesanan dan jenis pembayaran yang sama. Periksa riwayat pembayaran.');
             $payment = $order->payments()->create(['amount' => $data['amount'], 'kind' => $kind, 'method' => $data['method'],
-                'reference' => $data['reference'], 'proof_path' => $data['proof_path'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
-            $this->audit('order', $order->id, 'Pembayaran dicatat; menunggu verifikasi', ['payment_id' => $payment->id, 'amount' => $payment->amount, 'kind' => $kind]);
+                'reference' => $reference, 'proof_path' => $data['proof_path'] ?? null, 'notes' => $data['notes'] ?? null,
+                'created_by' => $this->actor->id, 'status' => $confirmed ? 'verified' : 'pending',
+                'verified_by' => $confirmed ? $this->actor->id : null, 'verified_at' => $confirmed ? now() : null]);
+            $action = match (true) {
+                $kind === 'refund' => 'Refund yang telah dilakukan dicatat',
+                $confirmed => 'Pembayaran diterima dan dicatat',
+                default => 'Bukti pembayaran menunggu konfirmasi',
+            };
+            $this->audit('order', $order->id, $action, ['payment_id' => $payment->id, 'amount' => $payment->amount, 'kind' => $kind]);
 
             return $order->id;
         });
@@ -145,24 +160,39 @@ class Sales extends Operation
         return $this->run('payments.verify', $token, 'payment.verify.'.$payment->id.'.'.($accepted ? 'accept' : 'reject'), function () use ($payment, $accepted, $note) {
             $order = Order::lockForUpdate()->findOrFail($payment->order_id);
             $payment = Payment::lockForUpdate()->findOrFail($payment->id);
-            $this->ensure($payment->status === 'pending', 'Pembayaran sudah diputuskan.');
-            $this->ensure($payment->created_by !== $this->actor->id, 'Pencatat pembayaran tidak dapat memverifikasi catatannya sendiri.');
-            if ($accepted && $payment->kind === 'refund') {
-                $this->ensure($payment->amount <= $order->paid, 'Saldo pengembalian tidak cukup.');
+            $this->ensure($payment->status === 'pending', 'Pembayaran sudah ditindaklanjuti.');
+            $this->ensure($accepted || mb_strlen(trim($note ?? '')) >= 5, 'Catat alasan penolakan bukti.');
+            if ($accepted) {
+                $this->ensure(! $this->paymentByReference($order, $payment->kind, trim($payment->reference))->where('status', 'verified')->exists(),
+                    'Referensi ini sudah dikonfirmasi untuk pesanan dan jenis pembayaran yang sama.');
+                if ($payment->kind === 'refund') {
+                    $this->ensure($payment->amount <= $order->paid, 'Saldo pengembalian tidak cukup.');
+                }
             }
             $payment->update(['status' => $accepted ? 'verified' : 'rejected', 'verified_by' => $this->actor->id, 'verified_at' => now(), 'decision_note' => $note]);
-            $this->audit('order', $payment->order_id, $accepted ? 'Pembayaran diverifikasi' : 'Pembayaran ditolak', ['payment_id' => $payment->id, 'amount' => $payment->amount, 'reason' => $note]);
+            $action = match (true) {
+                ! $accepted => 'Bukti pembayaran ditolak',
+                $payment->kind === 'refund' => 'Refund aktual dikonfirmasi Penjualan',
+                default => 'Pembayaran dikonfirmasi Penjualan',
+            };
+            $this->audit('order', $payment->order_id, $action,
+                ['payment_id' => $payment->id, 'amount' => $payment->amount, 'reason' => $note]);
 
             return $payment->order_id;
         });
     }
 
+    private function paymentByReference(Order $order, string $kind, string $reference)
+    {
+        return $order->payments()->where('kind', $kind)->whereRaw('LOWER(TRIM(reference)) = ?', [mb_strtolower($reference)]);
+    }
+
     public function confirm(Order $order, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.confirm.'.$order->id, function () use ($order) {
-            $order = $order->fresh(['lines.item', 'payments', 'agreements']);
+            $order = Order::with(['lines.item', 'payments', 'agreements'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->status === 'draft', 'Pesanan sudah disahkan atau tidak dapat diproses.');
-            $this->ensure($order->paid >= (int) ceil($order->total * $order->deposit_percent / 100), 'Pembayaran terverifikasi belum memenuhi syarat pesanan.');
+            $this->ensure($order->paid >= (int) ceil($order->total * $order->deposit_percent / 100), 'Pembayaran yang diterima belum memenuhi syarat pengesahan.');
             if ($order->type === 'custom') {
                 $this->ensure((bool) $order->current_agreement, 'Kesepakatan versi desain terbaru belum dicatat.');
                 foreach ($order->lines as $line) {
@@ -187,7 +217,7 @@ class Sales extends Operation
     public function cancel(Order $order, string $reason, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.cancel.'.$order->id, function () use ($order, $reason) {
-            $order = $order->fresh(['lines.reservation', 'lines.productionRequest.workOrders']);
+            $order = Order::with(['lines.reservation', 'lines.productionRequest.workOrders'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure(in_array($order->status, ['draft', 'confirmed']), 'Pesanan ini tidak dapat dibatalkan.');
             $this->ensure($order->lines->sum('delivered') == 0, 'Barang sudah diserahkan. Gunakan retur, bukan pembatalan.');
             foreach ($order->lines as $line) {

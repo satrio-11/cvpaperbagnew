@@ -24,7 +24,7 @@
 @forelse($orders as $order)<tr><td><a class="document-link" href="{{ route('orders.show',$order) }}">{{ $order->number }}</a><span class="subtext">{{ Str::limit($order->title,32) }}</span></td>
 @can('sales.private')<td>{{ $order->customer_name }}</td>
 @endcan<td><span class="type-label">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td><td>{{ $order->due_date->translatedFormat('d M Y') }}</td>
-@can('sales.private')<td class="money-stack text-right"><strong>{{ App\Support\Format::money($order->total) }}</strong><small>Sisa {{ App\Support\Format::money($order->outstanding) }}</small></td>
+@can('sales.private')<td class="money-stack text-right"><strong>{{ App\Support\Format::money($order->total) }}</strong><small>{{ $order->status === 'cancelled' ? 'Dana tersisa '.App\Support\Format::money($order->paid) : 'Sisa '.App\Support\Format::money($order->outstanding) }}</small></td>
 @endcan<td><x-badge :value="$order->label"/></td><td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('orders.show',$order) }}" aria-label="Lihat pesanan {{ $order->number }}">Lihat</a></td></tr>
 @empty<tr><td colspan="7"><x-empty title="Tidak ada pesanan yang sesuai" description="Buat pesanan baru atau ubah filter pencarian."/></td></tr>
 @endforelse</tbody></table></div>{{ $orders->links() }}</section>

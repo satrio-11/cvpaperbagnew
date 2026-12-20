@@ -55,13 +55,11 @@ $customer = Customer::create(['name' => 'Concurrency', 'address' => 'Test']);
 $item = Item::create(['code' => 'CONCURRENT', 'name' => 'Stock race', 'kind' => 'product', 'price' => 2500]);
 DB::transaction(fn () => Ledger::move($user, $item, 200, 'Opening', 'TEST', 'concurrent-opening'));
 $sales = new Sales($user);
-$verifier = new Sales(User::create(['name' => 'Asisten Uji', 'email' => 'verify@test.test', 'role' => 'assistant', 'password' => 'unusable-test-password']));
 $orders = [];
 foreach ([150, 100] as $qty) {
     $o = Order::find($sales->create(['type' => 'ready', 'customer_id' => $customer->id, 'address' => 'Test', 'delivery_method' => 'pickup', 'title' => 'Concurrent '.$qty,
         'due_date' => today()->addDay(), 'lines' => [['item_id' => $item->id, 'quantity' => $qty]]], (string) Str::uuid()));
-    $sales->payment($o, ['amount' => $qty * 2500, 'method' => 'cash', 'reference' => 'TEST', 'notes' => 'Test receipt'], (string) Str::uuid());
-    $verifier->verify($o->payments()->first(), true, (string) Str::uuid());
+    $sales->payment($o, ['amount' => $qty * 2500, 'method' => 'cash', 'reference' => 'TEST', 'notes' => 'Test receipt'], (string) Str::uuid(), true);
     $orders[] = $o;
 }
 DB::disconnect();

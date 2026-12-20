@@ -6,13 +6,9 @@ const checks=[];
 const record=message=>{checks.push(message);console.log(message);};
 async function currentPath(){return b.eval('location.pathname');}
 async function findAction(fragment,ending=''){return b.eval(`(()=>{const f=[...document.forms].find(f=>new URL(f.action).pathname.includes(${JSON.stringify(fragment)})&&new URL(f.action).pathname.endsWith(${JSON.stringify(ending)}));if(!f)throw new Error('Action missing '+${JSON.stringify(fragment+ending)});return new URL(f.action).pathname;})()`);}
-async function payment(orderPath,amount){
+async function payment(orderPath,amount,intent='received'){
   await b.go(orderPath);
-  const number=await b.eval('document.querySelector("h1").innerText');
-  await b.submit(orderPath+'/payment',{amount,method:'cash',kind:'receipt',reference:'E2E-CASH-'+checks.length,notes:'Pembayaran simulasi diterima petugas untuk pengujian browser.'});
-  await b.login('assistant');await b.go('/penjualan/pembayaran?q='+encodeURIComponent(number));
-  const action=await findAction('/penjualan/pembayaran/','/verifikasi');await b.submit(action,{},'accept');
-  await b.login('sales');await b.go(orderPath);
+  await b.submit(orderPath+'/payment',{amount,method:'cash',reference:'E2E-CASH-'+checks.length,notes:'Pembayaran simulasi untuk pengujian browser.'},intent);
 }
 async function order(kind,title,qty=100){await b.go('/penjualan/pesanan/buat');await b.fill('/penjualan/pesanan',{type:kind,customer_id:fixture.customer_id,title,address:'Alamat simulasi browser',delivery_method:'pickup',due_date:fixture.due_date});const data=kind==='ready'?{'lines[0][item_id]':fixture.product_id,'lines[0][quantity]':qty}:{quantity:qty,unit_price:4000,'specification[material]':'Kraft Paper','specification[grammage]':150,'specification[dimensions]':'25 × 12 × 32 cm','specification[print]':'Logo 1 warna','specification[handle]':'Tali kertas pilin','specification[finishing]':'Tanpa laminasi'};await b.submit('/penjualan/pesanan',data);return {path:await currentPath(),number:await b.eval('document.querySelector("h1").innerText')};}
 async function makeWork(needPath,qty,materials){await b.go(needPath);await b.submit(needPath,{quantity:qty,operator_id:fixture.operator_id,start_date:fixture.today,due_date:fixture.due_date,priority:'normal',quality_standard:'Ukuran sesuai; cetakan rapi; lem dan tali kuat; QC final wajib.','materials[0][item_id]':fixture.material_id,'materials[0][quantity]':materials});return currentPath();}
@@ -30,8 +26,8 @@ async function stageCycle(workPath,index,qty,withRework=false){
 }
 try{await b.start();await b.login('sales');
   const a=await order('ready','E2E Ready Stock',100);
-  if(await b.eval('[...document.forms].some(f=>f.action.endsWith("/confirm"))'))throw new Error('Unpaid confirmation visible');record('A: pengesahan masih terkunci sebelum verifikasi pembayaran.');
-  await payment(a.path,250000);await b.submit(a.path+'/confirm');record('A: pembayaran terverifikasi dan pesanan Ready Stock disahkan.');
+  if(await b.eval('[...document.forms].some(f=>f.action.endsWith("/confirm"))'))throw new Error('Unpaid confirmation visible');record('A: pengesahan masih terkunci sebelum pembayaran diterima.');
+  await payment(a.path,250000,'confirm_order');record('A: Penjualan mencatat dana diterima dan mengesahkan Ready Stock dalam satu tindakan.');
   await b.login('clerk');await b.go(a.path);const shipA=await findAction('/gudang/pengeluaran/');await b.submit(shipA,{recipient:'Pelanggan E2E','lines[0][quantity]':100,reference:'E2E-A'});if(!await b.eval('document.querySelector(".detail-title").innerText.includes("Selesai")'))throw new Error('Ready Stock not complete');record('A: Gudang menyerahkan 100 pcs; pesanan selesai.');
   await b.login('sales');const c=await order('custom','E2E Custom Nusantara',500);
   await b.file('form[action$="/agreement"] input[name=proof]',fixture.proof);await b.submit(c.path+'/agreement',{channel:'WhatsApp',contact:'Pelanggan simulasi browser'});await payment(c.path,1000000);await b.submit(c.path+'/confirm');record('B: kesepakatan, desain, dan DP 50% dicatat melalui UI.');
@@ -49,6 +45,14 @@ try{await b.start();await b.login('sales');
   await b.login('warehouse');await b.go('/gudang/pengadaan/buat');await b.submit('/gudang/pengadaan',{supplier_id:fixture.supplier_id,work_order_id:restockWork.split('/').at(-1),expected_date:fixture.due_date,reason:'Bahan tersendiri untuk restock E2E',channel:'Email','lines[0][item_id]':fixture.material_id,'lines[0][quantity]':104,'lines[0][unit_price]':1200});await releasePurchase(await currentPath(),'Email');await b.submit(await findAction('/gudang/penerimaan/'),{accepted:104,rejected:0,reference:'E2E-SJ-RESTOCK',notes:'104 lembar diterima dan layak.'});await b.go(restockWork);await b.submit(await findAction('/gudang/bahan/','/issue'),{quantity:104});
   for(let i=0;i<5;i++)await stageCycle(restockWork,i,100);
   await b.login('clerk');await b.go(restockWork);await b.submit(await findAction('/gudang/hasil/'),{quantity:100,notes:'100 produk standar diterima ke stok Ready Stock.'});await b.login('operator');await b.go(restockWork);await b.submit(await findAction('/produksi/bahan/','/realisasi'),{consumed:104,waste:0});await b.login('production');await b.go(restockWork);await b.submit(restockWork+'/tutup',{reason:'Restock target penuh dan seluruh bahan selesai direkonsiliasi.'});record('C: SPK Restock tanpa pelanggan selesai; stok Ready Stock kembali 200 pcs.');
+  await b.login('sales');const exception=await order('ready','E2E Bukti dan Refund',25);
+  await payment(exception.path,62500,'pending');
+  if(await b.eval('[...document.forms].some(f=>f.action.endsWith("/confirm"))'))throw new Error('Pending receipt authorized Ready Stock');
+  await b.go('/penjualan/pembayaran?status=pending&q='+encodeURIComponent(exception.number));
+  await b.submit(await findAction('/penjualan/pembayaran/','/verifikasi'),{},'accept');
+  await b.go(exception.path);await b.submit(exception.path+'/cancel',{reason:'Pembatalan simulasi sebelum barang diserahkan.'});
+  await b.submit(exception.path+'/payment',{amount:62500,method:'cash',reference:'E2E-REFUND-1',notes:'Uang simulasi dikembalikan kepada pelanggan.'},'received');
+  record('D: bukti sementara tidak dihitung hingga dikonfirmasi Penjualan. Refund aktual tercatat terpisah.');
   if(b.errors.length)throw new Error(b.errors.join('\n'));
-  await writeFile('artifacts/browser-e2e-result.json',JSON.stringify({passed:true,checks,errors:b.errors,ready:a,custom:c,work,restockWork,database:fixture.database},null,2));
+  await writeFile('artifacts/browser-e2e-result.json',JSON.stringify({passed:true,checks,errors:b.errors,ready:a,custom:c,work,restockWork,exception,database:fixture.database},null,2));
 }catch(error){await b.screenshot('e2e-failure').catch(()=>{});await writeFile('artifacts/browser-e2e-result.json',JSON.stringify({passed:false,checks,error:error.message,errors:b.errors},null,2));console.error(error);process.exitCode=1;}finally{await b.stop();}
