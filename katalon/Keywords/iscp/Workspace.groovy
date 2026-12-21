@@ -77,11 +77,22 @@ class Workspace {
 
     void login(String role) {
         go('/')
-        if (exists('form[action$="/logout"]')) submit('form[action$="/logout"]')
+        if (exists('form[action$="/logout"]')) logout()
         go('/login')
         WebUI.selectOptionByValue(obj('peran-demo'), role, false)
         WebUI.click(obj('login-submit'))
         assert WebUI.waitForElementPresent(css('form[action$="/logout"]'), timeout)
+    }
+
+    void logout() {
+        String navigation = markDocument()
+        js('''
+            const form = document.querySelector('form[action$="/logout"]');
+            if (!form) throw new Error('Form logout tidak ditemukan.');
+            setTimeout(() => form.requestSubmit(), 0);
+        ''')
+        waitForNewDocument(navigation)
+        assert path() == '/login'
     }
 
     String option(String form, String name, String label = '') {
@@ -152,8 +163,7 @@ class Workspace {
             return form.noValidate || form.reportValidity();
         ''', [form, intent, invalid]) as boolean
         assert possible : 'Form belum bisa dikirim: ' + form
-        String navigation = UUID.randomUUID().toString()
-        js('document.documentElement.dataset.katalonNavigation = arguments[0];', [navigation])
+        String navigation = markDocument()
         WebUI.click(css('[data-katalon-submit]'))
         if (confirmation) {
             assert WebUI.waitForAlert(timeout)
@@ -164,6 +174,12 @@ class Workspace {
         if (!invalid && exists('[data-flash-error]')) {
             throw new AssertionError(WebUI.getText(css('[data-flash-error]')))
         }
+    }
+
+    private String markDocument() {
+        String navigation = UUID.randomUUID().toString()
+        js('document.documentElement.dataset.katalonNavigation = arguments[0];', [navigation])
+        navigation
     }
 
     private void waitForNewDocument(String navigation) {

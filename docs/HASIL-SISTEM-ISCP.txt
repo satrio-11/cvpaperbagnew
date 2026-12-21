@@ -17,7 +17,7 @@ Restock memakai BOM produk asal. Untuk Custom, Penjualan dapat memilih produk ka
 
 Perhitungan memakai target × pemakaian per pcs × (1 + cadangan / 100). Lembar, buah dan pcs dibulatkan ke atas pada rekomendasi. Berat dan volume memakai hingga tiga desimal. Contoh tali dua buah per pcs untuk 50 pcs dengan cadangan 5% menghasilkan 105 buah. Kalau stok bebas setelah komitmen SPK sebelumnya 80 buah, kekurangan tampil sebesar 25 buah. Kebutuhan ditetapkan ketika SPK terbit. Gudang mengurangi stok saat bahan benar-benar diserahkan, dan rekomendasi pembelian membaca kebutuhan yang masih terbuka.
 
-Pengembangan ini lulus 59 tes Laravel dengan 1.034 asersi, kompilasi 64 view Blade, empat skenario Chrome end-to-end, dan uji konkurensi pada MySQL serta SQLite. Project Katalon memiliki 14 suite dengan profil Lokal dan LAN. Struktur dan sintaks diperiksa. Eksekusi runtime masih berstatus Blocked. Lihat HASIL-PENGUJIAN.md dan README-KATALON.md.
+Pengembangan ini lulus 59 tes Laravel dengan 1.034 asersi, kompilasi 64 view Blade, empat skenario Chrome end-to-end, dan uji konkurensi pada MySQL serta SQLite. Koleksi 14 suite dijalankan melalui Katalon Studio 11.8.0 dengan profil Lokal. Putaran pertama mencatat 13 Passed, 3 Failed, dan 4 Error. Pengujian ulang setelah perbaikan pertama lulus 7 dari 8 eksekusi. Verifikasi logout dan Restock kemudian lulus 3 dari 3 eksekusi. Keenam belas kasus unik telah memiliki hasil Passed dari rangkaian tersebut. Profil LAN tersedia untuk server pengujian. Lihat HASIL-PENGUJIAN.md dan README-KATALON.md.
 
 PENGGUNA DAN TANGGUNG JAWAB
 

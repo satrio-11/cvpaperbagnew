@@ -71,7 +71,7 @@ class Workflows {
             assert w.status(allowed) == 200 : role + ' gagal membuka menu sendiri'
             assert w.status(denied) == 403 : role + ' berhasil membuka menu yang dilarang'
         }
-        w.submit('form[action$="/logout"]')
+        w.logout()
         assert w.path() == '/login'
         w.go('/pengaturan')
         assert w.path() == '/login'

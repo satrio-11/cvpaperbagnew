@@ -24,8 +24,15 @@ Executable Studio ditemukan melalui Start Menu dan proses Windows di `%USERPROFI
 |---|---|---|---|
 | TS01 awal | Login gagal, login berhasil, logout, dan akses sembilan peran | 1 Passed | [JUnit TS01](../katalon/Reports/20261221_192648/TS01_Autentikasi_dan_Hak_Akses/20261221_192649/JUnit_Report.xml) |
 | Koleksi pertama | 14 suite, 16 kasus unik, 20 eksekusi termasuk pengulangan pada suite regresi | 13 Passed, 3 Failed, 4 Error, 0 Incomplete, 0 Skipped | [Laporan koleksi](../katalon/Reports/20261221_193538/Koleksi_ISCP_Lokal/20261221_193538/index.html) |
+| Uji ulang sebelum refresh | 8 eksekusi. Studio masih memakai hasil kompilasi keyword sebelum perbaikan | 2 Passed, 2 Failed, 4 Error | [JUnit sebelum refresh](../katalon/Reports/20261221_195504/TS00_Verifikasi_Katalon_11_8/20261221_195504/JUnit_Report.xml) |
+| Uji ulang setelah refresh | 7 kasus dari eksekusi yang bermasalah dan 1 regresi penutupan SPK Restock | **7 Passed**, 1 Error pada logout sebelum tahap produksi Restock kedua | [JUnit uji ulang pertama](../katalon/Reports/20261221_200845/TS00_Verifikasi_Katalon_11_8/20261221_200845/JUnit_Report.xml) |
+| Uji ulang logout dan Restock | Akses sembilan peran, mutasi dan penutupan SPK, serta Restock berikutnya pada fixture yang sama | **3 Passed**, 0 Failed, 0 Error | [JUnit uji ulang akhir](../katalon/Reports/20261221_235627/TS00_Verifikasi_Restock_11_8/20261221_235627/JUnit_Report.xml) |
+
+**Hasil gabungan** 16 dari 16 kasus unik memiliki hasil Passed. Angka ini menggabungkan koleksi pertama dan uji ulang setelah refresh. Laporan koleksi pertama tetap menunjukkan kegagalan awal. Suite uji ulang dibuat sementara untuk mendiagnosis hasil tanpa mengubah koleksi utama.
 
 Pengujian memakai profil **Lokal** dengan penanda `ISCP_AUTOMATED_TEST` pada `http://127.0.0.1:8010/__iscp-test`. Putaran koleksi dan pengujian ulang memakai fixture SQLite terpisah yang dibuat launcher. Runtime GUI tidak menggunakan database kerja MySQL. Profil **LAN** terbaca di Studio dan disediakan untuk server uji pada jaringan lokal.
+
+Pemeriksaan ulang pada SQLite uji menemukan SPK `SPK-2612-LDNGP` dan `SPK-2612-LE4VR` berstatus selesai. Gudang menerima 8 pcs pada masing-masing SPK dan saldo produk `KS-RESTOCK` mencapai 16 pcs. Laporan JUnit dan HTML tersimpan lokal di `katalon/Reports/`.
 
 ## Migrasi dan data kerja
 

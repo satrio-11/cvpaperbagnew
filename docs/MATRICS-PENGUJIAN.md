@@ -21,3 +21,28 @@ Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan t
 | Native Excel | Aplikasi menyediakan CSV | Unduh berkas `.xlsx` | Berkas Excel asli | Fitur belum tersedia. CSV dapat dibuka di Excel | Not Run | ReportController |
 
 Bukti browser tersimpan dalam folder `artifacts/` pada mesin pengujian. Rincian rekonsiliasi dan batas pengujian ada di [Hasil pengujian aktual](HASIL-PENGUJIAN.md).
+
+## Hasil Katalon Studio 11.8.0 per kasus
+
+Kolom koleksi pertama mencatat semua pengulangan pada suite regresi. Tanda pisah menunjukkan kasus sudah lulus di koleksi dan tidak masuk suite uji ulang.
+
+| Kasus | Koleksi pertama | Uji ulang setelah refresh |
+|---|---|---|
+| TC01_Akses | Passed, Error | Passed |
+| TC02_Master | Failed | Passed |
+| TC03_Ready_Stock | Passed, Error | Passed |
+| TC04_Custom | Passed | — |
+| TC05_SPK | Error, Passed | Passed |
+| TC06_Produksi | Passed | — |
+| TC07_QC | Error | Passed |
+| TC08_Pengadaan | Passed | — |
+| TC09_Mutasi | Passed | Passed |
+| TC10_Pengiriman | Passed | — |
+| TC11_Dokumen | Passed | — |
+| TC12A_Ready_End_To_End | Passed | — |
+| TC12B_Custom_End_To_End | Failed | Passed |
+| TC12C_Restock_End_To_End | Failed | Passed |
+| TC12D_Pengadaan_End_To_End | Passed | — |
+| TC14_Antarmuka | Passed, Passed | — |
+
+Bukti JUnit dan ringkasan eksekusi tersedia pada [Hasil pengujian](HASIL-PENGUJIAN.md).

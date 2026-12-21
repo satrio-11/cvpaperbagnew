@@ -11,7 +11,7 @@ Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta.
 
 Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
-Regresi Laravel lulus 59 tes dan 1.034 asersi. Chrome menguji empat alur end-to-end dan memeriksa 144 tampilan pada tiga ukuran layar. Proyek Katalon Studio berisi 14 suite. Struktur dan sintaksnya telah diperiksa, sedangkan eksekusi masih menunggu instalasi Studio. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
+Regresi Laravel lulus 59 tes dan 1.034 asersi. Chrome menguji empat alur end-to-end dan memeriksa 144 tampilan pada tiga ukuran layar. Koleksi 14 suite dijalankan melalui Katalon Studio 11.8.0. Enam belas kasus unik memiliki hasil Passed setelah menggabungkan koleksi pertama dan pengujian ulang terarah. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
 
 ## Rekomendasi kebutuhan bahan ketika menerbitkan SPK
 

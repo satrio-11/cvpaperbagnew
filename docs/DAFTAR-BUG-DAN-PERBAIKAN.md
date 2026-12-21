@@ -14,3 +14,6 @@
 | Skenario · Pembayaran Custom | TC12B ditolak saat mencatat pelunasan. | Skenario membentuk referensi dari nominal. DP dan pelunasan bernominal sama. | Setiap transaksi memakai urutan referensi tersendiri. Validasi referensi aplikasi tetap berlaku. |
 | Skenario · Restock | TC12C ditolak ketika membuat permintaan Restock kedua. | TC09 sudah menerima hasil, tetapi SPK sebelumnya masih terbuka. | Skenario sekarang merekonsiliasi bahan dan menutup SPK setelah verifikasi saldo. |
 | Infrastruktur · Kompilasi keyword | Uji ulang pertama sempat menjalankan perilaku skrip sebelum perbaikan. | Studio memakai kelas keyword yang telah dikompilasi sebelum perubahan eksternal pada berkas Groovy. | Jalankan **Project → Refresh** dan verifikasi kelas hasil kompilasi sebelum pengujian ulang. Laporan dari kelas lama tetap tersimpan. |
+| Otomatisasi · Logout | TC12C masih timeout setelah perbaikan penantian dokumen. | Driver melaporkan klik tombol logout, tetapi tangkapan kegagalan masih menampilkan dashboard Gudang. | Gunakan submit native pada formulir logout, tunggu dokumen baru, dan verifikasi URL halaman login sebelum berpindah peran. |
+
+Verifikasi setelah **Project → Refresh** mencatat 7 Passed dan 1 Error. Uji ulang setelah perbaikan logout mencatat 3 Passed di Chrome dengan profil Lokal. Lihat [JUnit dan matriks hasil](HASIL-PENGUJIAN.md).
