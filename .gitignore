@@ -15,6 +15,13 @@
 /katalon/.cache/
 /katalon/.classpath
 /katalon/.project
+/katalon/.settings/
+/katalon/Libs/
+/katalon/settings/
+/katalon/Include/config/log.properties
+/katalon/console.properties
+/katalon/.temp-*-args-*.txt
+/katalon/Test Suites/*.groovy
 .env
 .env.backup
 .env.production

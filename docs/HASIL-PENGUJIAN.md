@@ -12,9 +12,20 @@
 | Chrome antarmuka | 144 tampilan pada sembilan akun dan halaman login. Ukuran 1366 × 768, 1920 × 1080, dan 390 × 844. Uji tambahan 62 pemeriksaan smoke, tanpa error atau luapan layout yang terdeteksi. Rencana bahan juga diperiksa pada 1366 dan 390 px. |
 | Dokumen | Chrome menghasilkan katalog PDF. Teks berkas hasil filter dapat diekstrak dan memuat nama perusahaan, kode serta nama produk. Isi nota, surat jalan dan CSV diperiksa di regresi Laravel. |
 | Konkurensi | SQLite dan MySQL uji lulus tiga simulasi proses paralel. Persaingan stok menerima satu pesanan, rekomendasi pengadaan ganda menghasilkan satu pengajuan, dan penerbitan SPK paralel menghasilkan satu SPK dengan satu kebutuhan bahan. |
-| Proyek Katalon | Validasi struktur 16 test case, 14 suite, satu koleksi, dua profil dan delapan objek lulus. Parser Groovy memproses 18 berkas. Eksekusi suite di Katalon Studio/KRE **Blocked**, aplikasi belum ditemukan pada pemeriksaan instalasi. |
+| Proyek Katalon | Proyek ISCP dibuka di Katalon Studio 11.8.0. Studio mengindeks 39 entitas yang terdiri dari 16 test case, 14 suite, satu koleksi dan delapan objek. Kedua profil terbaca dan keyword dikompilasi oleh Studio. Eksekusi GUI memakai Chrome dan profil Lokal. Rincian eksekusi ada di bawah. |
 
 Artefak utama ada pada `artifacts/browser-e2e-result.json`, `browser-e2e-database.json`, `browser-shipping-result.json`, `browser-workspace-result.json`, `browser-smoke.json` serta `concurrency-mysql-result.json` dan `concurrency-sqlite-result.json`. Langkah dan hasil per fitur ada pada [matriks pengujian](MATRICS-PENGUJIAN.md). Riwayat kegagalan selama pengembangan ada pada [daftar bug](DAFTAR-BUG-DAN-PERBAIKAN.md).
+
+## Eksekusi GUI Katalon Studio 11.8.0
+
+Executable Studio ditemukan melalui Start Menu dan proses Windows di `%USERPROFILE%\.katalon\packages\KS-11.8.0\katalon.exe`. Studio menunjukkan Trial Enterprise aktif. Percobaan console dengan `katalonc.exe` keluar dengan kode 2 sebelum eksekusi case karena aktivasi KRE memerlukan kredensial online atau lisensi offline. GUI Studio menjadi jalur yang dipakai. [Lisensi Runtime Engine](https://docs.katalon.com/katalon-studio/execute-tests/katalon-runtime-engine/get-started-with-katalon-runtime-engine)
+
+| Putaran | Cakupan | Hasil aktual | Bukti lokal |
+|---|---|---|---|
+| TS01 awal | Login gagal, login berhasil, logout, dan akses sembilan peran | 1 Passed | [JUnit TS01](../katalon/Reports/20261221_192648/TS01_Autentikasi_dan_Hak_Akses/20261221_192649/JUnit_Report.xml) |
+| Koleksi pertama | 14 suite, 16 kasus unik, 20 eksekusi termasuk pengulangan pada suite regresi | 13 Passed, 3 Failed, 4 Error, 0 Incomplete, 0 Skipped | [Laporan koleksi](../katalon/Reports/20261221_193538/Koleksi_ISCP_Lokal/20261221_193538/index.html) |
+
+Pengujian memakai profil **Lokal** dengan penanda `ISCP_AUTOMATED_TEST` pada `http://127.0.0.1:8010/__iscp-test`. Putaran koleksi dan pengujian ulang memakai fixture SQLite terpisah yang dibuat launcher. Runtime GUI tidak menggunakan database kerja MySQL. Profil **LAN** terbaca di Studio dan disediakan untuk server uji pada jaringan lokal.
 
 ## Migrasi dan data kerja
 

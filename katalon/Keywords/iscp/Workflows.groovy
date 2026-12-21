@@ -22,6 +22,7 @@ class Workflows {
     final String supply = 'Katalon Kertas Restock'
     final String runId = UUID.randomUUID().toString().take(8)
     final String due = LocalDate.now().plusDays(7).toString()
+    private int paymentSequence = 0
 
     @Keyword
     void runCase(String name) {
@@ -91,7 +92,7 @@ class Workflows {
         w.go('/master/items?q=Katalon')
         w.includes('tbody', supply)
         w.login('admin')
-        w.go('/master/products?q=KS-STOK')
+        w.go('/master/products?q='+URLEncoder.encode(stockProduct,'UTF-8'))
         w.includes('tbody', stockProduct)
         w.go('/pengaturan')
         w.includes('main', 'CV Paperbag Abadi')
@@ -129,7 +130,7 @@ class Workflows {
 
     private void payment(Map order, int amount, String intent = 'received') {
         w.go(order.url)
-        w.submit('#catat-pembayaran form', [amount:amount, method:'cash', reference:'KS-'+runId+'-'+amount], intent)
+        w.submit('#catat-pembayaran form', [amount:amount, method:'cash', reference:'KS-'+runId+'-'+(++paymentSequence)], intent)
     }
 
     private Map ready(String method) {
@@ -350,6 +351,13 @@ class Workflows {
         inspect(work)
         receiveWork(work)
         assert available(product) == before + 8
+        w.login('operator')
+        w.go(work.url)
+        w.submit('form[action$="/realisasi"]', [consumed:work.demand, waste:0])
+        w.login('production')
+        w.go(work.url)
+        w.submit('form[action$="/tutup"]', [reason:'Bahan yang diserahkan dan dipakai sudah direkonsiliasi.'])
+        w.includes('.detail-title', 'Selesai')
     }
 
     private void shipping() {

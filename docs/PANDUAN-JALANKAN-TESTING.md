@@ -36,4 +36,4 @@ Jalankan skrip secara berurutan. Skrip verifikasi dan smoke memeriksa saldo yang
 
 ## Katalon Studio
 
-Gunakan [panduan membuka proyek dan menjalankan suite](README-KATALON.md). Pilih **Lokal** atau **LAN** sesuai alamat server uji. Verifikasi hasil sebenarnya di Reports dan lampirkan screenshot serta nomor transaksi pada [matriks pengujian](MATRICS-PENGUJIAN.md).
+Gunakan [panduan membuka proyek dan menjalankan suite](README-KATALON.md). Di Studio 11.8.0 pilih folder `katalon` melalui **File → Open Project**. Pilih **Lokal** atau **LAN** sesuai alamat server uji. Untuk seluruh rangkaian, buka `Koleksi_ISCP_Lokal`, periksa kolom **Run with**, **Profile** dan **Run**, lalu klik **Execute** di editor koleksi. Verifikasi hasil di **Job Progress** dan `katalon/Reports/`. Lampirkan screenshot dan nomor transaksi pada [matriks pengujian](MATRICS-PENGUJIAN.md).

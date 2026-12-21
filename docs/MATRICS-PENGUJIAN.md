@@ -1,6 +1,6 @@
 # Matriks pengujian ISCP
 
-Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan terpisah. Semua suite Katalon di bawah **Blocked** untuk eksekusi karena Studio/KRE belum ditemukan. **Passed** berarti hasil aktual memenuhi pemeriksaan. **Failed** berarti hasil aktual berbeda; lihat daftar bug untuk riwayat perbaikan. **Not Run** berarti skenario belum dijalankan dalam bentuk yang tercantum.
+Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan terpisah. Eksekusi Katalon Studio 11.8.0 dicatat terpisah pada [hasil pengujian aktual](HASIL-PENGUJIAN.md). **Passed** berarti hasil aktual memenuhi pemeriksaan. **Failed** berarti hasil aktual berbeda. **Error** berarti eksekusi berhenti karena kendala teknis. **Not Run** berarti skenario belum dijalankan dalam bentuk yang tercantum.
 
 | ID / modul | Kondisi awal | Langkah dan data | Hasil yang diharapkan | Aktual Laravel/Chrome | Status | Bukti |
 |---|---|---|---|---|---|---|

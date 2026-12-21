@@ -7,8 +7,8 @@ import com.kms.katalon.core.webui.driver.DriverFactory
 import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
 import internal.GlobalVariable
 import org.openqa.selenium.By
-import org.openqa.selenium.WebElement
-import org.openqa.selenium.support.ui.ExpectedConditions
+import org.openqa.selenium.JavascriptExecutor
+import org.openqa.selenium.WebDriverException
 import org.openqa.selenium.support.ui.WebDriverWait
 
 import java.time.Duration
@@ -152,16 +152,34 @@ class Workspace {
             return form.noValidate || form.reportValidity();
         ''', [form, intent, invalid]) as boolean
         assert possible : 'Form belum bisa dikirim: ' + form
-        WebElement document = DriverFactory.getWebDriver().findElement(By.tagName('html'))
+        String navigation = UUID.randomUUID().toString()
+        js('document.documentElement.dataset.katalonNavigation = arguments[0];', [navigation])
         WebUI.click(css('[data-katalon-submit]'))
         if (confirmation) {
             assert WebUI.waitForAlert(timeout)
             WebUI.acceptAlert()
         }
-        new WebDriverWait(DriverFactory.getWebDriver(), Duration.ofSeconds(timeout)).until(ExpectedConditions.stalenessOf(document))
+        waitForNewDocument(navigation)
         WebUI.waitForPageLoad(timeout)
         if (!invalid && exists('[data-flash-error]')) {
             throw new AssertionError(WebUI.getText(css('[data-flash-error]')))
+        }
+    }
+
+    private void waitForNewDocument(String navigation) {
+        new WebDriverWait(DriverFactory.getWebDriver(), Duration.ofSeconds(timeout)).until { driver ->
+            try {
+                ((JavascriptExecutor) driver).executeScript(
+                    "return document.readyState === 'complete' && document.documentElement.dataset.katalonNavigation !== arguments[0];",
+                    navigation
+                ) == Boolean.TRUE
+            } catch (WebDriverException failure) {
+                String message = failure.message ?: ''
+                if (['execution context was destroyed', 'target frame detached', 'document unloaded'].any { message.contains(it) }) {
+                    return false
+                }
+                throw failure
+            }
         }
     }
 
