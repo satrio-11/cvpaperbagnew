@@ -5,10 +5,10 @@
 @endif
 <form method="post" action="{{ route('login.store') }}">
 @csrf
-<x-field label="Alamat email" name="email" type="email" placeholder="nama@paperbag.test" autocomplete="username" :required="true"/>
-<x-field label="Kata sandi" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" :required="true"/>
-<label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label><button class="btn btn-primary btn-block" type="submit">Masuk ke workspace <x-icon name="arrow"/></button></form>
-@if(app()->environment('local') && config('app.demo_mode'))
+<x-field label="Alamat email" name="email" type="email" placeholder="nama@paperbag.test" autocomplete="username" :required="true" data-testid="login-email"/>
+<x-field label="Kata sandi" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" :required="true" data-testid="login-password"/>
+<label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label><button class="btn btn-primary btn-block" type="submit" data-testid="login-submit">Masuk ke workspace <x-icon name="arrow"/></button></form>
+@if(app()->environment('local','testing') && config('app.demo_mode'))
 <div class="demo-login"><div class="section-heading"><strong>Jelajahi akun demo</strong><span class="tag">LINGKUNGAN LOKAL</span></div><p>Pilih peran untuk mengisi kredensial, lalu tekan Masuk.</p><select id="demo-role" aria-label="Pilih akun demo"><option value="">Pilih peran operasional...</option>
 @foreach(App\Support\Access::ROLES as $key=>$label)<option value="{{ $key }}">{{ $label }}</option>
 @endforeach</select><small>Data dan kebijakan dalam demo adalah simulasi.</small></div>

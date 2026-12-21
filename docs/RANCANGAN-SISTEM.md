@@ -19,7 +19,8 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | S-11 | Penjualan | Penawaran/nota memakai transaksi dan pembayaran yang sama; tidak membuat tabel Nota. |
 | S-12 | Penjualan | Pilih ambil sendiri, antar, atau ekspedisi. Simpan ongkir dan ketentuan yang disepakati. Revisi sebelum pengeluaran pertama mencatat persetujuan pelanggan. |
 | P-01 | Kepala Produksi | SPK dari Custom/Restock: target, operator aktif, jadwal, standar, bahan dan tahap. Total target dibatasi kebutuhan tersisa. |
-| P-02 | Kepala Produksi | BOM standar per SKU; SPK menyimpan kebutuhan aktual tersendiri. Perubahan BOM tidak mengubah SPK lama. |
+| P-02 | Kepala Produksi | BOM per produk mencatat pemakaian per pcs, cadangan, satuan dan catatan. Restock memakai BOM asal. Custom merekomendasikan satu BOM yang spesifikasinya cocok. Kepala Produksi menetapkan komponen dan jumlah pada SPK. |
+| P-08 | Kepala Produksi / Gudang | Rencana SPK menampilkan stok setelah komitmen SPK aktif dan jumlah yang kurang. Kebutuhan yang telah disimpan menyatu dengan daftar Gudang dan rencana pengadaan. Mutasi bahan terjadi pada pengeluaran fisik. |
 | P-03 | Operator | Tahap dimulai setelah seluruh bahan awal diserahkan, hanya untuk SPK sendiri dan sumber aktif. |
 | P-04 | Operator | Pengajuan hasil baru dibatasi lolos tahap sebelumnya; rework dibatasi gagal asal yang belum ditangani. |
 | P-05 | QC | Pemeriksaan sebagian: diperiksa = lolos + gagal, tidak melebihi sisa. Catat cacat, sebab, pemeriksa dan waktu; Operator tidak memutuskan QC. |

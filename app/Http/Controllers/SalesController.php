@@ -10,11 +10,13 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shipment;
 use App\Services\Sales;
+use App\Support\MaterialRecommendation;
 use App\Support\ShippingTerms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class SalesController extends Controller
@@ -80,6 +82,7 @@ class SalesController extends Controller
 
         return view('sales.create', ['customers' => Customer::orderBy('name')->get(),
             'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->get(),
+            'referenceProducts' => Item::where('kind', 'product')->where('active', true)->orderBy('name')->get(),
             'shippingPolicy' => ShippingTerms::policy()]);
     }
 
@@ -90,9 +93,8 @@ class SalesController extends Controller
             'title' => 'required|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
             + $this->shippingRules();
         $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1|max:100000000',
-            'specification.material' => 'required|string|max:150', 'specification.dimensions' => 'required|string|max:100',
-            'specification.print' => 'required|string|max:200', 'specification.handle' => 'required|string|max:100',
-            'specification.finishing' => 'required|string|max:200', 'specification.grammage' => 'required|integer|min:50|max:600']
+            'produk_acuan_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')->where('active', true)],
+        ] + MaterialRecommendation::specificationRules('specification')
             : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
         $data = $r->validate($rules);
         $id = (new Sales($r->user()))->create($data, $data['operation_token']);
@@ -107,7 +109,7 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
-        $order->load(['lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
+        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
         return view('sales.show', ['order' => $order, 'events' => $events,
@@ -149,13 +151,19 @@ class SalesController extends Controller
                 $d = $r->validate(['channel' => 'required|in:WhatsApp,Email,Tatap muka', 'contact' => 'required|string|max:150',
                     'agreed_at' => 'required|date|before_or_equal:now', 'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
                     'design' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240']);
-                $d['proof_path'] = $r->file('proof')->store('agreements');
-                $d['design_path'] = $r->file('design')?->store('designs') ?? $d['proof_path'];
                 try {
+                    $d['proof_path'] = $r->file('proof')->store('agreements');
+                    $d['design_path'] = $r->file('design')?->store('designs') ?? $d['proof_path'];
+                    if (! $d['proof_path'] || ! $d['design_path']) {
+                        throw ValidationException::withMessages(['proof' => 'Bukti atau desain belum tersimpan. Unggah kembali.']);
+                    }
                     $service->agreement($order, $d, $token);
-                } catch (\Throwable $e) {
-                    Storage::delete([$d['proof_path'], $d['design_path']]);
-                    throw $e;
+                } finally {
+                    foreach (array_unique(array_filter([$d['proof_path'] ?? null, $d['design_path'] ?? null])) as $path) {
+                        if (! Agreement::where('proof_path', $path)->orWhere('design_path', $path)->exists()) {
+                            Storage::delete($path);
+                        }
+                    }
                 } break;
             case 'revise':
             case 'request-revision':

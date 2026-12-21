@@ -1,6 +1,6 @@
 LAPORAN FINALISASI ISCP CV PAPERBAG ABADI
 
-20 Desember 2026
+21 Desember 2026
 Integrated Supply Chain Platform
 
 RINGKASAN
@@ -10,6 +10,14 @@ ISCP menghubungkan Penjualan, Produksi dan QC, serta Gudang. Ketiga modul menggu
 Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta. Instalasi Laragon memakai MySQL cvpaperbagnew melalui aplikasi di http://127.0.0.1:8000. SQLite tersedia sebagai database demo terpisah.
 
 Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
+
+REKOMENDASI KEBUTUHAN BAHAN SPK
+
+Restock memakai BOM produk asal. Untuk Custom, Penjualan dapat memilih produk katalog acuan. Sistem mencocokkan bahan, gramatur, ukuran, cetakan, tali dan finishing yang disepakati dengan standar Kepala Produksi. Acuan berbeda perlu ditinjau sebelum dipakai. Kepala Produksi dapat mengisi manual apabila tidak ada satu standar yang sesuai.
+
+Perhitungan memakai target × pemakaian per pcs × (1 + cadangan / 100). Lembar, buah dan pcs dibulatkan ke atas pada rekomendasi. Berat dan volume memakai hingga tiga desimal. Contoh tali dua buah per pcs untuk 50 pcs dengan cadangan 5% menghasilkan 105 buah. Kalau stok bebas setelah komitmen SPK sebelumnya 80 buah, kekurangan tampil sebesar 25 buah. Kebutuhan ditetapkan ketika SPK terbit. Gudang mengurangi stok saat bahan benar-benar diserahkan, dan rekomendasi pembelian membaca kebutuhan yang masih terbuka.
+
+Pengembangan ini lulus 59 tes Laravel dengan 1.034 asersi, kompilasi 64 view Blade, empat skenario Chrome end-to-end, dan uji konkurensi pada MySQL serta SQLite. Project Katalon memiliki 14 suite dengan profil Lokal dan LAN. Struktur dan sintaks diperiksa. Eksekusi runtime masih berstatus Blocked. Lihat HASIL-PENGUJIAN.md dan README-KATALON.md.
 
 PENGGUNA DAN TANGGUNG JAWAB
 
@@ -58,7 +66,7 @@ FINALISASI KATALOG, BOM, QC, DAN PENERIMAAN
 
 Katalog PDF. Admin Penjualan membuka Katalog produk dan memilih semua produk aktif, hasil filter, atau produk tertentu. PDF A4 memuat logo, identitas, nama, kode, foto atau ilustrasi, bahan, ukuran, harga, dan informasi ketersediaan. Admin Sistem mengatur foto dan status katalog dari master produk. Katalog pelanggan hanya memuat informasi produk yang dapat dibagikan.
 
-Standar bahan dan SPK. Kepala Produksi menyusun BOM per unit pada menu Standar bahan. Restock mengambil BOM produk asal dan menghitung standar dari kebutuhan per unit dikali target produksi. Custom dapat memilih acuan BOM atau menyusun kebutuhan khusus sesuai desain. Hasil standar dan kebutuhan awal yang disetujui tersimpan terpisah pada SPK. Perubahan BOM berikutnya hanya memengaruhi rencana baru.
+Standar bahan dan SPK. Kepala Produksi menyusun pemakaian per pcs dan cadangan pada menu Standar bahan. Restock mengambil BOM produk asal. Custom merekomendasikan BOM yang cocok dengan spesifikasi kesepakatan. Kepala Produksi dapat menyesuaikan rekomendasi atau mengisi manual. Standar dan kebutuhan awal yang ditetapkan tersimpan terpisah pada SPK.
 
 Bahan tambahan. Kepala Produksi memilih bahan, jumlah, tahap, dan alasan dari detail SPK aktif. Referensi hasil QC serta catatan bersifat opsional. Gudang melihat antrean, memenuhi sebagian/penuh, atau menindaklanjuti kekurangan melalui pengadaan. Tambahan dihitung dalam kebutuhan SPK dan mengurangi fisik hanya saat benar-benar diserahkan. SPK membandingkan standar, kebutuhan awal, tambahan, diserahkan, dipakai, rusak, kembali, dan selisih.
 

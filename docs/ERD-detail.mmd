@@ -28,6 +28,8 @@ erDiagram
         integer item_id FK
         integer material_id FK
         numeric per_unit
+        numeric cadangan_persen
+        text catatan
     }
     customers {
         integer id PK
@@ -59,6 +61,7 @@ erDiagram
         tinyint_1_ active
         varchar photo_path
         datetime bom_updated_at
+        text spesifikasi_bom
     }
     material_additions {
         integer id PK
@@ -87,6 +90,7 @@ erDiagram
         datetime updated_at
         numeric initial_quantity
         numeric standard_quantity
+        text dasar_perhitungan
     }
     operations {
         varchar token PK
@@ -145,6 +149,7 @@ erDiagram
         integer official_unit_price
         integer ongkos_kirim
         text ketentuan_pengiriman
+        integer produk_acuan_id FK
     }
     payments {
         integer id PK
@@ -380,8 +385,9 @@ erDiagram
     users |o--o{ order_revisions : "decided_by"
     users ||--o{ order_revisions : "requested_by"
     orders ||--o{ order_revisions : "order_id"
-    users ||--o{ orders : "created_by"
+    items |o--o{ orders : "produk_acuan_id"
     customers ||--o{ orders : "customer_id"
+    users ||--o{ orders : "created_by"
     users |o--o{ payments : "verified_by"
     users ||--o{ payments : "created_by"
     orders ||--o{ payments : "order_id"

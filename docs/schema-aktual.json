@@ -254,6 +254,22 @@
                 "notnull": 1,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "cadangan_persen",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "catatan",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -509,6 +525,14 @@
                 "cid": 19,
                 "name": "bom_updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 20,
+                "name": "spesifikasi_bom",
+                "type": "TEXT",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -780,6 +804,14 @@
                 "cid": 11,
                 "name": "standard_quantity",
                 "type": "numeric",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "dasar_perhitungan",
+                "type": "TEXT",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -1316,14 +1348,22 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 23,
+                "name": "produk_acuan_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
             {
                 "id": 0,
                 "seq": 0,
-                "table": "users",
-                "from": "created_by",
+                "table": "items",
+                "from": "produk_acuan_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1338,21 +1378,31 @@
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
                 "match": "NONE"
+            },
+            {
+                "id": 2,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
             }
         ],
         "indexes": [
-            {
-                "name": "orders_status_index",
-                "unique": false,
-                "columns": [
-                    "status"
-                ]
-            },
             {
                 "name": "orders_type_index",
                 "unique": false,
                 "columns": [
                     "type"
+                ]
+            },
+            {
+                "name": "orders_status_index",
+                "unique": false,
+                "columns": [
+                    "status"
                 ]
             },
             {

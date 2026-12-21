@@ -2,7 +2,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
 
 const fixture = JSON.parse(await readFile('artifacts/browser-fixture.json', 'utf8'));
-const browser = new Browser(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:8004', 9337);
+const browser = new Browser(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:8010', 9337);
 const create = '/penjualan/pesanan';
 const checks = [];
 

@@ -142,6 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.querySelector('[data-lines]').append(node);
         reindex(el);
         calculate();
+        el.dispatchEvent(new Event('rows-added', {bubbles: true}));
       }
     });
   });
@@ -150,17 +151,89 @@ document.addEventListener('DOMContentLoaded', () => {
     if (catalogExport) catalogExport.open = true;
   });
   const workPlan = document.querySelector('[data-work-plan]');
-  const workTarget = workPlan?.querySelector('[name="quantity"]');
-  workPlan?.addEventListener('input', event => {
-    if (event.target === workTarget && workTarget.checkValidity()) {
-      workPlan.querySelectorAll('[data-bom-rate]').forEach(row => {
-        const scaled = Number(row.dataset.bomRate) * Number(workTarget.value) * 1000;
-        row.querySelector('input[type="number"]').value = Math.ceil(Math.round(scaled * 1000000) / 1000000) / 1000;
-      });
-    } else {
-      event.target.closest('[data-bom-rate]')?.removeAttribute('data-bom-rate');
-    }
-  });
+  if (workPlan) {
+    const target = workPlan.elements.quantity;
+    const amount = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 3});
+    const rateFormat = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 5});
+    const list = workPlan.querySelector('[data-lines]');
+    const template = workPlan.querySelector('template');
+    const useStandard = row => {
+      const option = row.querySelector('[data-plan-item]').selectedOptions[0];
+      const reserve = row.querySelector('[data-plan-reserve]');
+      if (!option?.dataset.rate || !target.checkValidity() || !reserve.checkValidity()) return;
+      const precision = Number(option.dataset.precision);
+      const divisor = 1_000_000_000 / precision;
+      const base = Math.round(Number(option.dataset.rate) * 100_000) * Number(target.value);
+      const factor = 10_000 + Math.round(Number(reserve.value || option.dataset.reserve) * 100);
+      const whole = Math.floor(base / divisor) * factor;
+      const tail = Math.floor(((base % divisor) * factor + divisor - 1) / divisor);
+      row.querySelector('[data-plan-quantity]').value = (whole + tail) / precision;
+    };
+    const refresh = row => {
+      const option = row.querySelector('[data-plan-item]').selectedOptions[0];
+      const quantity = row.querySelector('[data-plan-quantity]');
+      const reserve = row.querySelector('[data-plan-reserve]');
+      const {unit, rate, step, note, available} = option?.dataset ?? {};
+      reserve.disabled = !rate;
+      quantity.step = step || '0.001';
+      quantity.min = quantity.step;
+      const stock = Number(available || 0);
+      const missing = Math.max(0, Math.round((Number(quantity.value) - stock) * 1000) / 1000);
+      row.querySelector('[data-plan-rate]').textContent = rate ? rateFormat.format(rate) + ' ' + unit : '—';
+      row.querySelector('[data-plan-note]').textContent = note || '';
+      row.querySelector('[data-plan-stock]').textContent = unit ? amount.format(stock) + ' ' + unit : '—';
+      row.querySelector('[data-plan-missing]').textContent = unit ? amount.format(missing) + ' ' + unit : '—';
+      const tone = !unit ? 'gray' : stock <= 0 ? 'red' : missing ? 'yellow' : 'green';
+      const status = row.querySelector('[data-plan-status]');
+      status.className = 'badge badge-' + tone;
+      status.lastChild.textContent = {gray:'—', red:'Habis', yellow:'Kurang', green:'Cukup'}[tone];
+    };
+    const refreshAll = () => list.querySelectorAll('[data-line]').forEach(refresh);
+    workPlan.addEventListener('input', event => {
+      if (event.target === target) {
+        list.querySelectorAll('[data-use-standard]').forEach(useStandard);
+        refreshAll();
+      }
+      if (event.target.matches('[data-plan-quantity], [data-plan-reserve]')) {
+        const row = event.target.closest('[data-line]');
+        if (event.target.matches('[data-plan-reserve]')) {
+          row.setAttribute('data-use-standard', '');
+          useStandard(row);
+        } else row.removeAttribute('data-use-standard');
+        refresh(row);
+      }
+    });
+    list.addEventListener('change', event => {
+      if (!event.target.matches('[data-plan-item]')) return;
+      const row = event.target.closest('[data-line]');
+      row.querySelector('[data-plan-quantity]').value = '';
+      const reserve = row.querySelector('[data-plan-reserve]');
+      reserve.value = event.target.selectedOptions[0]?.dataset.reserve || '';
+      row.toggleAttribute('data-use-standard', reserve.value !== '');
+      refresh(row);
+      useStandard(row);
+      refresh(row);
+    });
+    workPlan.addEventListener('rows-added', refreshAll);
+    workPlan.querySelector('[data-use-recommendation]')?.addEventListener('click', () => {
+      const options = template.content.querySelectorAll('[data-plan-item] option[data-rate]');
+      list.replaceChildren();
+      for (const option of options) {
+        const node = template.content.cloneNode(true);
+        const row = node.querySelector('[data-line]');
+        row.querySelector('[data-plan-item]').value = option.value;
+        row.querySelector('[data-plan-reserve]').value = option.dataset.reserve;
+        row.setAttribute('data-use-standard', '');
+        refresh(row);
+        useStandard(row);
+        refresh(row);
+        list.append(node);
+      }
+      reindex(list);
+    });
+    workPlan.querySelector('[data-adjust-materials]')?.addEventListener('click', () => list.querySelector('[data-plan-quantity]')?.focus());
+    refreshAll();
+  }
   document.querySelector('[data-open-addition]')?.addEventListener('click', () => {
     const details = document.querySelector('[data-addition-form]');
     if (details) details.open = true;
@@ -184,6 +257,20 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const currency = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
   const orderForm=document.querySelector('[data-order-form]');
+  if (orderForm) {
+    const reference = orderForm.querySelector('[data-catalog-reference]');
+    const copy = orderForm.querySelector('[data-copy-specification]');
+    const specification = () => JSON.parse(reference.selectedOptions[0]?.dataset.specification || '{}');
+    const showCopy = () => { copy.hidden = !Object.keys(specification()).length; };
+    reference.addEventListener('change', showCopy);
+    copy.addEventListener('click', () => {
+      Object.entries(specification()).forEach(([key, value]) => {
+        const field = orderForm.elements['specification['+key+']'];
+        if (field) field.value = value;
+      });
+    });
+    showCopy();
+  }
   function updateShipping(form, subtotal) {
     const shipping = form.querySelector('[data-shipping-fields]');
     const policy = JSON.parse(shipping.dataset.policy);

@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\CatalogPdf;
+use App\Support\MaterialRecommendation;
 use App\Support\Settings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -114,7 +115,7 @@ class MasterController extends Controller
         }
         if (in_array($kind, ['items', 'products'])) {
             $rules += ['code' => ['required', 'string', 'max:40', Rule::unique('items')->ignore($id)],
-                'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : ($kind === 'products' ? 'required|in:pcs' : 'required|in:pcs,lembar,kg,gram,meter,liter'),
+                'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : ($kind === 'products' ? 'required|in:pcs' : 'required|in:pcs,lembar,buah,kg,gram,meter,liter'),
                 'material' => 'nullable|string|max:150', 'dimensions' => 'nullable|string|max:100',
                 'color' => 'required|in:kraft,cream,navy,white', 'location' => 'required|string|max:150',
                 'supplier_id' => 'nullable|exists:suppliers,id'];
@@ -218,12 +219,18 @@ class MasterController extends Controller
         Gate::authorize('production.manage');
         abort_unless($item->kind === 'product', 404);
         $d = $r->validate(['materials' => 'required|array|min:1|max:20', 'materials.*.material_id' => ['required', 'distinct', Rule::exists('items', 'id')->where('kind', 'material')],
-            'materials.*.per_unit' => 'required|numeric|decimal:0,5|min:0.00001|max:10000']);
+            'materials.*.per_unit' => 'required|numeric|decimal:0,5|min:0.00001|max:10000',
+            'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
+            'materials.*.catatan' => 'nullable|string|max:2000',
+            'cocokkan_spesifikasi' => 'nullable|boolean'
+        ] + ($r->boolean('cocokkan_spesifikasi') ? MaterialRecommendation::specificationRules('spesifikasi') : []));
         DB::transaction(function () use ($item, $d, $r) {
             $item = Item::lockForUpdate()->findOrFail($item->id);
             $item->bom()->delete();
-            $item->bom()->createMany($d['materials']);
-            $item->update(['bom_updated_at' => now()]);
+            $item->bom()->createMany(array_map(fn ($line) => array_replace($line, [
+                'cadangan_persen' => $line['cadangan_persen'] ?? 0,
+            ]), $d['materials']));
+            $item->update(['bom_updated_at' => now(), 'spesifikasi_bom' => $d['spesifikasi'] ?? null]);
             AuditEvent::create(['subject_type' => 'item', 'subject_id' => $item->id, 'action' => 'BOM standar diperbarui', 'data' => $d, 'user_id' => $r->user()->id]);
         });
 

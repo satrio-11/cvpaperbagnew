@@ -24,9 +24,14 @@ class Sales extends Operation
             $address = $data['address'] ?? $customer->address ?? '';
             $custom = $data['type'] === 'custom';
             $official = null;
+            $reference = null;
             $lines = [];
             $total = 0;
             if ($custom) {
+                if (! empty($data['produk_acuan_id'])) {
+                    $reference = Item::whereKey($data['produk_acuan_id'])->where('kind', 'product')->where('active', true)->first();
+                    $this->ensure($reference !== null, 'Pilih produk katalog aktif sebagai acuan.');
+                }
                 $price = (int) Settings::get('custom_price', 4000);
                 $official = $price;
                 $negotiated = (int) ($data['unit_price'] ?? $price);
@@ -50,10 +55,10 @@ class Sales extends Operation
             $order = Order::create($shipping + ['number' => self::number('SO'), 'type' => $data['type'], 'customer_id' => $customer->id,
                 'customer_name' => $customer->name, 'title' => $data['title'], 'due_date' => $data['due_date'],
                 'total' => $total + $shipping['ongkos_kirim'], 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
-                'official_unit_price' => $official,
+                'official_unit_price' => $official, 'produk_acuan_id' => $reference?->id,
                 'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
             $order->lines()->createMany($lines);
-            $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $order->total, 'ongkos_kirim' => $shipping['ongkos_kirim']]);
+            $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $order->total, 'ongkos_kirim' => $shipping['ongkos_kirim'], 'produk_acuan_id' => $reference?->id]);
 
             return $order->id;
         });
@@ -69,7 +74,7 @@ class Sales extends Operation
             Agreement::create(['order_id' => $order->id, 'version' => $order->version,
                 'snapshot' => ['title' => $order->title, 'specification' => $order->specification, 'lines' => $order->lines->toArray(),
                     'total' => $order->total, 'subtotal_produk' => $order->subtotal_produk, 'official_unit_price' => $order->official_unit_price,
-                    ...$order->only(['delivery_method', 'address', 'ongkos_kirim', 'ketentuan_pengiriman']),
+                    ...$order->only(['delivery_method', 'address', 'ongkos_kirim', 'ketentuan_pengiriman', 'produk_acuan_id']),
                     'due_date' => $order->due_date->toDateString(), 'deposit_percent' => $order->deposit_percent],
                 'channel' => $data['channel'], 'contact' => $data['contact'], 'agreed_at' => $data['agreed_at'],
                 'proof_path' => $data['proof_path'], 'design_path' => $data['design_path'] ?? $data['proof_path'], 'created_by' => $this->actor->id]);

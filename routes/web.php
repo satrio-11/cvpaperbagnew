@@ -11,7 +11,18 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Middleware\ActiveUser;
+use App\Support\Settings;
 use Illuminate\Support\Facades\Route;
+
+if (app()->environment('testing')) {
+    Route::get('/__iscp-test', function () {
+        $directory = dirname(config('database.connections.sqlite.database'));
+        abort_unless(config('database.default') === 'sqlite' && str_starts_with(basename($directory), 'iscp-ui-')
+            && Settings::get('automated_test_fixture') === 'ISCP_AUTOMATED_TEST', 404);
+
+        return response('ISCP_AUTOMATED_TEST')->header('Content-Type', 'text/plain');
+    });
+}
 
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'auth.login')->name('login');

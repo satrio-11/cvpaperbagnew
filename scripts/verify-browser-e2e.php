@@ -18,7 +18,8 @@ if (! ($result['passed'] ?? false)) {
     fwrite(STDERR, 'Browser scenario has not passed.');
     exit(1);
 }
-config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $fixture['database']]);
+config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $fixture['database'],
+    'database.connections.sqlite.url' => null]);
 DB::purge('sqlite');
 $ready = Order::find(basename($result['ready']['path']));
 $custom = Order::find(basename($result['custom']['path']));

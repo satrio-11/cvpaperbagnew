@@ -12,7 +12,7 @@
     <x-field label="Satuan" name="unit_display" :value="$row->unit" disabled/>
 @else
 <x-field label="Satuan" name="unit"><select name="unit">
-@foreach($kind==='products' ? ['pcs'] : ['lembar','kg','gram','meter','liter','pcs'] as $unit)<option value="{{ $unit }}" 
+@foreach($kind==='products' ? ['pcs'] : ['lembar','kg','gram','meter','liter','pcs','buah'] as $unit)<option value="{{ $unit }}"
 @selected(old('unit',$row->unit)===$unit)>{{ $unit }}</option>
 @endforeach</select></x-field>
 @endif

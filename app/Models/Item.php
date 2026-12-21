@@ -10,7 +10,7 @@ class Item extends Record
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'bom_updated_at' => 'datetime'];
+        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array'];
     }
 
     public function getAvailableAttribute(): float
@@ -52,9 +52,15 @@ class Item extends Record
         return $this->hasMany(Bom::class);
     }
 
-    public function standardMaterials(int $target): array
+    public function usesWholeUnits(): bool
     {
-        return $this->bom->mapWithKeys(fn (Bom $line) => [$line->material_id => $line->quantityFor($target)])->all();
+        return in_array($this->unit, ['lembar', 'pcs', 'buah'], true);
+    }
+
+    public function planningStep(): float
+    {
+        // Gudang juga mencatat potongan lembar dalam satuan pecahan.
+        return in_array($this->unit, ['pcs', 'buah'], true) ? 1 : 0.001;
     }
 
     public function movements()

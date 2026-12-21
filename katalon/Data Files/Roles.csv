@@ -1,0 +1,10 @@
+role,allowed,denied
+sales,/penjualan/pesanan,/pengaturan
+production,/bom,/penjualan/pembayaran
+operator,/produksi,/bom
+qc,/produksi/qc,/pengaturan-harga
+warehouse,/gudang/persediaan,/penjualan/pesanan
+clerk,/gudang/pekerjaan,/pengaturan-harga
+assistant,/pengaturan-harga,/master/users
+leader,/laporan,/gudang/persediaan
+admin,/pengaturan,/penjualan/pesanan

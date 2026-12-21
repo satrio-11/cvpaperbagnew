@@ -12,7 +12,12 @@ export class Browser {
       if(d.method==='Page.javascriptDialogOpening')this.call('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{});
       if(d.method==='Runtime.exceptionThrown')this.errors.push(d.params.exceptionDetails.exception?.description||d.params.exceptionDetails.text);
       if(d.method==='Network.responseReceived'&&d.params.response.status>=500)this.errors.push(d.params.response.status+' '+d.params.response.url);
-    }});await this.call('Page.enable');await this.call('Runtime.enable');await this.call('Network.enable');await this.call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});return this;
+    }});await this.call('Page.enable');await this.call('Runtime.enable');await this.call('Network.enable');await this.call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+    await this.go('/__iscp-test');
+    if (!await this.eval('document.body.textContent.trim() === "ISCP_AUTOMATED_TEST"')) {
+      throw new Error('Gunakan URL server dari Start-AutomatedTests.ps1 untuk pengujian yang mengubah data.');
+    }
+    return this;
   }
   call(method,params={}){return new Promise((resolve,reject)=>{const id=++this.seq;const timer=setTimeout(()=>{this.pending.delete(id);reject(new Error('CDP timeout '+method));},20000);this.pending.set(id,{resolve,reject,timer});this.ws.send(JSON.stringify({id,method,params}));});}
   async eval(expression){const r=await this.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}

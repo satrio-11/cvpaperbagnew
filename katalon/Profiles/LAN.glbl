@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<GlobalVariableEntities>
+  <description />
+  <name>LAN</name>
+  <tag />
+  <defaultProfile>false</defaultProfile>
+  <GlobalVariableEntity>
+    <description>Alamat server Laravel khusus pengujian</description>
+    <initValue>'http://ISI-IP-SERVER-UJI:8010'</initValue>
+    <name>baseUrl</name>
+  </GlobalVariableEntity>
+</GlobalVariableEntities>

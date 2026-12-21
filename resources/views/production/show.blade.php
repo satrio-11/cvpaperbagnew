@@ -57,7 +57,14 @@
     @if($supply['deadline_gap'] > 0)<span class="subtext text-red">Pasokan bahan belum cukup untuk seluruh tenggat</span>@endif
 @endif
 @endunless
-</td><td>{{ $m->standard_quantity === null ? '—' : App\Support\Format::qty($m->standard_quantity) }}</td>
+</td><td>{{ $m->standard_quantity === null ? '—' : App\Support\Format::qty($m->standard_quantity) }}
+    @if(isset($m->dasar_perhitungan['cadangan_bom']))
+        <span class="subtext">BOM +{{ App\Support\Format::qty($m->dasar_perhitungan['cadangan_bom']) }}%</span>
+        @if($m->dasar_perhitungan['cadangan_bom'] !== $m->dasar_perhitungan['cadangan_dipilih'])
+            <span class="subtext">Cadangan SPK {{ App\Support\Format::qty($m->dasar_perhitungan['cadangan_dipilih']) }}% · Saran {{ App\Support\Format::qty($m->dasar_perhitungan['rekomendasi']) }} {{ $m->dasar_perhitungan['satuan'] }}</span>
+        @endif
+    @endif
+</td>
 <td>{{ App\Support\Format::qty($m->initial) }} / {{ App\Support\Format::qty($m->quantity-$m->initial) }}<span class="subtext">{{ $m->item->unit }}</span></td>
 <td>{{ App\Support\Format::qty($m->issued) }}</td>
 <td>{{ App\Support\Format::qty($m->consumed) }} terpakai<span class="subtext">{{ App\Support\Format::qty($m->waste) }} rusak · {{ App\Support\Format::qty($m->returned) }} kembali</span></td>

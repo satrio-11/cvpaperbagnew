@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Production;
 use App\Support\MaterialPurchasePlan;
+use App\Support\MaterialRecommendation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -41,12 +42,25 @@ class ProductionController extends Controller
     public function create(Request $r, ProductionRequest $need)
     {
         Gate::authorize('production.manage');
-        $need->load(['item.bom.material', 'workOrders', 'orderLine.order.agreements']);
-        $reference = $r->validate(['bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')]])['bom_item_id'] ?? null;
-        $bom = $need->type === 'restock' ? $need->item : ($reference ? Item::with('bom.material')->findOrFail($reference) : null);
-        $bomProducts = $need->type === 'custom' ? Item::where('kind', 'product')->whereHas('bom')->orderBy('name')->get() : collect();
+        $need->load(['item.bom.material', 'workOrders', 'orderLine.order.agreements', 'orderLine.order.referenceProduct']);
+        $filters = $r->validate(['bom_item_id' => 'nullable|integer', 'mode' => 'nullable|in:manual']);
+        $bomProducts = $need->type === 'custom' ? MaterialRecommendation::candidates() : collect();
+        $manual = ($filters['mode'] ?? null) === 'manual';
+        $reference = old('bom_item_id', $filters['bom_item_id'] ?? null);
+        $bom = match (true) {
+            $need->type === 'restock' => $need->item,
+            $manual => null,
+            (bool) $reference => $bomProducts->firstWhere('id', $reference),
+            default => MaterialRecommendation::automatic($need, $bomProducts),
+        };
+        $specification = MaterialRecommendation::specification($need);
+        $differences = $need->type === 'custom' && $bom
+            ? MaterialRecommendation::differences($specification, $bom->spesifikasi_bom) : [];
+        $materials = Item::where('kind', 'material')->orderBy('name')->get();
+        $committed = MaterialRequirement::awaitingIssue()->selectRaw('item_id, SUM(quantity - issued) AS committed')
+            ->groupBy('item_id')->pluck('committed', 'item_id');
 
-        return view('production.create', ['need' => $need, 'bom' => $bom, 'bomProducts' => $bomProducts, 'materials' => Item::where('kind', 'material')->orderBy('name')->get(),
+        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed') + [
             'operators' => User::where('role', 'operator')->where('active', true)->get()]);
     }
 
@@ -56,8 +70,12 @@ class ProductionController extends Controller
             'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
             'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
+            'bom_revision' => 'nullable|string|size:64',
+            'versi_desain' => 'nullable|integer|min:1',
+            'tinjau_acuan' => 'nullable|boolean',
             'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
             'stages' => 'required|array|min:1|max:10', 'stages.*' => 'required|string|max:150']);
         $id = (new Production($r->user()))->issue($need, $d, $d['operation_token']);
 

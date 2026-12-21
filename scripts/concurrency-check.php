@@ -4,10 +4,12 @@
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
+use App\Models\ProductionRequest;
 use App\Models\PurchaseLine;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Ledger;
+use App\Services\Production;
 use App\Services\Sales;
 use App\Services\Warehouse;
 use Illuminate\Contracts\Console\Kernel;
@@ -27,11 +29,12 @@ function configureCheckDatabase(string $db): void
             throw new RuntimeException('MySQL test requires an isolated iscp_final_test_ database.');
         }
     } else {
-        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $db]);
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $db,
+            'database.connections.sqlite.url' => null]);
         DB::purge('sqlite');
     }
 }
-if (in_array($mode, ['worker', 'purchase-worker'], true)) {
+if (in_array($mode, ['worker', 'purchase-worker', 'work-worker'], true)) {
     [$unused,$unused2,$db,$input,$actorId,$barrier] = $argv;
     configureCheckDatabase($db);
     while (! is_file($barrier)) {
@@ -43,13 +46,20 @@ if (in_array($mode, ['worker', 'purchase-worker'], true)) {
             $data = json_decode(file_get_contents($input), true, flags: JSON_THROW_ON_ERROR);
             (new Warehouse($actor))->purchase($data, (string) Str::uuid());
             echo 'requested';
+        } elseif ($mode === 'work-worker') {
+            $data = json_decode(file_get_contents($input), true, flags: JSON_THROW_ON_ERROR);
+            (new Production($actor))->issue(ProductionRequest::findOrFail($data['need_id']), $data, (string) Str::uuid());
+            echo 'issued';
         } else {
             (new Sales($actor))->confirm(Order::findOrFail($input), (string) Str::uuid());
             echo 'allocated';
         }
     } catch (ValidationException $e) {
-        echo $mode === 'purchase-worker' && str_contains($e->getMessage(), 'saran terbaru 0')
-            ? 'duplicate_blocked' : 'stock_blocked';
+        echo match (true) {
+            $mode === 'purchase-worker' && str_contains($e->getMessage(), 'saran terbaru 0') => 'duplicate_blocked',
+            $mode === 'work-worker' && str_contains($e->getMessage(), 'belum direncanakan') => 'work_blocked',
+            default => 'stock_blocked',
+        };
     }
     exit;
 }
@@ -116,9 +126,25 @@ $purchaseStatus = array_column($purchaseResults, 'out');
 sort($purchaseStatus);
 $purchasePassed = $purchaseStatus === ['duplicate_blocked', 'requested'] && $lines->count() === 1
     && (float) $lines->first()->quantity === 220.0 && $material->fresh()->available === 80.0;
-$passed = $passed && $purchasePassed;
+$production = User::create(['name' => 'Production Race', 'email' => 'concurrent-spk@test.test', 'role' => 'production', 'password' => 'unusable-test-password']);
+$operator = User::create(['name' => 'Operator Race', 'email' => 'concurrent-operator@test.test', 'role' => 'operator', 'password' => 'unusable-test-password']);
+$restock = Item::create(['code' => 'RACE-RESTOCK', 'name' => 'SPK race product', 'kind' => 'product', 'unit' => 'pcs', 'minimum' => 100, 'target' => 300]);
+$need = ProductionRequest::findOrFail((new Warehouse($head))->restock($restock, 20, 'Uji penerbitan bersamaan', (string) Str::uuid()));
+$workInput = $dir.'/work.json';
+file_put_contents($workInput, json_encode(['need_id' => $need->id, 'quantity' => 20, 'operator_id' => $operator->id,
+    'priority' => 'normal', 'start_date' => today()->toDateString(), 'due_date' => today()->addDay()->toDateString(),
+    'quality_standard' => 'Periksa hasil dan ukuran.', 'stages' => ['QC final'],
+    'materials' => [['item_id' => $material->id, 'quantity' => 15]]], JSON_THROW_ON_ERROR));
+$workResults = race('work-worker', $db, [$workInput, $workInput], $production->id, $dir.'/work-go');
+$workStatus = array_column($workResults, 'out');
+sort($workStatus);
+$workPassed = $workStatus === ['issued', 'work_blocked'] && $need->workOrders()->count() === 1
+    && (float) $need->workOrders()->sole()->materials()->sole()->quantity === 15.0 && $material->fresh()->available === 80.0;
+
+$passed = $passed && $purchasePassed && $workPassed;
 $report = ['passed' => $passed, 'processes' => $results, 'stock' => $stock->stock, 'reserved' => $stock->reserved, 'available' => $stock->available,
-    'statuses' => $statuses, 'database' => $db, 'purchase_race' => ['passed' => $purchasePassed, 'processes' => $purchaseResults, 'lines' => $lines->count()]];
+    'statuses' => $statuses, 'database' => $db, 'purchase_race' => ['passed' => $purchasePassed, 'processes' => $purchaseResults, 'lines' => $lines->count()],
+    'work_race' => ['passed' => $workPassed, 'processes' => $workResults, 'work_orders' => $need->workOrders()->count()]];
 file_put_contents(base_path('artifacts/concurrency-'.($db === 'mysql' ? 'mysql' : 'sqlite').'-result.json'), json_encode($report, JSON_PRETTY_PRINT));
 echo json_encode($report, JSON_PRETTY_PRINT).PHP_EOL;
 exit($passed ? 0 : 1);

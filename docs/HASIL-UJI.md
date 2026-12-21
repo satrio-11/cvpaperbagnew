@@ -1,5 +1,7 @@
 # Hasil pengujian aktual
 
+Pembaruan rekomendasi bahan SPK, uji konkurensi, dan proyek Katalon dicatat pada [Hasil pengujian BOM dan integrasi](HASIL-PENGUJIAN.md).
+
 ## Penerimaan pelanggan dan antarmuka operasional
 
 Baseline sebelum perubahan lulus **55 tes dan 946 asersi**. Hasil akhir lulus **56 tes Laravel, 987 asersi, dan 61 pemeriksaan Blade**, serta pemeriksaan sintaks JavaScript. Aset frontend disajikan langsung dari `public/assets`. Proyek menyediakan `npm run check` untuk pemeriksaan JavaScript dan skrip terpisah untuk kompilasi Blade.

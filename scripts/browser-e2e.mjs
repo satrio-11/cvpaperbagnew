@@ -1,7 +1,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
 const fixture=JSON.parse(await readFile('artifacts/browser-fixture.json','utf8'));
-const b=new Browser(process.env.BROWSER_BASE_URL||'http://127.0.0.1:8001');
+const b=new Browser(process.env.BROWSER_BASE_URL||'http://127.0.0.1:8010');
 const checks=[];
 const record=message=>{checks.push(message);console.log(message);};
 async function currentPath(){return b.eval('location.pathname');}
@@ -10,8 +10,33 @@ async function payment(orderPath,amount,intent='received'){
   await b.go(orderPath);
   await b.submit(orderPath+'/payment',{amount,method:'cash',reference:'E2E-CASH-'+checks.length,notes:'Pembayaran simulasi untuk pengujian browser.'},intent);
 }
-async function order(kind,title,qty=100){await b.go('/penjualan/pesanan/buat');await b.fill('/penjualan/pesanan',{type:kind,customer_id:fixture.customer_id,title,address:'Alamat simulasi browser',delivery_method:kind==='custom'?'delivery':'pickup',due_date:fixture.due_date});const data=kind==='ready'?{'lines[0][item_id]':fixture.product_id,'lines[0][quantity]':qty}:{quantity:qty,unit_price:4000,'specification[material]':'Kraft Paper','specification[grammage]':150,'specification[dimensions]':'25 × 12 × 32 cm','specification[print]':'Logo 1 warna','specification[handle]':'Tali kertas pilin','specification[finishing]':'Tanpa laminasi'};await b.submit('/penjualan/pesanan',data);return {path:await currentPath(),number:await b.eval('document.querySelector("h1").innerText')};}
-async function makeWork(needPath,qty,materials){await b.go(needPath);await b.submit(needPath,{quantity:qty,operator_id:fixture.operator_id,start_date:fixture.today,due_date:fixture.due_date,priority:'normal',quality_standard:'Ukuran sesuai; cetakan rapi; lem dan tali kuat; QC final wajib.','materials[0][item_id]':fixture.material_id,'materials[0][quantity]':materials});return currentPath();}
+async function order(kind,title,qty=100){await b.go('/penjualan/pesanan/buat');await b.fill('/penjualan/pesanan',{type:kind,customer_id:fixture.customer_id,title,address:'Alamat simulasi browser',delivery_method:kind==='custom'?'delivery':'pickup',due_date:fixture.due_date});const data=kind==='ready'?{'lines[0][item_id]':fixture.product_id,'lines[0][quantity]':qty}:{quantity:qty,unit_price:4000,produk_acuan_id:fixture.product_id,'specification[material]':'Kraft Paper','specification[grammage]':150,'specification[dimensions]':'25 × 12 × 32 cm','specification[print]':'Logo 1 warna','specification[handle]':'Tali kertas pilin','specification[finishing]':'Tanpa laminasi'};await b.submit('/penjualan/pesanan',data);return {path:await currentPath(),number:await b.eval('document.querySelector("h1").innerText')};}
+async function makeWork(needPath,qty,materials){
+  await b.go(needPath);
+  await b.until('Number(document.querySelector("[data-plan-quantity]").value) === '+materials);
+  if (!await b.eval('Number(document.querySelector("[data-plan-item]").value) === '+fixture.material_id)) throw new Error('Material acuan berbeda');
+  if (qty === 500) {
+    await b.until('document.querySelector("[data-plan-missing]").textContent.includes("220")');
+    await b.eval(`(() => {
+      const reserve=document.querySelector('[data-plan-reserve]');
+      reserve.value=5;
+      reserve.dispatchEvent(new Event('input',{bubbles:true}));
+    })()`);
+    await b.until('Number(document.querySelector("[data-plan-quantity]").value) === 546');
+    await b.eval('document.querySelector("[data-use-recommendation]").click()');
+    await b.until('Number(document.querySelector("[data-plan-quantity]").value) === 520');
+    for (const [width,height,mobile] of [[1366,768,false],[390,844,true]]) {
+      await b.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+      if (await b.eval('document.documentElement.scrollWidth > innerWidth + 1')) throw new Error('Rencana bahan melebar pada '+width);
+      await b.eval('document.querySelector("[data-testid=bahan-rekomendasi]").scrollIntoView({block:"start"})');
+      await b.screenshot('e2e-bom-'+width);
+    }
+    await b.call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+    record('B: BOM Custom mengisi 520 lembar; stok menyisakan kekurangan 220. Cadangan 5% mengubah total jadi 546; rekomendasi awal dapat dipulihkan.');
+  }
+  await b.submit(needPath,{quantity:qty,operator_id:fixture.operator_id,start_date:fixture.today,due_date:fixture.due_date,priority:'normal',quality_standard:'Ukuran sesuai; cetakan rapi; lem dan tali kuat; QC final wajib.'});
+  return currentPath();
+}
 async function releasePurchase(po,channel){
   await b.login('assistant');await b.go(po);await b.submit(po+'/review',{reason:'Jumlah dan kebutuhan sudah diperiksa.'},'accept');
   await b.submit(po+'/contact',{channel,contact:'Supplier simulasi',notes:'PO telah dikirim ke supplier simulasi.'},'dispatch');

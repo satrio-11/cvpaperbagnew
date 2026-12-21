@@ -5,44 +5,72 @@ namespace App\Services;
 use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
+use App\Models\Order;
 use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
 use App\Models\QcSubmission;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Support\MaterialRecommendation;
 
 class Production extends Operation
 {
     public function issue(ProductionRequest $request, array $data, string $token): int
     {
         return $this->run('production.manage', $token, 'production.issue.'.$request->id, function () use ($request, $data) {
-            $request = ProductionRequest::lockForUpdate()->findOrFail($request->id)->load(['workOrders', 'orderLine.order.agreements']);
+            $order = $request->type === 'custom'
+                ? Order::whereIn('id', $request->orderLine()->select('order_id'))->lockForUpdate()->firstOrFail()
+                : null;
+            $request = ProductionRequest::lockForUpdate()->findOrFail($request->id)->load('workOrders');
             $this->ensure($data['quantity'] <= $request->remaining && $data['quantity'] > 0, 'Target SPK melebihi kebutuhan yang belum direncanakan.');
             $agreement = null;
-            if ($request->type === 'custom') {
-                $order = $request->orderLine->order;
+            if ($order) {
                 $this->ensure($order->status === 'confirmed', 'Pesanan asal belum disahkan atau dibatalkan.');
                 $agreement = $order->current_agreement;
                 $this->ensure((bool) $agreement, 'Desain belum disepakati.');
+                $this->ensure(! isset($data['versi_desain']) || (int) $data['versi_desain'] === $agreement->version,
+                    'Versi desain sudah berubah. Buka kembali rencana bahan untuk memeriksa spesifikasi terbaru.');
             }
             $bomId = $request->type === 'restock' ? $request->item_id : ($data['bom_item_id'] ?? null);
-            $bom = $bomId ? Item::where('kind', 'product')->with('bom')->findOrFail($bomId) : null;
-            $standard = $bom?->standardMaterials((int) $data['quantity']) ?? [];
+            $bom = $bomId ? Item::where('kind', 'product')->lockForUpdate()->findOrFail($bomId)->load('bom.material') : null;
+            if ($bom && $order) {
+                $this->ensure($bom->active && $bom->bom->isNotEmpty(), 'Acuan ini tidak aktif atau belum memiliki BOM.');
+                $differences = MaterialRecommendation::differences($agreement->snapshot['specification'] ?? $order->specification, $bom->spesifikasi_bom);
+                $this->ensure(! $differences || ! empty($data['tinjau_acuan']), 'Tinjau perbedaan spesifikasi sebelum menggunakan BOM acuan.');
+            }
+            if ($bom && ! empty($data['bom_revision'])) {
+                $this->ensure($data['bom_revision'] === MaterialRecommendation::fingerprint($bom),
+                    'BOM berubah sejak formulir dibuka. Periksa rekomendasi terbaru sebelum menerbitkan SPK.');
+            }
+            $standard = $bom?->bom->keyBy('material_id') ?? collect();
+            $initial = collect($data['materials'])->keyBy('item_id');
+            $this->ensure($initial->isNotEmpty() && $initial->count() === count($data['materials']), 'Periksa bahan dan jumlah awal setiap baris.');
+            $itemIds = $initial->keys()->merge($standard->keys())->unique();
+            $items = Item::where('kind', 'material')->whereIn('id', $itemIds)->get()->keyBy('id');
+            $this->ensure($items->count() === $itemIds->count(), 'Gunakan bahan baku dari master Gudang.');
             $this->ensure(User::whereKey($data['operator_id'])->where('role', 'operator')->where('active', true)->exists(), 'Operator tidak valid.');
             $work = WorkOrder::create(['number' => self::number('SPK'), 'production_request_id' => $request->id,
                 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
                 'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
                 'priority' => $data['priority'], 'created_by' => $this->actor->id]);
-            $this->ensure(count($data['materials']) > 0, 'Tentukan kebutuhan bahan sebelum menerbitkan SPK.');
-            $initial = collect($data['materials'])->pluck('quantity', 'item_id')->all();
-            $itemIds = array_keys($initial + $standard);
-            $this->ensure(Item::where('kind', 'material')->whereIn('id', $itemIds)->count() === count($itemIds)
-                && count($initial) === count($data['materials']) && min($initial) > 0, 'Periksa bahan dan jumlah awal setiap baris.');
             foreach ($itemIds as $itemId) {
-                $quantity = $initial[$itemId] ?? 0;
+                $item = $items[$itemId];
+                $line = $initial->get($itemId);
+                $rate = $standard->get($itemId);
+                $quantity = (float) ($line['quantity'] ?? 0);
+                $reserve = isset($line['cadangan_persen']) ? (float) $line['cadangan_persen'] : (float) $rate?->cadangan_persen;
+                $this->ensure(! $line || ($quantity > 0 && $quantity <= 10_000_000
+                    && round($quantity, $item->planningStep() === 1.0 ? 0 : 3) === $quantity),
+                    'Periksa jumlah dan satuan '.$item->name.'. Jumlah dalam pcs atau buah harus bulat.');
+                $this->ensure($reserve >= 0 && $reserve <= 100 && round($reserve, 2) === $reserve
+                    && ($rate || $reserve === 0.0), 'Cadangan hanya berlaku pada komponen BOM dan harus antara 0 sampai 100%.');
                 $work->materials()->create(['item_id' => $itemId, 'quantity' => $quantity, 'initial_quantity' => $quantity,
-                    'standard_quantity' => $standard[$itemId] ?? null]);
+                    'standard_quantity' => $rate?->quantityFor($work->quantity),
+                    'dasar_perhitungan' => $rate ? ['per_unit' => (float) $rate->per_unit, 'satuan' => $item->unit,
+                        'cadangan_bom' => (float) $rate->cadangan_persen, 'cadangan_dipilih' => $reserve,
+                        'rekomendasi' => $rate->quantityFor($work->quantity, $reserve), 'catatan' => $rate->catatan,
+                    ] : ['satuan' => $item->unit]]);
             }
             $names = $data['stages'] ?? ['Potong & persiapan', 'Cetak', 'Lipat & rekat', 'Pasang tali', 'Pra-packing & QC final'];
             $this->ensure(count($names) > 0, 'Minimal satu tahap dan QC final wajib tersedia.');

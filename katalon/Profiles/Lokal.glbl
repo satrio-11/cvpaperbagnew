@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<GlobalVariableEntities>
+  <description />
+  <name>Lokal</name>
+  <tag />
+  <defaultProfile>true</defaultProfile>
+  <GlobalVariableEntity>
+    <description>Alamat server Laravel khusus pengujian</description>
+    <initValue>'http://127.0.0.1:8010'</initValue>
+    <name>baseUrl</name>
+  </GlobalVariableEntity>
+</GlobalVariableEntities>

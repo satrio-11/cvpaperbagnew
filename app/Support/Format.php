@@ -9,9 +9,11 @@ class Format
         return 'Rp'.number_format((float) $value, 0, ',', '.');
     }
 
-    public static function qty($value): string
+    public static function qty($value, int $precision = 3): string
     {
-        return rtrim(rtrim(number_format((float) $value, 3, ',', '.'), '0'), ',');
+        $formatted = number_format((float) $value, $precision, ',', '.');
+
+        return $precision > 0 ? rtrim(rtrim($formatted, '0'), ',') : $formatted;
     }
 
     public static function short($value): string

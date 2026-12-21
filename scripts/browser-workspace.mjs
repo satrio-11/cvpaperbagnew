@@ -1,7 +1,7 @@
 import {writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
 
-const browser = new Browser(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:8005', 9338);
+const browser = new Browser(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:8010', 9338);
 const orders = '/penjualan/pesanan';
 const production = '/produksi';
 const inventory = '/gudang/persediaan';

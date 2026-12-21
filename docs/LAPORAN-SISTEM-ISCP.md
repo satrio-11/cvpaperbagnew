@@ -11,7 +11,13 @@ Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta.
 
 Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
-Regresi Laravel lulus 56 tes dan 987 asersi. Chrome menguji empat alur end-to-end dan memeriksa 144 tampilan pada tiga ukuran layar. Rincian uji integritas, migrasi, dan batas cakupan tercantum pada [Hasil Pengujian](HASIL-UJI.md).
+Regresi Laravel lulus 59 tes dan 1.034 asersi. Chrome menguji empat alur end-to-end dan memeriksa 144 tampilan pada tiga ukuran layar. Proyek Katalon Studio berisi 14 suite. Struktur dan sintaksnya telah diperiksa, sedangkan eksekusi masih menunggu instalasi Studio. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
+
+## Rekomendasi kebutuhan bahan ketika menerbitkan SPK
+
+Restock memakai BOM produk asal. Untuk Custom, sistem mencari BOM dengan spesifikasi yang sesuai dengan kesepakatan. Admin Penjualan bisa meneruskan produk katalog acuan. Kepala Produksi memeriksa perubahan spesifikasi, menyesuaikan cadangan dan jumlah, serta menyusun manual jika acuan belum tersedia. Jumlah standar dan keputusan yang digunakan saat SPK diterbitkan disimpan pada kebutuhan bahan terkait.
+
+Tabel bahan menampilkan pemakaian per unit, cadangan, total rencana, stok setelah kebutuhan SPK aktif, dan kekurangan. Gudang menggunakan kebutuhan tersebut untuk penyerahan dan rekomendasi pengadaan. Barang Custom tetap terhubung ke pesanan asal setelah lolos QC. Rencana bahan tersimpan ketika SPK terbit dan mutasi stok dicatat pada penyerahan fisik.
 
 ## Antarmuka dan prioritas kerja
 
@@ -60,7 +66,7 @@ Gudang menerbitkan surat jalan per pengeluaran, termasuk ketika barang dikirim b
 
 ## Produksi, QC dan penyelesaian
 
-1. Kepala Produksi merawat kebutuhan bahan per unit melalui tabel Standar bahan (BOM). Restock memakai BOM produk asal dan Custom dapat mengambil BOM standar sebagai acuan atau memakai kebutuhan khusus. Kebutuhan standar dikalikan target, dibulatkan hingga 0,001 satuan, lalu disimpan terpisah dari jumlah awal yang disetujui. Perubahan BOM berikutnya berlaku pada rencana baru.
+1. Kepala Produksi merawat standar pemakaian per unit, satuan, catatan, dan cadangan. Restock memakai BOM produk asal. Custom merekomendasikan satu BOM yang sesuai spesifikasi dan tetap menyediakan pengisian manual. Sistem mengalikan pemakaian dengan target, menambahkan cadangan, lalu membulatkan sesuai satuan. Jumlah lembar, buah, dan pcs dibulatkan ke atas. Pada SPK, rekomendasi standar tersimpan terpisah dari kebutuhan awal yang ditetapkan.
 2. Gudang melihat kebutuhan, stok tersedia, dan jumlah yang dapat diserahkan. Kepala Produksi dapat meminta bahan tambahan dengan memilih bahan, tahap, jumlah, dan alasan, serta melampirkan referensi QC bila tersedia. Gudang menyerahkan fisik sebagian atau penuh atau menindaklanjuti kekurangan lewat pengadaan. Stok berkurang pada konfirmasi fisik.
 3. Staf QC memeriksa kuantitas yang diajukan. Hasil lolos dapat diteruskan ke tahap berikutnya. Unit gagal yang bisa diperbaiki diajukan ulang dengan referensi asal. Untuk rusak permanen, QC mencatat cacat dan penyebab lalu Kepala Produksi menetapkan. Jika target 200 dan hasil layak 195, Kepala Produksi menentukan bahan untuk lima pengganti, lalu membuka penggantinya pada SPK yang sama. Pengganti melalui tahap dan QC, dengan target akhir tetap 200.
 4. Gudang menerima hasil fisik hingga batas lolos QC final. Custom dialokasikan ke pesanan asal. Restock menambah persediaan standar. Kekurangan terhadap target tetap terlihat setelah penutupan dan dapat ditangani melalui SPK lanjutan dari kebutuhan yang sama.

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project>
+  <description>Pengujian Web UI CV Paperbag Abadi</description>
+  <name>ISCP</name>
+  <tag />
+  <UUID>0f9da572-d044-43d4-998f-96c51a5184a6</UUID>
+  <migratedVersion>10.0.0</migratedVersion>
+  <pageLoadTimeout>0</pageLoadTimeout>
+  <projectFileLocation>ISCP.prj</projectFileLocation>
+  <type>GENERIC</type>
+</Project>

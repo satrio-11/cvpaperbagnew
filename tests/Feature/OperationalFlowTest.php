@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Agreement;
+use App\Models\Bom;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\MaterialAddition;
@@ -25,6 +26,7 @@ use App\Services\Sales;
 use App\Services\Warehouse;
 use App\Support\Access;
 use App\Support\MaterialPurchasePlan;
+use App\Support\MaterialRecommendation;
 use App\Support\Settings;
 use App\Support\ShippingTerms;
 use App\Support\StockPlan;
@@ -675,10 +677,18 @@ class OperationalFlowTest extends TestCase
     public function test_final_rework_and_combined_evidence_preserve_unique_custom_output(): void
     {
         $order = $this->custom();
-        $this->actingAs($this->users['sales'])->post(route('orders.action', [$order, 'agreement']), [
-            'operation_token' => $this->token(), 'channel' => 'WhatsApp', 'contact' => 'Pelanggan Uji',
-            'agreed_at' => now()->subMinute()->format('Y-m-d H:i'), 'proof' => UploadedFile::fake()->image('kesepakatan-dan-desain.png'),
+        $url = route('orders.action', [$order, 'agreement']);
+        $input = ['operation_token' => $this->token(), 'channel' => 'WhatsApp', 'contact' => 'Pelanggan Uji',
+            'agreed_at' => now()->subMinute()->format('Y-m-d H:i')];
+        $this->actingAs($this->users['sales'])->post($url, $input + [
+            'proof' => UploadedFile::fake()->image('kesepakatan-dan-desain.png'),
         ])->assertSessionHasNoErrors();
+        $this->post($url, $input + [
+            'proof' => UploadedFile::fake()->image('pengiriman-ulang.png'),
+            'design' => UploadedFile::fake()->image('desain-ulang.png'),
+        ])->assertSessionHasNoErrors();
+        $this->assertCount(1, Storage::files('agreements'));
+        $this->assertSame([], Storage::files('designs'));
         $agreement = $order->fresh()->current_agreement;
         $this->assertEquals($agreement->proof_path, $agreement->design_path);
         $preview = route('attachments.show', ['design', $agreement->id, 'preview' => 1]);
@@ -1208,15 +1218,104 @@ class OperationalFlowTest extends TestCase
         $order = $this->confirmedCustom(30);
         $custom = $order->lines()->firstOrFail()->productionRequest;
         $this->actingAs($this->users['production'])->get(route('production.create', [$custom, 'bom_item_id' => $this->product->id]))
-            ->assertOk()->assertSee('value="32.4"', false);
+            ->assertOk()->assertSee('value="33"', false)->assertSee('Periksa spesifikasi acuan');
         $customWork = WorkOrder::findOrFail($this->production()->issue($custom, array_replace($data, ['quantity' => 30,
-            'bom_item_id' => $this->product->id, 'materials' => [['item_id' => $this->material->id, 'quantity' => 36]]]), $this->token()));
-        $this->assertEquals(32.4, $customWork->materials()->firstOrFail()->standard_quantity);
+            'bom_item_id' => $this->product->id, 'tinjau_acuan' => true, 'materials' => [['item_id' => $this->material->id, 'quantity' => 36]]]), $this->token()));
+        $this->assertEquals(33, $customWork->materials()->firstOrFail()->standard_quantity);
         $this->assertSame(36.0, $customWork->materials()->firstOrFail()->initial);
         $this->assertEquals(1.08, $this->product->bom()->firstOrFail()->per_unit);
         $this->warehouse()->issueMaterial($material, 200, $this->token());
         $this->operator()->reconcile($material, 195, 5, $this->token());
         $this->get(route('production.show', $work))->assertOk()->assertSee('195 terpakai')->assertSee('-15 terhadap awal');
+    }
+
+    public function test_custom_uses_reviewed_bom_and_counts_commitments_once_without_moving_stock(): void
+    {
+        $this->actingAs($this->users['sales'])->post(route('orders.store'), [
+            'operation_token' => $this->token(), 'type' => 'custom', 'customer_id' => $this->customer->id,
+            'title' => 'Custom acuan katalog', 'quantity' => 50, 'unit_price' => 4000, 'delivery_method' => 'pickup',
+            'due_date' => today()->addDays(7)->toDateString(), 'produk_acuan_id' => $this->product->id,
+            'specification' => ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25x12x32',
+                'print' => 'Logo', 'handle' => 'Pilin', 'finishing' => 'Tanpa laminasi'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $order = Order::where('title','Custom acuan katalog')->sole();
+        $this->agree($order);
+        $this->pay($order, 100000);
+        $this->sales()->confirm($order, $this->token());
+        $need = $order->lines()->sole()->productionRequest;
+        $cord = Item::create(['code' => 'TALI-UJI', 'name' => 'Tali uji', 'kind' => 'material', 'unit' => 'buah', 'stock' => 100]);
+        $this->actingAs($this->users['production'])->post(route('bom.save', $this->product), [
+            'cocokkan_spesifikasi' => 1, 'spesifikasi' => $order->specification,
+            'materials' => [['material_id' => $cord->id, 'per_unit' => '2', 'cadangan_persen' => '5', 'catatan' => 'Dua potong tali per tas.']],
+        ])->assertSessionHasNoErrors();
+        $restock = ProductionRequest::findOrFail((new Warehouse($this->users['warehouse']))->restock($this->product, 200, 'Komitmen lain', $this->token()));
+        $inputs = ['quantity' => 10, 'operator_id' => $this->users['operator']->id, 'start_date' => today()->toDateString(),
+            'due_date' => today()->addDays(7)->toDateString(), 'priority' => 'normal', 'quality_standard' => 'Periksa kerapian tali.',
+            'materials' => [['item_id' => $cord->id, 'quantity' => 20]], 'stages' => ['QC final']];
+        $this->production()->issue($restock, $inputs, $this->token());
+        $plan = $this->get(route('production.create', $need));
+        $plan->assertOk()->assertSee('value="105"', false)->assertSee('80 buah')->assertSee('25 buah')->assertSee('Kurang');
+        $this->assertSame($this->product->id, (int) $order->current_agreement->snapshot['produk_acuan_id']);
+        $this->assertSame(20.0, MaterialPurchasePlan::forItems(collect([$cord]))[$cord->id]['demand']);
+        $moves = StockMovement::count();
+        $inputs['quantity'] = 50;
+        $inputs['bom_item_id'] = $this->product->id;
+        $inputs['bom_revision'] = MaterialRecommendation::fingerprint($this->product->fresh(['bom.material']));
+        $inputs['materials'] = [['item_id' => $cord->id, 'quantity' => 108.5, 'cadangan_persen' => 8]];
+        $url = route('production.store', $need);
+        $this->post($url, $inputs + ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
+        $this->assertSame(0, $need->workOrders()->count());
+        $inputs['materials'][0]['quantity'] = 108;
+        $token = $this->token();
+        $this->post($url, $inputs + ['operation_token' => $token])->assertSessionHasNoErrors();
+        $this->post($url, $inputs + ['operation_token' => $token])->assertSessionHasNoErrors();
+        $material = $need->workOrders()->sole()->materials()->sole();
+        $this->assertEquals(105, $material->standard_quantity);
+        $this->assertEquals(108, $material->initial);
+        $this->assertEquals(108, $material->dasar_perhitungan['rekomendasi']);
+        $this->assertEquals(8, $material->dasar_perhitungan['cadangan_dipilih']);
+        $this->assertSame(128.0, MaterialPurchasePlan::forItems(collect([$cord]))[$cord->id]['demand']);
+        $this->assertSame($moves, StockMovement::count());
+        $this->assertEquals(100, $cord->fresh()->stock);
+        $this->assertSame('materials', $material->workOrder->status);
+        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee($material->workOrder->number);
+
+        $another = $this->confirmedCustom(50);
+        $otherNeed = $another->lines()->sole()->productionRequest;
+        $this->actingAs($this->users['production'])->get(route('production.create', $otherNeed))->assertOk()->assertSee('value="105"', false);
+        $this->product->bom()->update(['cadangan_persen' => 12]);
+        $this->post(route('production.store', $otherNeed), $inputs + ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
+        $this->assertEquals(105, $material->fresh()->standard_quantity);
+        $this->assertSame(0, $otherNeed->workOrders()->count());
+    }
+
+    public function test_bom_uses_recorded_yield_and_reserve_for_discrete_and_weight_units(): void
+    {
+        $glue = Item::create(['code' => 'LEM-UJI', 'name' => 'Lem uji', 'kind' => 'material', 'unit' => 'kg']);
+        $paper = new Bom(['per_unit' => '0.25000', 'cadangan_persen' => 5]);
+        $paper->setRelation('material', $this->material);
+        $weight = new Bom(['per_unit' => '0.00351', 'cadangan_persen' => '5.25']);
+        $weight->setRelation('material', $glue);
+        $this->assertSame(14.0, $paper->quantityFor(50));
+        $this->assertSame(13.0, $paper->quantityFor(50, 0));
+        $this->assertSame(0.185, $weight->quantityFor(50));
+        $this->assertSame(0.004, $weight->quantityFor(1, 0));
+    }
+
+    public function test_custom_avoids_automatically_using_bom_with_changed_or_ambiguous_specifications(): void
+    {
+        $order = $this->confirmedCustom(50);
+        $need = $order->lines()->sole()->productionRequest;
+        $this->product->update(['spesifikasi_bom' => array_replace($order->specification, ['dimensions' => '30x12x32'])]);
+        $this->product->bom()->create(['material_id' => $this->material->id,'per_unit' => 1.1]);
+        $this->actingAs($this->users['production'])->get(route('production.create', $need))->assertOk()
+            ->assertSee('Belum ada BOM yang cocok secara pasti')->assertDontSee('value="55"', false);
+        $this->get(route('production.create', [$need, 'bom_item_id' => $this->product->id]))
+            ->assertOk()->assertSee('Periksa spesifikasi acuan')->assertSee('value="55"', false);
+        $this->product->update(['spesifikasi_bom' => $order->specification]);
+        $duplicate = Item::create(['code' => 'BOM-2', 'name' => 'BOM kedua', 'kind' => 'product', 'spesifikasi_bom' => $order->specification]);
+        $duplicate->bom()->create(['material_id' => $this->material->id, 'per_unit' => 2]);
+        $this->get(route('production.create', $need))->assertOk()->assertSee('Belum ada BOM yang cocok secara pasti');
     }
 
     public function test_five_replacements_complete_the_original_200_piece_spk_after_partial_material_handover(): void

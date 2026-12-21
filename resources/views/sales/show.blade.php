@@ -27,6 +27,9 @@
 @endcan</tr>
 @endforeach</tbody></table></div>
 @can('sales.private')<div class="panel-body">
+@if($order->referenceProduct)
+    <div class="summary-row"><span>Produk katalog acuan</span><strong>{{ $order->referenceProduct->name }}</strong></div>
+@endif
 <div class="summary-row"><span>Subtotal produk</span><strong>{{ App\Support\Format::money($order->subtotal_produk) }}</strong></div>
 <div class="summary-row"><span>Ongkos kirim</span><strong>{{ App\Support\Format::money($order->ongkos_kirim) }}</strong></div>
 @if($order->shipping_payment_label)<p class="subtext">{{ $order->shipping_payment_label }}</p>@endif

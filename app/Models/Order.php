@@ -47,6 +47,11 @@ class Order extends Record
         return $this->hasMany(Shipment::class);
     }
 
+    public function referenceProduct()
+    {
+        return $this->belongsTo(Item::class, 'produk_acuan_id');
+    }
+
     public function pendingReceipts()
     {
         return $this->shipments()->whereNotNull('waktu_kirim')->whereNull('waktu_diterima');

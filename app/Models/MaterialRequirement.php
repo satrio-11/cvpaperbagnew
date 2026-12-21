@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 class MaterialRequirement extends Record
 {
+    protected function casts(): array
+    {
+        return ['dasar_perhitungan' => 'array'];
+    }
+
     public function scopeAwaitingIssue(Builder $query): Builder
     {
         return $query->whereColumn('issued', '<', 'quantity')->whereHas('workOrder', fn ($works) => $works
