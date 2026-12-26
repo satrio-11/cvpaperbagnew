@@ -42,7 +42,7 @@ class SalesController extends Controller
         $data = $request->validate(['operation_token' => 'required|uuid', 'diterima_oleh' => 'required|string|max:150',
             'tanggal_diterima' => 'required|date_format:Y-m-d|before_or_equal:today|after_or_equal:'.($shipment->waktu_kirim?->toDateString() ?? '1900-01-01'),
             'sumber_konfirmasi' => 'required|in:'.implode(',', array_keys(Shipment::CONFIRMATION_SOURCES)),
-            'bukti_penerimaan' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
+            'bukti_penerimaan' => ($shipment->requires_receipt ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
                 'tanggal_diterima.after_or_equal' => 'Tanggal penerimaan tidak boleh sebelum tanggal kirim.',
                 'tanggal_diterima.before_or_equal' => 'Tanggal penerimaan tidak boleh setelah hari ini.',
                 'bukti_penerimaan.mimes' => 'Unggah bukti JPG, PNG, atau PDF.',
@@ -153,14 +153,15 @@ class SalesController extends Controller
                     'design' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240']);
                 try {
                     $d['proof_path'] = $r->file('proof')->store('agreements');
-                    $d['design_path'] = $r->file('design')?->store('designs') ?? $d['proof_path'];
+                    $d['design_path'] = $r->file('design')?->store('designs') ?? $order->draft_design_path ?? $d['proof_path'];
                     if (! $d['proof_path'] || ! $d['design_path']) {
                         throw ValidationException::withMessages(['proof' => 'Bukti atau desain belum tersimpan. Unggah kembali.']);
                     }
                     $service->agreement($order, $d, $token);
                 } finally {
                     foreach (array_unique(array_filter([$d['proof_path'] ?? null, $d['design_path'] ?? null])) as $path) {
-                        if (! Agreement::where('proof_path', $path)->orWhere('design_path', $path)->exists()) {
+                        if (! Agreement::where('proof_path', $path)->orWhere('design_path', $path)->exists()
+                            && ! Order::where('draft_design_path', $path)->exists()) {
                             Storage::delete($path);
                         }
                     }

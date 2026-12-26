@@ -503,3 +503,8 @@ th { font-size: 12px; }
     .bom-entry { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .bom-entry > .field:first-child { grid-column: 1 / -1; }
 }
+
+/* Kesiapan fisik dan dokumen lintas bagian. */
+.workflow-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.workflow-metrics>div{padding:16px;border:1px solid #dce4ed;border-radius:10px;background:#f8fafc;min-width:0}.workflow-metrics span{display:block;color:#53677e;font-size:12px}.workflow-metrics strong{display:block;margin-top:6px;font-size:17px;color:#18324b;overflow-wrap:anywhere}.workflow-check{display:flex;align-items:flex-start;gap:10px;line-height:1.7}.workflow-summary .heading-actions{flex-wrap:wrap}@media(max-width:600px){.workflow-metrics{grid-template-columns:1fr 1fr}.workflow-metrics strong{font-size:14px}.workflow-summary .heading-actions>a{width:100%;justify-content:center}}
+
+.product-visual{grid-template-rows:minmax(0,1fr);overflow:hidden}.product-visual .product-photo{display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-height:0;object-fit:contain}.inline-note{color:#52677f}.workflow-summary+.accordion{margin-bottom:16px}.accordion>section.panel{border-radius:0;border-left:0;border-right:0;box-shadow:none}

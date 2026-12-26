@@ -7,6 +7,8 @@
 <a class="btn btn-outline" href="{{ route('documents.show',['work',$work->id]) }}" target="_blank"><x-icon name="print"/>Cetak SPK</a>
 @endcan
 </div>
+@can('transfers.view')<details class="accordion section-gap" @if($work->requires_material_receipt && !$work->hasInitialMaterials()) open @endif><summary>Dokumen & penerimaan bahan</summary>@include('production.material-handover')</details>@endcan
+<details class="accordion section-gap"><summary>Hasil harian & serah hasil produksi</summary>@include('production.daily-logs')</details>
 <div class="detail-layout production-detail"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview"><div><dt>Target</dt><dd>{{ $work->quantity }} pcs</dd></div><div><dt>Lolos final</dt><dd>{{ $work->final_passed }} pcs</dd></div><div><dt>Diterima Gudang</dt><dd>{{ $work->received }} pcs</dd></div><div><dt>Operator</dt><dd>{{ $work->operator->name }}</dd></div><div><dt>Tenggat</dt><dd>{{ $work->due_date->translatedFormat('d M Y') }}</dd></div></dl>
 <div class="heading-actions section-gap">
     @if($work->scrapped > 0)<x-badge :value="$work->scrapped.' rusak permanen'" tone="red"/><x-badge :value="max(0,$work->quantity-$work->final_passed).' pcs belum lolos final'" tone="yellow"/>@endif

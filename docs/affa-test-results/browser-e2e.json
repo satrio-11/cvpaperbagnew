@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "checks": [
+    "A: pengesahan masih terkunci sebelum pembayaran diterima.",
+    "A: Penjualan mencatat dana diterima dan mengesahkan Ready Stock dalam satu tindakan.",
+    "A: Gudang menyerahkan 100 pcs; pesanan selesai setelah bukti diterima.",
+    "B: kesepakatan, desain, dan DP 50% dicatat melalui UI.",
+    "B: BOM Custom mengisi 520 lembar; stok menyisakan kekurangan 220. Cadangan 5% mengubah total jadi 546; rekomendasi awal dapat dipulihkan.",
+    "B: SPK 500 pcs dengan kebutuhan 520 lembar diterbitkan.",
+    "B: PO 250 diterima 240 layak / 10 ditolak tanpa nomor supplier; retur tidak menambah stok.",
+    "B: tahap 1 lolos 500 pcs setelah rework 20 pcs.",
+    "B: tahap 2 lolos 500 pcs.",
+    "B: tahap 3 lolos 500 pcs.",
+    "B: tahap 4 lolos 500 pcs.",
+    "B: tahap 5 lolos 500 pcs.",
+    "B: hasil Custom diterima; pengeluaran sebelum lunas ditolak.",
+    "B: setelah lunas dan 500 pcs diantar perusahaan, Penjualan mencatat penerimaan. Bahan akhir 30 lembar diverifikasi terpisah.",
+    "C: SPK Restock tanpa pelanggan selesai; stok Ready Stock kembali 200 pcs.",
+    "D: bukti sementara tidak dihitung hingga dikonfirmasi Penjualan. Refund aktual tercatat terpisah."
+  ],
+  "errors": [],
+  "ready": {
+    "path": "/penjualan/pesanan/9",
+    "number": "SO-2612-PFYBA"
+  },
+  "custom": {
+    "path": "/penjualan/pesanan/10",
+    "number": "SO-2612-ICHWZ"
+  },
+  "work": "/produksi/spk/3",
+  "restockWork": "/produksi/spk/4",
+  "exception": {
+    "path": "/penjualan/pesanan/11",
+    "number": "SO-2612-VS9WK"
+  },
+  "database": "C:\\laragon\\www\\paperbagnew\\artifacts/iscp-ui-20261226211723-a3bc52/testing.sqlite"
+}

@@ -62,8 +62,10 @@ try {
   })()`);
   await browser.screenshot('shipping-receipt-dialog');
   await browser.eval('document.querySelector("dialog[open]").close()');
+  await browser.file('form[action*="'+receipts[0]+'"] input[name=bukti_penerimaan]',fixture.proof);
   await browser.submit(receipts[0],{diterima_oleh:'Penerima aktual pertama',sumber_konfirmasi:'resi',catatan_penerimaan:'Konfirmasi pelanggan.'});
   await browser.until('document.querySelector(".detail-title .badge").textContent.includes("Dikirim")');
+  await browser.file('form[action*="'+receipts[1]+'"] input[name=bukti_penerimaan]',fixture.proof);
   await browser.submit(receipts[1],{diterima_oleh:'Penerima aktual kedua',sumber_konfirmasi:'whatsapp',catatan_penerimaan:'Konfirmasi pelanggan.'});
   await browser.until('document.querySelector(".detail-title .badge").textContent.includes("Selesai")');
   checks.push('Dua surat jalan diterbitkan. Pesanan baru selesai setelah kedua penerimaan dicatat.');

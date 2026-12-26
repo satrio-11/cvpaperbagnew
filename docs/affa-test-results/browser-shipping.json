@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": [
+    "Formulir ekspedisi 1366 px dan ringkasan ongkir sesuai.",
+    "Formulir ekspedisi 390 px dan ringkasan ongkir sesuai.",
+    "Dua surat jalan diterbitkan. Pesanan baru selesai setelah kedua penerimaan dicatat."
+  ],
+  "order": "/penjualan/pesanan/13",
+  "total": 25000,
+  "fee": 20000,
+  "itemId": 5
+}

@@ -1,6 +1,7 @@
 param([int]$Port = 8000, [string]$ServerAddress = 'localhost')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+. (Join-Path $PSScriptRoot 'scripts/Enable-PhpGd.ps1')
 if (-not (Test-Path -LiteralPath 'vendor/autoload.php')) { throw 'Dependensi belum ada. Jalankan composer install terlebih dahulu.' }
 if (-not (Test-Path -LiteralPath '.env')) { Copy-Item -LiteralPath '.env.example' -Destination '.env'; php artisan key:generate }
 $env:APP_ENV = 'local'

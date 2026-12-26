@@ -6,21 +6,85 @@ use App\Models\Order;
 use App\Models\PurchaseOrder;
 use App\Models\Shipment;
 use App\Models\WorkOrder;
+use App\Models\MaterialTransfer;
+use App\Models\OutputHandover;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Support\Facades\Gate;
 
 class DocumentController extends Controller
 {
-    public function show(string $kind, int $id)
+    public function show(Request $request, string $kind, int $id)
     {
         $document = match ($kind) {
             'quotation','invoice' => $this->sales($kind, $id),
             'purchase' => $this->purchase($id),
             'work' => $this->work($id),
             'delivery' => $this->delivery($id),
+            'pickup' => $this->pickup($id),
+            'agreement' => $this->agreement($id),
+            'transfer' => $this->transfer($id),
+            'output' => $this->output($id),
             default => abort(404),
         };
 
-        return view('documents.show', compact('document', 'kind'));
+        $designImage = null;
+        if ($kind === 'agreement') {
+            $path = $document->current_agreement?->design_path ?? $document->draft_design_path;
+            $disk = Storage::disk('local');
+            if ($path && $disk->exists($path) && in_array($mime = $disk->mimeType($path), ['image/jpeg', 'image/png'], true)) {
+                $designImage = 'data:'.$mime.';base64,'.base64_encode($disk->get($path));
+            }
+        }
+        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'output']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
+        if ($request->boolean('pdf')) {
+            $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
+            $pdf->setPaper('A4');
+            $pdf->loadHtml($view->render().'<style>.print-controls{display:none}.sheet{margin:0;padding:0;box-shadow:none;min-height:0}.head,.meta,.signatures,.foot{display:block}.signatures>div{display:inline-block;width:45%}table{page-break-inside:auto}tr{page-break-inside:avoid}body{font-family:"DejaVu Sans",sans-serif}</style>', 'UTF-8');
+            $pdf->render();
+
+            return response($pdf->output(), 200, ['Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$kind.'-'.$document->id.'.pdf"', 'Cache-Control' => 'private, no-store']);
+        }
+
+        return $view;
+    }
+
+    private function pickup(int $id)
+    {
+        Gate::authorize('sales.fulfillment');
+        $order = Order::with(['lines.item', 'payments', 'shipments'])->findOrFail($id);
+        abort_unless($order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0, 403);
+
+        return $order;
+    }
+
+    private function agreement(int $id)
+    {
+        Gate::authorize('sales.private');
+        $order = Order::with(['lines.item', 'payments', 'agreements'])->findOrFail($id);
+        abort_unless($order->type === 'custom' && $order->status !== 'cancelled', 403);
+
+        return $order;
+    }
+
+    private function transfer(int $id)
+    {
+        Gate::authorize('transfers.view');
+        $transfer = MaterialTransfer::with(['workOrder', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver'])->findOrFail($id);
+        Gate::authorize('work.read', $transfer->workOrder);
+
+        return $transfer;
+    }
+
+    private function output(int $id)
+    {
+        $handover = OutputHandover::with(['workOrder.productionRequest.item', 'creator', 'receipts.receiver'])->findOrFail($id);
+        Gate::authorize('work.read', $handover->workOrder);
+
+        return $handover;
     }
 
     private function sales(string $kind, int $id)

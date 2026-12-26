@@ -10,6 +10,7 @@ class Shipment extends Record
         'resi' => 'Status resi ekspedisi',
         'pengantar' => 'Informasi petugas pengantar',
         'lainnya' => 'Bukti penerimaan lainnya',
+        'tanda_tangan' => 'Tanda terima bertanda tangan',
     ];
 
     protected function casts(): array
@@ -26,7 +27,7 @@ class Shipment extends Record
     {
         return match (true) {
             $this->waktu_diterima !== null => 'Diterima',
-            $this->awaiting_receipt => 'Dikirim',
+            $this->awaiting_receipt => $this->order->delivery_method === 'pickup' ? 'Menunggu bukti pengambilan' : 'Dikirim',
             $this->order->delivery_method === 'pickup' => 'Diserahkan',
             default => 'Pengiriman tercatat',
         };

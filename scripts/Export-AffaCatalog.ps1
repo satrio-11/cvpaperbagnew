@@ -50,6 +50,7 @@ for ($page = 1; $page -le 6; $page++) {
             listed_price_text = $priceText
             price_verification = 'unverified_public_reference'
             image_url = if ($image.Success) { [System.Net.WebUtility]::HtmlDecode($image.Groups[1].Value) } else { $null }
+            image_kind = if ($image.Value -match 'woocommerce-placeholder') { 'source_placeholder' } else { 'product_photo_unverified' }
             public_availability_label = if ($block -match '\binstock\b') { 'instock' } elseif ($block -match '\boutofstock\b') { 'outofstock' } else { 'unknown' }
             warehouse_quantity = $null
             warehouse_quantity_verification = 'requires_physical_count'
@@ -78,6 +79,8 @@ $snapshot = [ordered]@{
     unique_source_urls = $seen.Count
     missing_public_price = @($rows | Where-Object { $null -eq $_.listed_price_idr }).Count
     missing_image_url = @($rows | Where-Object { -not $_.image_url }).Count
+    placeholder_image_count = @($rows | Where-Object { $_.image_kind -eq 'source_placeholder' }).Count
+    candidate_product_image_count = @($rows | Where-Object { $_.image_kind -eq 'product_photo_unverified' }).Count
     pages = $pages.ToArray()
     duplicate_name_candidates = $nameGroups
     products = $rows.ToArray()
@@ -88,7 +91,7 @@ $csvPath = Join-Path $OutputDirectory 'taskainmurah-catalog.snapshot.csv'
 $snapshot | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
 $rows | Select-Object source_url, source_listing_url, source_product_id, name,
     @{Name='category_slugs'; Expression={$_.category_slugs -join '|'}},
-    listed_price_idr, listed_price_text, price_verification, image_url, public_availability_label,
+    listed_price_idr, listed_price_text, price_verification, image_url, image_kind, public_availability_label,
     warehouse_quantity, warehouse_quantity_verification, internal_sku, unit, dimensions, material, bom |
     Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding UTF8
 Write-Output ([pscustomobject]$snapshot | Select-Object captured_at, extracted_count, unique_source_urls, missing_public_price, missing_image_url | ConvertTo-Json)

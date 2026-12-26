@@ -1,4 +1,4 @@
-﻿{
+{
     "schema_version":  1,
     "captured_at":  "2026-12-26T20:41:17.5031895+07:00",
     "source":  "https://taskainmurah.com/produk-kami/",
@@ -78,7 +78,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-1-batik/",
@@ -108,7 +109,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-1-g1/",
@@ -139,7 +141,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb1-gt1/",
@@ -170,7 +173,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-3l-g1/",
@@ -201,7 +205,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-45-g1/",
@@ -232,7 +237,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-3t-g1/",
@@ -263,7 +269,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-1-polos/",
@@ -294,7 +301,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/box-parfum/",
@@ -325,7 +333,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/kotak-e-flute/",
@@ -356,7 +365,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/box-pizza/",
@@ -387,7 +397,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/303/",
@@ -417,7 +428,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/304/",
@@ -447,7 +459,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/306/",
@@ -477,7 +490,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/307/",
@@ -507,7 +521,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/308/",
@@ -537,7 +552,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/309/",
@@ -567,7 +583,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/310/",
@@ -597,7 +614,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/311/",
@@ -627,7 +645,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap2t-batik-2/",
@@ -657,7 +676,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap2t-batik-4/",
@@ -687,7 +707,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap2t-polkadot/",
@@ -717,7 +738,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap3-polos-warna-warni/",
@@ -747,7 +769,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap3t-polkadot-garis/",
@@ -777,7 +800,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap3-polkadot-garis/",
@@ -807,7 +831,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap3t-kawung/",
@@ -837,7 +862,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap3t-polkadot-kotak/",
@@ -867,7 +893,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap-4-merak-l1/",
@@ -897,7 +924,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap-5-blueberry/",
@@ -927,7 +955,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-02/",
@@ -957,7 +986,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-04/",
@@ -987,7 +1017,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-06/",
@@ -1017,7 +1048,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-08/",
@@ -1047,7 +1079,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-09/",
@@ -1077,7 +1110,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-13/",
@@ -1107,7 +1141,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-14/",
@@ -1137,7 +1172,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-24/",
@@ -1167,7 +1203,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/as-bunga-02/",
@@ -1197,7 +1234,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-2-g1-2/",
@@ -1227,7 +1265,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-2-g3/",
@@ -1257,7 +1296,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-2-g4/",
@@ -1287,7 +1327,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr2-g6/",
@@ -1317,7 +1358,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-2-g9/",
@@ -1347,7 +1389,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g1-2/",
@@ -1377,7 +1420,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g2/",
@@ -1407,7 +1451,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g5-2/",
@@ -1437,7 +1482,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g6/",
@@ -1467,7 +1513,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g7/",
@@ -1497,7 +1544,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g8-2/",
@@ -1527,7 +1575,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g9/",
@@ -1557,7 +1606,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g10-2/",
@@ -1587,7 +1637,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/asr-3-g11-2/",
@@ -1617,7 +1668,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/brownies-polos-l/",
@@ -1647,7 +1699,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-brownies-l/",
@@ -1677,7 +1730,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/furing-5-polos/",
@@ -1707,7 +1761,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/furing-6-polos/",
@@ -1737,7 +1792,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/furing-dos-nasi/",
@@ -1767,7 +1823,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "product_photo_unverified"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/furing-serut/",
@@ -1797,7 +1854,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/ap3-polkadot-garis-2/",
@@ -1827,7 +1885,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-idul-fitri-g1/",
@@ -1857,7 +1916,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/dos-bakpia-isi-4/",
@@ -1887,7 +1947,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/dos-bakpia-isi-6/",
@@ -1917,7 +1978,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/dos-bakpia-isi-10/",
@@ -1947,7 +2009,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-idul-fitri-g2/",
@@ -1977,7 +2040,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/keranjang-parcel-l/",
@@ -2007,7 +2071,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/keranjang-parcel-m/",
@@ -2037,7 +2102,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/keranjang-pacel-s/",
@@ -2067,7 +2133,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/dos-kraft-a/",
@@ -2097,7 +2164,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/dos-kraft-b/",
@@ -2127,7 +2195,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/mika-5-g1-g2/",
@@ -2157,7 +2226,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-mug-besar/",
@@ -2187,7 +2257,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-mug-g1/",
@@ -2217,7 +2288,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-mug-g2/",
@@ -2247,7 +2319,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/kardus-pizza/",
@@ -2277,7 +2350,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/box-karton-str-1/",
@@ -2307,7 +2381,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/box-karton-str-2/",
@@ -2337,7 +2412,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/box-karton-str-3/",
@@ -2367,7 +2443,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-kecil-3/",
@@ -2397,7 +2474,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tasku2-g2/",
@@ -2427,7 +2505,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tasku-3-g1/",
@@ -2457,7 +2536,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-tutup-1/",
@@ -2487,7 +2567,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-tutup-3/",
@@ -2517,7 +2598,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tas-tutup-5/",
@@ -2547,7 +2629,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-1-g1-2/",
@@ -2577,7 +2660,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-1-haji/",
@@ -2607,7 +2691,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-2-bulat-biru/",
@@ -2637,7 +2722,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-2-fc1/",
@@ -2667,7 +2753,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-2-g3/",
@@ -2697,7 +2784,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-2-g4/",
@@ -2727,7 +2815,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-2-g5/",
@@ -2757,7 +2846,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-2-gurdo/",
@@ -2787,7 +2877,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-3t-lapis/",
@@ -2817,7 +2908,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-5-eks-4/",
@@ -2847,7 +2939,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-3-zebra-l2/",
@@ -2877,7 +2970,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-3l-g5/",
@@ -2907,7 +3001,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-4-g4/",
@@ -2937,7 +3032,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-4-g1/",
@@ -2967,7 +3063,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-4-g2-g3/",
@@ -2997,7 +3094,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-45-g2/",
@@ -3027,7 +3125,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-34-g1-g2/",
@@ -3057,7 +3156,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb5-g10/",
@@ -3087,7 +3187,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-5-haji/",
@@ -3117,7 +3218,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-5-g4/",
@@ -3147,7 +3249,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-6-g1/",
@@ -3177,7 +3280,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb-5-eks-10/",
@@ -3207,7 +3311,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb5-g6/",
@@ -3237,7 +3342,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb5-g7/",
@@ -3267,7 +3373,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb5-g8/",
@@ -3297,7 +3404,8 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      },
                      {
                          "source_url":  "https://taskainmurah.com/product/tb5-g9/",
@@ -3327,7 +3435,10 @@
                                            "bom",
                                            "physical_stock",
                                            "approved_price"
-                                       ]
+                                       ],
+                         "image_kind":  "source_placeholder"
                      }
-                 ]
+                 ],
+    "placeholder_image_count":  58,
+    "candidate_product_image_count":  51
 }

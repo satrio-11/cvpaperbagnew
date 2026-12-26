@@ -63,7 +63,7 @@ class MasterController extends Controller
         return Item::where('kind', 'product')->where('active', true)
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
             ->when(($filters['filter'] ?? null) === 'available', fn ($q) => $q->whereRaw('stock > reserved'))
-            ->orderBy('name')->orderBy('id');
+            ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->orderBy('id');
     }
 
     private function resource(string $kind): array

@@ -46,3 +46,16 @@ Kolom koleksi pertama mencatat semua pengulangan pada suite regresi. Tanda pisah
 | TC14_Antarmuka | Passed, Passed | — |
 
 Bukti JUnit dan ringkasan eksekusi tersedia pada [Hasil pengujian](HASIL-PENGUJIAN.md).
+
+## Matriks tambahan affa — 26 Desember 2026
+
+| ID | Cakupan | Aktual | Bukti |
+|---|---|---|---|
+| AFFA-01 | Impor ulang, nilai kosong, otorisasi, harga/opname dan foto lokal | Lulus pada feature test dan browser; 109 referensi, 51 foto, 58 placeholder | AffaWorkflowTest, browser-affa |
+| AFFA-02 | BPB, keluar parsial, bukti wajib, retry dan saldo | Lulus 25+15 pcs pada UI dan tes Laravel | AffaWorkflowTest, browser-affa |
+| AFFA-03 | Slot tentatif, konflik, expiry, kesepakatan dan SPK parsial | Lulus; dua proses tidak mendapat slot yang sama | AffaWorkflowTest, concurrency-check |
+| AFFA-04 | Persiapan, keluar, penerimaan 18/20, izin operator dan retry | Lulus; penerimaan tidak mengurangi stok lagi | AffaWorkflowTest, concurrency-check |
+| AFFA-05 | Log harian, alokasi pengajuan QC, serah hasil parsial | Lulus; 20+30 = 50, stok bertambah saat penerimaan | AffaWorkflowTest, browser-e2e |
+| AFFA-06 | PDF dan akses sembilan peran | Lulus MIME/header PDF, akses dan halaman baru | AffaWorkflowTest, browser-affa |
+| AFFA-07 | Migrasi lama, rollback dan backup restore SQLite | Lulus, data dan saldo tetap; tanpa bukti historis palsu | verify-affa-migration |
+| AFFA-08 | MySQL / LAN fisik / Katalon versi baru | BELUM DIJALANKAN | Batas cakupan pada AFFA-HASIL-PENGEMBANGAN.md |

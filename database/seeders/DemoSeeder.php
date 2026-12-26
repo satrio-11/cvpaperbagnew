@@ -89,6 +89,7 @@ class DemoSeeder extends Seeder
                     'specification' => array_replace(['material' => 'Kraft Paper', 'grammage' => 150, 'dimensions' => '25 × 12 × 32 cm', 'print' => 'Logo 1 warna', 'handle' => 'Tali kertas pilin', 'finishing' => 'Tanpa laminasi'], $overrides)], (string) Str::uuid()));
             };
             $agree = function ($order) use ($sales) {
+                $this->schedule($order);
                 $this->evidence($order);
                 $sales->agreement($order, ['channel' => 'WhatsApp', 'contact' => $order->customer_name, 'agreed_at' => now()->subHour(),
                     'proof_path' => 'demo/agreement-'.$order->id.'.png', 'design_path' => 'demo/design-'.$order->id.'.png'], (string) Str::uuid());
@@ -127,11 +128,12 @@ class DemoSeeder extends Seeder
             $sales->confirm($c, (string) Str::uuid());
             $wc = $issue($c, $materials[1], 208);
             $clerk->issueMaterial($wc->materials->first(), 208, (string) Str::uuid());
+            $this->acceptMaterials($wc);
             $stage = $wc->stages->first();
             $operator->start($stage, (string) Str::uuid());
             $operator->submit($stage, 200, null, 'Potong selesai, mohon pemeriksaan ukuran.', (string) Str::uuid());
             $qc->inspect($stage->submissions()->first(), ['passed' => 190, 'failed' => 10, 'defect' => 'Ukuran potong tidak presisi', 'cause' => 'proses', 'notes' => 'Perbaiki 10 pcs; ukur ulang.'], (string) Str::uuid());
-            // Completed ready-stock example.
+            // Pickup dispatched; receipt evidence remains to be completed by Sales.
             $done = $ready($customers[2], $products[5], 100, 'Kemasan roti harian');
             $pay($done, 220000);
             $sales->confirm($done, (string) Str::uuid());
@@ -149,6 +151,28 @@ class DemoSeeder extends Seeder
             // Keep data timestamps real; never fabricate historical verification or approval.
             Settings::put('demo_seeded', now()->toIso8601String());
         });
+    }
+
+    public function schedule(Order $order, int $days = 8): void
+    {
+        $actor = \App\Models\User::where('role', 'production')->firstOrFail();
+        $resource = \App\Models\ScheduleResource::firstOrCreate(['name' => 'Antrean SIMULASI '.$order->number], ['notes' => 'Resource demo terpisah, bukan kapasitas perusahaan.']);
+        $service = new \App\Services\Scheduling($actor);
+        $slot = \App\Models\ScheduleSlot::findOrFail($service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
+            'start_date' => today(), 'end_date' => today()->addDays($days), 'material_due_date' => today(), 'reason' => 'Jadwal simulasi terpisah untuk demonstrasi.'], (string) Str::uuid()));
+        $service->decide($slot, true, 'Jadwal demonstrasi disetujui.', (string) Str::uuid());
+    }
+
+    public function acceptMaterials(WorkOrder $work): void
+    {
+        $service = new \App\Services\MaterialHandover(User::findOrFail($work->operator_id));
+        foreach ($work->materialTransfers()->with('lines.receipts')->get() as $transfer) {
+            foreach ($transfer->lines as $line) {
+                if ($transfer->issued_at && $line->remaining > 0) {
+                    $service->receive($line, $line->remaining, 'Fisik simulasi diterima untuk demonstrasi.', (string) Str::uuid());
+                }
+            }
+        }
     }
 
     public function evidence(Order $order): void

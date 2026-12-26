@@ -1,0 +1,85 @@
+{
+    "passed": true,
+    "processes": [
+        {
+            "out": "stock_blocked",
+            "err": "",
+            "code": 0
+        },
+        {
+            "out": "allocated",
+            "err": "",
+            "code": 0
+        }
+    ],
+    "stock": 200,
+    "reserved": 100,
+    "available": 100,
+    "statuses": [
+        "draft",
+        "confirmed"
+    ],
+    "database": "C:\\laragon\\www\\paperbagnew\\artifacts\/concurrency-20261226214624-8f7d\/test.sqlite",
+    "purchase_race": {
+        "passed": true,
+        "processes": [
+            {
+                "out": "duplicate_blocked",
+                "err": "",
+                "code": 0
+            },
+            {
+                "out": "requested",
+                "err": "",
+                "code": 0
+            }
+        ],
+        "lines": 1
+    },
+    "work_race": {
+        "passed": true,
+        "processes": [
+            {
+                "out": "issued",
+                "err": "",
+                "code": 0
+            },
+            {
+                "out": "work_blocked",
+                "err": "",
+                "code": 0
+            }
+        ],
+        "work_orders": 1
+    },
+    "schedule_race": {
+        "passed": true,
+        "processes": [
+            {
+                "out": "slot_blocked",
+                "err": "",
+                "code": 0
+            },
+            {
+                "out": "scheduled",
+                "err": "",
+                "code": 0
+            }
+        ]
+    },
+    "receipt_race": {
+        "passed": true,
+        "processes": [
+            {
+                "out": "receipt_blocked",
+                "err": "",
+                "code": 0
+            },
+            {
+                "out": "received",
+                "err": "",
+                "code": 0
+            }
+        ]
+    }
+}

@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\ProductionRequest;
 use App\Models\Reservation;
 use App\Models\Shipment;
+use App\Models\ScheduleSlot;
 use App\Support\Settings;
 use App\Support\ShippingTerms;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,7 @@ class Sales extends Operation
                 foreach ($data['lines'] as $line) {
                     $item = Item::where('kind', 'product')->findOrFail($line['item_id']);
                     $this->ensure($item->active, 'Produk sudah nonaktif untuk pesanan baru.');
+                    $this->ensure($item->sale_verified, 'Harga resmi dan stok '.$item->name.' belum diverifikasi.');
                     $this->ensure($item->price > 0, 'Harga resmi '.$item->name.' belum tersedia.');
                     $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $line['quantity'], 'unit_price' => $item->price];
                     $total += $item->price * $line['quantity'];
@@ -56,7 +58,7 @@ class Sales extends Operation
                 'customer_name' => $customer->name, 'title' => $data['title'], 'due_date' => $data['due_date'],
                 'total' => $total + $shipping['ongkos_kirim'], 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
                 'official_unit_price' => $official, 'produk_acuan_id' => $reference?->id,
-                'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
+                'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id, 'requires_schedule' => $custom]);
             $order->lines()->createMany($lines);
             $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $order->total, 'ongkos_kirim' => $shipping['ongkos_kirim'], 'produk_acuan_id' => $reference?->id]);
 
@@ -70,14 +72,17 @@ class Sales extends Operation
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Kesepakatan hanya untuk draf Custom.');
             $this->ensure(! $order->current_agreement, 'Versi ini sudah disepakati. Buat revisi untuk perubahan.');
+            $schedule = ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->first();
+            $this->ensure(! $order->requires_schedule || $schedule !== null, 'Minta Kepala Produksi mengonfirmasi jadwal sebelum pelanggan menyepakati desain dan tenggat.');
             $this->ensure(! empty($data['proof_path']), 'Unggah bukti kesepakatan yang menyertakan desain final atau lampirkan desainnya.');
             Agreement::create(['order_id' => $order->id, 'version' => $order->version,
                 'snapshot' => ['title' => $order->title, 'specification' => $order->specification, 'lines' => $order->lines->toArray(),
                     'total' => $order->total, 'subtotal_produk' => $order->subtotal_produk, 'official_unit_price' => $order->official_unit_price,
                     ...$order->only(['delivery_method', 'address', 'ongkos_kirim', 'ketentuan_pengiriman', 'produk_acuan_id']),
-                    'due_date' => $order->due_date->toDateString(), 'deposit_percent' => $order->deposit_percent],
+                    'due_date' => $order->due_date->toDateString(), 'deposit_percent' => $order->deposit_percent,
+                    'schedule' => $schedule?->only(['id', 'start_date', 'end_date', 'material_due_date', 'schedule_resource_id'])],
                 'channel' => $data['channel'], 'contact' => $data['contact'], 'agreed_at' => $data['agreed_at'],
-                'proof_path' => $data['proof_path'], 'design_path' => $data['design_path'] ?? $data['proof_path'], 'created_by' => $this->actor->id]);
+                'proof_path' => $data['proof_path'], 'design_path' => $data['design_path'] ?? $order->draft_design_path ?? $data['proof_path'], 'created_by' => $this->actor->id]);
             $this->audit('order', $order->id, 'Kesepakatan pelanggan dicatat', ['version' => $order->version]);
 
             return $order->id;
@@ -96,8 +101,9 @@ class Sales extends Operation
             $official = $price === $oldPrice ? $order->official_unit_price : $this->priceAllowed($price);
             $order->lines->first()->update(['quantity' => $quantity, 'unit_price' => $price]);
             $order->update(['version' => $order->version + 1, 'specification' => $data['specification'], 'notes' => $data['reason'],
-                'total' => $quantity * $price + $order->ongkos_kirim, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date]);
+                'total' => $quantity * $price + $order->ongkos_kirim, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date, 'draft_design_path' => null]);
             $this->audit('order', $order->id, 'Revisi spesifikasi; kesepakatan ulang diperlukan', ['before' => $before, 'after' => $data]);
+            ScheduleSlot::where('order_id', $order->id)->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
 
             return $order->id;
         });
@@ -229,6 +235,7 @@ class Sales extends Operation
             $this->ensure($data['tanggal_diterima'] >= $shipment->waktu_kirim->toDateString()
                 && $data['tanggal_diterima'] <= today()->toDateString(), 'Tanggal penerimaan harus antara tanggal kirim dan hari ini.');
             $this->ensure(isset(Shipment::CONFIRMATION_SOURCES[$data['sumber_konfirmasi']]), 'Pilih sumber konfirmasi yang sesuai.');
+            $this->ensure(! $shipment->requires_receipt || ! empty($data['bukti_penerimaan_path']), 'Bukti serah terima wajib dilampirkan sebelum pesanan diselesaikan.');
             $shipment->update(['waktu_diterima' => $data['tanggal_diterima'].' 00:00:00', 'diterima_oleh' => $data['diterima_oleh'],
                 'dikonfirmasi_oleh' => $this->actor->id, 'dikonfirmasi_pada' => now(), 'sumber_konfirmasi' => $data['sumber_konfirmasi'],
                 'bukti_penerimaan_path' => $data['bukti_penerimaan_path'] ?? null, 'catatan_penerimaan' => $data['catatan_penerimaan'] ?? null]);
@@ -256,12 +263,15 @@ class Sales extends Operation
                 : 'Pembayaran yang diterima belum memenuhi syarat pengesahan.');
             if ($order->type === 'custom') {
                 $this->ensure((bool) $order->current_agreement, 'Kesepakatan versi desain terbaru belum dicatat.');
+                $this->ensure(! $order->requires_schedule || ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)
+                    ->where('status', 'confirmed')->whereKey($order->current_agreement->snapshot['schedule']['id'] ?? 0)->exists(), 'Jadwal dalam kesepakatan tidak lagi sah. Tinjau versi pesanan.');
                 foreach ($order->lines as $line) {
                     ProductionRequest::create(['number' => self::number('KEB'), 'type' => 'custom',
                         'order_line_id' => $line->id, 'item_id' => $line->item_id, 'quantity' => $line->quantity, 'due_date' => $order->due_date]);
                 }
             } else {
                 foreach ($order->lines as $line) {
+                    $this->ensure($line->item->sale_verified, 'Harga resmi dan stok produk belum diverifikasi.');
                     $changed = DB::table('items')->where('id', $line->item_id)->whereRaw('stock - reserved >= ?', [$line->quantity])
                         ->increment('reserved', $line->quantity);
                     $this->ensure($changed === 1, 'Stok '.$line->name.' tidak cukup. Pembayaran tetap tercatat; tunggu restock, ubah pemenuhan, atau batalkan dan refund.');
@@ -289,6 +299,7 @@ class Sales extends Operation
                 }
             }
             $order->update(['status' => 'cancelled']);
+            ScheduleSlot::where('order_id', $order->id)->active()->update(['status' => 'cancelled']);
             $this->audit('order', $order->id, 'Pesanan dibatalkan; pembayaran tetap tersimpan', ['reason' => $reason]);
 
             return $order->id;

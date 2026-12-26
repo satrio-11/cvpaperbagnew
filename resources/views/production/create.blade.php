@@ -3,6 +3,7 @@
 @section('title','Terbitkan SPK')
 @section('content')
 <a class="back-link" href="{{ route('production.index') }}"><x-icon name="arrow"/>Kembali ke produksi</a><div class="page-heading"><div><h1>Terbitkan SPK</h1><p>{{ $need->number }} · {{ $need->item->name }} · {{ ucfirst($need->type) }}</p></div><x-badge :value="$need->remaining.' pcs belum direncanakan'"/></div>
+@if($schedule)<div class="inline-note section-gap">Jadwal dikonfirmasi {{ $schedule->start_date->format('d M Y') }}–{{ $schedule->end_date->format('d M Y') }}. Bahan siap {{ $schedule->material_due_date->format('d M Y') }}. Tanggal SPK mengikuti slot ini.</div>@endif
 @if($need->type === 'custom')
 <section class="form-panel section-gap">
     <div class="form-section-heading"><div><h2>Spesifikasi pesanan</h2>
@@ -38,9 +39,9 @@
     @endif
     @if($need->orderLine)<input type="hidden" name="versi_desain" value="{{ $need->orderLine->order->version }}">@endif
 <section class="form-panel"><div class="form-section-heading"><div><h2>Rencana kerja</h2></div></div><div class="form-grid"><x-field label="Target produksi (pcs)" name="quantity" type="number" :value="$need->remaining" min="1" :max="$need->remaining" :required="true"/><x-field label="Operator penanggung jawab" name="operator_id" :required="true"><select id="operator_id" name="operator_id" required>
-@foreach($operators as $operator)<option value="{{ $operator->id }}" 
+@foreach($operators as $operator)<option value="{{ $operator->id }}"
 @selected(old('operator_id')==$operator->id)>{{ $operator->name }}</option>
-@endforeach</select></x-field><x-field label="Rencana mulai" name="start_date" type="date" :value="today()->toDateString()" :required="true"/><x-field label="Target selesai" name="due_date" type="date" :value="\Carbon\Carbon::parse($need->due_date)->toDateString()" :required="true"/><x-field label="Prioritas" name="priority"><select name="priority"><option value="normal">Normal</option><option value="high" 
+@endforeach</select></x-field><x-field label="Rencana mulai" name="start_date" type="date" :value="$schedule?->start_date->toDateString() ?? today()->toDateString()" :required="true"/><x-field label="Target selesai" name="due_date" type="date" :value="$schedule?->end_date->toDateString() ?? \Carbon\Carbon::parse($need->due_date)->toDateString()" :required="true"/><x-field label="Prioritas" name="priority"><select name="priority"><option value="normal">Normal</option><option value="high"
 @selected(old('priority')==='high')>Tinggi</option></select></x-field></div><x-field label="Standar mutu / instruksi QC" name="quality_standard" type="textarea" value="Ukuran sesuai spesifikasi; cetak jelas dan tidak luntur; lipatan rapi; lem kuat; tali terpasang kokoh; tidak sobek atau bernoda." :required="true"/></section>
 
 <section class="form-panel" data-testid="bahan-rekomendasi">
@@ -90,7 +91,7 @@
     </div>
 </section>
 <section class="form-panel"><div class="form-section-heading"><div><h2>Tahap produksi dan pemeriksaan</h2><p>Centang tahap yang berlaku. Tahap terakhir menjadi QC final.</p></div></div>
-@foreach(['Potong & persiapan','Cetak','Lipat & rekat','Pasang tali','Pra-packing & QC final'] as $name)<label class="checkbox"><input type="checkbox" name="stages[]" value="{{ $name }}" 
+@foreach(['Potong & persiapan','Cetak','Lipat & rekat','Pasang tali','Pra-packing & QC final'] as $name)<label class="checkbox"><input type="checkbox" name="stages[]" value="{{ $name }}"
 @checked(in_array($name,old('stages',['Potong & persiapan','Cetak','Lipat & rekat','Pasang tali','Pra-packing & QC final'])))>{{ $name }}</label>
 @endforeach</section>
 <section class="form-panel">

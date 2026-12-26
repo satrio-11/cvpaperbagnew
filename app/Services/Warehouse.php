@@ -15,6 +15,8 @@ use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
+use App\Models\MaterialTransfer;
+use App\Models\OutputHandover;
 use App\Support\Format;
 use App\Support\MaterialPurchasePlan;
 
@@ -176,6 +178,7 @@ class Warehouse extends Operation
             $this->checkMaterialHandover($work, $quantity, $requirement->initial_remaining);
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
             $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
+            $this->recordMaterialTransfer($work, $requirement, $quantity);
             if ($work->status === 'materials' && $work->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
             }
@@ -196,6 +199,7 @@ class Warehouse extends Operation
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token);
             $addition->increment('issued', $quantity);
             $requirement->increment('issued', $quantity);
+            $this->recordMaterialTransfer($work, $requirement, $quantity, $addition->id);
             $this->audit('work', $work->id, 'Bahan tambahan diserahkan', ['addition_id' => $addition->id, 'quantity' => $quantity]);
 
             return $work->id;
@@ -209,6 +213,14 @@ class Warehouse extends Operation
         $this->ensure($quantity > 0 && $quantity <= $remaining && round($quantity, 3) === $quantity, 'Jumlah melebihi sisa kebutuhan bahan atau presisinya tidak valid.');
     }
 
+    private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null): void
+    {
+        $transfer = MaterialTransfer::create(['number' => self::number('STB'), 'work_order_id' => $work->id,
+            'created_by' => $this->actor->id, 'issued_by' => $this->actor->id, 'issued_at' => now()]);
+        $transfer->lines()->create(['material_requirement_id' => $requirement->id,
+            'material_addition_id' => $additionId, 'quantity' => $quantity]);
+    }
+
     public function returnMaterial(MaterialRequirement $requirement, float $quantity, string $notes, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'material.return.'.$requirement->id, function () use ($requirement, $quantity, $notes, $token) {
@@ -216,6 +228,11 @@ class Warehouse extends Operation
             $requirement = $requirement->fresh();
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $remaining = $requirement->unreconciled;
+            if ($work->requires_material_receipt) {
+                $this->ensure($work->isHeld() || $work->stages()->whereNotNull('started_at')->exists(), 'Sisa bahan baru dikembalikan setelah pekerjaan dimulai. Jika pekerjaan batal/revisi sebelum mulai, tahan SPK dan rekonsiliasi terlebih dahulu.');
+                $accepted = $requirement->transferLines()->with('receipts')->get()->sum('accepted');
+                $this->ensure($quantity <= round($accepted - $requirement->consumed - $requirement->waste - $requirement->returned, 3), 'Sisa belum tercatat diterima Produksi. Rekonsiliasi barang transit terlebih dahulu.');
+            }
             $this->ensure($quantity > 0 && $quantity <= $remaining, 'Pengembalian melebihi sisa bahan yang belum direkonsiliasi.');
             Ledger::move($this->actor, $requirement->item, $quantity, 'Bahan kembali', $work->number, $token, $notes);
             $requirement->update(['returned' => round($requirement->returned + $quantity, 3)]);
@@ -231,6 +248,8 @@ class Warehouse extends Operation
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['stages.submissions', 'productionRequest.orderLine']);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($quantity > 0 && $quantity <= $work->final_passed - $work->received, 'Hasil diterima melebihi sisa lolos QC final.');
+            $handovers = OutputHandover::where('work_order_id', $work->id)->with('receipts')->orderBy('id')->get();
+            $this->ensure(! $work->requires_material_receipt || $quantity <= $handovers->sum('remaining'), 'Produksi belum menerbitkan dokumen serah hasil untuk jumlah ini.');
             $request = $work->productionRequest;
             $item = $request->item;
             Ledger::move($this->actor, $item, $quantity, 'Hasil produksi', $work->number, $token, $notes);
@@ -241,6 +260,14 @@ class Warehouse extends Operation
                 $item->increment('reserved', $quantity);
             }
             $work->increment('received', $quantity);
+            $remaining = $quantity;
+            foreach ($handovers as $handover) {
+                $take = min($remaining, $handover->remaining);
+                if ($take > 0) {
+                    $handover->receipts()->create(['quantity' => $take, 'received_by' => $this->actor->id, 'notes' => $notes]);
+                    $remaining -= $take;
+                }
+            }
             $this->audit('work', $work->id, 'Hasil QC final diterima Gudang', ['quantity' => $quantity, 'notes' => $notes]);
 
             return $work->id;
@@ -257,7 +284,7 @@ class Warehouse extends Operation
             $this->ensure(! $dispatch || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
             $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
                 'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id,
-                'waktu_kirim' => $dispatch ? now() : null, 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
+                'requires_receipt' => true, 'waktu_kirim' => now(), 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
             $sum = 0;
             foreach ($data['lines'] as $row) {
                 $line = $order->lines->firstWhere('id', (int) $row['line_id']);
@@ -303,6 +330,7 @@ class Warehouse extends Operation
             $this->ensure(round($item->stock - $baseline, 3) === 0.0, 'Saldo berubah sejak formulir dibuka. Hitung ulang sebelum koreksi.');
             $this->ensure($counted >= $item->reserved, 'Hasil hitung lebih kecil dari alokasi aktif. Selesaikan alokasi dahulu.');
             Ledger::move($this->actor, $item, $counted - $baseline, 'Penyesuaian opname', self::number('OPN'), $token, $reason);
+            $item->update(['stock_verified_at' => now()]);
             $this->audit('item', $item->id, 'Opname divalidasi', ['baseline' => $baseline, 'counted' => $counted, 'reason' => $reason]);
 
             return $item->id;

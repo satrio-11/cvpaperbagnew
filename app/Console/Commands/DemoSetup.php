@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Database\Seeders\AccessDemoSeeder;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\ExceptionDemoSeeder;
+use Database\Seeders\CatalogDemoSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,7 @@ class DemoSetup extends Command
         $this->call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
         $this->call('db:seed', ['--class' => AccessDemoSeeder::class, '--force' => true]);
         $this->call('db:seed', ['--class' => ExceptionDemoSeeder::class, '--force' => true]);
+        $this->call('db:seed', ['--class' => CatalogDemoSeeder::class, '--force' => true]);
         $this->info('Database demo: '.$path);
         $this->info('Akun: sales@paperbag.test | Kata sandi: PaperbagDemo!2026');
 

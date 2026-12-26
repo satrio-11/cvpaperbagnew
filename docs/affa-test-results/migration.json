@@ -1,0 +1,38 @@
+{
+    "passed": true,
+    "existing_data_unchanged": true,
+    "no_fabricated_legacy_receipts": true,
+    "rollback_preserved_existing_data": true,
+    "sqlite_backup_restored_and_readable": true,
+    "foreign_key_errors": 0,
+    "before": {
+        "items": 2,
+        "users": 2,
+        "works": 1,
+        "requirements": 1,
+        "movements": 2,
+        "balances": "[{\"id\":1,\"stock\":95,\"reserved\":0},{\"id\":2,\"stock\":0,\"reserved\":0}]",
+        "material": {
+            "quantity": 5,
+            "issued": 5,
+            "consumed": 5,
+            "returned": 0,
+            "waste": 0
+        }
+    },
+    "after": {
+        "items": 2,
+        "users": 2,
+        "works": 1,
+        "requirements": 1,
+        "movements": 2,
+        "balances": "[{\"id\":1,\"stock\":95,\"reserved\":0},{\"id\":2,\"stock\":0,\"reserved\":0}]",
+        "material": {
+            "quantity": 5,
+            "issued": 5,
+            "consumed": 5,
+            "returned": 0,
+            "waste": 0
+        }
+    }
+}

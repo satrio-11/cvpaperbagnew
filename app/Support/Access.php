@@ -15,6 +15,9 @@ class Access
     ];
 
     public const PERMISSIONS = [
+        'transfers.view' => ['production', 'operator', 'warehouse', 'clerk'],
+        'schedule.view' => ['sales', 'production', 'operator', 'warehouse', 'clerk', 'qc', 'leader', 'assistant'],
+        'schedule.request' => ['sales', 'production'],
         'workspace.search' => ['sales', 'production', 'operator', 'qc', 'warehouse', 'clerk'],
         'sales.view' => ['sales'],
         'catalog.view' => ['sales'],

@@ -8,10 +8,15 @@ use App\Models\ProductionRequest;
 use App\Models\PurchaseLine;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\ScheduleSlot;
+use App\Models\ScheduleResource;
+use App\Models\MaterialTransferLine;
 use App\Services\Ledger;
 use App\Services\Production;
 use App\Services\Sales;
 use App\Services\Warehouse;
+use App\Services\Scheduling;
+use App\Services\MaterialHandover;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +39,7 @@ function configureCheckDatabase(string $db): void
         DB::purge('sqlite');
     }
 }
-if (in_array($mode, ['worker', 'purchase-worker', 'work-worker'], true)) {
+if (in_array($mode, ['worker', 'purchase-worker', 'work-worker', 'schedule-worker', 'receipt-worker'], true)) {
     [$unused,$unused2,$db,$input,$actorId,$barrier] = $argv;
     configureCheckDatabase($db);
     while (! is_file($barrier)) {
@@ -42,7 +47,14 @@ if (in_array($mode, ['worker', 'purchase-worker', 'work-worker'], true)) {
     }
     $actor = User::findOrFail($actorId);
     try {
-        if ($mode === 'purchase-worker') {
+        if ($mode === 'schedule-worker') {
+            $data = json_decode(file_get_contents($input), true, flags: JSON_THROW_ON_ERROR);
+            (new Scheduling($actor))->propose($data, (string) Str::uuid());
+            echo 'scheduled';
+        } elseif ($mode === 'receipt-worker') {
+            (new MaterialHandover($actor))->receive(MaterialTransferLine::findOrFail($input), 10, 'Penerimaan fisik uji konkurensi.', (string) Str::uuid());
+            echo 'received';
+        } elseif ($mode === 'purchase-worker') {
             $data = json_decode(file_get_contents($input), true, flags: JSON_THROW_ON_ERROR);
             (new Warehouse($actor))->purchase($data, (string) Str::uuid());
             echo 'requested';
@@ -56,6 +68,8 @@ if (in_array($mode, ['worker', 'purchase-worker', 'work-worker'], true)) {
         }
     } catch (ValidationException $e) {
         echo match (true) {
+            $mode === 'schedule-worker' && str_contains($e->getMessage(), 'bentrok') => 'slot_blocked',
+            $mode === 'receipt-worker' && str_contains($e->getMessage(), 'melebihi sisa') => 'receipt_blocked',
             $mode === 'purchase-worker' && str_contains($e->getMessage(), 'saran terbaru 0') => 'duplicate_blocked',
             $mode === 'work-worker' && str_contains($e->getMessage(), 'belum direncanakan') => 'work_blocked',
             default => 'stock_blocked',
@@ -141,10 +155,38 @@ sort($workStatus);
 $workPassed = $workStatus === ['issued', 'work_blocked'] && $need->workOrders()->count() === 1
     && (float) $need->workOrders()->sole()->materials()->sole()->quantity === 15.0 && $material->fresh()->available === 80.0;
 
-$passed = $passed && $purchasePassed && $workPassed;
+$scheduleInputs = [];
+foreach ([1, 2] as $i) {
+    $order = Order::findOrFail($sales->create(['type' => 'custom', 'customer_id' => $customer->id, 'address' => 'Test', 'delivery_method' => 'pickup',
+        'title' => 'Schedule race '.$i, 'due_date' => today()->addDays(7), 'quantity' => 20, 'unit_price' => 4000,
+        'specification' => ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '20x10x30', 'print' => 'Logo', 'handle' => 'Tali', 'finishing' => 'Polos']], (string) Str::uuid()));
+    $input = $dir.'/schedule-'.$i.'.json';
+    file_put_contents($input, json_encode(['order_id' => $order->id, 'schedule_resource_id' => ScheduleResource::first()->id,
+        'start_date' => today()->toDateString(), 'end_date' => today()->addDay()->toDateString(), 'material_due_date' => today()->toDateString(),
+        'reason' => 'Uji dua permintaan pada slot yang sama.'], JSON_THROW_ON_ERROR));
+    $scheduleInputs[] = $input;
+}
+$scheduleResults = race('schedule-worker', $db, $scheduleInputs, $production->id, $dir.'/schedule-go');
+$scheduleStatus = array_column($scheduleResults, 'out');
+sort($scheduleStatus);
+$schedulePassed = $scheduleStatus === ['scheduled', 'slot_blocked'] && ScheduleSlot::count() === 1;
+
+$raceWork = $need->workOrders()->sole();
+(new Warehouse($head))->issueMaterial($raceWork->materials()->sole(), 15, (string) Str::uuid());
+$transferLine = MaterialTransferLine::where('material_requirement_id', $raceWork->materials()->sole()->id)->sole();
+$beforeReceipt = $material->fresh()->stock;
+$receiptResults = race('receipt-worker', $db, [$transferLine->id, $transferLine->id], $operator->id, $dir.'/receipt-go');
+$receiptStatus = array_column($receiptResults, 'out');
+sort($receiptStatus);
+$receiptPassed = $receiptStatus === ['receipt_blocked', 'received'] && $transferLine->fresh()->accepted === 10.0
+    && $material->fresh()->stock == $beforeReceipt;
+
+$passed = $passed && $purchasePassed && $workPassed && $schedulePassed && $receiptPassed;
 $report = ['passed' => $passed, 'processes' => $results, 'stock' => $stock->stock, 'reserved' => $stock->reserved, 'available' => $stock->available,
     'statuses' => $statuses, 'database' => $db, 'purchase_race' => ['passed' => $purchasePassed, 'processes' => $purchaseResults, 'lines' => $lines->count()],
-    'work_race' => ['passed' => $workPassed, 'processes' => $workResults, 'work_orders' => $need->workOrders()->count()]];
+    'work_race' => ['passed' => $workPassed, 'processes' => $workResults, 'work_orders' => $need->workOrders()->count()],
+    'schedule_race' => ['passed' => $schedulePassed, 'processes' => $scheduleResults],
+    'receipt_race' => ['passed' => $receiptPassed, 'processes' => $receiptResults]];
 file_put_contents(base_path('artifacts/concurrency-'.($db === 'mysql' ? 'mysql' : 'sqlite').'-result.json'), json_encode($report, JSON_PRETTY_PRINT));
 echo json_encode($report, JSON_PRETTY_PRINT).PHP_EOL;
 exit($passed ? 0 : 1);

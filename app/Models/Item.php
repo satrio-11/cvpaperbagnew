@@ -10,7 +10,22 @@ class Item extends Record
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array'];
+        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array',
+            'catalog_metadata' => 'array', 'stock_verified_at' => 'datetime', 'price_verified_at' => 'datetime'];
+    }
+
+    public function getSaleVerifiedAttribute(): bool
+    {
+        return ! $this->catalog_source_id || ($this->stock_verified_at !== null && $this->price_verified_at !== null);
+    }
+
+    public function getCatalogCategoryLabelsAttribute(): array
+    {
+        return array_map(fn ($category) => match ($category) {
+            'tas-kertas-ready-stock' => 'Ready Stock',
+            'tas-kertas-custom' => 'Custom',
+            default => \Illuminate\Support\Str::headline($category),
+        }, $this->catalog_metadata['categories'] ?? []);
     }
 
     public function getAvailableAttribute(): float

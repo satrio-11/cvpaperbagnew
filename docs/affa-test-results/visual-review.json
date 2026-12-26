@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checks": [
+    "katalog 1366",
+    "katalog 390",
+    "pesanan 1366",
+    "pesanan 390",
+    "jadwal 1366",
+    "jadwal 390",
+    "penerimaan-bahan 1366",
+    "penerimaan-bahan 390"
+  ],
+  "errors": []
+}

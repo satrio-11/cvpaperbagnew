@@ -13,6 +13,7 @@ use App\Models\QcInspection;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Models\ScheduleSlot;
 use App\Services\Production;
 use App\Support\MaterialPurchasePlan;
 use App\Support\MaterialRecommendation;
@@ -59,8 +60,11 @@ class ProductionController extends Controller
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
         $committed = MaterialRequirement::awaitingIssue()->selectRaw('item_id, SUM(quantity - issued) AS committed')
             ->groupBy('item_id')->pluck('committed', 'item_id');
+        $schedule = ScheduleSlot::where('status', 'confirmed')
+            ->when($need->type === 'custom', fn ($q) => $q->where('order_id', $need->orderLine->order_id)->where('order_version', $need->orderLine->order->version))
+            ->when($need->type !== 'custom', fn ($q) => $q->where('production_request_id', $need->id))->first();
 
-        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed') + [
+        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed', 'schedule') + [
             'operators' => User::where('role', 'operator')->where('active', true)->get()]);
     }
 
@@ -138,6 +142,11 @@ class ProductionController extends Controller
             $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'parent_id' => 'nullable|integer', 'notes' => 'required|string|min:3|max:2000']);
             $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $d['notes'], $r->operation_token);
             $message = 'Hasil masuk antrean pemeriksaan Staf QC.';
+        } elseif ($action === 'daily') {
+            $d = $r->validate(['target' => 'required|integer|min:1|max:1000000', 'quantity' => 'required|integer|min:0|max:1000000',
+                'started_at' => 'required|date|before_or_equal:now', 'finished_at' => 'required|date|after_or_equal:started_at|before_or_equal:now', 'notes' => 'required|string|min:5|max:2000']);
+            $workId = $service->logDaily($stage, $d, $r->operation_token);
+            $message = 'Hasil harian tersimpan. Pengajuan QC dilakukan terpisah dan tidak menghitung hasil dua kali.';
         } else {
             abort(404);
         }

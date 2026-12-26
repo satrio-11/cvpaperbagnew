@@ -1,5 +1,7 @@
 # Menjalankan ISCP Paperbag Abadi
 
+Pengembangan branch affa menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan affa](AFFA-PANDUAN-JALANKAN.md) untuk alur terbaru dan [hasil pengujian baru](AFFA-HASIL-PENGEMBANGAN.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
+
 ## Kebutuhan server
 
 PHP 8.3+ (SQLite, PDO, Fileinfo, Mbstring, GD), Composer, browser modern. Node hanya diperlukan untuk skrip pengujian browser, bukan menjalankan aplikasi. Aset CSS/JS sudah lokal dan siap pakai.

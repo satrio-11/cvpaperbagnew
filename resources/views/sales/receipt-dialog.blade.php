@@ -23,8 +23,8 @@
                     @endforeach
                 </select>
             </x-field>
-            <x-field :dialog="$dialogId" label="Bukti (opsional)" name="bukti_penerimaan" :input-id="$dialogId.'-proof'" type="file"
-                accept=".jpg,.jpeg,.png,.pdf" hint="JPG, PNG, atau PDF hingga 5 MB."/>
+            <x-field :dialog="$dialogId" :label="$shipment->requires_receipt ? 'Bukti serah terima' : 'Bukti (opsional)'" name="bukti_penerimaan" :input-id="$dialogId.'-proof'" type="file"
+                :required="(bool) $shipment->requires_receipt" accept=".jpg,.jpeg,.png,.pdf" hint="Unggah tanda terima yang sudah diisi/ditandatangani. JPG, PNG, atau PDF hingga 5 MB."/>
             <div class="full-width"><x-field :dialog="$dialogId" label="Catatan (opsional)" name="catatan_penerimaan" :input-id="$dialogId.'-note'" type="textarea" maxlength="2000"/></div>
         </div>
         @if(old('_dialog') === $dialogId)

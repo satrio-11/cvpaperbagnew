@@ -1,5 +1,7 @@
 # Analisis pengembangan ISCP setelah diskusi dosen
 
+Dokumen ini merekam audit awal sebelum perubahan kode. Implementasi berikutnya sudah tersedia; lihat [hasil pengembangan dan pengujian baru](AFFA-HASIL-PENGEMBANGAN.md) serta [panduan menjalankan](AFFA-PANDUAN-JALANKAN.md). Tabel gap di bawah adalah baseline untuk menilai perubahan, bukan status terakhir seluruh fitur.
+
 Tanggal: 26 Desember 2026. Lingkup pekerjaan ini: membaca transkripsi, membandingkan dokumentasi dengan source, mengambil snapshot katalog publik, menyusun prompt implementasi berikutnya, dan menyimpan hasil pada branch `affa`. Fitur website dan database belum diubah pada pekerjaan analisis ini.
 
 ## Kesimpulan dan prioritas

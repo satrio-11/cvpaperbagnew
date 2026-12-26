@@ -1,6 +1,6 @@
 
 @extends('documents.layout')
-@section('document-title',match($kind){'quotation'=>'Penawaran','invoice'=>'Nota penjualan','purchase'=>'Pesanan pembelian','work'=>'Surat Perintah Kerja','delivery'=>'Surat jalan'})
+@section('document-title',match($kind){'quotation'=>'Penawaran','invoice'=>'Nota penjualan','purchase'=>'Pesanan pembelian','work'=>'Surat Perintah Kerja','delivery'=>$document->order->delivery_method==='pickup' ? 'Bukti serah terima' : 'Surat jalan'})
 @section('document-number',$document->number)
 @section('body')
 @if(in_array($kind,['quotation','invoice']))

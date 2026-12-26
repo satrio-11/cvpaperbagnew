@@ -7,12 +7,12 @@
 - Lokal awal: `main`, `4afbac710afbd2a85e67386b6442a7d569a1036c`, bersih.
 - Basis `affa`: `origin/main` yang sudah di-fetch, SHA `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`.
 - Perbedaan remote terbaru yang sudah disertakan sebagai basis: satu file `docs/ISCP_PERT12_FINAL_2026-12-22.drawio`. Tidak ada perubahan source aplikasi antara kedua SHA tersebut.
-- Lingkup perubahan sekarang: analisis, ringkasan kebutuhan dosen, snapshot katalog, skrip ekspor publik, asumsi SOP dan prompt implementasi lengkap. Source aplikasi, migrasi, database, file laporan historis dan diagram teman tidak diubah.
+- Lingkup sekarang mencakup implementasi katalog/verifikasi, jadwal bersama, dokumen dan penerimaan fisik dua pihak, log harian/QC, tampilan, tiga migrasi additive dan pengujian. [Hasil aktual serta batasnya](AFFA-HASIL-PENGEMBANGAN.md). Diagram Draw.io teman tetap dipertahankan; ERD/schema diperbarui dari database demo terpisah.
 - Commit hasil dan status push harus diperiksa dari Git, bukan dari teks rencana ini. SHA commit yang memuat dokumen ini tidak dapat dicantumkan di dalam dirinya sendiri. Laporan akhir pekerjaan menyampaikan hasil push dan verifikasi remote.
 
 Branch mengisolasi source. Branch tidak mengisolasi database atau storage; pengembangan berikutnya memerlukan database dev/test sendiri dan port sendiri bila dua checkout dijalankan bersamaan.
 
-## Status push aktual: berhasil
+## Riwayat push awal: berhasil
 
 Commit artefak utama: `db1a04d` (`docs: audit lecturer feedback and prepare affa development prompt`). Percobaan pertama ditolak HTTP 403 karena akun `affa54` belum mempunyai izin tulis. Setelah pengguna menyatakan akses sudah diberikan, push ulang `git push -u origin HEAD:refs/heads/affa` berhasil membuat branch remote. Verifikasi `git ls-remote --heads origin affa` menunjukkan SHA `73b46de32d1275831d230a80d38e751ff0725eae`, sama dengan HEAD lokal saat push tersebut. Upstream lokal sekarang `origin/affa`; working tree bersih.
 
@@ -41,6 +41,8 @@ Pastikan SHA lokal sama dengan hasil `ls-remote`. Jika remote `affa` diperbarui 
 | `PROMPT_CODEX_ISCP_AFFA.txt` | Prompt lengkap untuk menjalankan pengembangan berikutnya, termasuk migrasi, fitur, UI, tes, dokumentasi dan push hanya affa. |
 
 ## Pemeriksaan pada pekerjaan analisis
+
+Tabel berikut merupakan riwayat sebelum implementasi. Hasil terbaru: 76 tes / 1.190 asersi, 72 Blade, browser lintas peran dan fitur affa, lima uji konkurensi SQLite serta migrasi/rollback/restore. Bukti tersedia di [affa-test-results](affa-test-results/) dan rincian di [laporan implementasi](AFFA-HASIL-PENGEMBANGAN.md). MySQL/LAN fisik/Katalon belum diuji ulang. Status commit terakhir diperiksa melalui `git log -1` dan kesamaan SHA remote.
 
 | Pemeriksaan | Status / batas |
 |---|---|
@@ -74,7 +76,7 @@ git diff --stat origin/nama-branch-teman...origin/affa
 git diff origin/nama-branch-teman origin/affa -- app resources database routes tests
 ```
 
-Diff tiga titik memperlihatkan perubahan satu sisi sejak common ancestor; dua arah diperlukan untuk menilai kontribusi masing-masing. Diff dua titik membandingkan isi akhir. Gunakan SHA basis tetap di atas bila `main` sudah bergerak. Perbandingan fitur implementasi belum dapat dilakukan pada branch analisis ini.
+Diff tiga titik memperlihatkan perubahan satu sisi sejak common ancestor; dua arah diperlukan untuk menilai kontribusi masing-masing. Diff dua titik membandingkan isi akhir. Gunakan SHA basis tetap di atas bila `main` sudah bergerak. Implementasi affa sekarang dapat dibandingkan; penilaian terhadap branch teman tetap menunggu nama branch, kode dan bukti pengujiannya.
 
 | Aspek penilaian | Bukti yang diminta sebelum memilih/menggabungkan |
 |---|---|

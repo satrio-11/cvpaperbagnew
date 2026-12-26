@@ -12,6 +12,11 @@ use App\Models\QcSubmission;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Models\ProductionDailyLog;
+use App\Models\ProductionLogAllocation;
+use App\Models\OutputHandover;
+use App\Models\ScheduleSlot;
+use Carbon\Carbon;
 use App\Support\MaterialRecommendation;
 
 class Production extends Operation
@@ -50,10 +55,21 @@ class Production extends Operation
             $items = Item::where('kind', 'material')->whereIn('id', $itemIds)->get()->keyBy('id');
             $this->ensure($items->count() === $itemIds->count(), 'Gunakan bahan baku dari master Gudang.');
             $this->ensure(User::whereKey($data['operator_id'])->where('role', 'operator')->where('active', true)->exists(), 'Operator tidak valid.');
+            $slot = ScheduleSlot::where('status', 'confirmed')
+                ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
+                ->when(! $order, fn ($q) => $q->where('production_request_id', $request->id))->lockForUpdate()->first();
+            $this->ensure(! $order?->requires_schedule || $slot !== null, 'Jadwal versi pesanan belum dikonfirmasi.');
+            if ($slot) {
+                $this->ensure(Carbon::parse($data['start_date'])->isSameDay($slot->start_date) && Carbon::parse($data['due_date'])->isSameDay($slot->end_date), 'Tanggal SPK harus mengikuti slot yang disepakati.');
+            }
             $work = WorkOrder::create(['number' => self::number('SPK'), 'production_request_id' => $request->id,
                 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
                 'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
-                'priority' => $data['priority'], 'created_by' => $this->actor->id]);
+                'priority' => $data['priority'], 'created_by' => $this->actor->id, 'requires_material_receipt' => true]);
+            // One capacity reservation covers the complete source quantity, including partial SPKs.
+            if ($slot && ! $slot->work_order_id) {
+                $slot->update(['work_order_id' => $work->id]);
+            }
             foreach ($itemIds as $itemId) {
                 $item = $items[$itemId];
                 $line = $initial->get($itemId);
@@ -151,13 +167,58 @@ class Production extends Operation
             $this->operator($work);
             $this->notHeld($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
-            $this->ensure($work->hasInitialMaterials(), 'Bahan awal belum seluruhnya diserahkan Gudang.');
+            $this->ensure($work->hasInitialMaterials(), 'Bahan awal belum seluruhnya diserahkan dan diterima Produksi.');
             $this->ensure($work->stageCapacity($stage) > 0, 'Belum ada hasil lolos dari tahap sebelumnya.');
             $stage->update(['started_at' => $stage->started_at ?? now(), 'obstacle' => $obstacle]);
             $work->update(['status' => 'running']);
             $this->audit('work', $work->id, 'Tahap dimulai / hambatan diperbarui', ['stage' => $stage->name, 'obstacle' => $obstacle]);
 
             return $work->id;
+        });
+    }
+
+    public function logDaily(Stage $stage, array $data, string $token): int
+    {
+        return $this->run('production.operate', $token, 'stage.daily.'.$stage->id, function () use ($stage, $data) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($stage->work_order_id);
+            $stage = $stage->fresh(['submissions']);
+            $this->operator($work);
+            $this->notHeld($work);
+            $this->ensure($work->status !== 'closed' && $stage->started_at !== null, 'Mulai tahap sebelum mencatat hasil.');
+            $start = Carbon::parse($data['started_at']);
+            $end = Carbon::parse($data['finished_at']);
+            $this->ensure($start->gte($stage->started_at) && $end->gte($start) && $end->lte(now()), 'Periksa waktu aktual; tidak boleh sebelum tahap dimulai atau di masa depan.');
+            $this->ensure($data['target'] > 0 && $data['quantity'] >= 0 && mb_strlen(trim($data['notes'])) >= 5, 'Target, jumlah aktual dan catatan kendala/tindak lanjut wajib valid.');
+            $fresh = $stage->submissions->whereNull('parent_id');
+            $unlogged = $fresh->sum('quantity') - ProductionLogAllocation::whereIn('qc_submission_id', $fresh->pluck('id'))->sum('quantity');
+            $logged = ProductionDailyLog::where('stage_id', $stage->id)->sum('quantity');
+            $this->ensure($data['quantity'] <= $work->stageCapacity($stage) - $logged - $unlogged, 'Hasil baru melebihi kapasitas tahap atau sudah dicatat. Rework dicatat melalui pengajuan ulang sumber gagal.');
+            $log = ProductionDailyLog::create(['stage_id' => $stage->id, 'operator_id' => $this->actor->id,
+                'work_date' => $start->toDateString(), 'target' => $data['target'], 'quantity' => $data['quantity'],
+                'started_at' => $start, 'finished_at' => $end, 'notes' => $data['notes']]);
+            $this->audit('work', $work->id, 'Hasil kerja harian dicatat', ['log_id' => $log->id, 'stage_id' => $stage->id, 'quantity' => $log->quantity]);
+
+            return $work->id;
+        });
+    }
+
+    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token): int
+    {
+        $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
+
+        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load('stages.submissions');
+            if ($this->actor->role === 'operator') {
+                $this->operator($work);
+            }
+            $this->notHeld($work);
+            $submitted = OutputHandover::where('work_order_id', $work->id)->sum('quantity');
+            $this->ensure($work->status !== 'closed' && $quantity > 0 && $quantity <= $work->final_passed - max($submitted, $work->received), 'Jumlah melebihi hasil lolos final yang belum diajukan.');
+            $handover = OutputHandover::create(['number' => self::number('STH'), 'work_order_id' => $work->id,
+                'quantity' => $quantity, 'notes' => $notes, 'created_by' => $this->actor->id]);
+            $this->audit('work', $work->id, 'Hasil produksi diajukan untuk penerimaan Gudang', ['handover_id' => $handover->id, 'quantity' => $quantity]);
+
+            return $handover->id;
         });
     }
 
@@ -180,7 +241,17 @@ class Production extends Operation
                 $this->ensure($quantity <= $stage->remainingFresh($work->stageCapacity($stage)), 'Pengajuan melebihi hasil lolos tahap sebelumnya atau sudah diajukan.');
             }
             $this->ensure($quantity > 0, 'Jumlah harus positif.');
-            $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes, 'submitted_by' => $this->actor->id]);
+            $logs = $parentId ? collect() : ProductionDailyLog::where('stage_id', $stage->id)->with('allocations')->orderBy('id')->get();
+            $this->ensure($logs->isEmpty() || $quantity <= $logs->sum('unsubmitted'), 'Jumlah melebihi hasil harian yang belum diajukan. Catat hasil baru terlebih dahulu.');
+            $submission = $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes, 'submitted_by' => $this->actor->id]);
+            $remaining = $quantity;
+            foreach ($logs as $log) {
+                $use = min($remaining, $log->unsubmitted);
+                if ($use > 0) {
+                    $log->allocations()->create(['qc_submission_id' => $submission->id, 'quantity' => $use]);
+                    $remaining -= $use;
+                }
+            }
             $this->audit('work', $work->id, $parentId ? 'Perbaikan diajukan QC ulang' : 'Hasil tahap diajukan QC', ['stage' => $stage->name, 'quantity' => $quantity]);
 
             return $work->id;

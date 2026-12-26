@@ -5,6 +5,9 @@
     <a href="{{ route('dashboard') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span><span class="brand-isсp">ISCP</span></a>
     <div class="workspace-label"><span class="workspace-mark">PA</span><div>CV Paperbag Abadi<small>Workspace operasional</small></div><span class="online-dot"></span></div>
     <nav class="sidebar-nav">
+@can('schedule.view')<a class="nav-link {{ request()->routeIs('schedule.*') ? 'active' : '' }}" href="{{ route('schedule.index') }}"><x-icon name="calendar"/>Jadwal produksi</a>@endcan
+@can('transfers.view')<a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a>@endcan
+@can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
 @cannot('settings.manage')
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
 @endcannot
@@ -81,6 +84,7 @@
 @endcan
 <span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>
 <main id="main" class="main-content">
+@if(config('app.demo_mode'))<div class="inline-note section-gap" role="note">MODE DEMONSTRASI · Nama katalog bersumber dari situs publik. Saldo, BOM, kapasitas dan harga latihan adalah SIMULASI.</div>@endif
 @yield('content')
 <footer class="page-footer"><span>© {{ date('Y') }} CV Paperbag Abadi</span><span>ISCP <span>·</span> Integrated Supply Chain Platform</span></footer></main></div>
 <x-flash-messages/>

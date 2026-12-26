@@ -170,8 +170,8 @@ class Order extends Record
             return $this->payments->contains(fn ($payment) => $payment->status === 'pending' && $payment->kind === 'receipt')
                 ? 'Menunggu konfirmasi pembayaran' : 'Menunggu pembayaran';
         }
-        if ($this->delivery_method !== 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
-            return 'Dikirim';
+        if ($this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
+            return $this->delivery_method === 'pickup' ? 'Menunggu bukti pengambilan' : 'Dikirim';
         }
         if ($this->outstanding > 0 && $this->lines->every(fn ($line) => $line->delivered >= $line->quantity)) {
             return 'Menunggu pelunasan';
