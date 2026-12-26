@@ -1,0 +1,3333 @@
+﻿{
+    "schema_version":  1,
+    "captured_at":  "2026-12-26T20:41:17.5031895+07:00",
+    "source":  "https://taskainmurah.com/produk-kami/",
+    "scope":  "Public listing metadata only; not an inventory import or verified operational master.",
+    "advertised_total":  109,
+    "extracted_count":  109,
+    "unique_source_urls":  109,
+    "missing_public_price":  1,
+    "missing_image_url":  0,
+    "pages":  [
+                  {
+                      "url":  "https://taskainmurah.com/produk-kami/",
+                      "http_status":  200,
+                      "count":  21
+                  },
+                  {
+                      "url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                      "http_status":  200,
+                      "count":  21
+                  },
+                  {
+                      "url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                      "http_status":  200,
+                      "count":  21
+                  },
+                  {
+                      "url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                      "http_status":  200,
+                      "count":  21
+                  },
+                  {
+                      "url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                      "http_status":  200,
+                      "count":  21
+                  },
+                  {
+                      "url":  "https://taskainmurah.com/produk-kami/?product-page=6",
+                      "http_status":  200,
+                      "count":  4
+                  }
+              ],
+    "duplicate_name_candidates":  [
+                                      {
+                                          "normalized_name":  "tb 1 g1",
+                                          "urls":  [
+                                                       "https://taskainmurah.com/product/tb-1-g1/",
+                                                       "https://taskainmurah.com/product/tb-1-g1-2/"
+                                                   ]
+                                      }
+                                  ],
+    "products":  [
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-kertas-a1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "112",
+                         "name":  "Tas Kertas A1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  null,
+                         "listed_price_text":  null,
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/Jual-Tas-Kertas-Box-Custom-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-1-batik/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "183",
+                         "name":  "Tb 1 Batik",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  950,
+                         "listed_price_text":  "Rp 950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/22.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-1-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "184",
+                         "name":  "Tb 1 G1",
+                         "category_slugs":  [
+                                                "tas-kertas-custom",
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  950,
+                         "listed_price_text":  "Rp 950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/21.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb1-gt1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "185",
+                         "name":  "Tb1 Gt1",
+                         "category_slugs":  [
+                                                "tas-kertas-custom",
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1000,
+                         "listed_price_text":  "Rp 1.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/20.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-3l-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "193",
+                         "name":  "Tb 3L/G1",
+                         "category_slugs":  [
+                                                "tas-kertas-custom",
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/12.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-45-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "194",
+                         "name":  "Tb 45 G1",
+                         "category_slugs":  [
+                                                "tas-kertas-custom",
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1550,
+                         "listed_price_text":  "Rp 1.550",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/11.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-3t-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "196",
+                         "name":  "Tb 3T G1",
+                         "category_slugs":  [
+                                                "tas-kertas-custom",
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/10.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-1-polos/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "197",
+                         "name":  "Tb 1 Polos",
+                         "category_slugs":  [
+                                                "tas-kertas-custom",
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  900,
+                         "listed_price_text":  "Rp 900",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/9.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/box-parfum/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "198",
+                         "name":  "Box Parfum",
+                         "category_slugs":  [
+                                                "box-custom",
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  2000,
+                         "listed_price_text":  "Rp 2.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/4.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/kotak-e-flute/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "199",
+                         "name":  "Kotak E-Flute",
+                         "category_slugs":  [
+                                                "box-custom",
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  3250,
+                         "listed_price_text":  "Rp 3.250",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/3.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/box-pizza/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "200",
+                         "name":  "Box Pizza",
+                         "category_slugs":  [
+                                                "box-custom",
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  2950,
+                         "listed_price_text":  "Rp 2.950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2025/09/1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/303/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "303",
+                         "name":  "TB 3L/G4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB3LG4-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/304/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "304",
+                         "name":  "TB 3L/G3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB3LG3-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/306/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "306",
+                         "name":  "TB 3 LAMINASI BUNGA",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  4400,
+                         "listed_price_text":  "Rp 4.400",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB3LAMINASIBUNGA-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/307/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "307",
+                         "name":  "TB 3 HAJI",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB3HAJI-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/308/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "308",
+                         "name":  "TB 3 DAUN/L3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3300,
+                         "listed_price_text":  "Rp 3.300",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB3DAUN-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/309/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "309",
+                         "name":  "TB 3+/G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1750,
+                         "listed_price_text":  "Rp 1.750",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB3G1-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/310/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "310",
+                         "name":  "TB 3T/G5",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1750,
+                         "listed_price_text":  "Rp 1.750",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB2POLKADOT-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/311/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "311",
+                         "name":  "TB 2/ML 1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1100,
+                         "listed_price_text":  "Rp 1.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/01/TB2ML1-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap2t-batik-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "355",
+                         "name":  "AP2T BATIK 2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2750,
+                         "listed_price_text":  "Rp 2.750",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP2TBATIK2-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap2t-batik-4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/",
+                         "source_product_id":  "366",
+                         "name":  "AP2T BATIK 4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2750,
+                         "listed_price_text":  "Rp 2.750",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP2TBATIK4-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap2t-polkadot/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "367",
+                         "name":  "AP2T POLKADOT",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2650,
+                         "listed_price_text":  "Rp 2.650",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP2TPOLKADOT-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap3-polos-warna-warni/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "368",
+                         "name":  "AP3+ (POLOS WARNA WARNI)",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3450,
+                         "listed_price_text":  "Rp 3.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP3BIRUPINK-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap3t-polkadot-garis/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "369",
+                         "name":  "AP3T (POLKADOT-GARIS)",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3150,
+                         "listed_price_text":  "Rp 3.150",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP3HTAM-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap3-polkadot-garis/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "370",
+                         "name":  "AP3+ (POLKADOT GARIS)",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3450,
+                         "listed_price_text":  "Rp 3.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP3POLKADOTGARIS-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap3t-kawung/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "371",
+                         "name":  "Ap3T (Kawung)",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3100,
+                         "listed_price_text":  "Rp 3.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP3TKAWUNG-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap3t-polkadot-kotak/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "372",
+                         "name":  "Ap3T Polkadot Kotak",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3000,
+                         "listed_price_text":  "Rp 3.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP3TKOTAK2-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap-4-merak-l1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "383",
+                         "name":  "Ap 4 Merak/L1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  4000,
+                         "listed_price_text":  "Rp 4.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP4MERAK-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap-5-blueberry/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "384",
+                         "name":  "Ap 5 Blueberry",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  4400,
+                         "listed_price_text":  "Rp 4.400",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AP5BLUEBERRY-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-02/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "385",
+                         "name":  "AS 02",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5300,
+                         "listed_price_text":  "Rp 5.300",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/as02-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-04/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "386",
+                         "name":  "AS 04",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  6950,
+                         "listed_price_text":  "Rp 6.950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AS04-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-06/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "387",
+                         "name":  "AS 06",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/as06-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-08/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "388",
+                         "name":  "AS 08",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/as08-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-09/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "389",
+                         "name":  "AS 09",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/as09-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-13/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "390",
+                         "name":  "AS 13",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/as13-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-14/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "391",
+                         "name":  "AS 14",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/as14-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-24/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "402",
+                         "name":  "AS 24",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/AS24-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/as-bunga-02/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "403",
+                         "name":  "AS BUNGA 02",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASBUNGA02-scaled-1.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-2-g1-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "404",
+                         "name":  "ASR 2 G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1050,
+                         "listed_price_text":  "Rp 1.050",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-2-g3/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "405",
+                         "name":  "ASR 2 G3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1050,
+                         "listed_price_text":  "Rp 1.050",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-2-g4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "406",
+                         "name":  "ASR 2 G4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1250,
+                         "listed_price_text":  "Rp 1.250",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr2-g6/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=2",
+                         "source_product_id":  "407",
+                         "name":  "ASR2 G6",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1250,
+                         "listed_price_text":  "Rp 1.250",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-2-g9/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "408",
+                         "name":  "ASR 2 G9",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1250,
+                         "listed_price_text":  "Rp 1.250",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g1-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "409",
+                         "name":  "ASR 3 G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1350,
+                         "listed_price_text":  "Rp 1.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "410",
+                         "name":  "ASR 3 G2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1350,
+                         "listed_price_text":  "Rp 1.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G2-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g5-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "421",
+                         "name":  "ASR 3/G5",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G5-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g6/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "422",
+                         "name":  "ASR 3 G6",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G6-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g7/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "423",
+                         "name":  "ASR 3 G7",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1350,
+                         "listed_price_text":  "Rp 1.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G7-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g8-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "424",
+                         "name":  "ASR 3 G8",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G8-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g9/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "425",
+                         "name":  "ASR 3 G9",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1350,
+                         "listed_price_text":  "Rp 1.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G9-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g10-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "438",
+                         "name":  "ASR 3 G10",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G10-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/asr-3-g11-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "439",
+                         "name":  "ASR 3 G11",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/ASR3G11-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/brownies-polos-l/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "440",
+                         "name":  "BROWNIES POLOS L",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1850,
+                         "listed_price_text":  "Rp 1.850",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/BROWLPOLOS-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-brownies-l/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "443",
+                         "name":  "TAS BROWNIES L",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1950,
+                         "listed_price_text":  "Rp 1.950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/BROWLMOTIF-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/furing-5-polos/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "444",
+                         "name":  "FURING 5 POLOS",
+                         "category_slugs":  [
+                                                "spunbond-ready-stock"
+                                            ],
+                         "listed_price_idr":  3600,
+                         "listed_price_text":  "Rp 3.600",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/FURING5POLOS-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/furing-6-polos/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "460",
+                         "name":  "FURING 6 POLOS",
+                         "category_slugs":  [
+                                                "spunbond-ready-stock"
+                                            ],
+                         "listed_price_idr":  3600,
+                         "listed_price_text":  "Rp 3.600",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/FURING6POLOS-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/furing-dos-nasi/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "461",
+                         "name":  "FURING DOS NASI",
+                         "category_slugs":  [
+                                                "spunbond-ready-stock"
+                                            ],
+                         "listed_price_idr":  3900,
+                         "listed_price_text":  "Rp 3.900",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/2026/04/FURINGDOSNASI-scaled-1-300x300.jpg",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/furing-serut/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "462",
+                         "name":  "FURING SERUT",
+                         "category_slugs":  [
+                                                "spunbond-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/ap3-polkadot-garis-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "463",
+                         "name":  "Ap3+ POLKADOT GARIS",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3450,
+                         "listed_price_text":  "Rp 3.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-idul-fitri-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "464",
+                         "name":  "TAS IDUL FITRI G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  4500,
+                         "listed_price_text":  "Rp 4.500",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/dos-bakpia-isi-4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "467",
+                         "name":  "DOS BAKPIA ISI 4",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  3750,
+                         "listed_price_text":  "Rp 3.750",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/dos-bakpia-isi-6/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "483",
+                         "name":  "DOS BAKPIA ISI 6",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  4300,
+                         "listed_price_text":  "Rp 4.300",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/dos-bakpia-isi-10/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=3",
+                         "source_product_id":  "484",
+                         "name":  "DOS BAKPIA ISI 10",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  4850,
+                         "listed_price_text":  "Rp 4.850",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-idul-fitri-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "486",
+                         "name":  "TAS IDUL FITRI G2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  4500,
+                         "listed_price_text":  "Rp 4.500",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/keranjang-parcel-l/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "487",
+                         "name":  "KERANJANG PARCEL L",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  5350,
+                         "listed_price_text":  "Rp 5.350",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/keranjang-parcel-m/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "488",
+                         "name":  "KERANJANG PARCEL M",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  3500,
+                         "listed_price_text":  "Rp 3.500",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/keranjang-pacel-s/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "489",
+                         "name":  "KERANJANG PACEL S",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  1950,
+                         "listed_price_text":  "Rp 1.950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/dos-kraft-a/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "490",
+                         "name":  "DOS KRAFT A",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  450,
+                         "listed_price_text":  "Rp 450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/dos-kraft-b/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "491",
+                         "name":  "DOS KRAFT B",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  550,
+                         "listed_price_text":  "Rp 550",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/mika-5-g1-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "492",
+                         "name":  "MIKA 5 G1 \u0026 G2",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  4150,
+                         "listed_price_text":  "Rp 4.150",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-mug-besar/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "503",
+                         "name":  "TAS MUG BESAR",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1100,
+                         "listed_price_text":  "Rp 1.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-mug-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "504",
+                         "name":  "TAS MUG G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1000,
+                         "listed_price_text":  "Rp 1.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-mug-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "505",
+                         "name":  "TAS MUG G2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1000,
+                         "listed_price_text":  "Rp 1.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/kardus-pizza/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "506",
+                         "name":  "KARDUS PIZZA",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  2950,
+                         "listed_price_text":  "Rp 2.950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/box-karton-str-1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "507",
+                         "name":  "BOX KARTON STR 1",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  11500,
+                         "listed_price_text":  "Rp 11.500",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/box-karton-str-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "523",
+                         "name":  "BOX KARTON STR 2",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  12000,
+                         "listed_price_text":  "Rp 12.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/box-karton-str-3/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "524",
+                         "name":  "BOX KARTON STR 3",
+                         "category_slugs":  [
+                                                "box-ready-stock"
+                                            ],
+                         "listed_price_idr":  14500,
+                         "listed_price_text":  "Rp 14.500",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-kecil-3/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "525",
+                         "name":  "TAS KECIL 3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  750,
+                         "listed_price_text":  "Rp 750",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tasku2-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "526",
+                         "name":  "TASKU2 / G2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1850,
+                         "listed_price_text":  "Rp 1.850",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tasku-3-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "527",
+                         "name":  "TASKU 3 / G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2100,
+                         "listed_price_text":  "Rp 2.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-tutup-1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "528",
+                         "name":  "TAS TUTUP 1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1550,
+                         "listed_price_text":  "Rp 1.550",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-tutup-3/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "546",
+                         "name":  "TAS TUTUP 3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tas-tutup-5/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "547",
+                         "name":  "TAS TUTUP 5",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3300,
+                         "listed_price_text":  "Rp 3.300",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-1-g1-2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=4",
+                         "source_product_id":  "548",
+                         "name":  "TB 1 G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  950,
+                         "listed_price_text":  "Rp 950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-1-haji/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "549",
+                         "name":  "TB 1 HAJI",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  950,
+                         "listed_price_text":  "Rp 950",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-2-bulat-biru/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "550",
+                         "name":  "TB 2 BULAT BIRU",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-2-fc1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "551",
+                         "name":  "TB 2 FC1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3450,
+                         "listed_price_text":  "Rp 3.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-2-g3/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "552",
+                         "name":  "TB 2 G3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1100,
+                         "listed_price_text":  "Rp 1.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-2-g4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "553",
+                         "name":  "TB 2/G4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1100,
+                         "listed_price_text":  "Rp 1.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-2-g5/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "554",
+                         "name":  "TB 2 G5",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1100,
+                         "listed_price_text":  "Rp 1.100",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-2-gurdo/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "570",
+                         "name":  "TB 2 GURDO",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2900,
+                         "listed_price_text":  "Rp 2.900",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-3t-lapis/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "571",
+                         "name":  "TB 3T LAPIS",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-5-eks-4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "580",
+                         "name":  "TB 5 EKS 4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2650,
+                         "listed_price_text":  "Rp 2.650",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-3-zebra-l2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "581",
+                         "name":  "TB 3 ZEBRA / L2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  3300,
+                         "listed_price_text":  "Rp 3.300",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-3l-g5/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "582",
+                         "name":  "TB 3L/G5",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-4-g4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "583",
+                         "name":  "TB 4/G4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2000,
+                         "listed_price_text":  "Rp 2.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-4-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "584",
+                         "name":  "TB 4/ G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1800,
+                         "listed_price_text":  "Rp 1.800",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-4-g2-g3/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "586",
+                         "name":  "TB 4 / G2 \u0026 G3",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1800,
+                         "listed_price_text":  "Rp 1.800",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-45-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "587",
+                         "name":  "TB 45/G2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1550,
+                         "listed_price_text":  "Rp 1.550",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-34-g1-g2/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "605",
+                         "name":  "TB 34 / G1 \u0026 G2",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1450,
+                         "listed_price_text":  "Rp 1.450",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb5-g10/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "606",
+                         "name":  "TB5 G10",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-5-haji/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "607",
+                         "name":  "TB 5 HAJI",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  1800,
+                         "listed_price_text":  "Rp 1.800",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-5-g4/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "608",
+                         "name":  "TB 5/G4",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2000,
+                         "listed_price_text":  "Rp 2.000",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-6-g1/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "609",
+                         "name":  "TB 6 / G1",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2050,
+                         "listed_price_text":  "Rp 2.050",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb-5-eks-10/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=5",
+                         "source_product_id":  "610",
+                         "name":  "TB 5 EKS 10",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2650,
+                         "listed_price_text":  "Rp 2.650",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb5-g6/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=6",
+                         "source_product_id":  "611",
+                         "name":  "TB5 G6",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb5-g7/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=6",
+                         "source_product_id":  "612",
+                         "name":  "TB5 G7",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb5-g8/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=6",
+                         "source_product_id":  "613",
+                         "name":  "TB5 G8",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     },
+                     {
+                         "source_url":  "https://taskainmurah.com/product/tb5-g9/",
+                         "source_listing_url":  "https://taskainmurah.com/produk-kami/?product-page=6",
+                         "source_product_id":  "614",
+                         "name":  "TB5 G9",
+                         "category_slugs":  [
+                                                "tas-kertas-ready-stock"
+                                            ],
+                         "listed_price_idr":  2200,
+                         "listed_price_text":  "Rp 2.200",
+                         "price_verification":  "unverified_public_reference",
+                         "image_url":  "https://taskainmurah.com/wp-content/uploads/woocommerce-placeholder.webp",
+                         "public_availability_label":  "instock",
+                         "warehouse_quantity":  null,
+                         "warehouse_quantity_verification":  "requires_physical_count",
+                         "internal_sku":  null,
+                         "unit":  null,
+                         "dimensions":  null,
+                         "material":  null,
+                         "bom":  null,
+                         "data_gaps":  [
+                                           "internal_sku",
+                                           "unit",
+                                           "dimensions",
+                                           "material",
+                                           "bom",
+                                           "physical_stock",
+                                           "approved_price"
+                                       ]
+                     }
+                 ]
+}
