@@ -46,9 +46,9 @@
         </div>
 
         <section class="comfort-stats" aria-label="Ringkasan pesanan">
-            <button type="button" class="comfort-stat comfort-stat-blue" data-filter="all" aria-pressed="true"><span class="comfort-stat-label"><span class="comfort-stat-icon"><x-icon name="bag"/></span>Pesanan berjalan</span><span class="comfort-stat-number">5 <small>pesanan</small></span><span class="comfort-stat-help">Lihat semua pesanan <span aria-hidden="true">→</span></span></button>
+            <button type="button" class="comfort-stat" data-filter="all" aria-pressed="true"><span class="comfort-stat-label"><span class="comfort-stat-icon"><x-icon name="bag"/></span>Pesanan berjalan</span><span class="comfort-stat-number">5 <small>pesanan</small></span><span class="comfort-stat-help">Lihat semua pesanan <span aria-hidden="true">→</span></span></button>
             <button type="button" class="comfort-stat comfort-stat-amber" data-filter="action" aria-pressed="false"><span class="comfort-stat-label"><span class="comfort-stat-icon"><x-icon name="clock"/></span>Perlu tindak lanjut</span><span class="comfort-stat-number">2 <small>pesanan</small></span><span class="comfort-stat-help">Periksa sekarang <span aria-hidden="true">→</span></span></button>
-            <button type="button" class="comfort-stat comfort-stat-green" data-filter="ready" aria-pressed="false"><span class="comfort-stat-label"><span class="comfort-stat-icon"><x-icon name="check"/></span>Siap diambil</span><span class="comfort-stat-number">2 <small>pesanan</small></span><span class="comfort-stat-help">Lihat pesanan siap <span aria-hidden="true">→</span></span></button>
+            <button type="button" class="comfort-stat" data-filter="ready" aria-pressed="false"><span class="comfort-stat-label"><span class="comfort-stat-icon"><x-icon name="check"/></span>Siap diambil</span><span class="comfort-stat-number">2 <small>pesanan</small></span><span class="comfort-stat-help">Lihat pesanan siap <span aria-hidden="true">→</span></span></button>
         </section>
 
         <div class="comfort-content-grid">

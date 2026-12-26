@@ -6,7 +6,7 @@ Desain ini berdiri sendiri. Layout, stylesheet, halaman dashboard dan proses bis
 
 Pilihan desain:
 
-- Latar krem dan permukaan putih dengan hijau tua sebagai warna utama; kartu ringkasan diberi aksen biru, kuning hangat dan hijau lembut. Judul panel serta jadwal memakai warna senada dan ungu lembut; teks tetap gelap agar mudah dibedakan.
+- Latar krem dan permukaan putih dengan aksen hijau tua; teks gelap agar mudah dibedakan.
 - Teks utama 18 px dengan tombol pembesar hingga 22 px; browser tetap dapat melakukan zoom.
 - Tombol utama minimal 50 px, label tertulis, jarak antaraksi dan fokus keyboard yang jelas.
 - Tiga ringkasan sederhana, daftar pesanan, pencarian dan tindak lanjut yang dapat dipahami tanpa grafik.
