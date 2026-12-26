@@ -168,6 +168,19 @@ erDiagram
         datetime updated_at
         text decision_note
     }
+    pickup_authorizations {
+        integer id PK
+        integer order_id FK
+        integer created_by FK
+        varchar number
+        integer order_version
+        varchar recipient
+        varchar location
+        text lines
+        datetime voided_at
+        datetime created_at
+        datetime updated_at
+    }
     price_proposals {
         integer id PK
         integer item_id FK
@@ -301,6 +314,9 @@ erDiagram
         varchar sumber_konfirmasi
         varchar bukti_penerimaan_path
         datetime dikonfirmasi_pada
+        tinyint_1_ receipt_evidence_required
+        varchar receipt_evidence_reference
+        integer pickup_authorization_id FK
     }
     stages {
         integer id PK
@@ -391,6 +407,8 @@ erDiagram
     users |o--o{ payments : "verified_by"
     users ||--o{ payments : "created_by"
     orders ||--o{ payments : "order_id"
+    users ||--o{ pickup_authorizations : "created_by"
+    orders ||--o{ pickup_authorizations : "order_id"
     price_proposals |o--o{ price_proposals : "source_proposal_id"
     items |o--o{ price_proposals : "item_id"
     users ||--o{ price_proposals : "created_by"
@@ -414,9 +432,10 @@ erDiagram
     order_lines ||--o| reservations : "order_line_id"
     order_lines ||--o{ shipment_lines : "order_line_id"
     shipments ||--o{ shipment_lines : "shipment_id"
-    users |o--o{ shipments : "dikonfirmasi_oleh"
-    orders ||--o{ shipments : "order_id"
+    pickup_authorizations |o--o{ shipments : "pickup_authorization_id"
     users ||--o{ shipments : "created_by"
+    orders ||--o{ shipments : "order_id"
+    users |o--o{ shipments : "dikonfirmasi_oleh"
     work_orders ||--o{ stages : "work_order_id"
     users ||--o{ stock_movements : "created_by"
     items ||--o{ stock_movements : "item_id"

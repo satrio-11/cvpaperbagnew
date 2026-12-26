@@ -1579,6 +1579,138 @@
             }
         ]
     },
+    "pickup_authorizations": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "order_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "created_by",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "number",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "order_version",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "recipient",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "location",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "lines",
+                "type": "TEXT",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "voided_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "RESTRICT",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "orders",
+                "from": "order_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "RESTRICT",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "pickup_authorizations_number_unique",
+                "unique": true,
+                "columns": [
+                    "number"
+                ]
+            },
+            {
+                "name": "pickup_authorizations_order_id_order_version_voided_at_index",
+                "unique": false,
+                "columns": [
+                    "order_id",
+                    "order_version",
+                    "voided_at"
+                ]
+            }
+        ]
+    },
     "price_proposals": {
         "columns": [
             {
@@ -2822,21 +2954,55 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 18,
+                "name": "receipt_evidence_required",
+                "type": "tinyint(1)",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 19,
+                "name": "receipt_evidence_reference",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 20,
+                "name": "pickup_authorization_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
             {
                 "id": 0,
                 "seq": 0,
+                "table": "pickup_authorizations",
+                "from": "pickup_authorization_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "RESTRICT",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
                 "table": "users",
-                "from": "dikonfirmasi_oleh",
+                "from": "created_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
                 "match": "NONE"
             },
             {
-                "id": 1,
+                "id": 2,
                 "seq": 0,
                 "table": "orders",
                 "from": "order_id",
@@ -2846,10 +3012,10 @@
                 "match": "NONE"
             },
             {
-                "id": 2,
+                "id": 3,
                 "seq": 0,
                 "table": "users",
-                "from": "created_by",
+                "from": "dikonfirmasi_oleh",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",

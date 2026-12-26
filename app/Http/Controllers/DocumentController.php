@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\PickupAuthorization;
 use App\Models\PurchaseOrder;
 use App\Models\Shipment;
 use App\Models\WorkOrder;
@@ -17,6 +18,7 @@ class DocumentController extends Controller
             'purchase' => $this->purchase($id),
             'work' => $this->work($id),
             'delivery' => $this->delivery($id),
+            'pickup' => $this->pickup($id),
             default => abort(404),
         };
 
@@ -56,6 +58,16 @@ class DocumentController extends Controller
     {
         Gate::authorize('sales.fulfillment');
 
-        return Shipment::with(['order', 'lines.orderLine'])->findOrFail($id);
+        $shipment = Shipment::with(['order', 'lines.orderLine', 'creator'])->findOrFail($id);
+        Gate::authorize('order.read', $shipment->order);
+
+        return $shipment;
+    }
+
+    private function pickup(int $id)
+    {
+        Gate::authorize('sales.fulfillment');
+
+        return PickupAuthorization::with(['order.lines.reservation', 'order.payments', 'creator', 'shipments.lines'])->findOrFail($id);
     }
 }

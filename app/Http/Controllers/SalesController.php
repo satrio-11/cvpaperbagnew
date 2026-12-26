@@ -29,7 +29,8 @@ class SalesController extends Controller
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($q) => $q->where('number', 'like', '%'.$r->q.'%')->orWhere('title', 'like', '%'.$r->q.'%')))
             ->when(in_array($r->type, ['ready', 'custom']), fn ($q) => $q->where('type', $r->type))
             ->when(in_array($r->status, ['draft', 'confirmed', 'completed', 'cancelled']), fn ($q) => $q->where('status', $r->status))
-            ->when($r->penerimaan === 'menunggu', fn ($q) => $q->where('status', 'confirmed')->whereHas('pendingReceipts'))
+            ->when($r->penerimaan === 'menunggu', fn ($q) => $q->where('status', 'confirmed')
+                ->whereHas('pendingReceipts', fn ($shipments) => $shipments->whereNull('pickup_authorization_id')))
             ->orderBy(match ($r->sort) {
                 'due' => 'due_date',default => 'id'
             }, $r->sort === 'oldest' || $r->sort === 'due' ? 'asc' : 'desc')->paginate(10)->withQueryString();
@@ -42,7 +43,8 @@ class SalesController extends Controller
         $data = $request->validate(['operation_token' => 'required|uuid', 'diterima_oleh' => 'required|string|max:150',
             'tanggal_diterima' => 'required|date_format:Y-m-d|before_or_equal:today|after_or_equal:'.($shipment->waktu_kirim?->toDateString() ?? '1900-01-01'),
             'sumber_konfirmasi' => 'required|in:'.implode(',', array_keys(Shipment::CONFIRMATION_SOURCES)),
-            'bukti_penerimaan' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
+            'bukti_penerimaan' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', 'receipt_evidence_reference' => 'nullable|string|max:250',
+            'catatan_penerimaan' => 'nullable|string|max:2000'], [
                 'tanggal_diterima.after_or_equal' => 'Tanggal penerimaan tidak boleh sebelum tanggal kirim.',
                 'tanggal_diterima.before_or_equal' => 'Tanggal penerimaan tidak boleh setelah hari ini.',
                 'bukti_penerimaan.mimes' => 'Unggah bukti JPG, PNG, atau PDF.',
@@ -68,12 +70,24 @@ class SalesController extends Controller
 
     public function receiptProof(Shipment $shipment)
     {
+        if (! $shipment->pickup_authorization_id) {
+            Gate::authorize('sales.private');
+        }
+        Gate::authorize('order.read', $shipment->order);
         $disk = Storage::disk('local');
         $path = $shipment->bukti_penerimaan_path;
         abort_unless($path && $disk->exists($path), 404);
 
         return $disk->download($path, $shipment->number.'-penerimaan.'.pathinfo($path, PATHINFO_EXTENSION),
             ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function authorizePickup(Request $request, Order $order)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'recipient' => 'nullable|string|max:150']);
+        $id = (new Sales($request->user()))->authorizePickup($order, $data['recipient'] ?? null, $data['operation_token']);
+
+        return redirect()->route('documents.show', ['pickup', $id]);
     }
 
     public function create()
@@ -109,7 +123,7 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
-        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
+        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions', 'pickupAuthorizations']);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
         return view('sales.show', ['order' => $order, 'events' => $events,

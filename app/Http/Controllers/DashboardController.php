@@ -37,7 +37,7 @@ class DashboardController extends Controller
         $role = $user->role;
         $orders = collect();
         if ($user->canAny(['sales.view', 'warehouse.execute'])) {
-            $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements', 'shipments'])
+            $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements', 'shipments', 'pickupAuthorizations'])
                 ->when($user->cannot('sales.view'), fn ($query) => $query->whereIn('status', ['confirmed', 'completed']))
                 ->latest('id')->get();
         }
@@ -54,7 +54,8 @@ class DashboardController extends Controller
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
         $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
         $readyOrders = $user->can('warehouse.execute')
-            ? $orders->where('status', 'confirmed')->filter(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0)->count()
+            ? $orders->where('status', 'confirmed')->filter(fn ($order) => $order->outstanding === 0
+                && $order->available_to_ship > 0 && ($order->delivery_method !== 'pickup' || $order->current_pickup))->count()
             : 0;
         $month = $orders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth() && in_array($o->status, ['confirmed', 'completed']));
         $cards = match ($role) {
@@ -90,7 +91,8 @@ class DashboardController extends Controller
             $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
         }
         if ($user->can('sales.manage')) {
-            $pendingReceipts = $orders->where('status', 'confirmed')->sum(fn ($order) => $order->shipments->where('awaiting_receipt')->count());
+            $pendingReceipts = $orders->where('status', 'confirmed')->sum(fn ($order) => $order->shipments
+                ->whereNull('pickup_authorization_id')->where('awaiting_receipt')->count());
             if ($pendingReceipts) {
                 $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $pendingReceipts.' pengiriman menunggu konfirmasi pelanggan',
                     'description' => 'Catat penerimaan sesuai nomor surat jalan.', 'href' => route('orders.index', ['penerimaan' => 'menunggu'])];
@@ -132,6 +134,13 @@ class DashboardController extends Controller
             }
         }
         if ($user->can('warehouse.execute')) {
+            $pendingPickups = $orders->where('status', 'confirmed')->sum(fn ($order) => $order->shipments
+                ->whereNotNull('pickup_authorization_id')->where('awaiting_receipt')->count());
+            if ($pendingPickups) {
+                $priorities[] = ['icon' => 'file', 'tone' => 'yellow', 'title' => $pendingPickups.' pengambilan menunggu tanda terima',
+                    'description' => 'Unggah tanda terima bertanda tangan dari riwayat penyerahan.',
+                    'href' => route('warehouse.tasks', ['group' => 'out']).'#pengiriman'];
+            }
             if ($awaitingMaterials) {
                 $priorities[] = ['icon' => 'factory', 'tone' => 'yellow', 'title' => $awaitingMaterials.' SPK menunggu bahan',
                     'description' => 'Siapkan bahan sesuai kebutuhan SPK.', 'href' => route('warehouse.tasks', ['group' => 'out'])];

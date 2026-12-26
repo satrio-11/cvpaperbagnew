@@ -47,6 +47,22 @@ class Order extends Record
         return $this->hasMany(Shipment::class);
     }
 
+    public function pickupAuthorizations()
+    {
+        return $this->hasMany(PickupAuthorization::class);
+    }
+
+    public function getCurrentPickupAttribute(): ?PickupAuthorization
+    {
+        return $this->pickupAuthorizations->where('order_version', $this->version)->whereNull('voided_at')->sortByDesc('id')->first();
+    }
+
+    public function getCanAuthorizePickupAttribute(): bool
+    {
+        return $this->delivery_method === 'pickup' && $this->status === 'confirmed'
+            && $this->outstanding === 0 && $this->available_to_ship > 0;
+    }
+
     public function referenceProduct()
     {
         return $this->belongsTo(Item::class, 'produk_acuan_id');
@@ -172,6 +188,9 @@ class Order extends Record
         }
         if ($this->delivery_method !== 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
             return 'Dikirim';
+        }
+        if ($this->delivery_method === 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
+            return 'Menunggu bukti';
         }
         if ($this->outstanding > 0 && $this->lines->every(fn ($line) => $line->delivered >= $line->quantity)) {
             return 'Menunggu pelunasan';

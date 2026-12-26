@@ -36,7 +36,8 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas dan dibatasi alokasi. Surat jalan mencatat tujuan, waktu, jumlah, serta ekspedisi/resi bila relevan. |
 | G-09 | Gudang | Retur pelanggan mengacu pengeluaran asal; hanya hasil lolos inspeksi menambah stok layak. |
 | G-10 | Kepala Gudang | Opname memakai saldo acuan; saldo berubah atau hasil di bawah alokasi aktif ditolak. |
-| G-11 | Penjualan | Konfirmasi penerimaan per surat jalan mencatat penerima aktual, tanggal penerimaan, sumber, bukti opsional, pencatat, waktu pencatatan, dan catatan opsional. Pesanan selesai setelah lunas, barang keluar lengkap, dan setiap pengiriman diterima. |
+| G-11 | Penjualan | Konfirmasi penerimaan per surat jalan mencatat penerima aktual, tanggal penerimaan, sumber, bukti atau referensi bukti, serta pencatat. Pengiriman lama masih dapat dikonfirmasi sesuai aturan sebelumnya. |
+| G-12 | Penjualan dan Gudang | Penjualan menerbitkan izin ambil untuk pesanan sah, lunas, dan teralokasi. Gudang mencocokkan izin dan nama pengambil, mencatat mutasi fisik, lalu menyimpan tanda terima per pengambilan. Pesanan selesai apabila lunas, barang keluar lengkap, dan semua penerimaan tercatat. |
 | B-01 | Pimpinan dan Asisten Pimpinan | Membaca, mencetak, dan mengekspor laporan Penjualan, Produksi, dan Gudang. |
 | B-02 | Semua peran | Izin server untuk URL, perubahan ID, dokumen, lampiran; bukti pembayaran dan PII tidak ditampilkan pada Produksi/QC. |
 | B-03 | Laporan | Periode dan dasar hitung eksplisit; layar/CSV/cetak menggunakan dataset yang sama. Draf/batal bukan penjualan sah. |
@@ -65,7 +66,8 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | Domain | Status disimpan | Label turunan |
 |---|---|---|
 | Pesanan | draft, confirmed, revision, completed, cancelled | Kesepakatan, uang neto, alokasi, Dikirim, Diterima sebagian dan Selesai. |
-| Surat jalan | Waktu kirim dan waktu penerimaan | Diserahkan untuk ambil sendiri. Dikirim selama menunggu penerimaan. Diterima setelah dikonfirmasi Gudang. |
+| Surat jalan | Waktu kirim dan waktu penerimaan | Dikirim sejak keluar dari Gudang. Menjadi Diterima setelah Penjualan mencatat penerimaan pelanggan. |
+| Pengambilan | Izin dan tanda terima | Nomor izin dipakai sesuai sisa hak ambil. Tiap pengeluaran menunggu bukti hingga Gudang mengunggah tanda terima. |
 | Pembayaran | pending, verified, rejected; receipt/refund | Belum/sebagian/lunas berdasarkan verified neto. |
 | SPK | materials, ready, running, closed | Bahan, antrean QC, rework, lolos final, hasil diterima. |
 | QC | Jumlah diajukan, diperiksa, lolos, gagal, rusak/usulan | Menunggu/sebagian/tuntas dari sisa; rework adalah pengajuan baru dengan parent asal. |

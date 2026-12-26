@@ -255,9 +255,22 @@ class Warehouse extends Operation
             $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
             $dispatch = $order->delivery_method !== 'pickup';
             $this->ensure(! $dispatch || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
-            $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
+            $pickup = null;
+            if (! $dispatch) {
+                $pickup = $order->pickupAuthorizations()->where('number', strtoupper(trim($data['pickup_number'] ?? '')))
+                    ->where('order_version', $order->version)->whereNull('voided_at')->first();
+                $this->ensure($pickup !== null, 'Bukti pengambilan aktif untuk pesanan ini diperlukan.');
+                $this->ensure(mb_strtolower($pickup->recipient) === mb_strtolower(trim($data['recipient'])),
+                    'Nama pengambil harus sesuai dengan bukti pengambilan.');
+            }
+            $shipment = Shipment::create(['number' => self::number($dispatch ? 'SJ' : 'TP'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
                 'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id,
-                'waktu_kirim' => $dispatch ? now() : null, 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
+                'receipt_evidence_required' => true, 'pickup_authorization_id' => $pickup?->id,
+                'waktu_kirim' => now(), 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
+            $this->ensure(collect($data['lines'])->pluck('line_id')->map(fn ($id) => (int) $id)->duplicates()->isEmpty(),
+                'Setiap baris pengeluaran hanya boleh dicatat sekali.');
+            $pickupLimits = $pickup ? array_column($pickup->lines, 'quantity', 'id') : [];
+            $pickupCounts = $pickup ? $pickup->shipments()->with('lines')->get()->flatMap->lines->groupBy('order_line_id') : collect();
             $sum = 0;
             foreach ($data['lines'] as $row) {
                 $line = $order->lines->firstWhere('id', (int) $row['line_id']);
@@ -267,6 +280,10 @@ class Warehouse extends Operation
                     continue;
                 } $sum += $qty;
                 $this->ensure($qty > 0 && $qty <= $line->quantity - $line->delivered && $qty <= ($line->reservation?->quantity ?? 0), 'Jumlah melebihi sisa pesanan atau alokasi.');
+                if ($pickup) {
+                    $claimed = $pickupCounts->get($line->id)?->sum('quantity') ?? 0;
+                    $this->ensure($qty <= ($pickupLimits[$line->id] ?? 0) - $claimed, 'Jumlah melebihi sisa hak ambil pada dokumen.');
+                }
                 $line->reservation->decrement('quantity', $qty);
                 Item::whereKey($line->item_id)->decrement('reserved', $qty);
                 Ledger::move($this->actor, $line->item, -$qty, 'Pengeluaran penjualan', $shipment->number, $token.'-'.$line->id);
@@ -274,9 +291,29 @@ class Warehouse extends Operation
                 $line->increment('delivered', $qty);
             }
             $this->ensure($sum > 0, 'Isi setidaknya satu jumlah pengeluaran.');
-            $order->completeWhenFulfilled();
-            $this->audit('order', $order->id, $dispatch ? 'Barang dikirim' : 'Barang diserahkan',
+            $this->audit('order', $order->id, $dispatch ? 'Barang dikirim' : 'Barang diserahkan; tanda terima belum diunggah',
                 ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
+
+            return $order->id;
+        });
+    }
+
+    public function recordPickupProof(Shipment $shipment, string $path, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'shipment.pickup-proof.'.$shipment->id, function () use ($shipment, $path) {
+            $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
+            $shipment = $shipment->fresh();
+            $this->ensure($shipment->pickup_authorization_id !== null && $shipment->awaiting_receipt, 'Pengambilan ini tidak sedang menunggu bukti.');
+            $shipment->update([
+                'waktu_diterima' => $shipment->waktu_kirim,
+                'diterima_oleh' => $shipment->recipient,
+                'sumber_konfirmasi' => 'tanda_terima',
+                'bukti_penerimaan_path' => $path,
+                'dikonfirmasi_oleh' => $this->actor->id,
+                'dikonfirmasi_pada' => now(),
+            ]);
+            $order->completeWhenFulfilled();
+            $this->audit('order', $order->id, 'Tanda terima pengambilan diverifikasi', ['shipment_id' => $shipment->id]);
 
             return $order->id;
         });

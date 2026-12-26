@@ -138,6 +138,10 @@ class Workflows {
         Map order = createOrder('ready', method, 10, total - 25000)
         assert !w.exists('form[action$="/confirm"]')
         payment(order, total, 'confirm_order')
+        if (method == 'pickup') {
+            w.submit('form[action$="/bukti-pengambilan"]', [recipient:'Penerima Katalon'])
+            order.pickupNumber = w.js('return document.querySelector(".doc-number").textContent.trim();')
+        }
         w.login('clerk')
         w.go('/gudang/pekerjaan?group=out&q='+order.number)
         w.includes('#pengiriman', order.number)
@@ -147,6 +151,11 @@ class Workflows {
             w.login('sales')
             w.go(order.url)
             receiveShipment('pengantar')
+        } else {
+            w.includes('.detail-title', 'Menunggu bukti')
+            String proofForm = 'form[action*="/gudang/pengambilan/"]'
+            w.upload(proofForm+' input[name="bukti_penerimaan"]', dataFile('Bukti-Uji.png'))
+            w.submit(proofForm)
         }
         w.includes('.detail-title', 'Selesai')
         order
@@ -155,13 +164,14 @@ class Workflows {
     private void dispatch(Map order, int quantity, String method) {
         w.go(order.url)
         Map fields = [recipient:'Penerima Katalon', 'lines[0][quantity]':quantity, reference:'KS-RESI-'+runId]
+        if (method == 'pickup') fields.pickup_number = order.pickupNumber
         if (method == 'expedition') fields.nama_ekspedisi = 'Ekspedisi Simulasi'
         w.submit('form[action*="/gudang/pengeluaran/"]', fields)
     }
 
     private void receiveShipment(String source) {
         w.submit('form[action$="/diterima"],form[action*="/diterima?"]',
-            [diterima_oleh:'Penerima aktual Katalon', sumber_konfirmasi:source])
+            [diterima_oleh:'Penerima aktual Katalon', sumber_konfirmasi:source, receipt_evidence_reference:'Tanda terima simulasi '+runId+' '+source])
         w.includes('#retur-pelanggan', 'Diterima')
     }
 

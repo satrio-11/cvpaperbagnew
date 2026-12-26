@@ -166,6 +166,7 @@ class OperationalFlowTest extends TestCase
 
     public function test_ready_stock_keeps_physical_stock_until_actual_handover_and_is_idempotent(): void
     {
+        Storage::fake('local');
         $o = $this->ready();
         $this->pay($o, 250000);
         $token = $this->token();
@@ -174,14 +175,52 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals(200, $this->product->fresh()->stock);
         $this->assertEquals(100, $this->product->fresh()->reserved);
         $this->assertEquals(100, $this->product->fresh()->available);
-        $ship = ['recipient' => 'Pelanggan', 'lines' => [['line_id' => $o->lines->first()->id, 'quantity' => 100]]];
+        $authorization = route('orders.pickup', $o);
+        $data = ['operation_token' => $this->token(), 'recipient' => 'Pengambil uji'];
+        $this->actingAs($this->users['clerk'])->post($authorization, $data)->assertForbidden();
+        $this->actingAs($this->users['sales'])->post($authorization, $data)->assertRedirect();
+        $pickup = $o->pickupAuthorizations()->sole();
+        $url = route('documents.show', ['pickup', $pickup->id]);
+        $this->post($authorization, array_replace($data, ['operation_token' => $this->token()]))->assertRedirect($url);
+        $this->assertCount(1, $o->pickupAuthorizations);
+        $this->get($url)->assertOk()->assertSee($pickup->number)->assertSee('100 pcs');
+        $this->get($url)->assertOk()->assertDontSee('Rp250.000');
+        $this->assertEquals(200, $this->product->fresh()->stock);
+        $this->assertEquals(100, $this->product->fresh()->reserved);
+        $this->actingAs($this->users['qc'])->get($url)->assertForbidden();
+        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out', 'q' => $pickup->number]))->assertOk()->assertSee($o->number);
+        $ship = ['recipient' => 'Pengambil uji', 'pickup_number' => $pickup->number,
+            'lines' => [['line_id' => $o->lines->first()->id, 'quantity' => 60]]];
+        $this->invalid(fn () => $this->warehouse()->ship($o, array_replace($ship, ['pickup_number' => 'BAP-SALAH']), $this->token()), 'pengambilan aktif');
+        $this->invalid(fn () => $this->warehouse()->ship($o, array_replace($ship, ['recipient' => 'Pengambil lain']), $this->token()), 'Nama pengambil');
         $t = $this->token();
         $this->warehouse()->ship($o, $ship, $t);
         $this->warehouse()->ship($o, $ship, $t);
+        $this->assertEquals(140, $this->product->fresh()->stock);
+        $this->assertEquals(40, $this->product->fresh()->reserved);
+        $this->assertEquals(100, $this->product->fresh()->available);
+        $this->get($url)->assertOk()->assertSee('40 pcs');
+        $this->invalid(fn () => $this->warehouse()->ship($o, $ship, $this->token()), 'melebihi');
+        $ship['lines'][0]['quantity'] = 40;
+        $this->warehouse()->ship($o, $ship, $this->token());
         $this->assertEquals(100, $this->product->fresh()->stock);
         $this->assertEquals(0, $this->product->fresh()->reserved);
+        $this->assertEquals('Menunggu bukti', $o->fresh()->label);
+        [$first, $second] = $o->shipments()->orderBy('id')->get();
+        $proof = route('warehouse.pickup-proof', $first);
+        $this->post($proof, ['operation_token' => $this->token()])->assertSessionHasErrors('bukti_penerimaan');
+        $signatureToken = $this->token();
+        foreach (['tanda-terima.png', 'percobaan-ulang.png'] as $filename) {
+            $this->post($proof, ['operation_token' => $signatureToken,
+                'bukti_penerimaan' => UploadedFile::fake()->image($filename)])->assertSessionHasNoErrors();
+        }
+        $this->assertSame('confirmed', $o->fresh()->status);
+        $this->assertCount(1, Storage::disk('local')->files('customer-receipts'));
+        $this->post(route('warehouse.pickup-proof', $second), ['operation_token' => $this->token(),
+            'bukti_penerimaan' => UploadedFile::fake()->image('tanda-terima-kedua.png')])->assertSessionHasNoErrors();
         $this->assertEquals('completed', $o->fresh()->status);
-        $this->assertEquals(1, StockMovement::where('type', 'Pengeluaran penjualan')->count());
+        $this->assertEquals(2, StockMovement::where('type', 'Pengeluaran penjualan')->count());
+        $this->invalid(fn () => $this->warehouse()->ship($o, $ship, $this->token()), 'selesai');
     }
 
     public function test_unverified_payment_does_not_authorize_order(): void
@@ -194,6 +233,26 @@ class OperationalFlowTest extends TestCase
         $this->pay($o, 100000);
         $this->assertSame(100000, $o->fresh()->paid);
         $this->invalid(fn () => $this->sales()->confirm($o, $this->token()), 'belum memenuhi syarat pengesahan');
+    }
+
+    public function test_cancelled_pickup_number_cannot_be_used_for_another_order(): void
+    {
+        $original = $this->ready();
+        $this->pay($original, 250000);
+        $this->sales()->confirm($original, $this->token());
+        $pickup = $original->pickupAuthorizations()->findOrFail($this->sales()->authorizePickup($original, 'Pengambil uji', $this->token()));
+        $this->sales()->cancel($original, 'Dibatalkan sebelum barang diambil.', $this->token());
+        $this->assertNotNull($pickup->fresh()->voided_at);
+        $this->actingAs($this->users['clerk'])->get(route('documents.show', ['pickup', $pickup->id]))
+            ->assertOk()->assertSee('Bukti pengambilan dibatalkan.');
+
+        $next = $this->ready();
+        $this->pay($next, 250000);
+        $this->sales()->confirm($next, $this->token());
+        $this->invalid(fn () => $this->warehouse()->ship($next, ['recipient' => 'Pengambil uji', 'pickup_number' => $pickup->number,
+            'lines' => [['line_id' => $next->lines()->sole()->id, 'quantity' => 100]]], $this->token()), 'pengambilan aktif');
+        $this->assertEquals(200, $this->product->fresh()->stock);
+        $this->assertEquals(100, $this->product->fresh()->reserved);
     }
 
     public function test_rejected_payment_does_not_count(): void
@@ -457,11 +516,14 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals(200, $this->product->fresh()->stock);
         $this->assertEquals(100, $this->product->fresh()->reserved);
 
+        $this->post(route('orders.pickup', $order), ['recipient' => 'Penerima uji', 'operation_token' => $this->token()])->assertRedirect();
+        $pickup = $order->pickupAuthorizations()->sole();
         $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertSee($handoverLink, false)
             ->assertSee('Siap diserahkan')->assertSee('Serahkan pesanan');
         $this->get($detail)->assertOk()->assertSee('Konfirmasi barang keluar')->assertSee(e($queue).'#pengiriman', false);
-        $this->post(route('warehouse.ship', $order), ['operation_token' => $this->token(), 'recipient' => 'Penerima uji',
+        $this->post(route('warehouse.ship', $order), ['operation_token' => $this->token(), 'recipient' => 'Penerima uji', 'pickup_number' => $pickup->number,
             'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 100]]])->assertSessionHasNoErrors();
+        $this->warehouse()->recordPickupProof($order->shipments()->sole(), 'customer-receipts/fixture.png', $this->token());
         $this->get($queue)->assertOk()->assertDontSee($handoverLink, false);
         $this->assertSame('completed', $order->fresh()->status);
         $this->assertEquals(100, $this->product->fresh()->stock);
@@ -520,18 +582,27 @@ class OperationalFlowTest extends TestCase
         }
         $movements = StockMovement::count();
         $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee('Lihat status');
-        $this->get(route('documents.show', ['delivery', $first->id]))->assertOk()->assertSee('Diantar perusahaan')->assertSee('Alamat snapshot')->assertSee('Dikirim');
+        $document = route('documents.show', ['delivery', $first->id]);
+        $this->get($document)->assertOk()->assertSee('Diantar perusahaan')->assertSee('Alamat snapshot')->assertSee('Dikirim')
+            ->assertSee('Cetak / Simpan sebagai PDF')->assertDontSee('Rp270.000');
+        $this->get(route('warehouse.tasks', ['group' => 'returns']))->assertOk()->assertSee($document, false);
         $this->get(route('orders.show', $order))->assertOk()->assertDontSee($url, false);
+        $this->actingAs($this->users['leader'])->get($document)->assertForbidden();
         $this->actingAs($this->users['sales'])->get(route('orders.index', ['penerimaan' => 'menunggu']))->assertOk()->assertSee($order->number);
+        $this->post($url, $data)->assertSessionHasErrors('operation');
+        $this->assertNull($first->fresh()->waktu_diterima);
+        $data['receipt_evidence_reference'] = 'Tanda terima pengantar P002, diterima pelanggan.';
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->post($url, array_replace($data, ['operation_token' => $this->token()]))->assertSessionHasErrors('operation');
         $this->assertSame('confirmed', $order->fresh()->status);
-        $this->post(route('shipments.received', $second), array_replace($data, ['operation_token' => $this->token()]))->assertSessionHasNoErrors();
+        $this->post(route('shipments.received', $second), array_replace($data, ['operation_token' => $this->token(),
+            'receipt_evidence_reference' => 'Tanda terima pengantar P003.']))->assertSessionHasNoErrors();
         $this->assertSame('completed', $order->fresh()->status);
         $this->assertSame($movements, StockMovement::count());
         $this->assertSame('Penerima aktual', $first->fresh()->diterima_oleh);
         $this->assertSame('whatsapp', $first->fresh()->sumber_konfirmasi);
+        $this->assertSame($data['receipt_evidence_reference'], $first->fresh()->receipt_evidence_reference);
         $this->assertEquals($this->users['sales']->id, $first->fresh()->dikonfirmasi_oleh);
         $this->assertNotNull($first->fresh()->dikonfirmasi_pada);
         $this->actingAs($this->users['sales'])->get(route('documents.show', ['invoice', $order->id]))->assertOk()->assertSee('Rp270.000')->assertSee('Rp20.000');
@@ -567,7 +638,9 @@ class OperationalFlowTest extends TestCase
         $shipment = $order->shipments()->sole();
         $this->assertSame('Ekspedisi Uji', $shipment->nama_ekspedisi);
         $this->assertSame('RESI-123', $shipment->reference);
-        $this->sales()->confirmReceipt($shipment, ['diterima_oleh' => 'Pelanggan QC', 'tanggal_diterima' => today()->toDateString(), 'sumber_konfirmasi' => 'resi'], $this->token());
+        $receipt = ['diterima_oleh' => 'Pelanggan QC', 'tanggal_diterima' => today()->toDateString(), 'sumber_konfirmasi' => 'resi'];
+        $this->invalid(fn () => $this->sales()->confirmReceipt($shipment, $receipt + ['receipt_evidence_reference' => 'resi-123'], $this->token()), 'resi');
+        $this->sales()->confirmReceipt($shipment, $receipt + ['receipt_evidence_reference' => 'Bukti terkirim POD-123 dengan nama penerima'], $this->token());
         $this->assertSame('completed', $order->fresh()->status);
     }
 
@@ -631,7 +704,8 @@ class OperationalFlowTest extends TestCase
         $this->post($revision, array_replace($data, ['operation_token' => $this->token(), 'disetujui_pelanggan' => 1]))->assertSessionHasErrors('operation');
         $this->invalid(fn () => $this->sales()->cancel($order, 'Barang sudah keluar', $this->token()));
         $shipment = $order->shipments()->sole();
-        $this->sales()->confirmReceipt($shipment, ['diterima_oleh' => 'Penerima uji', 'tanggal_diterima' => today()->toDateString(), 'sumber_konfirmasi' => 'whatsapp'], $this->token());
+        $this->sales()->confirmReceipt($shipment, ['diterima_oleh' => 'Penerima uji', 'tanggal_diterima' => today()->toDateString(),
+            'sumber_konfirmasi' => 'whatsapp', 'receipt_evidence_reference' => 'Konfirmasi tertulis WB-100'], $this->token());
         $this->warehouse()->returnCustomer($shipment->lines()->sole(), 10, 10, 'Pelanggan mengembalikan.', $this->token());
         $this->pay($order, 45000, true, 'refund');
         $this->assertEquals(110, $this->product->fresh()->stock);
@@ -645,7 +719,8 @@ class OperationalFlowTest extends TestCase
         $this->pay($order, 250000);
         $this->sales()->confirm($order, $this->token());
         $line = $order->lines()->first();
-        $ship = ['recipient' => 'Pelanggan', 'lines' => [['line_id' => $line->id, 'quantity' => 25]]];
+        $pickup = $order->pickupAuthorizations()->findOrFail($this->sales()->authorizePickup($order, 'Pelanggan', $this->token()));
+        $ship = ['recipient' => 'Pelanggan', 'pickup_number' => $pickup->number, 'lines' => [['line_id' => $line->id, 'quantity' => 25]]];
         $this->warehouse()->ship($order, $ship, $this->token());
         $url = route('orders.action', [$order, 'payment']);
         $refund = ['operation_token' => $this->token(), 'intent' => 'received', 'kind' => 'refund',
@@ -758,11 +833,14 @@ class OperationalFlowTest extends TestCase
         $m = $w->materials->first();
         $this->invalid(fn () => $this->production()->close($w, 'Bahan belum selesai', $this->token()), 'masih berselisih 520');
         $this->pay($o, 1000000);
+        $pickup = $o->pickupAuthorizations()->findOrFail($this->sales()->authorizePickup($o, 'Pelanggan', $this->token()));
+        $ship['pickup_number'] = $pickup->number;
         $this->actingAs($this->users['clerk'])->get(route('production.show', $w))->assertOk()
             ->assertSee(route('orders.show', $o).'#pengiriman', false)
             ->assertSee('500 pcs tersedia untuk diserahkan.');
         $this->get(route('orders.show', $o))->assertOk()->assertSee('id="pengiriman"', false)->assertSee('Konfirmasi barang keluar');
         $this->post(route('warehouse.ship', $o), $ship + ['operation_token' => $this->token()])->assertSessionHasNoErrors();
+        $this->warehouse()->recordPickupProof($o->shipments()->sole(), 'customer-receipts/custom-fixture.png', $this->token());
         $this->assertEquals('completed', $o->fresh()->status);
         $this->assertEquals('running', $w->fresh()->status);
         $this->assertEquals(520, $m->fresh()->unreconciled);
@@ -849,7 +927,9 @@ class OperationalFlowTest extends TestCase
         $o = $this->ready();
         $this->pay($o, 250000);
         $this->sales()->confirm($o, $this->token());
-        $this->warehouse()->ship($o, ['recipient' => 'A', 'lines' => [['line_id' => $o->lines->first()->id, 'quantity' => 100]]], $this->token());
+        $pickup = $o->pickupAuthorizations()->findOrFail($this->sales()->authorizePickup($o, 'A', $this->token()));
+        $this->warehouse()->ship($o, ['recipient' => 'A', 'pickup_number' => $pickup->number, 'lines' => [['line_id' => $o->lines->first()->id, 'quantity' => 100]]], $this->token());
+        $this->warehouse()->recordPickupProof($o->shipments()->sole(), 'customer-receipts/return-fixture.png', $this->token());
         $sl = ShipmentLine::first();
         $this->warehouse()->returnCustomer($sl, 10, 7, '7 layak 3 ditahan', $this->token());
         $this->assertEquals(107, $this->product->fresh()->stock);

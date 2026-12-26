@@ -131,11 +131,12 @@ class DemoSeeder extends Seeder
             $operator->start($stage, (string) Str::uuid());
             $operator->submit($stage, 200, null, 'Potong selesai, mohon pemeriksaan ukuran.', (string) Str::uuid());
             $qc->inspect($stage->submissions()->first(), ['passed' => 190, 'failed' => 10, 'defect' => 'Ukuran potong tidak presisi', 'cause' => 'proses', 'notes' => 'Perbaiki 10 pcs; ukur ulang.'], (string) Str::uuid());
-            // Completed ready-stock example.
+            // Ready-stock example waiting for the signed receipt in the demo.
             $done = $ready($customers[2], $products[5], 100, 'Kemasan roti harian');
             $pay($done, 220000);
             $sales->confirm($done, (string) Str::uuid());
-            $clerk->ship($done, ['recipient' => 'Sinta - Roti Senja', 'reference' => 'AMBIL-DEMO-001', 'notes' => 'Jumlah dan kondisi diterima baik (simulasi).',
+            $pickup = $done->pickupAuthorizations()->findOrFail($sales->authorizePickup($done, 'Sinta - Roti Senja', (string) Str::uuid()));
+            $clerk->ship($done, ['recipient' => $pickup->recipient, 'pickup_number' => $pickup->number, 'reference' => 'AMBIL-DEMO-001', 'notes' => 'Jumlah dan kondisi diterima baik (simulasi).',
                 'lines' => [['line_id' => $done->lines->first()->id, 'quantity' => 100]]], (string) Str::uuid());
             $custom($customers[2], 300, 'Kemasan Roti Senja edisi Natal');
             $short = $ready($customers[5], $products[0], 450, 'Kemasan event - menunggu stok');

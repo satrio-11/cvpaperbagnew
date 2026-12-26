@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
+use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class WarehouseController extends Controller
 {
@@ -94,9 +96,10 @@ class WarehouseController extends Controller
         } elseif ($group === 'out') {
             $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
-            $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
+            $orders = Order::with(['lines.reservation', 'payments', 'shipments', 'pickupAuthorizations'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
-                    ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
+                    ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')
+                    ->orWhereHas('pickupAuthorizations', fn ($pickups) => $pickups->where('number', $term))))
                 ->latest()->get()
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
         } else {
@@ -141,12 +144,31 @@ class WarehouseController extends Controller
     public function ship(Request $r, Order $order)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
-            'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
+            'pickup_number' => 'nullable|string|max:50', 'nama_ekspedisi' => 'nullable|string|max:150',
+            'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
             'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
         (new Warehouse($r->user()))->ship($order, $d, $d['operation_token']);
 
-        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan tercatat. Surat jalan tersedia pada detail pesanan.'
+        return back()->with('success', $order->delivery_method === 'pickup' ? 'Barang keluar tercatat. Unggah tanda terima yang ditandatangani pada riwayat penyerahan.'
             : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
+    }
+
+    public function pickupProof(Request $request, Shipment $shipment)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'bukti_penerimaan' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120']);
+        $path = $request->file('bukti_penerimaan')->store('customer-receipts', 'local');
+        if (! $path) {
+            throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
+        }
+        try {
+            (new Warehouse($request->user()))->recordPickupProof($shipment, $path, $data['operation_token']);
+        } finally {
+            if (! Shipment::where('bukti_penerimaan_path', $path)->exists()) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+
+        return back()->with('success', 'Tanda terima pengambilan tersimpan.');
     }
 
     public function customerReturn(Request $r, ShipmentLine $line)

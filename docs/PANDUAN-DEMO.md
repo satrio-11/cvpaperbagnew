@@ -58,12 +58,12 @@ Aset menggunakan alamat request; tidak ditulis khusus ke 127.0.0.1. `SESSION_DOM
 
 Semua harga, kontak, alamat, bukti, dan logo adalah simulasi. PNG kesepakatan demo diberi penanda SIMULASI, bukan bukti persetujuan nyata.
 
-- Ready Stock Kraft: fisik 200, alokasi 100, tersedia 100. Pesanan Toko Laras sudah lunas dan disahkan; Petugas Gudang dapat menyerahkan 100 untuk mencapai fisik 100, alokasi 0.
+- Ready Stock Kraft memiliki fisik 200, alokasi 100, dan tersedia 100. Pesanan Toko Laras sudah lunas dan disahkan. Penjualan menerbitkan Bukti Pengambilan sebelum Petugas Gudang menyerahkan 100 pcs.
 - Custom Nusantara: 500 pcs × Rp4.000, DP Rp1.000.000, desain v1 disepakati, satu SPK dengan kebutuhan 520 lembar Kraft. Bahan awal 300; PO 250 sudah diterima 240 baik/10 gagal. Saldo Kraft 540; kewajiban PO masih 10.
 - Studio Ruang: contoh QC tahap 190 lolos/10 gagal yang memerlukan rework.
 - Sampel QC rusak permanen: 20 diajukan, 18 lolos, 2 ditetapkan rusak oleh Kepala Produksi; tersedia untuk latihan penerimaan hasil parsial dan sisa kebutuhan.
 - Bloom Florist: bukti pembayaran menunggu konfirmasi. Gunakan akun Penjualan untuk memeriksa dan mengonfirmasi setelah memastikan dana masuk.
-- Roti Senja: contoh pesanan selesai serta draf Custom baru.
+- Roti Senja memiliki contoh pengambilan yang menunggu tanda terima serta draf Custom baru.
 - Event: pembayaran simulasi sudah dikonfirmasi tetapi stok tidak mencukupi untuk pengesahan.
 - Goodie bag revisi: versi desain berubah sebelum SPK; bukti versi lama dipertahankan, versi baru belum disepakati.
 
@@ -75,7 +75,7 @@ Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, mem
 
 Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
 
-**A, Ready Stock.** Buat pesanan Kraft 100 pcs. Penjualan mengisi Rp250.000 yang sudah diterima dan memilih **Catat pembayaran & sahkan**. Jika dana sudah tercatat dan statusnya **Siap disahkan**, pilih **Sahkan pesanan**. Stok fisik tetap 200 dan alokasi menjadi 100. Petugas Gudang membuka **Barang keluar → Penyerahan pesanan pelanggan**, mencari nomor pesanan, dan mengonfirmasi penyerahan fisik. Setelah itu stok fisik menjadi 100 dan pesanan selesai. Bila stok baru cukup sebagian, Penjualan bisa menyesuaikan jumlah sesuai kesepakatan atau mencatat pilihan menunggu restock.
+**A, Ready Stock.** Buat pesanan Kraft 100 pcs untuk ambil sendiri. Penjualan mengisi Rp250.000 yang sudah diterima, memilih **Catat pembayaran & sahkan**, lalu menerbitkan **Bukti Pengambilan** dari bagian Penyerahan & retur. Stok fisik tetap 200 dan alokasi menjadi 100. Di **Barang keluar**, Petugas Gudang mencari nomor bukti dan mencocokkan nama pengambil. Catat pengambilan 60 pcs untuk memeriksa stok fisik 140 dan alokasi 40, lalu ambil 40 pcs sisanya. Setelah stok fisik menjadi 100, unggah tanda terima yang ditandatangani untuk setiap pengambilan. Pesanan selesai setelah kedua bukti tersimpan.
 
 **B, Custom.** Buat Custom 500 pcs sesuai spesifikasi Nusantara; catat satu bukti lengkap yang sudah memuat desain final. Penjualan mencatat DP Rp1.000.000 yang sudah diterima dan mengesahkan pesanan. Kepala Produksi menerbitkan SPK 500 dengan kebutuhan Kraft 520 lembar. Kepala Gudang mengajukan 250 lembar. Asisten menyetujui dan mengonfirmasi PO yang dikirim; penerimaan 240 baik/10 ditolak membuat saldo 540. Retur 10 ditolak tidak mengubah saldo layak. Serahkan 520 → saldo 20. Operator menjalankan tiap tahap; Staf QC memeriksa 480 lolos/20 gagal pada satu tahap. Operator rework 20 dan mengajukan ulang; QC meloloskan 20. Lolos unik tahap = 500. Selesaikan semua tahap dan final. Gudang menerima 500 produk Custom, seluruhnya teralokasi pada pesanan asal. Gudang menerima sisa 10 lembar → saldo 30. Operator mencatat 500 terpakai dan 10 waste. Setelah Penjualan mencatat pelunasan Rp1.000.000 yang sudah diterima, Gudang menyerahkan 500. Penutupan SPK dapat dilakukan setelah rekonsiliasi tuntas. Tagihan nol, stok item Custom nol. PO masih menyisakan kewajiban 10 sampai supplier mengganti atau Kepala Gudang menutup dengan alasan resmi.
 
@@ -106,7 +106,7 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 1. Masuk sebagai Asisten Pimpinan dan buka **Pengaturan harga → Kebijakan pengiriman**. Tentukan layanan aktif, biaya minimum antar, ambang gratis ongkir, dan pilihan bayar langsung ke ekspedisi. Isikan alasan sebelum menyimpan.
 2. Sebagai Penjualan, buat Ready Stock 100 pcs × Rp2.500, pilih antar perusahaan, periksa alamat, dan isi ongkir Rp20.000 sesuai kebijakan uji. Setelah Rp270.000 benar-benar diterima, gunakan **Catat pembayaran & sahkan**.
 3. Untuk Custom 500 pcs × Rp4.000 dengan ongkir Rp50.000 dan DP 50%, catat Rp1.000.000 setelah dana diterima. Pesanan dapat disahkan saat desain sudah disepakati. Pelunasan sebelum pengiriman adalah Rp1.050.000. Untuk ekspedisi yang dibayar langsung, pilih opsi tersebut dan periksa ongkir tagihan perusahaan Rp0.
-4. Gudang membuka **Barang keluar**, lalu memproses jumlah fisik yang siap. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Surat jalan dapat dicetak setiap kali barang keluar. Setelah pelanggan menerima, buka bagian **Penyerahan & retur** dan pilih **Konfirmasi barang diterima** pada surat jalan bersangkutan.
+4. Gudang membuka **Barang keluar**, lalu memproses jumlah fisik yang siap. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Buka surat jalan dari detail atau riwayat penyerahan, lalu pilih **Cetak / Simpan sebagai PDF**. Setelah pelanggan menerima, Penjualan memilih **Konfirmasi penerimaan** pada surat jalan bersangkutan dan mengunggah tanda terima atau mencatat referensi bukti penerimaan.
 5. Uji pengiriman parsial dengan dua surat jalan. Pesanan menjadi **Selesai** setelah seluruh jumlah keluar dan kedua penerimaan dicatat. Ongkir tetap satu kali pada tagihan. Jika metode, alamat, atau ongkir berubah sebelum barang pertama keluar, gunakan **Revisi pengiriman** dan catat persetujuan serta alasannya.
 
 ## Backup dan pemulihan

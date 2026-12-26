@@ -20,6 +20,8 @@ try {
     $fixtureDirectory = Split-Path -Parent $fixture.database
     $env:APP_CONFIG_CACHE = Join-Path $fixtureDirectory 'config.php'
     $env:APP_ROUTES_CACHE = Join-Path $fixtureDirectory 'routes.php'
+    $env:SESSION_DRIVER = 'database'
+    $env:SESSION_CONNECTION = 'sqlite'
     $env:SESSION_COOKIE = "iscp_automated_test_$Port"
     $env:SESSION_DOMAIN = 'null'
     $env:SESSION_SECURE_COOKIE = 'false'

@@ -37,6 +37,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/penjualan/pesanan/buat', [SalesController::class, 'create'])->name('orders.create');
     Route::post('/penjualan/pesanan', [SalesController::class, 'store'])->name('orders.store');
     Route::get('/penjualan/pesanan/{order}', [SalesController::class, 'show'])->name('orders.show');
+    Route::post('/penjualan/pesanan/{order}/bukti-pengambilan', [SalesController::class, 'authorizePickup'])->can('sales.manage')->name('orders.pickup');
     Route::post('/penjualan/pesanan/{order}/{action}', [SalesController::class, 'action'])->name('orders.action');
     Route::get('/penjualan/pembayaran', [SalesController::class, 'payments'])->can('payments.view')->name('payments.index');
     Route::post('/penjualan/pembayaran/{payment}/verifikasi', [SalesController::class, 'verify'])->can('payments.verify')->name('payments.verify');
@@ -66,7 +67,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('warehouse.execute')->name('warehouse.ship');
     Route::post('/penjualan/pengiriman/{shipment}/diterima', [SalesController::class, 'confirmReceipt'])->can('sales.manage')->name('shipments.received');
-    Route::get('/penjualan/pengiriman/{shipment}/bukti', [SalesController::class, 'receiptProof'])->can('sales.private')->name('shipments.proof');
+    Route::get('/penjualan/pengiriman/{shipment}/bukti', [SalesController::class, 'receiptProof'])->can('sales.fulfillment')->name('shipments.proof');
+    Route::post('/gudang/pengambilan/{shipment}/bukti', [WarehouseController::class, 'pickupProof'])->can('warehouse.execute')->name('warehouse.pickup-proof');
     Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');
     Route::get('/gudang/pengadaan', [WarehouseController::class, 'purchases'])->name('purchases.index');
     Route::get('/gudang/pengadaan/buat', [WarehouseController::class, 'createPurchase'])->name('purchases.create');

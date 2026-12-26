@@ -113,6 +113,7 @@ class Sales extends Operation
                 ? $order->official_unit_price : $this->priceAllowed((int) $data['unit_price']);
             OrderRevision::create(['order_id' => $order->id, 'proposal' => $data, 'reason' => $data['reason'], 'requested_by' => $this->actor->id]);
             $order->update(['status' => 'revision']);
+            $order->pickupAuthorizations()->whereNull('voided_at')->update(['voided_at' => now()]);
             $this->audit('order', $order->id, 'Perubahan diajukan; produksi baru dan pengeluaran ditahan', ['reason' => $data['reason']]);
 
             return $order->id;
@@ -131,6 +132,9 @@ class Sales extends Operation
             $before = $order->only(array_keys($shipping));
             $after = $shipping + ['total' => $order->subtotal_produk + $shipping['ongkos_kirim']];
             $order->update($after);
+            if ($before['delivery_method'] !== $after['delivery_method']) {
+                $order->pickupAuthorizations()->whereNull('voided_at')->update(['voided_at' => now()]);
+            }
             $revision = $order->revisions()->create(['proposal' => ['jenis' => 'pengiriman', 'sebelum' => $before, 'sesudah' => $after],
                 'status' => 'accepted', 'reason' => $data['reason'],
                 'decision_reason' => 'Kesepakatan pelanggan dicatat oleh Penjualan.',
@@ -224,13 +228,18 @@ class Sales extends Operation
         return $this->run('sales.manage', $token, 'shipment.received.'.$shipment->id, function () use ($shipment, $data) {
             $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
             $shipment = $shipment->fresh();
-            $this->ensure($order->status === 'confirmed' && $shipment->awaiting_receipt,
+            $this->ensure($order->status === 'confirmed' && $shipment->awaiting_receipt && $shipment->pickup_authorization_id === null,
                 'Surat jalan ini tidak sedang menunggu konfirmasi penerimaan.');
             $this->ensure($data['tanggal_diterima'] >= $shipment->waktu_kirim->toDateString()
                 && $data['tanggal_diterima'] <= today()->toDateString(), 'Tanggal penerimaan harus antara tanggal kirim dan hari ini.');
             $this->ensure(isset(Shipment::CONFIRMATION_SOURCES[$data['sumber_konfirmasi']]), 'Pilih sumber konfirmasi yang sesuai.');
+            $reference = trim($data['receipt_evidence_reference'] ?? '');
+            $this->ensure(! $shipment->receipt_evidence_required || ! empty($data['bukti_penerimaan_path'])
+                || ($reference !== '' && strcasecmp($reference, trim($shipment->reference ?? '')) !== 0),
+                'Unggah tanda terima atau catat referensi bukti barang diterima. Nomor resi pengiriman saja belum cukup.');
             $shipment->update(['waktu_diterima' => $data['tanggal_diterima'].' 00:00:00', 'diterima_oleh' => $data['diterima_oleh'],
                 'dikonfirmasi_oleh' => $this->actor->id, 'dikonfirmasi_pada' => now(), 'sumber_konfirmasi' => $data['sumber_konfirmasi'],
+                'receipt_evidence_reference' => $reference === '' ? null : $reference,
                 'bukti_penerimaan_path' => $data['bukti_penerimaan_path'] ?? null, 'catatan_penerimaan' => $data['catatan_penerimaan'] ?? null]);
             $completed = $order->completeWhenFulfilled();
             $this->audit('order', $order->id, 'Barang diterima pelanggan', ['shipment_id' => $shipment->id,
@@ -289,9 +298,37 @@ class Sales extends Operation
                 }
             }
             $order->update(['status' => 'cancelled']);
+            $order->pickupAuthorizations()->whereNull('voided_at')->update(['voided_at' => now()]);
             $this->audit('order', $order->id, 'Pesanan dibatalkan; pembayaran tetap tersimpan', ['reason' => $reason]);
 
             return $order->id;
+        });
+    }
+
+    public function authorizePickup(Order $order, ?string $recipient, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.pickup.'.$order->id, function () use ($order, $recipient) {
+            $order = Order::with(['lines.item', 'lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
+            $this->ensure($order->can_authorize_pickup && $order->ready, 'Bukti pengambilan tersedia setelah pesanan lunas, sah, dan seluruh sisa barang teralokasi.');
+            $current = $order->pickupAuthorizations()->where('order_version', $order->version)->whereNull('voided_at')->latest('id')->first();
+            if ($current) {
+                return $current->id;
+            }
+
+            $authorization = $order->pickupAuthorizations()->create([
+                'number' => self::number('BAP'),
+                'order_version' => $order->version,
+                'recipient' => trim($recipient ?? '') ?: $order->customer_name,
+                'location' => Settings::get('company_address') ?: 'Gudang '.Settings::get('company_name', 'CV Paperbag Abadi'),
+                'lines' => $order->lines->filter(fn ($line) => $line->quantity > $line->delivered)->map(function ($line) {
+                    return ['id' => $line->id, 'name' => $line->name, 'code' => $line->item->code,
+                        'quantity' => $line->quantity - $line->delivered];
+                })->values()->all(),
+                'created_by' => $this->actor->id,
+            ]);
+            $this->audit('order', $order->id, 'Bukti pengambilan diterbitkan', ['number' => $authorization->number, 'recipient' => $authorization->recipient]);
+
+            return $authorization->id;
         });
     }
 
