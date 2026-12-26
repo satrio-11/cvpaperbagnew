@@ -3,7 +3,7 @@
 ## Identitas dan lingkup
 
 - Repository: [satrio-11/cvpaperbagnew](https://github.com/satrio-11/cvpaperbagnew).
-- Branch hasil: `affa`; target remote [origin/affa](https://github.com/satrio-11/cvpaperbagnew/tree/affa).
+- Branch hasil lokal: `affa`; target remote adalah `origin/affa`, belum berhasil dibuat oleh pekerjaan ini.
 - Lokal awal: `main`, `4afbac710afbd2a85e67386b6442a7d569a1036c`, bersih.
 - Basis `affa`: `origin/main` yang sudah di-fetch, SHA `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`.
 - Perbedaan remote terbaru yang sudah disertakan sebagai basis: satu file `docs/ISCP_PERT12_FINAL_2026-12-22.drawio`. Tidak ada perubahan source aplikasi antara kedua SHA tersebut.
@@ -11,6 +11,22 @@
 - Commit hasil dan status push harus diperiksa dari Git, bukan dari teks rencana ini. SHA commit yang memuat dokumen ini tidak dapat dicantumkan di dalam dirinya sendiri. Laporan akhir pekerjaan menyampaikan hasil push dan verifikasi remote.
 
 Branch mengisolasi source. Branch tidak mengisolasi database atau storage; pengembangan berikutnya memerlukan database dev/test sendiri dan port sendiri bila dua checkout dijalankan bersamaan.
+
+## Status push aktual: terblokir izin GitHub
+
+Commit artefak utama lokal: `db1a04d` (`docs: audit lecturer feedback and prepare affa development prompt`). Percobaan `git push -u origin HEAD:refs/heads/affa` pada 26 Desember 2026 ditolak HTTP 403: `Permission to satrio-11/cvpaperbagnew.git denied to affa54`. Akun Git yang terautentikasi tidak mempunyai izin tulis repository. Branch remote dan kesamaan SHA lokal/remote belum dapat dinyatakan berhasil. Pencatatan blocker ini disimpan pada commit dokumentasi berikutnya.
+
+Pemilik repository perlu memberi akun `affa54` akses tulis dan undangan harus diterima, atau pengguna mengautentikasi Git dengan akun yang memang sudah mempunyai akses tulis. Jangan menyimpan token/kata sandi ke repo atau mengganti remote ke fork tanpa keputusan pengguna. Setelah akses tersedia, dari branch `affa` jalankan:
+
+```powershell
+git branch --show-current
+git push -u origin HEAD:refs/heads/affa
+git rev-parse HEAD
+git ls-remote --heads origin affa
+git status --short --branch
+```
+
+Pastikan SHA lokal sama dengan hasil `ls-remote`. Jika remote `affa` sudah dibuat/diperbarui orang lain, fetch dan review lebih dulu; jangan force-push. Karena push pertama gagal, upstream lokal masih `origin/main` sampai push `-u` berhasil; jangan menjalankan push tanpa refspec eksplisit.
 
 ## Berkas untuk dipakai
 
