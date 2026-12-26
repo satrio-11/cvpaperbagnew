@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "checks": [
+    "Preview page renders",
+    "No page overflow 1366x900",
+    "No page overflow 1366x768",
+    "No page overflow 1920x1080",
+    "No page overflow 768x1024",
+    "No page overflow 390x844",
+    "Text enlarges to 22px",
+    "Large text reflows on phone",
+    "Ready filter works",
+    "Search works",
+    "Order details open",
+    "Escape closes detail dialog",
+    "Example form works without saving",
+    "Phone menu opens",
+    "Preview sends no write requests",
+    "No browser JavaScript errors"
+  ],
+  "errors": [],
+  "writes": []
+}
