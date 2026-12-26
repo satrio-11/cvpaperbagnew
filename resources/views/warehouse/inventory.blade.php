@@ -18,9 +18,15 @@
             <a class="tab {{ request('kind','') === $v ? 'active' : '' }}" @if(request('kind','') === $v) aria-current="page" @endif href="{{ route('inventory.index',array_filter(['kind'=>$v,'q'=>request('q'),'filter'=>request('filter')])) }}">{{ $label }}</a>
         @endforeach
     </nav>
-    <x-filter-bar :action="route('inventory.index')" :reset="request()->anyFilled(['q','filter']) ? route('inventory.index',['kind'=>request('kind')]) : null" :count="$items->total().' item'" label="Filter persediaan">
+    <x-filter-bar :action="route('inventory.index')" :reset="request()->anyFilled(['q','filter','category']) ? route('inventory.index',['kind'=>request('kind')]) : null" :count="$items->total().' item'" label="Filter persediaan">
         <input type="hidden" name="kind" value="{{ request('kind') }}">
         <x-search-input label="Cari item atau kode" :value="request('q')"/>
+        <select name="category" aria-label="Kategori item">
+            <option value="">Semua kategori</option>
+            @foreach(App\Models\Item::CATEGORIES as $cat)
+                <option value="{{ $cat }}" @selected(request('category') === $cat)>{{ $cat }}</option>
+            @endforeach
+        </select>
         <select name="filter" aria-label="Kondisi stok">
             <option value="">Semua kondisi stok</option>
             @foreach(['attention'=>'Habis dan stok rendah'] + \App\Models\Item::STOCK_LABELS as $value => $label)
@@ -38,7 +44,7 @@
                 $attention = in_array($item->stock_state, ['empty','low'], true);
             @endphp
             <tr>
-                <td><a class="document-link" href="{{ route('inventory.show',['item'=>$item,'list'=>request()->only(['kind','q','filter','page'])]) }}">{{ $item->name }}</a><span class="subtext">{{ $item->code }} · {{ ['product'=>'Ready Stock','material'=>'Bahan baku','custom'=>'Custom'][$item->kind] }}</span></td>
+                <td><a class="document-link" href="{{ route('inventory.show',['item'=>$item,'list'=>request()->only(['kind','q','filter','category','page'])]) }}">{{ $item->name }}</a><span class="subtext">{{ $item->code }} · {{ $item->category ?? ['product'=>'Ready Stock','material'=>'Bahan baku','custom'=>'Custom'][$item->kind] }}</span></td>
                 <td><strong @class(['text-red'=>$attention])>{{ App\Support\Format::qty($item->available) }} {{ $item->unit }}</strong></td>
                 <td>{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->minimum) }}</td>
                 <td>{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->target) }}</td>

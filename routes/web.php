@@ -37,6 +37,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/penjualan/pesanan/buat', [SalesController::class, 'create'])->name('orders.create');
     Route::post('/penjualan/pesanan', [SalesController::class, 'store'])->name('orders.store');
     Route::get('/penjualan/pesanan/{order}', [SalesController::class, 'show'])->name('orders.show');
+    Route::post('/penjualan/pesanan/{order}/otorisasi-pickup', [SalesController::class, 'authorizePickup'])->can('sales.manage')->name('orders.pickup-authorize');
     Route::post('/penjualan/pesanan/{order}/{action}', [SalesController::class, 'action'])->name('orders.action');
     Route::get('/penjualan/pembayaran', [SalesController::class, 'payments'])->can('payments.view')->name('payments.index');
     Route::post('/penjualan/pembayaran/{payment}/verifikasi', [SalesController::class, 'verify'])->can('payments.verify')->name('payments.verify');
@@ -45,14 +46,19 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/penjualan/katalog/pdf', [MasterController::class, 'catalogPdf'])->can('sales.manage')->name('catalog.pdf');
     Route::get('/penjualan/katalog/foto/{item}', [MasterController::class, 'productPhoto'])->name('catalog.photo');
     Route::get('/produksi', [ProductionController::class, 'index'])->name('production.index');
+    Route::get('/produksi/jadwal', [ProductionController::class, 'schedule'])->can('production.schedule.view')->name('production.schedule');
+    Route::post('/produksi/jadwal/kebutuhan/{need}', [ProductionController::class, 'scheduleNeed'])->can('production.schedule.manage')->name('production.schedule.need');
+    Route::post('/produksi/jadwal/{schedule}/reschedule', [ProductionController::class, 'reschedule'])->can('production.schedule.manage')->name('production.schedule.reschedule');
     Route::get('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'create'])->name('production.create');
     Route::post('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'store'])->can('production.manage')->name('production.store');
     Route::get('/produksi/spk/{work}', [ProductionController::class, 'show'])->name('production.show');
+    Route::post('/produksi/transfer/{transfer}/konfirmasi', [ProductionController::class, 'confirmTransfer'])->can('production.confirm-material')->name('production.transfer.confirm');
     Route::post('/produksi/spk/{work}/tutup', [ProductionController::class, 'close'])->can('production.manage')->name('production.close');
     Route::post('/produksi/spk/{work}/bahan-tambahan', [ProductionController::class, 'requestMaterial'])->can('production.manage')->name('production.material.request');
     Route::post('/produksi/bahan-tambahan/{addition}/batalkan', [ProductionController::class, 'cancelMaterial'])->can('production.manage')->name('production.material.cancel');
     Route::post('/produksi/spk/{work}/pengganti', [ProductionController::class, 'replacement'])->can('production.manage')->name('production.replacement');
     Route::post('/produksi/revisi/{revision}', [ProductionController::class, 'decideRevision'])->can('production.manage')->name('revisions.decide');
+    Route::post('/produksi/tahap/{stage}/log-harian', [ProductionController::class, 'dailyLog'])->can('production.operate')->name('stages.daily-log');
     Route::post('/produksi/tahap/{stage}/{action}', [ProductionController::class, 'stageAction'])->can('production.operate')->name('stages.action');
     Route::get('/produksi/qc', [ProductionController::class, 'quality'])->name('quality.index');
     Route::post('/produksi/qc/{submission}/{action}', [ProductionController::class, 'qcAction'])->name('quality.action');
@@ -65,6 +71,9 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/gudang/bahan-tambahan/{addition}', [WarehouseController::class, 'issueAddition'])->can('warehouse.execute')->name('warehouse.material.addition');
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('warehouse.execute')->name('warehouse.ship');
+    Route::post('/gudang/pengambilan/{shipment}/serah-terima', [WarehouseController::class, 'confirmPickupHandover'])->can('warehouse.execute')->name('warehouse.pickup-handover');
+    Route::get('/gudang/pengambilan/{shipment}/bukti', [WarehouseController::class, 'pickupProof'])->can('sales.fulfillment')->name('warehouse.pickup-proof');
+    Route::post('/gudang/pengiriman/{shipment}/gagal', [WarehouseController::class, 'failShipment'])->can('warehouse.execute')->name('warehouse.shipment-fail');
     Route::post('/penjualan/pengiriman/{shipment}/diterima', [SalesController::class, 'confirmReceipt'])->can('sales.manage')->name('shipments.received');
     Route::get('/penjualan/pengiriman/{shipment}/bukti', [SalesController::class, 'receiptProof'])->can('sales.private')->name('shipments.proof');
     Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');

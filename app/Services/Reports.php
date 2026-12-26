@@ -20,16 +20,61 @@ class Reports
         $start = $from.' 00:00:00';
         $end = $to.' 23:59:59';
         if ($module === 'sales') {
-            $orders = Order::with(['payments', 'lines'])->whereIn('status', ['confirmed', 'completed'])
+            $showMargin = auth()->user()->can('reports.all');
+            $relations = ['payments', 'lines'];
+            if ($showMargin) {
+                $relations = array_merge($relations, [
+                    'lines.item.bom.material',
+                    'lines.productionRequest.workOrders.materials.item',
+                    'referenceProduct.bom.material',
+                ]);
+            }
+            $orders = Order::with($relations)->whereIn('status', ['confirmed', 'completed'])
                 ->when($type, fn ($q) => $q->where('type', $type))->whereBetween('confirmed_at', [$start, $end])->get();
             $payments = Payment::where('status', 'verified')->whereBetween('verified_at', [$start, $end])
                 ->when($type, fn ($q) => $q->whereHas('order', fn ($o) => $o->where('type', $type)))->get();
 
-            return ['columns' => ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Total tagihan (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)', 'Dipesan (pcs)', 'Keluar (pcs)', 'Subtotal produk (Rp)', 'Ongkir (Rp)', 'Metode'],
-                'rows' => $orders->map(fn ($o) => [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total,
-                    $o->paid, $o->outstanding, $o->lines->sum('quantity'), $o->lines->sum('delivered'), $o->subtotal_produk, $o->ongkos_kirim, $o->delivery_label]),
-                'summary' => ['Pesanan sah' => $orders->count(), 'Tagihan sah' => Format::money($orders->sum('total')), 'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)), 'Sisa tagihan' => Format::money($orders->sum('outstanding'))],
-                'basis' => 'Total tagihan memuat subtotal produk dan ongkir. Penerimaan bersih mengikuti tanggal konfirmasi dana. Saldo dan jumlah barang keluar adalah posisi saat laporan dibuka.'];
+            $columns = ['Dokumen', 'Jenis', 'Tanggal pengesahan', 'Total tagihan (Rp)', 'Diterima saat ini (Rp)', 'Sisa (Rp)', 'Dipesan (pcs)', 'Keluar (pcs)', 'Subtotal produk (Rp)', 'Ongkir (Rp)', 'Metode'];
+            if ($showMargin) {
+                $columns[] = 'Estimasi HPP (Rp)';
+                $columns[] = 'Proyeksi margin (Rp)';
+            }
+
+            $totalHpp = 0;
+            $rows = $orders->map(function ($o) use ($showMargin, &$totalHpp) {
+                $row = [$o->number, $o->type === 'custom' ? 'Custom' : 'Ready Stock', $o->confirmed_at->format('d/m/Y'), $o->total,
+                    $o->paid, $o->outstanding, $o->lines->sum('quantity'), $o->lines->sum('delivered'), $o->subtotal_produk, $o->ongkos_kirim, $o->delivery_label];
+                if ($showMargin) {
+                    $hpp = (int) $o->lines->sum(function ($line) use ($o) {
+                        if ($o->type === 'custom') {
+                            $workCost = $line->productionRequest?->workOrders?->sum('estimated_material_cost') ?? 0;
+                            if ($workCost > 0) {
+                                return $workCost;
+                            }
+
+                            return (int) (($o->referenceProduct?->estimated_hpp ?? 0) * $line->quantity);
+                        }
+
+                        return (int) (($line->item?->estimated_hpp ?? 0) * $line->quantity);
+                    });
+                    $totalHpp += $hpp;
+                    $row[] = $hpp;
+                    $row[] = $o->subtotal_produk - $hpp;
+                }
+
+                return $row;
+            });
+
+            $summary = ['Pesanan sah' => $orders->count(), 'Tagihan sah' => Format::money($orders->sum('total')),
+                'Penerimaan periode' => Format::money($payments->sum(fn ($p) => $p->kind === 'refund' ? -$p->amount : $p->amount)),
+                'Sisa tagihan' => Format::money($orders->sum('outstanding'))];
+            if ($showMargin) {
+                $summary['Estimasi HPP periode'] = Format::money($totalHpp);
+                $summary['Proyeksi margin kotor'] = Format::money($orders->sum('subtotal_produk') - $totalHpp);
+            }
+
+            return ['columns' => $columns, 'rows' => $rows, 'summary' => $summary,
+                'basis' => 'Total tagihan memuat subtotal produk dan ongkir. Penerimaan bersih mengikuti tanggal konfirmasi dana. Estimasi HPP memakai biaya standar bahan pada BOM/SPK untuk peran berizin.'];
         }
         if ($module === 'payments') {
             $payments = Payment::with('order')->where('status', 'verified')->whereBetween('verified_at', [$start, $end])

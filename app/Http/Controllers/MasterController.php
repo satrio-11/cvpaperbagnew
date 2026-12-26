@@ -23,18 +23,28 @@ class MasterController extends Controller
     public function catalog(Request $r)
     {
         Gate::authorize('catalog.view');
-        $filters = $r->validate(['q' => 'nullable|string|max:100', 'filter' => 'nullable|in:available']);
-        $items = $this->catalogItems($filters)->paginate(9)->withQueryString();
+        $filters = $r->validate([
+            'q' => 'nullable|string|max:100',
+            'filter' => 'nullable|in:available',
+            'category' => ['nullable', Rule::in(Item::CATEGORIES)],
+            'sort' => 'nullable|in:name_asc,price_asc,price_desc,stock_desc',
+        ]);
+        $items = $this->catalogItems($filters)->paginate(12)->withQueryString();
         $choices = $r->user()->can('sales.manage') ? $this->catalogItems()->get(['id', 'code', 'name']) : collect();
+        $categoryCounts = Item::where('kind', 'product')->where('active', true)
+            ->selectRaw('category, COUNT(*) as total')
+            ->groupBy('category')->pluck('total', 'category');
 
-        return view('master.catalog', compact('items', 'choices'));
+        return view('master.catalog', compact('items', 'choices', 'categoryCounts'));
     }
 
     public function catalogPdf(Request $r)
     {
         Gate::authorize('sales.manage');
         $data = $r->validate(['scope' => 'required|in:all,filtered,selected', 'q' => 'nullable|string|max:100',
-            'filter' => 'nullable|in:available', 'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
+            'filter' => 'nullable|in:available', 'category' => ['nullable', Rule::in(Item::CATEGORIES)],
+            'sort' => 'nullable|in:name_asc,price_asc,price_desc,stock_desc',
+            'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
         $items = $this->catalogItems($data['scope'] === 'filtered' ? $data : [])
             ->when($data['scope'] === 'selected', fn ($query) => $query->whereKey($data['ids']))->get();
         if ($items->isEmpty()) {
@@ -60,10 +70,17 @@ class MasterController extends Controller
 
     private function catalogItems(array $filters = []): Builder
     {
-        return Item::where('kind', 'product')->where('active', true)
+        $query = Item::where('kind', 'product')->where('active', true)
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
             ->when(($filters['filter'] ?? null) === 'available', fn ($q) => $q->whereRaw('stock > reserved'))
-            ->orderBy('name')->orderBy('id');
+            ->when($filters['category'] ?? null, fn ($q, $cat) => $q->where('category', $cat));
+
+        return match ($filters['sort'] ?? 'name_asc') {
+            'price_asc' => $query->orderBy('price')->orderBy('name'),
+            'price_desc' => $query->orderByDesc('price')->orderBy('name'),
+            'stock_desc' => $query->orderByRaw('(stock - reserved) DESC')->orderBy('name'),
+            default => $query->orderBy('name')->orderBy('id'),
+        };
     }
 
     private function resource(string $kind): array
@@ -82,9 +99,19 @@ class MasterController extends Controller
     {
         [$class,$permission,$label] = $this->resource($kind);
         Gate::authorize($permission);
+        $term = trim((string) $r->input('q', ''));
         $rows = $class::query()->when($kind === 'items', fn ($q) => $q->where('kind', 'material'))
             ->when($kind === 'products', fn ($q) => $q->where('kind', 'product'))
-            ->when($r->filled('q'), fn ($q) => $q->where('name', 'like', '%'.$r->q.'%'))->orderBy('name')->paginate(12)->withQueryString();
+            ->when($term !== '', fn ($q) => $q->where(function ($match) use ($class, $term) {
+                $match->where('name', 'like', '%'.$term.'%');
+                if ($class === Item::class) {
+                    $match->orWhere('code', 'like', '%'.$term.'%');
+                } elseif ($class === User::class) {
+                    $match->orWhere('email', 'like', '%'.$term.'%');
+                }
+            }))
+            ->when($class === Item::class && $r->filled('category'), fn ($q) => $q->where('category', $r->input('category')))
+            ->orderBy('name')->paginate(12)->withQueryString();
 
         return view('master.index', compact('rows', 'kind', 'label'));
     }
@@ -117,6 +144,9 @@ class MasterController extends Controller
             $rules += ['code' => ['required', 'string', 'max:40', Rule::unique('items')->ignore($id)],
                 'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : ($kind === 'products' ? 'required|in:pcs' : 'required|in:pcs,lembar,buah,kg,gram,meter,liter'),
                 'material' => 'nullable|string|max:150', 'dimensions' => 'nullable|string|max:100',
+                'category' => ['nullable', 'string', 'max:60'],
+                'weight_kg' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:1000'],
+                'cost_price' => ['nullable', 'integer', 'min:0', 'max:100000000'],
                 'color' => 'required|in:kraft,cream,navy,white', 'location' => 'required|string|max:150',
                 'supplier_id' => 'nullable|exists:suppliers,id'];
         }
@@ -143,6 +173,7 @@ class MasterController extends Controller
         }
         if (in_array($kind, ['items', 'products'])) {
             $data['kind'] = $kind === 'items' ? 'material' : 'product';
+            $data['cost_price'] = $data['cost_price'] ?? ($row->exists ? (int) $row->cost_price : 0);
         }
         $photo = $data['photo'] ?? null;
         unset($data['photo']);

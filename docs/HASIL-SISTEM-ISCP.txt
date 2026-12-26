@@ -173,5 +173,6 @@ KF-16  Pengiriman PO dengan catatan komunikasi opsional dalam detail PO.
 KF-17  Penerimaan bernomor internal, dokumen supplier opsional, pemeriksaan, retur, dan penggantian pada PO asal.
 KF-18  Pengaturan minimum dan target, indikator stok habis/rendah, saran pembelian bahan dan restock produk, kartu stok dan opname.
 KF-19  Ketetapan harga langsung dengan pencatat, waktu berlaku, dan histori.
-KF-20  Ringkasan dan laporan Pimpinan dengan akses baca, cetak dan CSV.
-KF-21  Validasi kuantitas, audit dan idempotensi.
+KF-20  Ringkasan dan laporan Pimpinan dengan akses baca, cetak, CSV, serta Excel asli (.xlsx) termasuk estimasi HPP/margin berizin.
+KF-21  Validasi kuantitas, audit, dan idempotensi.
+KF-22  (Branch dody) Otorisasi & bukti serah terima pickup, lembar persetujuan desain A4, retur kiriman gagal sebelum diterima, serah terima bahan dua pihak, jadwal produksi lintas divisi, log progres harian operator, serta katalog multi-kategori 107 produk nyata TasKainMurah.com.

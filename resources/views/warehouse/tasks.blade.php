@@ -31,8 +31,9 @@
                 <td role="cell"><a class="document-link" href="{{ $detail }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
                 <td role="cell" class="outbound-customer">{{ $order->customer_name }}</td>
                 <td role="cell" class="text-right"><span class="outbound-mobile-label">Teralokasi </span>{{ App\Support\Format::qty($order->available_to_ship) }} pcs</td>
-                <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($inTransit ? 'Dikirim' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi'))"/>
-                    @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu penerimaan</span>@endif
+                <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($inTransit ? ($order->delivery_method === 'pickup' ? 'Menunggu bukti pengambilan' : 'Dikirim') : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi'))"/>
+                    @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu konfirmasi</span>@endif
+                    @if($order->pickup_code)<span class="subtext">Otorisasi: {{ $order->pickup_code }}</span>@endif
                 </td>
                 <td role="cell">{{ $order->delivery_label }}</td>
                 <td role="cell" class="text-right"><a class="btn btn-outline btn-sm" href="{{ $detail }}{{ ! $readyToShip && $inTransit ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
@@ -44,7 +45,7 @@
     </table></div>
 </section>
 <section class="panel section-gap"><div class="panel-header"><div><h2>Serahkan bahan ke produksi</h2><p>Penyerahan dapat dilakukan bertahap sesuai ketersediaan.</p></div><span class="count-pill">{{ $materials->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK</th><th>Bahan</th><th>Kebutuhan / diserahkan</th><th>Tersedia</th><th>Tindakan</th></tr></thead><tbody>
-@forelse($materials as $m)<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a></td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}<span class="subtext">Awal {{ App\Support\Format::qty($m->initial) }} · tambahan {{ App\Support\Format::qty($m->quantity-$m->initial) }}</span></td><td><strong>{{ App\Support\Format::qty($m->item->available) }}</strong></td><td>
+@forelse($materials as $m)<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a> @if($m->workOrder->material_due_date)<span class="subtext">Wajib siap: {{ $m->workOrder->material_due_date->format('d/m/Y') }}</span>@endif @if($m->workOrder->require_material_handover)<span class="subtext">Konfirmasi dua pihak</span>@endif</td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}<span class="subtext">Awal {{ App\Support\Format::qty($m->initial) }} · tambahan {{ App\Support\Format::qty($m->quantity-$m->initial) }}</span></td><td><strong>{{ App\Support\Format::qty($m->item->available) }}</strong></td><td>
 @if($m->initial_remaining > 0)
     <span class="subtext">Bahan awal · sisa {{ App\Support\Format::qty($m->initial_remaining) }} {{ $m->item->unit }}</span>
     @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material',[$m,'issue']),'quantity'=>$m->initial_remaining,'item'=>$m->item])

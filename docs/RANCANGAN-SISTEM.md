@@ -33,11 +33,11 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | G-05 | Petugas Gudang | Retur supplier dibatasi penerimaan gagal belum diretur. Pengganti melalui penerimaan baru. |
 | G-06 | Gudang | Bahan diserahkan sebagian/penuh, dibatasi kebutuhan/stok; sisa diterima setelah pemeriksaan, dibatasi saldo belum direkonsiliasi. |
 | G-07 | Gudang | Terima hasil maksimal lolos final belum diterima. Custom ke detail asal, Restock menjadi stok umum. |
-| G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas dan dibatasi alokasi. Surat jalan mencatat tujuan, waktu, jumlah, serta ekspedisi/resi bila relevan. |
-| G-09 | Gudang | Retur pelanggan mengacu pengeluaran asal; hanya hasil lolos inspeksi menambah stok layak. |
+| G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas dan dibatasi alokasi. Surat jalan mencatat tujuan, waktu, jumlah, ekspedisi/resi, serta mendukung bukti serah terima ambil sendiri dan pencatatan kiriman gagal sebelum diterima pelanggan. |
+| G-09 | Gudang | Retur pelanggan mengacu pengeluaran asal; hanya hasil lolos inspeksi menambah stok layak. Kiriman berstatus `Dikirim` yang gagal sampai dikembalikan atomik ke stok & alokasi oleh Gudang sebelum Penjualan mengirim ulang atau membatalkan. |
 | G-10 | Kepala Gudang | Opname memakai saldo acuan; saldo berubah atau hasil di bawah alokasi aktif ditolak. |
-| G-11 | Penjualan | Konfirmasi penerimaan per surat jalan mencatat penerima aktual, tanggal penerimaan, sumber, bukti opsional, pencatat, waktu pencatatan, dan catatan opsional. Pesanan selesai setelah lunas, barang keluar lengkap, dan setiap pengiriman diterima. |
-| B-01 | Pimpinan dan Asisten Pimpinan | Membaca, mencetak, dan mengekspor laporan Penjualan, Produksi, dan Gudang. |
+| G-11 | Penjualan | Konfirmasi penerimaan per surat jalan (antar/ekspedisi) mencatat penerima aktual, tanggal, sumber, bukti opsional, pencatat, waktu, dan catatan. Untuk ambil sendiri (`pickup`), Penjualan dapat menerbitkan otorisasi cetak dan Gudang melengkapi bukti serah terima pengambilan sebelum pesanan selesai. |
+| B-01 | Pimpinan dan Asisten Pimpinan | Membaca, mencetak, dan mengekspor laporan Penjualan (termasuk estimasi HPP & proyeksi margin kotor), Produksi, dan Gudang dalam format CSV maupun Excel asli (`.xlsx`). |
 | B-02 | Semua peran | Izin server untuk URL, perubahan ID, dokumen, lampiran; bukti pembayaran dan PII tidak ditampilkan pada Produksi/QC. |
 | B-03 | Laporan | Periode dan dasar hitung eksplisit; layar/CSV/cetak menggunakan dataset yang sama. Draf/batal bukan penjualan sah. |
 | B-04 | Integritas | Nomor unik, idempotensi, transaksi database, saldo nonnegatif dan jejak pengguna/waktu. |
@@ -65,7 +65,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | Domain | Status disimpan | Label turunan |
 |---|---|---|
 | Pesanan | draft, confirmed, revision, completed, cancelled | Kesepakatan, uang neto, alokasi, Dikirim, Diterima sebagian dan Selesai. |
-| Surat jalan | Waktu kirim dan waktu penerimaan | Diserahkan untuk ambil sendiri. Dikirim selama menunggu penerimaan. Diterima setelah dikonfirmasi Gudang. |
+| Surat jalan | Waktu kirim, waktu penerimaan, bukti pickup, status gagal | Diserahkan / Menunggu bukti pengambilan untuk ambil sendiri. Dikirim selama menunggu konfirmasi Admin Penjualan; dapat dicatat Kiriman gagal / kembali ke Gudang oleh Gudang. Diterima setelah dikonfirmasi Admin Penjualan. |
 | Pembayaran | pending, verified, rejected; receipt/refund | Belum/sebagian/lunas berdasarkan verified neto. |
 | SPK | materials, ready, running, closed | Bahan, antrean QC, rework, lolos final, hasil diterima. |
 | QC | Jumlah diajukan, diperiksa, lolos, gagal, rusak/usulan | Menunggu/sebagian/tuntas dari sisa; rework adalah pengajuan baru dengan parent asal. |
@@ -137,7 +137,7 @@ Proses: **1.0 Pengelolaan Penjualan**, **2.0 Pengelolaan Gudang dan Pengadaan**,
 | D3 Pembayaran | payments, termasuk referensi, bukti privat, pencatat, pengonfirmasi, waktu, catatan keputusan, dan status historis. |
 | D4 Persediaan/alokasi/mutasi | items saldo, reservations, stock_movements |
 | D5 Pengadaan/penerimaan | purchase_orders, purchase_lines, purchase_receipts |
-| D6 Kebutuhan/SPK | production_requests, work_orders, material_requirements, stages |
+| D6 Kebutuhan/SPK | production_requests, work_orders, material_requirements, material_transfers, production_schedules, stages, stage_daily_logs |
 | D7 QC | qc_submissions, qc_inspections |
 | D8 Penyerahan pelanggan | shipments, shipment_lines |
 | D9 Audit/idempotensi | audit_events, operations |

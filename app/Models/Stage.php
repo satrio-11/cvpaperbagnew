@@ -19,6 +19,11 @@ class Stage extends Record
         return $this->hasMany(QcSubmission::class);
     }
 
+    public function dailyLogs()
+    {
+        return $this->hasMany(StageDailyLog::class)->orderByDesc('log_date')->orderByDesc('id');
+    }
+
     public function remainingFresh(int $capacity): int
     {
         return max(0, $capacity - $this->submissions->whereNull('parent_id')->sum('quantity'));

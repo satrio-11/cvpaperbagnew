@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Reports;
 use App\Support\Access;
+use App\Support\XlsxExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -25,6 +26,15 @@ class ReportController extends Controller
         }
         $type = $d['type'] ?? null;
         $data = Reports::data($module, $from, $to, $type);
+        if ($r->input('export') === 'xlsx') {
+            $binary = XlsxExporter::generate('Laporan '.Access::REPORTS[$module], $data['columns'], $data['rows']->all(), $data['summary']);
+
+            return response($binary, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="laporan-'.$module.'-'.$from.'.xlsx"',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
         if ($r->input('export') === 'csv') {
             return response()->streamDownload(function () use ($data) {
                 $f = fopen('php://output', 'w');

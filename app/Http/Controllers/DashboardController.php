@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderRevision;
 use App\Models\Payment;
 use App\Models\ProductionRequest;
+use App\Models\ProductionSchedule;
 use App\Models\PurchaseOrder;
 use App\Models\QcSubmission;
 use App\Models\User;
@@ -26,9 +27,28 @@ class DashboardController extends Controller
         if ($user->can('reports.all')) {
             $pendingPurchases = PurchaseOrder::awaitingApproval()->count();
             $approvedPurchases = PurchaseOrder::where('status', 'supplier')->count();
+            $openPurchases = PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count();
             $activeWorks = WorkOrder::where('status', '!=', 'closed')->count();
+            $criticalMaterials = Item::where('kind', 'material')->stockCondition('attention')->count();
+            $confirmedOrders = Order::with('payments')->whereIn('status', ['confirmed', 'completed'])->get();
+            $monthOrders = $confirmedOrders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth());
+            $openReceivables = $confirmedOrders->where('status', 'confirmed')->sum('outstanding');
+            $pendingPayments = Payment::where('status', 'pending')->count();
+            $chart = [];
+            foreach (range(6, 0) as $ago) {
+                $day = today()->subDays($ago);
+                $amount = $confirmedOrders->filter(fn ($o) => $o->confirmed_at?->isSameDay($day))->sum('total');
+                $chart[] = ['label' => $day->translatedFormat('D'), 'amount' => $amount];
+            }
+            $upcomingSchedules = ProductionSchedule::whereIn('status', ['planned', 'in_progress', 'rescheduled'])
+                ->orderBy('planned_end')->limit(5)->get();
+            $recentEvents = AuditEvent::with('user')->latest('id')->limit(6)->get();
 
-            return view('management-dashboard', compact('pendingPurchases', 'approvedPurchases', 'activeWorks'));
+            return view('management-dashboard', compact(
+                'pendingPurchases', 'approvedPurchases', 'openPurchases', 'activeWorks',
+                'criticalMaterials', 'monthOrders', 'openReceivables', 'pendingPayments',
+                'chart', 'upcomingSchedules', 'recentEvents'
+            ));
         }
         if ($user->can('settings.manage')) {
             return redirect()->route('settings');

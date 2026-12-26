@@ -57,6 +57,13 @@ Tampilan terkait berada di `resources/views/master/{bom-index,bom,catalog,form}.
 - Palet bersama di `public/assets/app.css` dan label di komponen badge dipakai lintas modul. Form pencarian, filter, dan navigasi yang sudah ada dipakai kembali. Audit kode mencakup model stok/pasokan, layanan Gudang dan laporan, halaman dashboard/Persediaan/SPK/pengadaan, serta tes Laravel, Chrome dan konkurensi.
 - MySQL, SQLite dan lampiran dicadangkan sebelum implementasi. Perhitungan memakai tabel yang ada, sehingga ERD dan skema tidak memerlukan perubahan. Alur pembayaran Admin Penjualan dan satu keputusan pengadaan oleh Asisten berlanjut.
 
+## Pengembangan Branch `dody` (26 Desember 2026)
+
+Pembaruan pada branch `dody` menutup celah kontrol operasional, antarmuka, pelaporan, dan data nyata dari `https://taskainmurah.com/`:
+- **Kontrol Pengambilan & Persetujuan Desain:** Penjualan dapat menerbitkan **Otorisasi Pengambilan (`AMB-...`)** dan dokumen cetak A4 **Persetujuan Desain Custom (`agreement`)**; bukti pengambilan terpisah dapat ditahan hingga konfirmasi serah terima fisik dilengkapi (`warehouse.pickup-handover`), serta kiriman `Dikirim` yang gagal sampai dapat diretur balik ke stok & reservasi secara atomik (`warehouse.shipment-fail`).
+- **Transfer Bahan Dua Pihak, Jadwal Lintas Divisi, & Log Harian:** `material_transfers` mencatat serah bahan Gudang dan konfirmasi penerimaan/selisih Produksi; `production_schedules` membagikan antrean jadwal Custom/Restock dan `material_due_date` ke Penjualan, Gudang, dan Produksi; `stage_daily_logs` merekam output harian operator.
+- **Estimasi HPP, Margin, Ekspor `.xlsx`, & Data Nyata:** `items` menyimpan `category`, `weight_kg`, `cost_price`, `verification_status`, dan `source_url`; HPP BOM & proyeksi margin tampil khusus untuk peran berizin (tersembunyi dari Operator, QC, Petugas Gudang, dan rincian HPP disembunyikan dari Penjualan); `ReportController` menyediakan `export=xlsx` via `XlsxExporter` OOXML murni; `TaskainMurahSeeder` / `php artisan app:seed-real` mengimpor profil `CV Paperbag Abadi · TasKainMurah.com`, 4 supplier, 12 bahan baku, BOM seri utama, serta 107 produk nyata.
+
 ## Penyederhanaan pembayaran 20 Desember 2026
 
 Sebelumnya, satu penerimaan rutin dari Penjualan melewati Asisten dan operator kembali ke Penjualan untuk pengesahan atau kelanjutan transaksi. Sekarang satu Admin Penjualan mencatat penerimaan yang sudah diperiksa, atau mengonfirmasi bukti sementara jika diperlukan. Alur Ready Stock menyediakan tindakan **Catat & sahkan** dengan dua transaksi terpisah agar penerimaan aktual tetap tersimpan saat pengesahan terhambat stok.

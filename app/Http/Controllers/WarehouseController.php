@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
+use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
@@ -27,10 +28,12 @@ class WarehouseController extends Controller
     {
         Gate::authorize('warehouse.view');
         $filters = $r->validate(['q' => 'nullable|string|max:100', 'kind' => 'nullable|in:product,material,custom',
+            'category' => ['nullable', Rule::in(Item::CATEGORIES)],
             'filter' => 'nullable|in:attention,empty,low,minimum,safe']);
         $condition = $filters['filter'] ?? null;
         $items = Item::query()->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
             ->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
+            ->category($filters['category'] ?? null)
             ->stockCondition($condition)
             ->when($condition === 'attention', fn ($q) => $q->orderByRaw('CASE WHEN ROUND(stock - reserved, 3) <= 0 THEN 0 ELSE 1 END'))
             ->orderBy('kind')->orderBy('name')->paginate(12)->withQueryString();
@@ -92,9 +95,9 @@ class WarehouseController extends Controller
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
                 ->filter(fn ($material) => $material->unreconciled > 0);
         } elseif ($group === 'out') {
-            $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
+            $materials = MaterialRequirement::with(['item', 'workOrder.materialTransfers', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
-            $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
+            $orders = Order::with(['lines.reservation', 'payments', 'shipments.pickupConfirmer', 'pickupAuthorizer'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
                 ->latest()->get()
@@ -141,12 +144,92 @@ class WarehouseController extends Controller
     public function ship(Request $r, Order $order)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
-            'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
+            'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000',
+            'await_pickup_proof' => 'nullable|boolean',
+            'pickup_collector_name' => 'nullable|string|max:150',
+            'pickup_collector_contact' => 'nullable|string|max:100',
+            'pickup_handover_notes' => 'nullable|string|max:2000',
+            'pickup_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
             'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
-        (new Warehouse($r->user()))->ship($order, $d, $d['operation_token']);
 
-        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan tercatat. Surat jalan tersedia pada detail pesanan.'
-            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
+        $file = $r->file('pickup_proof');
+        $proofPath = $file?->store('pickup-proofs', 'local');
+        if ($file && ! $proofPath) {
+            return back()->withInput()->withErrors(['pickup_proof' => 'Bukti pengambilan gagal disimpan.']);
+        }
+        try {
+            $payload = $d;
+            if ($proofPath) {
+                $payload['pickup_proof_path'] = $proofPath;
+                $payload['pickup_proof_completed'] = true;
+            } elseif (! empty($d['pickup_collector_contact']) && empty($d['await_pickup_proof'])) {
+                $payload['pickup_proof_completed'] = true;
+            }
+            (new Warehouse($r->user()))->ship($order, $payload, $d['operation_token']);
+        } finally {
+            if ($proofPath && ! Shipment::where('pickup_proof_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
+
+        $msg = match (true) {
+            $order->delivery_method === 'pickup' && ! empty($d['await_pickup_proof']) => 'Barang keluar gudang tercatat. Lengkapi bukti serah terima pengambilan sebelum pesanan selesai.',
+            $order->delivery_method === 'pickup' => 'Penyerahan tercatat. Surat jalan tersedia pada detail pesanan.',
+            default => 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.',
+        };
+
+        return back()->with('success', $msg);
+    }
+
+    public function confirmPickupHandover(Request $r, Shipment $shipment)
+    {
+        Gate::authorize('warehouse.execute');
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'pickup_collector_name' => 'required|string|max:150',
+            'pickup_collector_contact' => 'required|string|max:100',
+            'pickup_handover_at' => 'required|date|before_or_equal:now',
+            'pickup_handover_notes' => 'nullable|string|max:2000',
+            'pickup_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $file = $r->file('pickup_proof');
+        $proofPath = $file?->store('pickup-proofs', 'local');
+        if ($file && ! $proofPath) {
+            return back()->withInput()->withErrors(['pickup_proof' => 'Bukti serah terima gagal disimpan.']);
+        }
+        try {
+            $orderId = (new Warehouse($r->user()))->confirmPickupHandover($shipment, $d + ['pickup_proof_path' => $proofPath], $d['operation_token']);
+        } finally {
+            if ($proofPath && ! Shipment::where('pickup_proof_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
+
+        return redirect(route('orders.show', $orderId).'#retur-pelanggan')->with('success', 'Bukti serah terima pengambilan dilengkapi.');
+    }
+
+    public function pickupProof(Shipment $shipment)
+    {
+        Gate::authorize('sales.fulfillment');
+        $disk = Storage::disk('local');
+        $path = $shipment->pickup_proof_path;
+        abort_unless($path && $disk->exists($path), 404);
+
+        return $disk->download($path, $shipment->number.'-pickup.'.pathinfo($path, PATHINFO_EXTENSION),
+            ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function failShipment(Request $r, Shipment $shipment)
+    {
+        Gate::authorize('warehouse.execute');
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'reason' => 'required|string|min:5|max:2000',
+        ]);
+        $orderId = (new Warehouse($r->user()))->failShipment($shipment, $d['reason'], $d['operation_token']);
+
+        return redirect(route('orders.show', $orderId).'#retur-pelanggan')->with('success', 'Kiriman gagal dicatat. Stok dan alokasi dikembalikan ke Gudang.');
     }
 
     public function customerReturn(Request $r, ShipmentLine $line)

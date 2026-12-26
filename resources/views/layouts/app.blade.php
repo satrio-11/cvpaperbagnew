@@ -2,7 +2,7 @@
 @yield('title','Ringkasan') · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}" defer></script></head>
 <body class="workspace-body"><a href="#main" class="skip-link">Langsung ke konten</a><div class="sidebar-overlay" data-sidebar-close></div>
 <aside id="workspace-sidebar" class="sidebar" aria-label="Navigasi utama">
-    <a href="{{ route('dashboard') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span><span class="brand-isсp">ISCP</span></a>
+    <a href="{{ route('dashboard') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span><span class="brand-iscp">ISCP</span></a>
     <div class="workspace-label"><span class="workspace-mark">PA</span><div>CV Paperbag Abadi<small>Workspace operasional</small></div><span class="online-dot"></span></div>
     <nav class="sidebar-nav">
 @cannot('settings.manage')
@@ -21,7 +21,7 @@
 @endcan
 @can('production.view')
     <p class="nav-label">PRODUKSI</p>
-    <a class="nav-link {{ request()->routeIs('production.*') && (!auth()->user()->can('production.operate') || request('status') !== 'closed') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
+    <a class="nav-link {{ request()->routeIs('production.*') && !request()->routeIs('production.schedule*') && (!auth()->user()->can('production.operate') || request('status') !== 'closed') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
 @can('production.manage')
     <a class="nav-link" href="{{ route('production.index') }}#needs"><x-icon name="clipboard"/>Kebutuhan produksi</a>
     <a class="nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}" href="{{ route('bom.index') }}"><x-icon name="clipboard"/>Standar bahan (BOM)</a>
@@ -50,6 +50,9 @@
     <p class="nav-label">WORKSPACE</p>
 @endcan
     
+@can('production.schedule.view')
+    <a class="nav-link {{ request()->routeIs('production.schedule*') ? 'active' : '' }}" href="{{ route('production.schedule') }}"><x-icon name="calendar"/>Jadwal produksi</a>
+@endcan
 @can('reports.view')<a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}"><x-icon name="chart"/>Laporan</a>
 @endcan
     
@@ -76,7 +79,7 @@
 </form>
 <a class="icon-button mobile-search" href="{{ route('search') }}" data-mobile-search aria-label="Cari dokumen atau item"><x-icon name="search"/></a>
 @endunless
-<a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/><span></span></a>
+<a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/>@if(($priorityCount ?? 0) > 0)<span class="notification-dot" title="{{ $priorityCount }} item perlu perhatian"></span>@endif</a>
 <span class="topbar-divider"></span>
 @endcan
 <span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span></div></header>

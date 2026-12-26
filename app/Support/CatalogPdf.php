@@ -17,8 +17,10 @@ class CatalogPdf
         $products = $items->map(function ($item) use ($disk, &$illustrations) {
             $photo = $item->photo_path ? $disk->get($item->photo_path) : null;
             $color = $item->color;
-            $illustrations[$color] ??= self::dataImage('svg+xml', Blade::render('<x-bag :color="$color" />', ['color' => $color]));
-            $image = $photo ? self::dataImage(str_ends_with($item->photo_path, '.png') ? 'png' : 'jpeg', $photo) : $illustrations[$color];
+            $category = $item->category ?? 'Tas Kertas';
+            $key = $color.'|'.$category;
+            $illustrations[$key] ??= self::dataImage('svg+xml', Blade::render('<x-bag :color="$color" :category="$category" />', compact('color', 'category')));
+            $image = $photo ? self::dataImage(str_ends_with($item->photo_path, '.png') ? 'png' : 'jpeg', $photo) : $illustrations[$key];
 
             return ['item' => $item, 'image' => $image, 'illustrated' => ! $photo];
         });

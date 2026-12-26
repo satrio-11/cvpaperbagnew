@@ -16,7 +16,18 @@
 @selected(old('unit',$row->unit)===$unit)>{{ $unit }}</option>
 @endforeach</select></x-field>
 @endif
-<x-field label="Bahan / jenis" name="material" :value="$row->material"/><x-field label="Dimensi" name="dimensions" :value="$row->dimensions"/><x-field label="Warna ilustrasi" name="color"><select name="color">
+<x-field label="Bahan / jenis" name="material" :value="$row->material"/><x-field label="Dimensi" name="dimensions" :value="$row->dimensions"/>
+<x-field label="Kategori" name="category"><select name="category">
+@if($kind === 'products')
+    @foreach(App\Models\Item::CATEGORIES as $cat)<option value="{{ $cat }}" @selected(old('category',$row->category ?: 'Tas Kertas')===$cat)>{{ $cat }}</option>@endforeach
+@else
+    <option value="Bahan Baku" @selected(old('category',$row->category ?: 'Bahan Baku')==='Bahan Baku')>Bahan Baku</option>
+@endif</select></x-field>
+<x-field label="Berat satuan (kg)" name="weight_kg" type="number" step="0.001" min="0" :value="$row->weight_kg"/>
+@if($kind === 'items')
+    <x-field label="Biaya standar / HPP (Rp)" name="cost_price" type="number" min="0" :value="$row->cost_price ?? 0"/>
+@endif
+<x-field label="Warna ilustrasi" name="color"><select name="color">
 @foreach(['kraft'=>'Kraft','cream'=>'Krem','navy'=>'Biru tua','white'=>'Putih'] as $v=>$label)<option value="{{ $v }}" 
 @selected(old('color',$row->color)===$v)>{{ $label }}</option>
 @endforeach</select></x-field>

@@ -8,9 +8,30 @@ class Item extends Record
 {
     public const STOCK_LABELS = ['empty' => 'Habis', 'low' => 'Stok rendah', 'minimum' => 'Batas minimum', 'safe' => 'Aman'];
 
+    public const CATEGORIES = ['Tas Kertas', 'Box & Kemasan', 'Spunbond / Furing'];
+
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array'];
+        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array',
+            'weight_kg' => 'float', 'cost_price' => 'integer'];
+    }
+
+    public function getEstimatedHppAttribute(): int
+    {
+        if ($this->relationLoaded('bom') && $this->bom->isNotEmpty()) {
+            return (int) round($this->bom->sum(function ($line) {
+                $unitCost = (int) ($line->material?->cost_price ?? 0);
+
+                return $line->quantityFor(1) * $unitCost;
+            }));
+        }
+
+        return (int) ($this->cost_price ?? 0);
+    }
+
+    public function scopeCategory(Builder $query, ?string $category): Builder
+    {
+        return $category ? $query->where('category', $category) : $query;
     }
 
     public function getAvailableAttribute(): float

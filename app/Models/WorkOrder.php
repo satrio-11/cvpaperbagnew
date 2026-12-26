@@ -6,7 +6,7 @@ class WorkOrder extends Record
 {
     protected function casts(): array
     {
-        return ['start_date' => 'date', 'due_date' => 'date'];
+        return ['start_date' => 'date', 'due_date' => 'date', 'material_due_date' => 'date', 'require_material_handover' => 'boolean'];
     }
 
     public function productionRequest()
@@ -44,6 +44,21 @@ class WorkOrder extends Record
         return $this->hasMany(Stage::class)->orderBy('position');
     }
 
+    public function materialTransfers()
+    {
+        return $this->hasMany(MaterialTransfer::class)->latest('id');
+    }
+
+    public function schedule()
+    {
+        return $this->hasOne(ProductionSchedule::class);
+    }
+
+    public function dailyLogs()
+    {
+        return $this->hasMany(StageDailyLog::class)->orderByDesc('log_date')->orderByDesc('id');
+    }
+
     public function isHeld(): bool
     {
         $order = $this->productionRequest->orderLine?->order;
@@ -54,6 +69,27 @@ class WorkOrder extends Record
     public function hasInitialMaterials(): bool
     {
         return $this->materials->every(fn ($material) => $material->initial_remaining <= 0);
+    }
+
+    public function hasConfirmedMaterials(): bool
+    {
+        if (! $this->require_material_handover) {
+            return true;
+        }
+
+        $transfers = $this->relationLoaded('materialTransfers')
+            ? $this->materialTransfers
+            : $this->materialTransfers()->get();
+
+        $initial = $transfers->whereNull('material_addition_id');
+
+        return $initial->isNotEmpty()
+            && $initial->every(fn ($t) => in_array($t->status, ['received', 'resolved'], true));
+    }
+
+    public function getEstimatedMaterialCostAttribute(): int
+    {
+        return (int) round($this->materials->sum(fn ($m) => (float) $m->quantity * (int) ($m->item?->cost_price ?? 0)));
     }
 
     public function stageCapacity(Stage $stage): int

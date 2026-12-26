@@ -6,14 +6,17 @@ use App\Models\AuditEvent;
 use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialTransfer;
 use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
+use App\Models\ProductionSchedule;
 use App\Models\QcSubmission;
 use App\Models\QcInspection;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Production;
+use App\Services\Scheduling;
 use App\Support\MaterialPurchasePlan;
 use App\Support\MaterialRecommendation;
 use Illuminate\Http\Request;
@@ -59,8 +62,9 @@ class ProductionController extends Controller
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
         $committed = MaterialRequirement::awaitingIssue()->selectRaw('item_id, SUM(quantity - issued) AS committed')
             ->groupBy('item_id')->pluck('committed', 'item_id');
+        $queueSummary = Scheduling::queueSummary();
 
-        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed') + [
+        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed', 'queueSummary') + [
             'operators' => User::where('role', 'operator')->where('active', true)->get()]);
     }
 
@@ -68,6 +72,8 @@ class ProductionController extends Controller
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000',
             'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
+            'material_due_date' => 'nullable|date|before_or_equal:due_date',
+            'require_material_handover' => 'nullable|boolean',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
             'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
             'bom_revision' => 'nullable|string|size:64',
@@ -85,8 +91,12 @@ class ProductionController extends Controller
     public function show(WorkOrder $work)
     {
         Gate::authorize('work.read', $work);
-        $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
-            'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections', 'stages.submissions.reworks']);
+        $work->load([
+            'productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
+            'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator',
+            'stages.submissions.inspections', 'stages.submissions.reworks', 'stages.dailyLogs.operator',
+            'materialTransfers.item', 'materialTransfers.issuer', 'materialTransfers.receiver', 'schedule',
+        ]);
         if (auth()->user()->can('warehouse.execute')) {
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }
@@ -95,8 +105,91 @@ class ProductionController extends Controller
             ? MaterialPurchasePlan::forItems($work->materials->pluck('item')) : collect();
 
         $materials = auth()->user()->can('production.manage') ? Item::where('kind', 'material')->orderBy('name')->get() : collect();
+        $dailyLogs = $work->dailyLogs()->with(['stage', 'operator'])->get();
 
-        return view('production.show', compact('work', 'events', 'purchasePlans', 'materials'));
+        return view('production.show', compact('work', 'events', 'purchasePlans', 'materials', 'dailyLogs'));
+    }
+
+    public function confirmTransfer(Request $r, MaterialTransfer $transfer)
+    {
+        Gate::authorize('production.confirm-material');
+        abort_unless($r->user()->can('production.manage') || $transfer->workOrder->operator_id === $r->user()->id, 403);
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'received_quantity' => 'required|numeric|decimal:0,3|min:0|max:10000000',
+            'notes' => 'nullable|string|max:2000',
+            'allow_proceed' => 'nullable|boolean',
+        ]);
+        $workId = (new Production($r->user()))->confirmMaterialReceipt($transfer, $d, $d['operation_token']);
+
+        return redirect(route('production.show', $workId).'#transfer-bahan')
+            ->with('success', 'Konfirmasi penerimaan bahan tersimpan.');
+    }
+
+    public function dailyLog(Request $r, Stage $stage)
+    {
+        Gate::authorize('production.operate');
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'log_date' => 'required|date_format:Y-m-d|before_or_equal:today',
+            'start_time' => 'required|date_format:H:i',
+            'end_time' => 'required|date_format:H:i|after:start_time',
+            'output_quantity' => 'required|integer|min:1|max:1000000',
+            'obstacle' => 'nullable|string|max:1000',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+        $workId = (new Production($r->user()))->recordDailyLog($stage, $d, $d['operation_token']);
+
+        return redirect(route('production.show', $workId).'#tahap-'.$stage->id)
+            ->with('success', 'Log progres harian operator tersimpan.');
+    }
+
+    public function schedule(Request $r)
+    {
+        Gate::authorize('production.schedule.view');
+        $type = $r->validate(['type' => 'nullable|in:custom,restock'])['type'] ?? null;
+        $schedules = ProductionSchedule::with(['workOrder.operator', 'productionRequest.item', 'updater'])
+            ->when($type, fn ($q) => $q->where('schedule_type', $type))
+            ->orderByRaw("CASE WHEN status = 'completed' THEN 1 ELSE 0 END")
+            ->orderBy('planned_start')
+            ->paginate(12)->withQueryString();
+        $unscheduled = ProductionRequest::with(['item', 'workOrders', 'orderLine.order'])
+            ->when($type, fn ($q) => $q->where('type', $type))
+            ->whereDoesntHave('schedule')
+            ->get()
+            ->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'));
+        $queueSummary = Scheduling::queueSummary();
+
+        return view('production.schedule', compact('schedules', 'unscheduled', 'queueSummary', 'type'));
+    }
+
+    public function scheduleNeed(Request $r, ProductionRequest $need)
+    {
+        Gate::authorize('production.schedule.manage');
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'planned_start' => 'required|date',
+            'planned_end' => 'required|date|after_or_equal:planned_start',
+            'material_due_date' => 'required|date|before_or_equal:planned_start',
+        ]);
+        (new Scheduling($r->user()))->scheduleRequest($need, $d, $d['operation_token']);
+
+        return back()->with('success', 'Jadwal kebutuhan produksi disimpan.');
+    }
+
+    public function reschedule(Request $r, ProductionSchedule $schedule)
+    {
+        Gate::authorize('production.schedule.manage');
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'planned_start' => 'required|date',
+            'planned_end' => 'required|date|after_or_equal:planned_start',
+            'material_due_date' => 'required|date|before_or_equal:planned_start',
+            'reason' => 'required|string|min:5|max:2000',
+        ]);
+        (new Scheduling($r->user()))->reschedule($schedule, $d, $d['reason'], $d['operation_token']);
+
+        return back()->with('success', 'Jadwal produksi dan tanggal bahan siap diperbarui.');
     }
 
     public function requestMaterial(Request $r, WorkOrder $work)

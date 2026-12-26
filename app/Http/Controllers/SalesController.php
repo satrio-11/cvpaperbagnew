@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shipment;
 use App\Services\Sales;
+use App\Services\Scheduling;
 use App\Support\MaterialRecommendation;
 use App\Support\ShippingTerms;
 use Illuminate\Http\Request;
@@ -81,9 +82,10 @@ class SalesController extends Controller
         Gate::authorize('sales.manage');
 
         return view('sales.create', ['customers' => Customer::orderBy('name')->get(),
-            'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->get(),
+            'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->orderBy('name')->get(),
             'referenceProducts' => Item::where('kind', 'product')->where('active', true)->orderBy('name')->get(),
-            'shippingPolicy' => ShippingTerms::policy()]);
+            'shippingPolicy' => ShippingTerms::policy(),
+            'queueSummary' => Scheduling::queueSummary()]);
     }
 
     public function store(Request $r)
@@ -93,6 +95,8 @@ class SalesController extends Controller
             'title' => 'required|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
             + $this->shippingRules();
         $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1|max:100000000',
+            'category' => ['nullable', 'string', 'max:60'],
+            'weight_kg' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:1000'],
             'produk_acuan_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')->where('active', true)],
         ] + MaterialRecommendation::specificationRules('specification')
             : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
@@ -109,11 +113,26 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
-        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
+        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'shipments.pickupConfirmer', 'shipments.failedByUser', 'pickupAuthorizer', 'revisions']);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
         return view('sales.show', ['order' => $order, 'events' => $events,
+            'queueSummary' => Scheduling::queueSummary(),
             'shippingPolicy' => Gate::allows('sales.manage') ? ShippingTerms::policy() : []]);
+    }
+
+    public function authorizePickup(Request $r, Order $order)
+    {
+        Gate::authorize('sales.manage');
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'pickup_delegate_name' => 'required|string|max:150',
+            'pickup_delegate_contact' => 'required|string|max:100',
+            'pickup_notes' => 'nullable|string|max:1000',
+        ]);
+        (new Sales($r->user()))->authorizePickup($order, $d, $d['operation_token']);
+
+        return back()->with('success', 'Otorisasi pengambilan diterbitkan dan siap dicetak.');
     }
 
     public function action(Request $r, Order $order, string $action)
@@ -149,7 +168,8 @@ class SalesController extends Controller
                 return back()->with('success', 'Revisi pengiriman dan saldo tagihan telah diperbarui.');
             case 'agreement':
                 $d = $r->validate(['channel' => 'required|in:WhatsApp,Email,Tatap muka', 'contact' => 'required|string|max:150',
-                    'agreed_at' => 'required|date|before_or_equal:now', 'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+                    'agreed_at' => 'required|date|before_or_equal:now', 'expected_version' => 'nullable|integer|min:1',
+                    'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
                     'design' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240']);
                 try {
                     $d['proof_path'] = $r->file('proof')->store('agreements');

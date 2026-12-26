@@ -5,14 +5,17 @@ namespace App\Services;
 use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialTransfer;
 use App\Models\Order;
 use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
 use App\Models\QcSubmission;
 use App\Models\Stage;
+use App\Models\StageDailyLog;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Support\MaterialRecommendation;
+use Illuminate\Support\Carbon;
 
 class Production extends Operation
 {
@@ -50,10 +53,28 @@ class Production extends Operation
             $items = Item::where('kind', 'material')->whereIn('id', $itemIds)->get()->keyBy('id');
             $this->ensure($items->count() === $itemIds->count(), 'Gunakan bahan baku dari master Gudang.');
             $this->ensure(User::whereKey($data['operator_id'])->where('role', 'operator')->where('active', true)->exists(), 'Operator tidak valid.');
-            $work = WorkOrder::create(['number' => self::number('SPK'), 'production_request_id' => $request->id,
-                'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
-                'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
-                'priority' => $data['priority'], 'created_by' => $this->actor->id]);
+            $startDate = Carbon::parse($data['start_date']);
+            $dueDate = Carbon::parse($data['due_date']);
+            $materialDue = isset($data['material_due_date']) && $data['material_due_date'] !== ''
+                ? Carbon::parse($data['material_due_date'])
+                : ($startDate->gt(today()->addDay()) ? $startDate->copy()->subDays(2) : today());
+            $this->ensure($materialDue->lte($dueDate), 'Tanggal wajib bahan siap tidak boleh melewati target selesai SPK.');
+
+            $work = WorkOrder::create([
+                'number' => self::number('SPK'),
+                'production_request_id' => $request->id,
+                'agreement_id' => $agreement?->id,
+                'bom_item_id' => $bom?->id,
+                'quantity' => $data['quantity'],
+                'operator_id' => $data['operator_id'],
+                'start_date' => $startDate,
+                'due_date' => $dueDate,
+                'material_due_date' => $materialDue,
+                'require_material_handover' => (bool) ($data['require_material_handover'] ?? false),
+                'quality_standard' => $data['quality_standard'],
+                'priority' => $data['priority'],
+                'created_by' => $this->actor->id,
+            ]);
             foreach ($itemIds as $itemId) {
                 $item = $items[$itemId];
                 $line = $initial->get($itemId);
@@ -77,6 +98,7 @@ class Production extends Operation
             foreach (array_values($names) as $i => $name) {
                 $work->stages()->create(['name' => $name, 'position' => $i + 1, 'is_final' => $i === count($names) - 1]);
             }
+            Scheduling::syncForWorkOrder($work, $this->actor->id);
             $this->audit('work', $work->id, 'SPK diterbitkan', ['source' => $request->number, 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id]);
 
             return $work->id;
@@ -143,6 +165,54 @@ class Production extends Operation
         });
     }
 
+    public function confirmMaterialReceipt(MaterialTransfer $transfer, array $data, string $token): int
+    {
+        return $this->run('production.view', $token, 'transfer.confirm.'.$transfer->id, function () use ($transfer, $data) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($transfer->work_order_id);
+            $transfer = MaterialTransfer::lockForUpdate()->findOrFail($transfer->id);
+            $this->ensure($this->actor->can('production.manage') || $work->operator_id === $this->actor->id,
+                'Hanya Kepala Produksi atau Operator penanggung jawab yang dapat mengonfirmasi penerimaan bahan.');
+            $this->ensure($transfer->status === 'pending', 'Transfer bahan ini sudah dikonfirmasi.');
+            $received = round((float) $data['received_quantity'], 3);
+            $this->ensure($received >= 0 && $received <= $transfer->issued_quantity,
+                'Jumlah diterima harus antara 0 hingga jumlah yang diserahkan Gudang.');
+            $discrepancy = round($transfer->issued_quantity - $received, 3);
+            $notes = trim($data['notes'] ?? '');
+            $this->ensure($discrepancy === 0.0 || mb_strlen($notes) >= 5,
+                'Catatan selisih minimal 5 karakter wajib diisi bila jumlah diterima berbeda.');
+
+            $status = $discrepancy > 0
+                ? ($this->actor->can('production.manage') && ! empty($data['allow_proceed']) ? 'resolved' : 'discrepancy')
+                : 'received';
+
+            $transfer->update([
+                'received_quantity' => $received,
+                'discrepancy_quantity' => $discrepancy,
+                'status' => $status,
+                'received_by' => $this->actor->id,
+                'received_at' => now(),
+                'notes' => $notes !== '' ? $notes : 'Bahan fisik diterima sesuai jumlah serah.',
+            ]);
+
+            $work->refresh()->load(['materials', 'materialTransfers']);
+            if ($work->status === 'materials' && $work->hasInitialMaterials() && $work->hasConfirmedMaterials()) {
+                $work->update(['status' => 'ready']);
+                Scheduling::syncForWorkOrder($work, $this->actor->id);
+            }
+
+            $this->audit('work', $work->id, $discrepancy > 0 ? 'Selisih penerimaan bahan dicatat Produksi' : 'Penerimaan bahan SPK dikonfirmasi Produksi', [
+                'transfer_id' => $transfer->id,
+                'transfer_number' => $transfer->number,
+                'issued' => $transfer->issued_quantity,
+                'received' => $received,
+                'discrepancy' => $discrepancy,
+                'notes' => $notes,
+            ]);
+
+            return $work->id;
+        });
+    }
+
     public function start(Stage $stage, string $token, ?string $obstacle = null): int
     {
         return $this->run('production.operate', $token, 'stage.start.'.$stage->id, function () use ($stage, $obstacle) {
@@ -152,10 +222,58 @@ class Production extends Operation
             $this->notHeld($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($work->hasInitialMaterials(), 'Bahan awal belum seluruhnya diserahkan Gudang.');
+            $this->ensure($work->hasConfirmedMaterials(), 'Bahan awal menunggu konfirmasi penerimaan oleh Produksi/Operator.');
             $this->ensure($work->stageCapacity($stage) > 0, 'Belum ada hasil lolos dari tahap sebelumnya.');
             $stage->update(['started_at' => $stage->started_at ?? now(), 'obstacle' => $obstacle]);
             $work->update(['status' => 'running']);
+            Scheduling::syncForWorkOrder($work->fresh(), $this->actor->id);
             $this->audit('work', $work->id, 'Tahap dimulai / hambatan diperbarui', ['stage' => $stage->name, 'obstacle' => $obstacle]);
+
+            return $work->id;
+        });
+    }
+
+    public function recordDailyLog(Stage $stage, array $data, string $token): int
+    {
+        return $this->run('production.operate', $token, 'stage.daily-log.'.$stage->id, function () use ($stage, $data) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($stage->work_order_id);
+            $stage = $stage->fresh(['dailyLogs', 'submissions']);
+            $this->operator($work);
+            $this->notHeld($work);
+            $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
+            $this->ensure($work->hasInitialMaterials(), 'Bahan awal belum seluruhnya diserahkan Gudang.');
+            $this->ensure($work->hasConfirmedMaterials(), 'Konfirmasi penerimaan bahan sebelum mencatat log harian.');
+            $capacity = $work->stageCapacity($stage);
+            $this->ensure($capacity > 0, 'Belum ada hasil lolos dari tahap sebelumnya.');
+
+            $output = (int) $data['output_quantity'];
+            $loggedTotal = (int) $stage->dailyLogs->sum('output_quantity');
+            $this->ensure($output > 0 && ($loggedTotal + $output) <= $capacity,
+                'Total output log harian ('.($loggedTotal + $output).' pcs) melebihi kapasitas tahap ('.$capacity.' pcs).');
+
+            if (! $stage->started_at) {
+                $stage->update(['started_at' => now()]);
+                $work->update(['status' => 'running']);
+                Scheduling::syncForWorkOrder($work->fresh(), $this->actor->id);
+            }
+
+            $log = $stage->dailyLogs()->create([
+                'work_order_id' => $work->id,
+                'operator_id' => $this->actor->id,
+                'log_date' => $data['log_date'],
+                'start_time' => $data['start_time'],
+                'end_time' => $data['end_time'],
+                'output_quantity' => $output,
+                'obstacle' => $data['obstacle'] ?? null,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            $this->audit('work', $work->id, 'Log progres harian operator dicatat', [
+                'log_id' => $log->id,
+                'stage' => $stage->name,
+                'log_date' => $data['log_date'],
+                'output_quantity' => $output,
+            ]);
 
             return $work->id;
         });
@@ -262,12 +380,15 @@ class Production extends Operation
                 'Target hasil belum tercapai. Selesaikan pengganti atau catat penutupan dengan kekurangan.');
             $this->ensure($work->materialAdditions->every(fn ($addition) => $addition->remaining <= 0), 'Tuntaskan atau batalkan sisa permintaan bahan tambahan.');
             $this->ensure($work->stages->every(fn ($s) => $s->pending === 0 && $s->rework === 0 && $s->submissions->sum('scrap_proposed') === 0), 'Antrean QC, perbaikan, atau keputusan rusak belum selesai.');
+            $this->ensure(! $work->materialTransfers()->where('status', 'pending')->exists(),
+                'Masih ada serah terima bahan yang belum dikonfirmasi Produksi.');
             $unreconciled = $work->materials->first(fn ($m) => $m->unreconciled != 0);
             if ($unreconciled) {
                 $remaining = \App\Support\Format::qty($unreconciled->unreconciled);
                 $this->ensure(false, "Bahan belum direkonsiliasi. {$unreconciled->item->name} masih berselisih {$remaining} {$unreconciled->item->unit}. Operator mencatat pemakaian dan waste, lalu Gudang mencatat sisa fisik yang kembali.");
             }
             $work->update(['status' => 'closed', 'closing_reason' => $reason]);
+            Scheduling::syncForWorkOrder($work->fresh(), $this->actor->id);
             $this->audit('work', $work->id, 'SPK ditutup', ['reason' => $reason, 'shortage' => $work->quantity - $work->received]);
 
             return $work->id;

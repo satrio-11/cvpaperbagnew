@@ -7,7 +7,25 @@
 <a class="btn btn-outline" href="{{ route('documents.show',['work',$work->id]) }}" target="_blank"><x-icon name="print"/>Cetak SPK</a>
 @endcan
 </div>
-<div class="detail-layout production-detail"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview"><div><dt>Target</dt><dd>{{ $work->quantity }} pcs</dd></div><div><dt>Lolos final</dt><dd>{{ $work->final_passed }} pcs</dd></div><div><dt>Diterima Gudang</dt><dd>{{ $work->received }} pcs</dd></div><div><dt>Operator</dt><dd>{{ $work->operator->name }}</dd></div><div><dt>Tenggat</dt><dd>{{ $work->due_date->translatedFormat('d M Y') }}</dd></div></dl>
+@php($matDone = $work->hasInitialMaterials() && $work->hasConfirmedMaterials())
+<div class="spk-stepper" aria-label="Progres SPK">
+    <div class="spk-step done"><small>1. SPK Terbit</small><strong>{{ $work->start_date->format('d/m') }} – {{ $work->due_date->format('d/m') }}</strong></div>
+    <div class="spk-step {{ $matDone ? 'done' : 'active' }}"><small>2. Bahan &amp; Serah Terima</small><strong>{{ $matDone ? 'Siap / diterima' : 'Menunggu bahan' }}</strong></div>
+    <div class="spk-step {{ $work->status === 'running' || $work->final_passed > 0 ? ($work->final_passed >= $work->quantity ? 'done' : 'active') : '' }}"><small>3. Tahap &amp; Log Harian</small><strong>{{ $dailyLogs->sum('output_quantity') }} pcs log</strong></div>
+    <div class="spk-step {{ $work->final_passed >= $work->quantity ? 'done' : ($work->final_passed > 0 ? 'active' : '') }}"><small>4. QC Final</small><strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs</strong></div>
+    <div class="spk-step {{ $work->status === 'closed' ? 'done' : ($work->received > 0 ? 'active' : '') }}"><small>5. Terima Gudang &amp; Tutup</small><strong>{{ $work->received }} pcs diterima</strong></div>
+</div>
+<nav class="jump-tabs" aria-label="Navigasi bagian SPK">
+    <a class="jump-pill" href="#ringkasan-spk">Jadwal &amp; Spesifikasi</a>
+    @unless(auth()->user()->can('quality.manage'))
+        <a class="jump-pill" href="#realisasi-bahan">Bahan &amp; Transfer</a>
+    @endunless
+    @can('production.view')
+        <a class="jump-pill" href="#tahap-produksi">Progres Harian &amp; Tahap QC</a>
+    @endcan
+    <a class="jump-pill" href="#penyelesaian-spk">Penyelesaian</a>
+</nav>
+<div class="detail-layout production-detail"><div class="detail-stack"><section class="form-panel" id="ringkasan-spk"><dl class="detail-overview"><div><dt>Target</dt><dd>{{ $work->quantity }} pcs</dd></div><div><dt>Lolos final</dt><dd>{{ $work->final_passed }} pcs</dd></div><div><dt>Diterima Gudang</dt><dd>{{ $work->received }} pcs</dd></div><div><dt>Operator</dt><dd>{{ $work->operator->name }}</dd></div><div><dt>Tenggat</dt><dd>{{ $work->due_date->translatedFormat('d M Y') }}</dd></div>@if($work->material_due_date)<div><dt>Bahan siap</dt><dd>{{ $work->material_due_date->translatedFormat('d M Y') }}</dd></div>@endif</dl>
 <div class="heading-actions section-gap">
     @if($work->scrapped > 0)<x-badge :value="$work->scrapped.' rusak permanen'" tone="red"/><x-badge :value="max(0,$work->quantity-$work->final_passed).' pcs belum lolos final'" tone="yellow"/>@endif
     @if($work->replacement_quantity > 0)<x-badge :value="$work->replacement_quantity.' pcs pengganti direncanakan'"/>@endif
@@ -69,7 +87,13 @@
 <td>{{ App\Support\Format::qty($m->issued) }}</td>
 <td>{{ App\Support\Format::qty($m->consumed) }} terpakai<span class="subtext">{{ App\Support\Format::qty($m->waste) }} rusak · {{ App\Support\Format::qty($m->returned) }} kembali</span></td>
 <td>{{ App\Support\Format::qty($m->consumed-$m->initial) }} terhadap awal<span class="subtext">{{ App\Support\Format::qty($m->unreconciled) }} belum direkonsiliasi</span></td></tr>
-@endforeach</tbody></table></div><div class="panel-body">
+@endforeach</tbody></table></div>
+@can('hpp.view')
+    <div class="panel-body">
+        <div class="summary-row"><span>Estimasi biaya bahan terencana (HPP bahan SPK)</span><strong>{{ App\Support\Format::money($work->estimated_material_cost) }}</strong></div>
+    </div>
+@endcan
+<div class="panel-body">
 @if($work->status!=='closed')
 @foreach($work->materials as $m)
 @can('warehouse.execute')@if(($m->initial_remaining > 0 && ! $work->isHeld()) || $m->unreconciled > 0)<details class="accordion"><summary>{{ $m->item->name }} · Serahkan / terima sisa</summary><div class="accordion-content">
@@ -84,11 +108,45 @@
 @endforeach
 @endif</div></section>
 @include('production.material-additions')
+<section class="panel" id="transfer-bahan">
+    <div class="panel-header">
+        <div><h2>Transfer &amp; serah terima bahan dua pihak</h2><p>Gudang mencatat barang keluar, Produksi/Operator mengonfirmasi fisik yang diterima.</p></div>
+        <span class="count-pill">{{ $work->materialTransfers->count() }}</span>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>No. Transfer</th><th>Bahan</th><th>Keluar Gudang</th><th>Diterima Produksi</th><th>Status</th><th>Konfirmasi</th></tr></thead><tbody>
+    @forelse($work->materialTransfers as $transfer)
+        <tr>
+            <td><strong>{{ $transfer->number }}</strong><span class="subtext">{{ $transfer->issued_at->format('d/m H:i') }} · {{ $transfer->issuer->name }}</span></td>
+            <td>{{ $transfer->item->name }}</td>
+            <td>{{ App\Support\Format::qty($transfer->issued_quantity) }} {{ $transfer->item->unit }}</td>
+            <td>{{ $transfer->received_quantity !== null ? App\Support\Format::qty($transfer->received_quantity).' '.$transfer->item->unit : '—' }}@if($transfer->discrepancy_quantity > 0)<span class="subtext text-red">Selisih {{ App\Support\Format::qty($transfer->discrepancy_quantity) }}</span>@endif</td>
+            <td><x-badge :value="$transfer->label"/>@if($transfer->receiver)<span class="subtext">{{ $transfer->receiver->name }}</span>@endif</td>
+            <td>
+                @if($transfer->status === 'pending' && auth()->user()->can('production.view') && (auth()->user()->can('production.manage') || auth()->id() === $work->operator_id))
+                    <details class="accordion"><summary>Konfirmasi terima</summary>
+                        <form method="post" action="{{ route('production.transfer.confirm',$transfer) }}" class="accordion-content compact-form">
+                            <x-token/>
+                            <x-field label="Jumlah diterima ({{ $transfer->item->unit }})" name="received_quantity" type="number" step="0.001" min="0" :max="$transfer->issued_quantity" :value="$transfer->issued_quantity" :required="true"/>
+                            <x-field label="Catatan / alasan selisih" name="notes"/>
+                            @can('production.manage')<label class="checkbox full-width"><input type="checkbox" name="allow_proceed" value="1">Tetap izinkan produksi jika selisih masih mencukupi</label>@endcan
+                            <button class="btn btn-primary btn-sm full-width">Simpan penerimaan bahan</button>
+                        </form>
+                    </details>
+                @else
+                    <span class="subtext">{{ $transfer->notes ?: 'Tercatat' }}</span>
+                @endif
+            </td>
+        </tr>
+    @empty
+        <tr><td colspan="6"><x-empty title="Belum ada penyerahan bahan" description="Catat penyerahan fisik dari Gudang agar serah terima terekam di sini."/></td></tr>
+    @endforelse
+    </tbody></table></div>
+</section>
 @endunless
 @can('production.view')
-<section class="form-panel"><div class="form-section-heading"><span class="stat-icon tone-purple"><x-icon name="factory"/></span><div><h2>Tahap produksi & QC</h2><p>Hasil lolos dapat diteruskan ke tahap berikutnya. Staf QC memeriksa hasil yang sudah dikirim Operator.</p></div></div>
+<section class="form-panel" id="tahap-produksi"><div class="form-section-heading"><span class="stat-icon tone-purple"><x-icon name="factory"/></span><div><h2>Tahap produksi &amp; QC</h2><p>Hasil lolos dapat diteruskan ke tahap berikutnya. Staf QC memeriksa hasil yang sudah dikirim Operator.</p></div></div>
 @php($held = $work->isHeld())
-@php($materialsReady = $work->hasInitialMaterials())
+@php($materialsReady = $work->hasInitialMaterials() && $work->hasConfirmedMaterials())
 @foreach($work->stages as $stage)
 <article class="stage-card" id="tahap-{{ $stage->id }}"><div class="stage-heading"><h3><span>{{ $stage->position }}</span>{{ $stage->name }}</h3>
 @if($stage->is_final)<span class="tag">QC FINAL</span>
@@ -99,7 +157,7 @@
     @if($held)
         <p class="subtext">Pekerjaan baru ditahan karena pesanan sumber sedang direvisi atau tidak aktif.</p>
     @elseif(! $materialsReady)
-        <p class="subtext">Menunggu Gudang menyerahkan seluruh bahan awal.</p>
+        <p class="subtext">Menunggu Gudang menyerahkan seluruh bahan awal dan konfirmasi penerimaan Produksi.</p>
     @elseif($work->stageCapacity($stage) === 0)
         <p class="subtext">Menunggu hasil lolos QC dari tahap sebelumnya.</p>
     @elseif(! $stage->started_at)
@@ -138,6 +196,17 @@
             @endcan
         @endif
         @can('production.operate')
+            <details class="accordion section-gap"><summary>Log progres harian operator ({{ $stage->dailyLogs->sum('output_quantity') }} pcs tercatat)</summary>
+                <form method="post" action="{{ route('stages.daily-log',$stage) }}" class="accordion-content compact-form">
+                    <x-token/>
+                    <x-field label="Tanggal" name="log_date" type="date" :value="today()->toDateString()" :max="today()->toDateString()" :required="true"/>
+                    <x-field label="Output selesai hari ini (pcs)" name="output_quantity" type="number" min="1" :required="true"/>
+                    <x-field label="Jam mulai" name="start_time" type="time" value="08:00" :required="true"/>
+                    <x-field label="Jam selesai" name="end_time" type="time" value="16:00" :required="true"/>
+                    <div class="full-width"><x-field label="Kendala / catatan kerja (opsional)" name="obstacle"/></div>
+                    <button class="btn btn-outline btn-sm full-width">Simpan log harian</button>
+                </form>
+            </details>
             <details class="accordion section-gap"><summary>Catat hambatan</summary>
                 <form method="post" action="{{ route('stages.action',[$stage,'start']) }}" class="accordion-content">
                     <x-token/><x-field label="Hambatan / catatan (opsional)" name="obstacle" :value="$stage->obstacle"/>
@@ -145,6 +214,14 @@
                 </form>
             </details>
         @endcan
+        @if($stage->dailyLogs->isNotEmpty())
+            <div class="inline-note section-gap">
+                <strong>Riwayat log harian tahap:</strong>
+                @foreach($stage->dailyLogs->take(5) as $log)
+                    <div>{{ $log->log_date->format('d/m/Y') }} ({{ $log->start_time }}–{{ $log->end_time }}) · {{ $log->output_quantity }} pcs · {{ $log->operator->name }}@if($log->obstacle) — {{ $log->obstacle }}@endif</div>
+                @endforeach
+            </div>
+        @endif
     @endif
 @endif
 @foreach($stage->submissions as $submission)<details class="accordion" style="margin-top:12px" @if(auth()->user()->can('quality.manage') && $submission->reviewed < $submission->quantity) open @endif><summary>#{{ $submission->id }} · {{ $submission->parent_id ? 'QC ulang' : 'Pengajuan' }} {{ $submission->quantity }} pcs · {{ $submission->reviewed }} diperiksa</summary><div class="accordion-content"><p class="inline-note">{{ $submission->notes }}<br>Lolos {{ $submission->passed }} · Gagal {{ $submission->failed }} · Rusak permanen {{ $submission->scrapped }}</p>
@@ -169,7 +246,7 @@
 <section class="panel"><div class="panel-header"><h2>Jejak produksi</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>
 @endcan
 </div>
-<aside class="detail-stack">
+<aside class="detail-stack" id="penyelesaian-spk">
 @if($order && $work->received > 0)
 <section class="form-panel">
     <h3>Pengiriman pelanggan</h3>

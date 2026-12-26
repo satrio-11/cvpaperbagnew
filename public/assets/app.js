@@ -302,14 +302,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const active=section.dataset.orderType===type; section.hidden=!active;
       section.querySelectorAll('input,select,textarea').forEach(input => input.disabled=!active);
     });
-    let total=0,qty=0;
+    let total=0,qty=0,weight=0;
     if(type==='custom') {
       qty=Number(orderForm.querySelector('[name=quantity]')?.value || 0);
       total=qty*Number(orderForm.querySelector('[name=unit_price]')?.value || 0);
+      weight=qty*Number(orderForm.querySelector('[name=weight_kg]')?.value || 0);
     } else {
       orderForm.querySelectorAll('[data-line]').forEach(row => {
         const selected=row.querySelector('select')?.selectedOptions[0]; const count=Number(row.querySelector('[data-quantity]')?.value || 0);
-        qty+=count; total+=Number(selected?.dataset.price || 0)*count;
+        qty+=count; total+=Number(selected?.dataset.price || 0)*count; weight+=Number(selected?.dataset.weight || 0)*count;
         const hint=row.querySelector('[data-stock-hint]');
         if(hint && selected) hint.textContent='Tersedia '+(selected.dataset.stock || 0)+' pcs · '+currency(Number(selected.dataset.price || 0))+'/pcs';
       });
@@ -322,13 +323,26 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('[data-shipping-fee]').textContent = currency(fee);
     document.querySelector('[data-total]')?.replaceChildren(document.createTextNode(currency(bill)));
     document.querySelector('[data-total-qty]')?.replaceChildren(document.createTextNode(qty+' pcs'));
+    document.querySelector('[data-total-weight]')?.replaceChildren(document.createTextNode(new Intl.NumberFormat('id-ID', {maximumFractionDigits: 3}).format(Math.round(weight * 1000) / 1000) + ' kg'));
     document.querySelector('[data-deposit]')?.replaceChildren(document.createTextNode(currency(minimum)));
     document.querySelector('[data-deposit-label]')?.replaceChildren(document.createTextNode(type==='custom' ? 'DP minimum ('+deposit+'%)' : 'Pembayaran penuh'));
     const balance = document.querySelector('[data-balance-row]');
     balance.hidden = type !== 'custom';
     balance.querySelector('[data-balance]').textContent = currency(bill-minimum);
   }
-  orderForm?.addEventListener('input',calculate); orderForm?.addEventListener('change',calculate); calculate();
+  orderForm?.addEventListener('input',calculate); orderForm?.addEventListener('change',calculate);
+  orderForm?.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('click', () => {
+    const data = JSON.parse(btn.dataset.preset || '{}');
+    if (data.category && orderForm.elements['category']) orderForm.elements['category'].value = data.category;
+    if (data.weight_kg && orderForm.elements['weight_kg']) orderForm.elements['weight_kg'].value = data.weight_kg;
+    ['material', 'grammage', 'dimensions', 'handle', 'finishing'].forEach(k => {
+      if (data[k] !== undefined && orderForm.elements['specification[' + k + ']']) {
+        orderForm.elements['specification[' + k + ']'].value = data[k];
+      }
+    });
+    calculate();
+  }));
+  calculate();
   document.querySelector('[data-customer-select]')?.addEventListener('change', e => {
     const field=document.querySelector('[name=address]'); if(field) field.value=e.target.selectedOptions[0]?.dataset.address || '';
   });

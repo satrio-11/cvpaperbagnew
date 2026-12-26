@@ -4,6 +4,16 @@ namespace App\Models;
 
 class ProductionRequest extends Record
 {
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date',
+            'material_due_date' => 'date',
+            'scheduled_start' => 'date',
+            'scheduled_end' => 'date',
+        ];
+    }
+
     public function item()
     {
         return $this->belongsTo(Item::class);
@@ -17,6 +27,11 @@ class ProductionRequest extends Record
     public function workOrders()
     {
         return $this->hasMany(WorkOrder::class);
+    }
+
+    public function schedule()
+    {
+        return $this->hasOne(ProductionSchedule::class);
     }
 
     public function getRemainingAttribute(): int

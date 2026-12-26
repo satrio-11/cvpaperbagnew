@@ -38,8 +38,17 @@ class Sales extends Operation
                 $discount = (int) Settings::get('discount_percent', 5);
                 $this->ensure($negotiated >= (int) ceil($price * (100 - $discount) / 100) && $negotiated <= $price,
                     'Harga berada di luar tarif dan batas negosiasi yang berlaku.');
-                $item = Item::create(['code' => self::number('CUS'), 'name' => $data['title'], 'kind' => 'custom', 'unit' => 'pcs',
-                    'material' => $data['specification']['material'], 'dimensions' => $data['specification']['dimensions'], 'price' => $negotiated]);
+                $item = Item::create([
+                    'code' => self::number('CUS'),
+                    'name' => $data['title'],
+                    'kind' => 'custom',
+                    'category' => $data['category'] ?? ($reference?->category ?? 'Tas Kertas'),
+                    'unit' => 'pcs',
+                    'material' => $data['specification']['material'],
+                    'dimensions' => $data['specification']['dimensions'],
+                    'weight_kg' => $data['weight_kg'] ?? $reference?->weight_kg,
+                    'price' => $negotiated,
+                ]);
                 $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $data['quantity'], 'unit_price' => $negotiated];
                 $total = $negotiated * $data['quantity'];
             } else {
@@ -70,8 +79,13 @@ class Sales extends Operation
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Kesepakatan hanya untuk draf Custom.');
             $this->ensure(! $order->current_agreement, 'Versi ini sudah disepakati. Buat revisi untuk perubahan.');
+            $this->ensure(! isset($data['expected_version']) || (int) $data['expected_version'] === (int) $order->version,
+                'Versi pesanan berubah. Muat ulang dan gunakan bukti persetujuan untuk versi aktif.');
             $this->ensure(! empty($data['proof_path']), 'Unggah bukti kesepakatan yang menyertakan desain final atau lampirkan desainnya.');
+            $this->ensure(! $order->agreements()->where('version', '<', $order->version)->where('proof_path', $data['proof_path'])->exists(),
+                'Revisi baru tidak dapat disahkan menggunakan berkas bukti dari versi sebelumnya.');
             Agreement::create(['order_id' => $order->id, 'version' => $order->version,
+                'document_number' => 'APR-'.$order->number.'-V'.$order->version,
                 'snapshot' => ['title' => $order->title, 'specification' => $order->specification, 'lines' => $order->lines->toArray(),
                     'total' => $order->total, 'subtotal_produk' => $order->subtotal_produk, 'official_unit_price' => $order->official_unit_price,
                     ...$order->only(['delivery_method', 'address', 'ongkos_kirim', 'ketentuan_pengiriman', 'produk_acuan_id']),
@@ -79,6 +93,30 @@ class Sales extends Operation
                 'channel' => $data['channel'], 'contact' => $data['contact'], 'agreed_at' => $data['agreed_at'],
                 'proof_path' => $data['proof_path'], 'design_path' => $data['design_path'] ?? $data['proof_path'], 'created_by' => $this->actor->id]);
             $this->audit('order', $order->id, 'Kesepakatan pelanggan dicatat', ['version' => $order->version]);
+
+            return $order->id;
+        });
+    }
+
+    public function authorizePickup(Order $order, array $data, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.pickup-auth.'.$order->id, function () use ($order, $data) {
+            $order = Order::with('payments')->lockForUpdate()->findOrFail($order->id);
+            $this->ensure($order->delivery_method === 'pickup', 'Otorisasi pengambilan hanya untuk metode ambil sendiri.');
+            $this->ensure($order->status === 'confirmed', 'Pesanan harus berstatus disahkan.');
+            $this->ensure($order->outstanding === 0, 'Pesanan harus lunas sebelum otorisasi pengambilan diterbitkan.');
+            $order->update([
+                'pickup_code' => $order->pickup_code ?? self::number('AMB'),
+                'pickup_authorized_by' => $this->actor->id,
+                'pickup_authorized_at' => now(),
+                'pickup_delegate_name' => $data['pickup_delegate_name'],
+                'pickup_delegate_contact' => $data['pickup_delegate_contact'],
+                'pickup_notes' => $data['pickup_notes'] ?? null,
+            ]);
+            $this->audit('order', $order->id, 'Otorisasi pengambilan diterbitkan', [
+                'pickup_code' => $order->pickup_code,
+                'delegate' => $order->pickup_delegate_name,
+            ]);
 
             return $order->id;
         });

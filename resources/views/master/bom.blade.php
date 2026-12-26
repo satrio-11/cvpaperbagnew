@@ -3,8 +3,17 @@
 @section('content')
 <a class="back-link" href="{{ route('bom.index') }}"><x-icon name="arrow"/>Kembali ke standar bahan</a>
 <div class="page-heading">
-    <div><h1>{{ $item->name }}</h1><p>{{ $item->code }} · {{ $item->dimensions ?: 'Ukuran belum diisi' }} · {{ $item->material ?: 'Bahan utama belum diisi' }}</p></div>
+    <div><h1>{{ $item->name }}</h1><p>{{ $item->code }} · {{ $item->category ?? 'Tas Kertas' }} · {{ $item->dimensions ?: 'Ukuran belum diisi' }} · {{ $item->material ?: 'Bahan utama belum diisi' }}</p></div>
 </div>
+@can('hpp.view')
+    @if($item->bom->isNotEmpty())
+        <div class="metric-row">
+            <div class="metric"><small>Estimasi HPP bahan / pcs</small><strong>{{ App\Support\Format::money($item->estimated_hpp) }}</strong></div>
+            <div class="metric"><small>Harga jual resmi</small><strong>{{ $item->price > 0 ? App\Support\Format::money($item->price) : 'Belum ditetapkan' }}</strong></div>
+            <div class="metric"><small>Proyeksi margin kotor</small><strong>{{ $item->price > 0 ? App\Support\Format::money($item->price - $item->estimated_hpp) : '—' }}</strong></div>
+        </div>
+    @endif
+@endcan
 <form method="post" action="{{ route('bom.save',$item) }}" class="form-stack">
     @csrf
     <section class="form-panel">

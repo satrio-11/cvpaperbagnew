@@ -7,20 +7,53 @@ use App\Models\PurchaseOrder;
 use App\Models\Shipment;
 use App\Models\WorkOrder;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class DocumentController extends Controller
 {
     public function show(string $kind, int $id)
     {
+        $extra = [];
         $document = match ($kind) {
-            'quotation','invoice' => $this->sales($kind, $id),
+            'quotation', 'invoice' => $this->sales($kind, $id),
+            'agreement' => $this->agreement($id, $extra),
+            'pickup' => $this->pickup($id),
             'purchase' => $this->purchase($id),
             'work' => $this->work($id),
             'delivery' => $this->delivery($id),
             default => abort(404),
         };
 
-        return view('documents.show', compact('document', 'kind'));
+        return view('documents.show', compact('document', 'kind') + $extra);
+    }
+
+    private function agreement(int $id, array &$extra): Order
+    {
+        Gate::authorize('sales.private');
+
+        $order = Order::with(['lines.item', 'agreements', 'customer'])->findOrFail($id);
+        abort_unless($order->type === 'custom', 404);
+        $active = $order->current_agreement;
+        $designDataUri = null;
+        if ($active && $active->design_path && Storage::exists($active->design_path)) {
+            $mime = Storage::mimeType($active->design_path);
+            if (in_array($mime, ['image/jpeg', 'image/png'], true)) {
+                $designDataUri = 'data:'.$mime.';base64,'.base64_encode(Storage::get($active->design_path));
+            }
+        }
+        $extra = ['activeAgreement' => $active, 'designDataUri' => $designDataUri];
+
+        return $order;
+    }
+
+    private function pickup(int $id): Order
+    {
+        Gate::authorize('sales.fulfillment');
+
+        $order = Order::with(['lines.item', 'lines.reservation', 'shipments', 'pickupAuthorizer'])->findOrFail($id);
+        abort_unless($order->delivery_method === 'pickup' && $order->confirmed_at !== null, 403);
+
+        return $order;
     }
 
     private function sales(string $kind, int $id)

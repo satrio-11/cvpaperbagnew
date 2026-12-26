@@ -8,6 +8,7 @@
     <div class="heading-actions">
         <a class="btn btn-outline" href="{{ route('reports',['module'=>$module,'from'=>$from,'to'=>$to,'type'=>$type,'print'=>1]) }}" target="_blank"><x-icon name="print"/>Cetak / PDF</a>
         <a class="btn btn-outline" href="{{ route('reports',['module'=>$module,'from'=>$from,'to'=>$to,'type'=>$type,'export'=>'csv']) }}"><x-icon name="download"/>Ekspor CSV</a>
+        <a class="btn btn-primary" href="{{ route('reports',['module'=>$module,'from'=>$from,'to'=>$to,'type'=>$type,'export'=>'xlsx']) }}"><x-icon name="download"/>Ekspor Excel (.xlsx)</a>
     </div>
 </div>
 <section class="panel filter-panel"><nav class="tabs" aria-label="Jenis laporan">

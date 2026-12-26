@@ -9,7 +9,12 @@ class Order extends Record
     protected function casts(): array
     {
         return ['specification' => 'array', 'due_date' => 'date', 'confirmed_at' => 'datetime', 'waiting_stock' => 'boolean',
-            'ongkos_kirim' => 'integer', 'ketentuan_pengiriman' => 'array'];
+            'ongkos_kirim' => 'integer', 'ketentuan_pengiriman' => 'array', 'pickup_authorized_at' => 'datetime'];
+    }
+
+    public function pickupAuthorizer()
+    {
+        return $this->belongsTo(User::class, 'pickup_authorized_by');
     }
 
     public function customer()
@@ -54,7 +59,12 @@ class Order extends Record
 
     public function pendingReceipts()
     {
-        return $this->shipments()->whereNotNull('waktu_kirim')->whereNull('waktu_diterima');
+        return $this->shipments()->whereNotNull('waktu_kirim')->whereNull('waktu_diterima')->whereNull('failed_at');
+    }
+
+    public function getTotalWeightKgAttribute(): float
+    {
+        return round((float) $this->lines->sum(fn ($line) => (float) ($line->item?->weight_kg ?? 0) * (int) $line->quantity), 3);
     }
 
     public function completeWhenFulfilled(): bool
@@ -169,6 +179,9 @@ class Order extends Record
 
             return $this->payments->contains(fn ($payment) => $payment->status === 'pending' && $payment->kind === 'receipt')
                 ? 'Menunggu konfirmasi pembayaran' : 'Menunggu pembayaran';
+        }
+        if ($this->delivery_method === 'pickup' && $this->pendingReceipts()->exists()) {
+            return 'Menunggu bukti pengambilan';
         }
         if ($this->delivery_method !== 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
             return 'Dikirim';

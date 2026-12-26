@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialTransfer;
 use App\Models\Order;
+use App\Models\OrderLine;
 use App\Models\ProductionRequest;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
@@ -29,7 +31,7 @@ class Warehouse extends Operation
                 ->contains(fn ($request) => $request->quantity > $request->workOrders->sum('received') || $request->workOrders->contains(fn ($work) => $work->status !== 'closed'));
             $this->ensure(! $exists, 'Masih ada kebutuhan restock aktif. Lanjutkan melalui kebutuhan produksi yang sudah terbit.');
             $id = ProductionRequest::create(['number' => self::number('RST'), 'type' => 'restock', 'item_id' => $item->id,
-                'quantity' => $quantity, 'due_date' => now()->addDays(7), 'reason' => $reason])->id;
+                'quantity' => $quantity, 'due_date' => now()->addDays(7), 'material_due_date' => now()->addDays(2), 'reason' => $reason])->id;
             $this->audit('request', $id, 'Kebutuhan restock dibuat', ['quantity' => $quantity, 'reason' => $reason]);
 
             return $id;
@@ -168,26 +170,45 @@ class Warehouse extends Operation
         });
     }
 
-    public function issueMaterial(MaterialRequirement $requirement, float $quantity, string $token): int
+    public function issueMaterial(MaterialRequirement $requirement, float $quantity, string $token, ?bool $requireConfirmation = null): int
     {
-        return $this->run('warehouse.execute', $token, 'material.issue.'.$requirement->id, function () use ($requirement, $quantity, $token) {
+        return $this->run('warehouse.execute', $token, 'material.issue.'.$requirement->id, function () use ($requirement, $quantity, $token, $requireConfirmation) {
             $work = WorkOrder::lockForUpdate()->findOrFail($requirement->work_order_id);
             $requirement = $requirement->fresh();
             $this->checkMaterialHandover($work, $quantity, $requirement->initial_remaining);
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
             $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
-            if ($work->status === 'materials' && $work->hasInitialMaterials()) {
+            $twoParty = $requireConfirmation ?? (bool) $work->require_material_handover;
+            MaterialTransfer::create([
+                'number' => self::number('TRF'),
+                'work_order_id' => $work->id,
+                'material_requirement_id' => $requirement->id,
+                'item_id' => $requirement->item_id,
+                'issued_quantity' => $quantity,
+                'received_quantity' => $twoParty ? null : $quantity,
+                'discrepancy_quantity' => 0,
+                'status' => $twoParty ? 'pending' : 'received',
+                'issued_by' => $this->actor->id,
+                'issued_at' => now(),
+                'received_by' => $twoParty ? null : $this->actor->id,
+                'received_at' => $twoParty ? null : now(),
+                'notes' => $twoParty ? 'Menunggu konfirmasi penerimaan fisik oleh Produksi/Operator.' : 'Serah terima bahan awal tercatat.',
+            ]);
+            $work->refresh()->load(['materials', 'materialTransfers']);
+            if ($work->status === 'materials' && $work->hasInitialMaterials() && $work->hasConfirmedMaterials()) {
                 $work->update(['status' => 'ready']);
+                Scheduling::syncForWorkOrder($work, $this->actor->id);
             }
-            $this->audit('work', $work->id, 'Bahan diserahkan', ['requirement_id' => $requirement->id, 'quantity' => $quantity]);
+            $this->audit('work', $work->id, $twoParty ? 'Bahan diserahkan Gudang (menunggu konfirmasi Produksi)' : 'Bahan diserahkan',
+                ['requirement_id' => $requirement->id, 'quantity' => $quantity]);
 
             return $work->id;
         });
     }
 
-    public function issueAddition(MaterialAddition $addition, float $quantity, string $token): int
+    public function issueAddition(MaterialAddition $addition, float $quantity, string $token, ?bool $requireConfirmation = null): int
     {
-        return $this->run('warehouse.execute', $token, 'material.addition-issue.'.$addition->id, function () use ($addition, $quantity, $token) {
+        return $this->run('warehouse.execute', $token, 'material.addition-issue.'.$addition->id, function () use ($addition, $quantity, $token, $requireConfirmation) {
             $work = WorkOrder::whereHas('materialAdditions', fn ($rows) => $rows->whereKey($addition->id))->lockForUpdate()->firstOrFail();
             $addition = $addition->fresh(['requirement.item']);
             $requirement = $addition->requirement;
@@ -196,6 +217,23 @@ class Warehouse extends Operation
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token);
             $addition->increment('issued', $quantity);
             $requirement->increment('issued', $quantity);
+            $twoParty = $requireConfirmation ?? (bool) $work->require_material_handover;
+            MaterialTransfer::create([
+                'number' => self::number('TRF'),
+                'work_order_id' => $work->id,
+                'material_requirement_id' => $requirement->id,
+                'material_addition_id' => $addition->id,
+                'item_id' => $requirement->item_id,
+                'issued_quantity' => $quantity,
+                'received_quantity' => $twoParty ? null : $quantity,
+                'discrepancy_quantity' => 0,
+                'status' => $twoParty ? 'pending' : 'received',
+                'issued_by' => $this->actor->id,
+                'issued_at' => now(),
+                'received_by' => $twoParty ? null : $this->actor->id,
+                'received_at' => $twoParty ? null : now(),
+                'notes' => $twoParty ? 'Bahan tambahan menunggu konfirmasi Produksi.' : 'Serah terima bahan tambahan.',
+            ]);
             $this->audit('work', $work->id, 'Bahan tambahan diserahkan', ['addition_id' => $addition->id, 'quantity' => $quantity]);
 
             return $work->id;
@@ -255,9 +293,31 @@ class Warehouse extends Operation
             $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
             $dispatch = $order->delivery_method !== 'pickup';
             $this->ensure(! $dispatch || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
-            $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
-                'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id,
-                'waktu_kirim' => $dispatch ? now() : null, 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
+
+            $awaitPickupProof = ! $dispatch && (
+                ! empty($data['await_pickup_proof'])
+                || ($order->pickup_authorized_at !== null && empty($data['pickup_proof_completed']) && empty($data['pickup_proof_path']) && empty($data['pickup_collector_contact']))
+            );
+
+            $collectorName = ! $dispatch ? ($data['pickup_collector_name'] ?? $data['recipient']) : null;
+            $handoverAt = (! $dispatch && ! $awaitPickupProof) ? ($data['pickup_handover_at'] ?? now()) : null;
+
+            $shipment = Shipment::create([
+                'number' => self::number('SJ'),
+                'order_id' => $order->id,
+                'recipient' => $data['recipient'],
+                'reference' => $data['reference'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'created_by' => $this->actor->id,
+                'waktu_kirim' => ($dispatch || $awaitPickupProof) ? now() : null,
+                'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null,
+                'pickup_collector_name' => $collectorName,
+                'pickup_collector_contact' => $data['pickup_collector_contact'] ?? null,
+                'pickup_handover_at' => $handoverAt,
+                'pickup_proof_path' => $data['pickup_proof_path'] ?? null,
+                'pickup_handover_notes' => $data['pickup_handover_notes'] ?? null,
+                'pickup_confirmed_by' => (! $dispatch && ! $awaitPickupProof) ? $this->actor->id : null,
+            ]);
             $sum = 0;
             foreach ($data['lines'] as $row) {
                 $line = $order->lines->firstWhere('id', (int) $row['line_id']);
@@ -275,8 +335,88 @@ class Warehouse extends Operation
             }
             $this->ensure($sum > 0, 'Isi setidaknya satu jumlah pengeluaran.');
             $order->completeWhenFulfilled();
-            $this->audit('order', $order->id, $dispatch ? 'Barang dikirim' : 'Barang diserahkan',
+            $action = match (true) {
+                $dispatch => 'Barang dikirim',
+                $awaitPickupProof => 'Barang keluar gudang (menunggu bukti serah terima pengambilan)',
+                default => 'Barang diserahkan',
+            };
+            $this->audit('order', $order->id, $action,
                 ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
+
+            return $order->id;
+        });
+    }
+
+    public function confirmPickupHandover(Shipment $shipment, array $data, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'shipment.pickup-handover.'.$shipment->id, function () use ($shipment, $data) {
+            $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
+            $shipment = $shipment->fresh();
+            $this->ensure($order->status === 'confirmed' && $order->delivery_method === 'pickup' && $shipment->awaiting_receipt,
+                'Pengambilan ini tidak sedang menunggu bukti serah terima.');
+            $this->ensure(trim($data['pickup_collector_name'] ?? '') !== '' && trim($data['pickup_collector_contact'] ?? '') !== '',
+                'Nama pengambil dan kontak/identitas pengambil wajib dicatat.');
+
+            $handoverAt = $data['pickup_handover_at'] ?? now();
+            $shipment->update([
+                'waktu_diterima' => $handoverAt,
+                'diterima_oleh' => $data['pickup_collector_name'],
+                'pickup_collector_name' => $data['pickup_collector_name'],
+                'pickup_collector_contact' => $data['pickup_collector_contact'],
+                'pickup_handover_at' => $handoverAt,
+                'pickup_handover_notes' => $data['pickup_handover_notes'] ?? null,
+                'pickup_proof_path' => $data['pickup_proof_path'] ?? $shipment->pickup_proof_path,
+                'pickup_confirmed_by' => $this->actor->id,
+            ]);
+
+            $completed = $order->completeWhenFulfilled();
+            $this->audit('order', $order->id, 'Bukti serah terima pengambilan dilengkapi', [
+                'shipment_id' => $shipment->id,
+                'collector' => $shipment->pickup_collector_name,
+                'pesanan_selesai' => $completed,
+            ]);
+
+            return $order->id;
+        });
+    }
+
+    public function failShipment(Shipment $shipment, string $reason, string $token): int
+    {
+        return $this->run('warehouse.execute', $token, 'shipment.fail.'.$shipment->id, function () use ($shipment, $reason, $token) {
+            $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
+            $shipment = Shipment::with(['lines.orderLine.item', 'lines.orderLine.reservation'])->lockForUpdate()->findOrFail($shipment->id);
+            $this->ensure($order->status === 'confirmed' && $order->delivery_method !== 'pickup' && $shipment->awaiting_receipt,
+                'Hanya kiriman berstatus Dikirim yang dapat dicatat gagal sampai / kembali ke Gudang.');
+            $this->ensure(mb_strlen(trim($reason)) >= 5, 'Alasan pengiriman gagal wajib diisi minimal 5 karakter.');
+
+            $restoredTotal = 0;
+            foreach ($shipment->lines as $sl) {
+                $qty = (int) ($sl->quantity - $sl->returned);
+                if ($qty <= 0) {
+                    continue;
+                }
+                $restoredTotal += $qty;
+                $orderLine = OrderLine::lockForUpdate()->findOrFail($sl->order_line_id);
+                $item = Item::lockForUpdate()->findOrFail($orderLine->item_id);
+                Ledger::move($this->actor, $item, $qty, 'Retur kiriman gagal', $shipment->number, $token.'-fail-'.$sl->id, $reason);
+                $reservation = Reservation::firstOrCreate(['order_line_id' => $orderLine->id], ['item_id' => $item->id, 'quantity' => 0]);
+                $reservation->increment('quantity', $qty);
+                $item->increment('reserved', $qty);
+                $orderLine->update(['delivered' => max(0, $orderLine->delivered - $qty)]);
+                $sl->increment('returned', $qty);
+            }
+
+            $shipment->update([
+                'failed_at' => now(),
+                'failure_reason' => $reason,
+                'failed_by' => $this->actor->id,
+            ]);
+
+            $this->audit('order', $order->id, 'Pengiriman gagal dan stok kembali dialokasikan', [
+                'shipment_id' => $shipment->id,
+                'quantity' => $restoredTotal,
+                'reason' => $reason,
+            ]);
 
             return $order->id;
         });

@@ -9,6 +9,8 @@
 @endcan
 <div class="page-heading"><div><div class="detail-title"><h1>{{ $order->number }}</h1><x-badge :value="$order->label"/></div><p>{{ $order->title }} · {{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $order->version }}</p></div>
 @can('sales.private')<div class="heading-actions"><a class="btn btn-outline" href="{{ route('documents.show',['quotation',$order->id]) }}" target="_blank"><x-icon name="file"/>Penawaran</a>
+@if($order->type === 'custom')<a class="btn btn-outline" href="{{ route('documents.show',['agreement',$order->id]) }}" target="_blank"><x-icon name="file"/>Persetujuan desain</a>@endif
+@if($order->delivery_method === 'pickup' && $order->confirmed_at)<a class="btn btn-outline" href="{{ route('documents.show',['pickup',$order->id]) }}" target="_blank"><x-icon name="print"/>Otorisasi ambil</a>@endif
 @if($order->confirmed_at)<a class="btn btn-primary" href="{{ route('documents.show',['invoice',$order->id]) }}" target="_blank"><x-icon name="print"/>Nota</a>@endif
 </div>
 @endcan</div>
@@ -85,12 +87,18 @@
 @endforelse</div></section>
 @endcan
 @can('sales.fulfillment')<section class="panel" id="retur-pelanggan"><div class="panel-header"><h2>Penyerahan & retur</h2></div><div class="panel-body">
+@if($order->delivery_method === 'pickup' && $order->pickup_code)
+    <div class="inline-note section-gap"><strong>Otorisasi Pengambilan {{ $order->pickup_code }}</strong> · Pengambil: {{ $order->pickup_delegate_name }} ({{ $order->pickup_delegate_contact }}) @if(auth()->user()->can('sales.fulfillment')) · <a class="btn-link" href="{{ route('documents.show',['pickup',$order->id]) }}" target="_blank">Cetak surat otorisasi</a>@endif</div>
+@endif
 @forelse($order->shipments as $shipment)<div class="inline-note" style="margin-bottom:15px"><div class="work-card-top"><div><strong>{{ $shipment->number }}</strong><p>{{ ($shipment->waktu_kirim ?? $shipment->created_at)->format('d/m/Y H:i') }} · Penerima tujuan {{ $shipment->recipient }}</p>
 @if($shipment->nama_ekspedisi || $shipment->reference)<p>{{ $shipment->nama_ekspedisi }} {{ $shipment->reference }}</p>@endif
+@if($shipment->pickup_collector_name)<p>Pengambil: {{ $shipment->pickup_collector_name }} @if($shipment->pickup_collector_contact)({{ $shipment->pickup_collector_contact }})@endif @if($shipment->pickup_handover_at)· {{ $shipment->pickup_handover_at->format('d/m/Y H:i') }}@endif</p>@endif
+@if($shipment->pickup_proof_path)<a class="btn-link" href="{{ route('warehouse.pickup-proof',$shipment) }}"><x-icon name="download"/>Unduh bukti pengambilan</a>@endif
 @if($shipment->waktu_diterima)<p>Diterima {{ $shipment->diterima_oleh }} · {{ $shipment->waktu_diterima->format($shipment->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}</p>@endif
+@if($shipment->is_failed)<p class="text-red">Kiriman gagal ({{ $shipment->failed_at->format('d/m/Y H:i') }}): {{ $shipment->failure_reason }}</p>@endif
 </div><div class="heading-actions"><x-badge :value="$shipment->label"/><a class="btn-link" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>Surat jalan</a></div></div>
 @can('sales.manage')
-    @if($shipment->awaiting_receipt)
+    @if($shipment->awaiting_receipt && $order->delivery_method !== 'pickup')
         <button type="button" class="btn btn-primary btn-sm section-gap" data-dialog-open="terima-{{ $shipment->id }}" aria-haspopup="dialog">Konfirmasi penerimaan</button>
         @include('sales.receipt-dialog')
     @elseif($shipment->sumber_konfirmasi)
@@ -98,9 +106,32 @@
         @if($shipment->bukti_penerimaan_path)<a class="btn-link" href="{{ route('shipments.proof',$shipment) }}"><x-icon name="download"/>Unduh bukti penerimaan</a>@endif
     @endif
 @endcan
+@can('warehouse.execute')
+    @if($shipment->awaiting_receipt && $order->delivery_method === 'pickup')
+        <details class="accordion section-gap" open><summary>Lengkapi bukti serah terima pengambilan</summary>
+            <form method="post" enctype="multipart/form-data" action="{{ route('warehouse.pickup-handover',$shipment) }}" class="accordion-content compact-form">
+                <x-token/>
+                <x-field label="Nama pengambil" name="pickup_collector_name" :value="$shipment->pickup_collector_name ?? $order->pickup_delegate_name ?? $shipment->recipient" :required="true"/>
+                <x-field label="Kontak / identitas pengambil" name="pickup_collector_contact" :value="$order->pickup_delegate_contact" :required="true"/>
+                <x-field label="Waktu serah terima" name="pickup_handover_at" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" :required="true"/>
+                <x-field label="Bukti serah terima (opsional)" name="pickup_proof" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                <div class="full-width"><x-field label="Catatan serah terima" name="pickup_handover_notes"/></div>
+                <button class="btn btn-primary full-width">Simpan bukti pengambilan</button>
+            </form>
+        </details>
+    @elseif($shipment->awaiting_receipt && $order->delivery_method !== 'pickup')
+        <details class="accordion section-gap"><summary>Catat kiriman gagal / retur ke Gudang</summary>
+            <form method="post" action="{{ route('warehouse.shipment-fail',$shipment) }}" class="accordion-content compact-form" data-confirm="Kembalikan stok dan alokasi kiriman gagal ini ke Gudang?">
+                <x-token/>
+                <div class="full-width"><x-field label="Alasan pengiriman gagal sampai" name="reason" minlength="5" :required="true"/></div>
+                <button class="btn btn-danger full-width">Kembalikan stok kiriman gagal</button>
+            </form>
+        </details>
+    @endif
+@endcan
 @foreach($shipment->lines as $sl)<p>{{ $sl->orderLine->name }}: {{ $sl->quantity }} pcs · Retur {{ $sl->returned }} pcs</p>
 @can('warehouse.execute')
-@if(! $shipment->awaiting_receipt && $sl->returned < $sl->quantity)<details class="accordion section-gap"><summary>Catat retur & pemeriksaan</summary><form class="accordion-content compact-form" method="post" action="{{ route('warehouse.customer-return',$sl) }}" data-confirm="Konfirmasi penerimaan fisik dan pemeriksaan retur ini?"><x-token/><x-field label="Jumlah retur" name="quantity" type="number" min="1" :max="$sl->quantity - $sl->returned" :required="true"/><x-field label="Lolos pemeriksaan" name="accepted" type="number" min="0" value="0" :required="true"/><div class="full-width"><x-field label="Alasan & hasil pemeriksaan" name="reason" :required="true"/></div><button class="btn btn-primary full-width">Simpan retur</button></form></details>
+@if(! $shipment->awaiting_receipt && ! $shipment->is_failed && $sl->returned < $sl->quantity)<details class="accordion section-gap"><summary>Catat retur &amp; pemeriksaan</summary><form class="accordion-content compact-form" method="post" action="{{ route('warehouse.customer-return',$sl) }}" data-confirm="Konfirmasi penerimaan fisik dan pemeriksaan retur ini?"><x-token/><x-field label="Jumlah retur" name="quantity" type="number" min="1" :max="$sl->quantity - $sl->returned" :required="true"/><x-field label="Lolos pemeriksaan" name="accepted" type="number" min="0" value="0" :required="true"/><div class="full-width"><x-field label="Alasan &amp; hasil pemeriksaan" name="reason" :required="true"/></div><button class="btn btn-primary full-width">Simpan retur</button></form></details>
 @endif
 @endcan
 @endforeach</div>
@@ -151,7 +182,19 @@
 @elseif($order->status === 'confirmed' && $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt))
     <a class="btn btn-primary" href="#retur-pelanggan">Lihat penerimaan pelanggan</a>
 @endif
-@if($order->type==='custom' && $order->status==='draft' && !$order->current_agreement)<details class="accordion" open><summary>Kesepakatan pelanggan</summary><form class="accordion-content" method="post" enctype="multipart/form-data" action="{{ route('orders.action',[$order,'agreement']) }}"><x-token/><x-field label="Kanal kesepakatan" name="channel"><select name="channel"><option>WhatsApp</option><option>Email</option><option>Tatap muka</option></select></x-field><x-field label="Nama pihak yang menyepakati" name="contact" :value="$order->customer_name" :required="true"/><x-field label="Waktu persetujuan" name="agreed_at" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" :required="true"/><x-field label="Bukti kesepakatan lengkap" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" :required="true" hint="Sertakan desain final, spesifikasi, jumlah, harga, dan tenggat. Jika hanya mengunggah satu berkas, Produksi menggunakan berkas ini sebagai acuan desain. Maks. 5 MB."/><x-field label="Desain terpisah (opsional)" name="design" type="file" accept=".jpg,.jpeg,.png,.pdf" hint="Gunakan ini bila Produksi perlu berkas desain tersendiri. Maks. 10 MB."/><button class="btn btn-primary btn-block">Simpan kesepakatan v{{ $order->version }}</button></form></details>
+@if($order->type==='custom' && $order->status==='draft' && !$order->current_agreement)<details class="accordion" open><summary>Kesepakatan pelanggan</summary><form class="accordion-content" method="post" enctype="multipart/form-data" action="{{ route('orders.action',[$order,'agreement']) }}"><x-token/><input type="hidden" name="expected_version" value="{{ $order->version }}"><x-field label="Kanal kesepakatan" name="channel"><select name="channel"><option>WhatsApp</option><option>Email</option><option>Tatap muka</option></select></x-field><x-field label="Nama pihak yang menyepakati" name="contact" :value="$order->customer_name" :required="true"/><x-field label="Waktu persetujuan" name="agreed_at" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" :required="true"/><x-field label="Bukti kesepakatan lengkap" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" :required="true" hint="Sertakan desain final, spesifikasi, jumlah, harga, dan tenggat. Jika hanya mengunggah satu berkas, Produksi menggunakan berkas ini sebagai acuan desain. Maks. 5 MB."/><x-field label="Desain terpisah (opsional)" name="design" type="file" accept=".jpg,.jpeg,.png,.pdf" hint="Gunakan ini bila Produksi perlu berkas desain tersendiri. Maks. 10 MB."/><button class="btn btn-primary btn-block">Simpan kesepakatan v{{ $order->version }}</button></form></details>
+@endif
+@if($order->delivery_method === 'pickup' && $order->status === 'confirmed' && $order->outstanding === 0)
+    <details class="accordion" @if(!$order->pickup_code) open @endif>
+        <summary>{{ $order->pickup_code ? 'Perbarui otorisasi ambil ('.$order->pickup_code.')' : 'Terbitkan otorisasi pengambilan' }}</summary>
+        <form class="accordion-content" method="post" action="{{ route('orders.pickup-authorize',$order) }}">
+            <x-token/>
+            <x-field label="Nama pengambil yang diberi kuasa" name="pickup_delegate_name" :value="$order->pickup_delegate_name ?? $order->customer_name" :required="true"/>
+            <x-field label="Kontak / identitas pengambil" name="pickup_delegate_contact" :value="$order->pickup_delegate_contact" :required="true"/>
+            <x-field label="Catatan pengambilan (opsional)" name="pickup_notes" :value="$order->pickup_notes" type="textarea"/>
+            <button class="btn btn-outline btn-block">Simpan otorisasi pengambilan</button>
+        </form>
+    </details>
 @endif
 @if($order->status !== 'cancelled') @include('sales.payment-form', ['kind'=>'receipt']) @endif
 @if(in_array($order->status,['draft','confirmed'],true) && $order->shipments->isEmpty())
@@ -197,12 +240,17 @@
     @if($pendingReceipts->isNotEmpty())<p>Penjualan akan mencatat penerimaan pelanggan.</p>@endif
 </section>
 @if($order->outstanding===0 && $order->available_to_ship>0)<details class="accordion" open>
-<summary>{{ $order->delivery_method === 'pickup' ? 'Konfirmasi penyerahan' : 'Catat pengiriman' }}</summary><form class="accordion-content" method="post" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang sudah keluar secara fisik dari Gudang?"><x-token/>
+<summary>{{ $order->delivery_method === 'pickup' ? 'Konfirmasi penyerahan' : 'Catat pengiriman' }}</summary><form class="accordion-content" method="post" enctype="multipart/form-data" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang sudah keluar secara fisik dari Gudang?"><x-token/>
 @foreach($order->lines as $i=>$line)<input type="hidden" name="lines[{{ $i }}][line_id]" value="{{ $line->id }}"><x-field :label="$line->name.' (pcs)'" name="lines[{{ $i }}][quantity]" type="number" min="0" :max="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :value="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :required="true"/>
-@endforeach<x-field label="Nama penerima" name="recipient" :required="true"/>
+@endforeach<x-field label="Nama penerima" name="recipient" :value="$order->pickup_delegate_name" :required="true"/>
 @if($order->delivery_method === 'expedition')
     <x-field label="Nama ekspedisi (opsional)" name="nama_ekspedisi"/>
     <x-field label="Nomor resi (opsional)" name="reference"/>
+@elseif($order->delivery_method === 'pickup')
+    <x-field label="Kontak / identitas pengambil (opsional)" name="pickup_collector_contact" :value="$order->pickup_delegate_contact"/>
+    <x-field label="Bukti serah terima pengambilan (opsional)" name="pickup_proof" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+    <x-field label="Referensi serah terima (opsional)" name="reference" :value="$order->pickup_code"/>
+    <label class="checkbox"><input type="checkbox" name="await_pickup_proof" value="1">Tahan penyelesaian sampai bukti serah terima pengambilan dilengkapi terpisah</label>
 @else
     <x-field label="Referensi serah terima (opsional)" name="reference"/>
 @endif

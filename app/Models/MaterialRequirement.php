@@ -48,4 +48,9 @@ class MaterialRequirement extends Record
     {
         return $this->belongsTo(WorkOrder::class);
     }
+
+    public function transfers()
+    {
+        return $this->hasMany(MaterialTransfer::class)->latest('id');
+    }
 }

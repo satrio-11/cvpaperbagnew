@@ -65,6 +65,9 @@
 @if($item->kind==='product')<a class="btn btn-outline" href="{{ route('bom.edit',$item) }}"><x-icon name="clipboard"/>Atur BOM standar</a>
 @endif
 @endcan<section class="form-panel"><h3>Informasi item</h3>
+<div class="summary-row"><span>Kategori</span><strong>{{ $item->category ?? ($item->kind === 'material' ? 'Bahan Baku' : 'Tas Kertas') }}</strong></div>
+@if($item->weight_kg)<div class="summary-row"><span>Berat satuan</span><strong>{{ App\Support\Format::qty($item->weight_kg) }} kg</strong></div>@endif
+@can('hpp.view')<div class="summary-row"><span>Biaya standar / HPP</span><strong>{{ App\Support\Format::money($item->cost_price ?? 0) }}</strong></div>@endcan
 @if($item->kind !== 'custom')
     <div class="summary-row"><span>Batas minimum</span><strong>{{ App\Support\Format::qty($item->minimum) }} {{ $item->unit }}</strong></div>
     <div class="summary-row"><span>Target stok</span><strong>{{ App\Support\Format::qty($item->target) }} {{ $item->unit }}</strong></div>
