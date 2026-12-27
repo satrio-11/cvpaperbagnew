@@ -44,6 +44,7 @@ Revisi 27–28 Desember 2026. Pengujian memakai data simulasi.
 - **php scripts/lint-views.php** serta **npm.cmd run check** lulus. **php scripts/concurrency-check.php** lulus untuk alokasi stok, pengadaan, penerbitan SPK, tabrakan slot, dan penerimaan.
 - **php scripts/verify-affa-migration.php** lulus. Saldo historis 95 lembar dan jumlah transaksi sama setelah migrasi serta rollback. Pemeriksaan foreign key menghasilkan nol galat.
 - Browser memeriksa DOM, fokus tombol, dua akun dan pengiriman formulir. Ukuran tombol konfirmasi 148×44, 163×44, dan 191×45 px pada tiga layar uji. Hasil dicatat dalam teks.
+- Pengujian paralel di Windows sempat gagal saat server browser dan PHPUnit menulis cache Blade yang sama. Server fixture sekarang memakai direktori kompilasi Blade sendiri.
 
 ## Skema, pemulihan dan status Git
 
