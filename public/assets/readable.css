@@ -171,6 +171,25 @@ small { font-size: .8rem; }
 
 .btn .icon { flex-shrink: 0; }
 .btn-sm { font-size: .82rem; }
+
+/* Keep order actions aligned and readable at every supported text size. */
+.sales-order-table :is(th, td):last-child {
+    width: calc(5.5rem + 28px);
+    min-width: calc(5.5rem + 28px);
+    text-align: center;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    vertical-align: middle;
+}
+
+.sales-order-table td:last-child > .btn {
+    min-width: 5.5rem;
+    min-height: 40px;
+    justify-content: center;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
 .stat-number { font-size: 1.85rem; }
 .stat-top { align-items: flex-start; }
 .stat-icon { flex-shrink: 0; }
