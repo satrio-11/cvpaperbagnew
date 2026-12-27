@@ -31,19 +31,20 @@ for (const role of ['production','operator','warehouse','clerk']) {
 }
 roles.admin.push(['catalog-import','/katalog/impor']);
 const readingSize = Number(process.env.BROWSER_READING_SIZE || 18);
-if (![18,20,22].includes(readingSize)) throw new Error('BROWSER_READING_SIZE must be 18, 20, or 22.');
-const samples = new Set(['dashboard','login','ready','custom','production','payments','quality','inventory','new-purchase','outbound','reports','report-sales']);
+if (![16,18,20,22].includes(readingSize)) throw new Error('BROWSER_READING_SIZE must be 16, 18, 20, or 22.');
+const samples = new Set(['dashboard','login','ready','custom','production','payments','quality','inventory','new-purchase','outbound','reports','report-sales','schedule']);
 const pages = [];
 
 async function layout(role, page, width) {
   const info = await browser.eval(`({
     title: document.querySelector('h1')?.textContent.trim(),
     overflow: document.documentElement.scrollWidth > innerWidth + 1,
+    scheduleOverflow: [...document.querySelectorAll('.schedule-panel .table-wrap, .schedule-panel .filters')].some(el => el.scrollWidth > el.clientWidth + 1),
     font: parseFloat(getComputedStyle(document.body).fontSize),
     sidebarOverlap: innerWidth > 760 && !!document.querySelector('.sidebar') && document.querySelector('.sidebar').getBoundingClientRect().right > document.querySelector('.app-shell').getBoundingClientRect().left + 1,
     workspace: !!document.querySelector('#workspace-sidebar')
   })`);
-  if (!info.title || (role !== 'guest' && !info.workspace) || info.overflow || info.sidebarOverlap || info.font !== readingSize) {
+  if (!info.title || (role !== 'guest' && !info.workspace) || info.overflow || info.scheduleOverflow || info.sidebarOverlap || info.font !== readingSize) {
     throw new Error(role+'/'+page+'/'+width+': '+JSON.stringify(info));
   }
   pages.push({role,page,width,title:info.title});
@@ -102,10 +103,19 @@ try {
   await browser.go('/login');
   await browser.eval('localStorage.removeItem("iscp.reading-size")');
   await browser.go('/login');
+  await browser.eval('document.querySelector("[data-reading-smaller]").click()');
+  if (!await browser.eval('getComputedStyle(document.body).fontSize === "16px" && document.querySelector("[data-reading-smaller]").disabled')) {
+    throw new Error('Ukuran tulisan standar tidak bisa diperkecil ke 16 px.');
+  }
+  await browser.eval('document.querySelector("[data-reading-larger]").click()');
   await browser.eval('document.querySelector("[data-reading-larger]").click(); document.querySelector("[data-reading-larger]").click()');
   await browser.go('/login');
   if (!await browser.eval('getComputedStyle(document.body).fontSize === "22px" && document.querySelector("[data-reading-larger]").disabled')) {
     throw new Error('Ukuran tulisan tidak tersimpan setelah pindah halaman.');
+  }
+  await browser.eval('document.querySelector("[data-reading-smaller]").click()');
+  if (!await browser.eval('getComputedStyle(document.body).fontSize === "20px" && !document.querySelector("[data-reading-larger]").disabled')) {
+    throw new Error('Ukuran tulisan maksimum tidak bisa diturunkan kembali.');
   }
   await browser.eval(`localStorage.setItem('iscp.reading-size', '${readingSize}')`);
   for (const [role, routes] of Object.entries({guest:[['login','/login']],...roles})) {

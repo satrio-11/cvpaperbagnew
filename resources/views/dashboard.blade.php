@@ -10,7 +10,7 @@
 @endforeach</div>
 <div class="dashboard-grid"><section class="panel">
 @if($role==='sales')
-@include('dashboard.recent-orders-body')
+@include('dashboard.sales-chart')
 @else
 <div class="panel-header"><div><h2>{{ auth()->user()->can('warehouse.execute') ? 'Penerimaan hasil produksi' : 'Progres pekerjaan' }}</h2><p>Hasil lolos QC final terhadap target SPK</p></div><a class="btn-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks') : route('production.index') }}">Lihat pekerjaan <x-icon name="arrow"/></a></div><div class="chart-work">
 @forelse($works->take(4) as $work)<a class="chart-work-item" href="{{ route('production.show',$work) }}" style="display:block"><div><strong>{{ $work->number }}</strong><span>{{ $work->final_passed }} / {{ $work->quantity }} pcs</span></div><div class="progress-track"><div class="progress-fill" style="width:{{ min(100,$work->final_passed/$work->quantity*100) }}%"></div></div></a>
@@ -23,11 +23,7 @@
 @endforelse</div><div class="priority-footer"><x-icon name="help"/>Diperbarui dari transaksi dan persediaan saat ini</div></section></div>
 <div class="dashboard-grid">
 @canany(['sales.view','warehouse.execute'])
-@if($role==='sales')
-<section class="panel">@include('dashboard.sales-chart')</section>
-@else
 @include('dashboard.recent-orders')
-@endif
 @endcanany
 <section class="panel"><div class="panel-header"><h2>Aktivitas terbaru</h2><span class="tag">RIWAYAT SISTEM</span></div><div class="panel-body"><x-timeline :events="$events"/></div></section></div>
 @endsection

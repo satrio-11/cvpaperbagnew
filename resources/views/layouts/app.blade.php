@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#245443"><title>
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#182a42"><title>
 @yield('title','Ringkasan') · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}" defer></script><x-readable-assets/></head>
 <body class="workspace-body"><a href="#main" class="skip-link">Langsung ke konten</a><div class="sidebar-overlay" data-sidebar-close></div>
 <aside id="workspace-sidebar" class="sidebar" aria-label="Navigasi utama">
@@ -74,7 +74,7 @@
 @can('workspace.search')
 @unless(request()->routeIs('search'))
 <form class="global-search" action="{{ route('search') }}" method="get" role="search" aria-label="Pencarian workspace">
-    <x-search-input label="Cari dokumen atau item" minlength="2" required data-workspace-search>
+    <x-search-input label="Cari dokumen atau item" placeholder="Cari di aplikasi" minlength="2" required data-workspace-search>
         <kbd aria-hidden="true">/</kbd>
     </x-search-input>
 </form>

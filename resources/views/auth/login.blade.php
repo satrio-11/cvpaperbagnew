@@ -1,6 +1,13 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Masuk · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}" defer></script><x-readable-assets/></head><body class="login-body">
-<section class="login-story"><a href="{{ route('login') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span></a><div class="login-story-content"><span class="eyebrow light">INTEGRATED SUPPLY CHAIN PLATFORM</span><h1>Kelola pekerjaan<br>dengan lebih mudah.</h1><p>Penjualan, produksi, dan gudang terhubung dalam satu ruang kerja yang lebih sederhana.</p><div class="login-bags"><x-bag color="cream"/><x-bag color="kraft"/><x-bag color="navy"/></div><div class="login-modules"><span>01 <strong>Penjualan</strong></span><x-icon name="arrow"/><span>02 <strong>Produksi</strong></span><x-icon name="arrow"/><span>03 <strong>Gudang</strong></span></div></div><small>Dirancang untuk setiap langkah CV Paperbag Abadi.</small></section>
-<main class="login-main"><x-reading-tools/><div class="login-card"><span class="login-label"><span class="online-dot"></span> WORKSPACE OPERASIONAL</span><h2>Selamat datang kembali.</h2><p class="muted">Masuk untuk melanjutkan pekerjaan Anda hari ini.</p>
+<section class="login-story">
+    <a href="{{ route('login') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span></a>
+    <div class="login-story-content">
+        <h2>Dari ide menjadi karya. Dari pesanan hingga pelanggan.</h2>
+        <p>Penjualan, produksi, dan gudang terhubung dalam satu ruang kerja yang lebih sederhana.</p>
+        <div class="login-bags" aria-hidden="true"><x-bag color="cream"/><x-bag color="kraft"/><x-bag color="navy"/></div>
+    </div>
+</section>
+<main class="login-main"><x-reading-tools/><div class="login-card"><h1>Selamat datang kembali.</h1><p class="muted">Masuk untuk melanjutkan pekerjaan Anda hari ini.</p>
 @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>
 @endif
 <form method="post" action="{{ route('login.store') }}">

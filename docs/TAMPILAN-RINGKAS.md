@@ -1,19 +1,18 @@
 # Tampilan aplikasi yang lebih mudah dibaca
 
-Desain krem dan hijau tua yang dipilih pengguna sudah diterapkan melalui tata letak bersama aplikasi. Buka http://127.0.0.1:8000/login. Halaman `/contoh-tampilan` beserta aset, dokumentasi, dan gambar contoh lamanya sudah dihapus; alamat tersebut mengembalikan 404.
+Buka http://127.0.0.1:8000/login untuk mencoba tampilan aplikasi.
 
 ## Perubahan
 
-- Sidebar putih dengan penanda menu aktif hijau, latar krem, dan tombol utama hijau tua.
-- Tulisan utama 18 px. Tombol **A− / A+** menyediakan pilihan 18, 20, dan 22 px. Pilihan tersimpan pada browser yang sama dan berlaku saat berpindah halaman maupun masuk kembali. Jika penyimpanan browser diblokir, tombol tetap bekerja pada halaman aktif.
-- Tombol aksi besar, label dan informasi pendukung lebih jelas, kolom isian lebih tinggi, serta kontrol pencarian dan filter dengan tinggi yang seragam.
-- Ringkasan penjualan menempatkan pesanan terbaru bersama pekerjaan yang perlu perhatian. Grafik tetap tersedia di bawahnya.
-- Formulir, daftar, detail transaksi, katalog, persediaan, jadwal produksi, serah terima, laporan, pengaturan, login, serta halaman kesalahan memakai tema yang sama untuk sembilan peran.
+- Sidebar biru tua dengan menu aktif kuning dan halaman masuk dengan ilustrasi paper bag.
+- Tombol **A− / A+** menyediakan pilihan 16, 18, 20, dan 22 px dengan ukuran awal 18 px. Browser menyimpan pilihan saat berpindah halaman dan masuk kembali.
+- Jadwal produksi menampilkan tabel pada ruang yang lebar dan kartu berlabel ketika layar sempit atau tulisan diperbesar.
+- Ringkasan penjualan menampilkan grafik aktivitas dan pekerjaan yang perlu perhatian di atas daftar pesanan terbaru.
 - Dokumen cetak dan katalog PDF menggunakan warna hijau dan teks lebih jelas. Ukuran cetak disesuaikan dengan kertas A4, terpisah dari pilihan ukuran tulisan pada aplikasi.
 
 ## Pemeriksaan
 
-Pada 26 Desember 2026:
+Arsip pemeriksaan tampilan versi 26 Desember 2026:
 
 - Pemeriksaan kompilasi 78 Blade view lulus.
 - PHPUnit lulus: **76 pengujian, 1.190 assertion**.
