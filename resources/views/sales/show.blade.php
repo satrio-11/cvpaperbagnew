@@ -88,15 +88,17 @@
 @can('sales.fulfillment')<section class="panel" id="retur-pelanggan"><div class="panel-header"><h2>Penyerahan & retur</h2></div><div class="panel-body">
 @forelse($order->shipments as $shipment)<div class="inline-note" style="margin-bottom:15px"><div class="work-card-top"><div><strong>{{ $shipment->number }}</strong><p>{{ ($shipment->waktu_kirim ?? $shipment->created_at)->format('d/m/Y H:i') }} · Penerima tujuan {{ $shipment->recipient }}</p>
 @if($shipment->nama_ekspedisi || $shipment->reference)<p>{{ $shipment->nama_ekspedisi }} {{ $shipment->reference }}</p>@endif
+@if($shipment->nama_kurir)<p>Kurir perusahaan: {{ $shipment->nama_kurir }}</p>@endif
 @if($shipment->waktu_diterima)<p>Diterima {{ $shipment->diterima_oleh }} · {{ $shipment->waktu_diterima->format($shipment->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}</p>@endif
 </div><div class="heading-actions"><x-badge :value="$shipment->label"/><a class="btn-link" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>Surat jalan</a></div></div>
-@can('sales.manage')
+@if($shipment->bukti_keluar_path)<a class="btn-link" href="{{ route('warehouse.ship.proof',$shipment) }}"><x-icon name="download"/>Unduh bukti serah terima Gudang</a>@endif
+@can($order->delivery_method === 'pickup' ? 'warehouse.execute' : 'sales.manage')
     @if($shipment->awaiting_receipt)
         <button type="button" class="btn btn-primary btn-sm section-gap" data-dialog-open="terima-{{ $shipment->id }}" aria-haspopup="dialog">Konfirmasi penerimaan</button>
         @include('sales.receipt-dialog')
     @elseif($shipment->sumber_konfirmasi)
         <p>{{ App\Models\Shipment::CONFIRMATION_SOURCES[$shipment->sumber_konfirmasi] }} @if($shipment->catatan_penerimaan) · {{ $shipment->catatan_penerimaan }} @endif</p>
-        @if($shipment->bukti_penerimaan_path)<a class="btn-link" href="{{ route('shipments.proof',$shipment) }}"><x-icon name="download"/>Unduh bukti penerimaan</a>@endif
+        @if($shipment->bukti_penerimaan_path)<a class="btn-link" href="{{ route('shipments.proof',$shipment) }}"><x-icon name="download"/>{{ $order->delivery_method === 'delivery' ? 'Unduh surat jalan bertanda tangan' : 'Unduh bukti penerimaan' }}</a>@endif
     @endif
 @endcan
 @foreach($shipment->lines as $sl)<p>{{ $sl->orderLine->name }}: {{ $sl->quantity }} pcs · Retur {{ $sl->returned }} pcs</p>
@@ -198,16 +200,27 @@
     @if($pendingReceipts->isNotEmpty())<p>Penjualan akan mencatat penerimaan pelanggan.</p>@endif
 </section>
 @if($order->outstanding===0 && $order->available_to_ship>0)<details class="accordion" open>
-<summary>{{ $order->delivery_method === 'pickup' ? 'Konfirmasi penyerahan' : 'Catat pengiriman' }}</summary><form class="accordion-content" method="post" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang sudah keluar secara fisik dari Gudang?"><x-token/>
+<summary>{{ $order->delivery_method === 'pickup' ? 'Konfirmasi penyerahan' : 'Catat pengiriman' }}</summary><form class="accordion-content" method="post" enctype="multipart/form-data" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang sudah keluar secara fisik dari Gudang?"><x-token/>
 @foreach($order->lines as $i=>$line)<input type="hidden" name="lines[{{ $i }}][line_id]" value="{{ $line->id }}"><x-field :label="$line->name.' (pcs)'" name="lines[{{ $i }}][quantity]" type="number" min="0" :max="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :value="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :required="true"/>
 @endforeach<x-field label="Nama penerima" name="recipient" :required="true"/>
+@if($order->delivery_method === 'delivery')
+    <x-field label="Nama kurir perusahaan (opsional)" name="nama_kurir" maxlength="150"/>
+@endif
 @if($order->delivery_method === 'expedition')
     <x-field label="Nama ekspedisi (opsional)" name="nama_ekspedisi"/>
     <x-field label="Nomor resi (opsional)" name="reference"/>
-@else
+@elseif($order->delivery_method === 'delivery')
     <x-field label="Referensi serah terima (opsional)" name="reference"/>
 @endif
-<x-field label="Catatan penyerahan" name="notes" type="textarea"/><button class="btn btn-primary btn-block">Konfirmasi barang keluar</button></form></details>
+<x-field label="Catatan penyerahan" name="notes" type="textarea"/>
+<p class="inline-note">Cetak surat jalan sesuai jumlah fisik dan isi tanda tangan sesuai metode penyerahan. Cetak ulang jika isian berubah sebelum konfirmasi.</p>
+@if($order->delivery_method !== 'expedition')
+    <x-field label="Bukti serah terima Gudang (opsional)" name="bukti_keluar" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+@endif
+<div class="heading-actions">
+    <button class="btn btn-primary" type="submit">Konfirmasi barang keluar</button>
+    <button class="btn btn-outline" type="submit" formaction="{{ route('warehouse.ship.preview',$order) }}" formtarget="_blank" data-print-preview>Cetak surat jalan</button>
+</div></form></details>
 @endif
 @endif
 @endcan

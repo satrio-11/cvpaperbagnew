@@ -1,5 +1,20 @@
 # Hasil pengujian aktual
 
+Finalisasi [alur penyerahan barang](ALUR-PENYERAHAN-FINAL.md) diperiksa pada database pengujian terpisah.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| PHPUnit | 80 tes dan 1.297 asersi lulus. Termasuk penerbitan otorisasi, penolakan akses, cetak ulang dengan tanggal dan penerbit yang sama, stok tetap saat otorisasi diterbitkan, dan penolakan cetak setelah pembatalan. |
+| Blade | 81 tampilan lulus kompilasi. |
+| Browser E2E | Ready Stock ambil sendiri, Custom antar perusahaan setelah QC dan pelunasan, restock, pembayaran dan refund lulus. |
+| Browser pengiriman | Ready Stock antar perusahaan dan jasa ekspedisi lulus. Masing-masing memakai dua surat jalan, dengan nomor yang sama antara hasil cetak dan pengeluaran. Penerimaan pertama belum menyelesaikan pesanan. |
+| Tampilan | 183 pemeriksaan lintas peran lulus pada desktop dan ponsel dengan tulisan 22 px. Surat jalan antar perusahaan dan ekspedisi diperiksa pada 1366 px dan 390 px serta dirender sebagai PDF A4. |
+| Pemeriksaan tambahan | 62 pemeriksaan filter, navigasi, stok dan PDF lulus setelah tinggi kontrol filter disamakan. Pemeriksaan tiga titik QC juga lulus. |
+| Regresi katalog | 24 pemeriksaan lulus, termasuk impor ulang, foto lokal, penetapan harga, cetak otorisasi, ambil sendiri bertahap, dan log produksi. |
+| Katalon | Pengujian penyerahan menggunakan Laravel dan browser sesuai arahan pengguna. |
+
+Migrasi nama kurir dan lampiran pengeluaran diterapkan pada database demo lokal. Transaksi dan lampiran demo dicadangkan sebelum penerapan migrasi lampiran pengeluaran.
+
 Pembaruan rekomendasi bahan SPK, uji konkurensi, dan proyek Katalon dicatat pada [Hasil pengujian BOM dan integrasi](HASIL-PENGUJIAN.md).
 
 ## Penerimaan pelanggan dan antarmuka operasional

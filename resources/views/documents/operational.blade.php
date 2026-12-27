@@ -1,6 +1,11 @@
 @extends('documents.layout')
+@php($authorization = $kind === 'pickup' ? $document->printedPickupAuthorization : null)
 @section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'output'=>'Serah hasil produksi'][$kind])
-@section('document-number', in_array($kind,['transfer','output']) ? $document->number : ($kind === 'pickup' ? 'BPB-' : 'SPD-').$document->number.'-V'.$document->version)
+@section('document-number', match($kind) {
+    'transfer', 'output' => $document->number,
+    'pickup' => $authorization?->data['number'] ?? 'Arsip pesanan '.$document->number,
+    default => 'SPD-'.$document->number.'-V'.$document->version,
+})
 @section('body')
 @if($kind === 'output')
 <p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }}</p><p>Diajukan {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Jumlah hasil baik: {{ $document->quantity }} pcs · Belum diterima Gudang: {{ $document->remaining }} pcs</p><p>{{ $document->notes }}</p><table><thead><tr><th>Penerimaan fisik</th><th>Petugas Gudang</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody>@foreach($document->receipts as $receipt)<tr><td>{{ $receipt->created_at->format('d/m/Y H:i') }}</td><td>{{ $receipt->receiver->name }}</td><td>{{ $receipt->quantity }} pcs</td><td>{{ $receipt->notes }}</td></tr>@endforeach</tbody></table><div class="signatures"><div>Penyerah Produksi<strong>{{ $document->creator->name }}</strong></div><div>Penerima Gudang<strong>________________</strong></div></div>
@@ -17,6 +22,11 @@
 <p><strong>Pesanan {{ $document->number }}</strong> · {{ $document->customer_name }} · Versi {{ $document->version }}</p>
 <p>{{ $document->address }}</p>
 @if($kind === 'pickup')
+@if($authorization)
+<p>Tanggal terbit: {{ $authorization->created_at->format('d/m/Y H:i') }} WIB<br>Admin Penjualan penerbit: {{ $authorization->data['issuer_name'] }}</p>
+@else
+<p>Arsip historis. Tanggal terbit dan identitas penerbit tidak tercatat.</p>
+@endif
 <div class="note">LUNAS · Dokumen ini memberi otorisasi pengambilan, bukan bukti barang sudah diterima. Gudang memeriksa sisa alokasi saat penyerahan. Tidak berlaku bila pesanan dibatalkan atau tidak lagi lunas.</div>
 @if($document->status==='completed')<p><strong>ARSIP · Pesanan telah selesai. Cetak ulang tidak memberikan otorisasi barang tambahan.</strong></p>@endif
 @else
@@ -25,9 +35,11 @@
 <table><tbody>@foreach($document->specification ?? [] as $key=>$value)<tr><th>{{ ['material'=>'Bahan','grammage'=>'Gramatur (gsm)','dimensions'=>'Ukuran','print'=>'Cetak','handle'=>'Tali','finishing'=>'Finishing'][$key] ?? $key }}</th><td>{{ $value }}</td></tr>@endforeach</tbody></table>
 @endif
 <table><thead><tr><th>Produk</th><th>Jumlah</th>@if($kind === 'pickup')<th>Sudah keluar</th><th>Sisa otorisasi</th>@else<th>Harga</th><th>Subtotal</th>@endif</tr></thead><tbody>
-@foreach($document->lines as $line)<tr><td>{{ $line->name }}</td><td>{{ $line->quantity }} pcs</td>@if($kind === 'pickup')<td>{{ $line->delivered }} pcs</td><td>{{ max(0,$line->quantity-$line->delivered) }} pcs</td>@else<td>{{ App\Support\Format::money($line->unit_price) }}</td><td>{{ App\Support\Format::money($line->quantity*$line->unit_price) }}</td>@endif</tr>@endforeach
+@foreach($document->lines as $line)<tr><td>{{ $line->name }}</td><td>{{ $line->quantity }} pcs</td>@if($kind === 'pickup')<td>{{ $line->delivered }} pcs</td><td>{{ max(0,min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)) }} pcs</td>@else<td>{{ App\Support\Format::money($line->unit_price) }}</td><td>{{ App\Support\Format::money($line->quantity*$line->unit_price) }}</td>@endif</tr>@endforeach
 </tbody></table>
 @if($kind === 'agreement')<p>Total termasuk ongkir: <strong>{{ App\Support\Format::money($document->total) }}</strong><br>DP minimum: {{ App\Support\Format::money($document->confirmation_amount) }} · Sisa tagihan saat cetak: {{ App\Support\Format::money($document->outstanding) }}<br>Target selesai: {{ $document->due_date->format('d/m/Y') }}</p><p>Perubahan desain, jumlah, spesifikasi atau jadwal yang memengaruhi kesepakatan memerlukan persetujuan versi baru. Tanggal persetujuan: __________________</p>@endif
-<div class="signatures"><div>Petugas Penjualan<strong>{{ auth()->user()->name }}</strong></div><div>{{ $kind === 'pickup' ? 'Pemegang otorisasi / pelanggan' : 'Pelanggan yang menyetujui' }}<strong>{{ $document->customer_name }}</strong></div></div>
+@if($kind !== 'pickup')
+<div class="signatures"><div>Petugas Penjualan<strong>{{ auth()->user()->name }}</strong></div><div>Pelanggan yang menyetujui<strong>{{ $document->customer_name }}</strong></div></div>
+@endif
 @endif
 @endsection

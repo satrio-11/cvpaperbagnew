@@ -282,27 +282,64 @@ class AffaWorkflowTest extends TestCase
         $this->actingAs($this->actors['sales'])->get(route('catalog'))->assertOk()->assertSee('Perlu verifikasi');
     }
 
-    public function test_pickup_needs_evidence_and_receipt_retry_never_debits_stock_twice(): void
+    public function test_pickup_is_confirmed_by_warehouse_with_optional_proof_and_idempotent_stock(): void
     {
         $order = $this->order();
         $this->pay($order);
         $this->sales()->confirm($order, $this->token());
-        $this->actingAs($this->actors['clerk'])->get(route('documents.show', ['pickup', $order->id]))->assertOk()->assertSee('bukan bukti barang sudah diterima');
+        $this->actingAs($this->actors['sales'])->post(route('orders.action', [$order, 'issue-pickup']), [
+            'operation_token' => $this->token(),
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->actors['clerk'])->get(route('documents.show', ['pickup', $order->id]))
+            ->assertOk()->assertSee('bukan bukti barang sudah diterima')->assertSee('Admin Penjualan penerbit: '.$this->actors['sales']->name);
         $this->assertEquals(100, $this->product->fresh()->stock);
-        $this->warehouse()->ship($order, ['recipient' => 'Penerima uji', 'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 40]]], $this->token());
-        $this->assertSame('confirmed', $order->fresh()->status);
-        $this->assertSame('Menunggu bukti pengambilan', $order->fresh()->label);
-        $this->assertEquals(60, $this->product->fresh()->stock);
+        $data = ['operation_token' => $this->token(), 'recipient' => 'Penerima uji',
+            'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 40]],
+            'bukti_keluar' => UploadedFile::fake()->image('surat-jalan.png')];
+        $this->post(route('warehouse.ship', $order), $data)->assertSessionHasNoErrors();
+        $this->post(route('warehouse.ship', $order), $data)->assertSessionHasNoErrors();
         $shipment = $order->shipments()->sole();
-        $request = ['operation_token' => $this->token(), 'diterima_oleh' => 'Penerima uji', 'tanggal_diterima' => today()->toDateString(), 'sumber_konfirmasi' => 'tanda_tangan'];
-        $this->actingAs($this->actors['sales'])->post(route('shipments.received', $shipment), $request)->assertSessionHasErrors('bukti_penerimaan');
-        $request['bukti_penerimaan'] = UploadedFile::fake()->image('tanda-terima-simulasi.png');
-        $this->post(route('shipments.received', $shipment), $request)->assertSessionHasNoErrors();
-        $this->post(route('shipments.received', $shipment), $request)->assertSessionHasNoErrors();
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertNotNull($shipment->waktu_diterima);
+        $this->assertEquals($this->actors['clerk']->id, $shipment->dikonfirmasi_oleh);
         $this->assertEquals(60, $this->product->fresh()->stock);
-        $this->assertDatabaseCount('shipment_lines', 1);
-        $this->assertCount(1, Storage::files('customer-receipts'));
+        $this->assertCount(1, Storage::disk('local')->files('warehouse-dispatch'));
+        $this->get(route('warehouse.ship.proof', $shipment))->assertDownload();
+        $this->get(route('documents.show', ['delivery', $shipment->id]))->assertOk()
+            ->assertSee('Pelanggan atau perwakilan')->assertDontSee('Kurir perusahaan')->assertDontSee('Nomor resi');
+        foreach ([['pickup', $order->id], ['delivery', $shipment->id]] as [$kind, $id]) {
+            $this->get(route('documents.show', [$kind, $id, 'pdf' => 1]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        }
+        $this->actingAs($this->actors['sales'])->post(route('shipments.received', $shipment))->assertForbidden();
+    }
+
+    public function test_pickup_authorization_preserves_issuer_and_issue_time_across_reprints(): void
+    {
+        $order = $this->order();
+        $issueUrl = route('orders.action', [$order, 'issue-pickup']);
+        $printUrl = route('documents.show', ['pickup', $order->id]);
+        $issuer = User::create(['name' => 'Petugas Penerbit', 'email' => 'penerbit@affa.test', 'role' => 'sales', 'password' => 'test-password']);
+        $this->actingAs($issuer)->post($issueUrl, ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
+        $this->pay($order);
+        $this->sales()->confirm($order, $this->token());
+        $this->actingAs($this->actors['clerk'])->post($issueUrl, ['operation_token' => $this->token()])->assertForbidden();
+        $this->get($printUrl)->assertNotFound();
+
+        $this->actingAs($issuer)->post($issueUrl, ['operation_token' => $this->token()])->assertSessionHasNoErrors();
+        $authorization = $order->pickupAuthorization();
+        $this->assertSame($issuer->id, $authorization->user_id);
+        $this->assertEquals(100, $this->product->fresh()->stock);
+
+        $this->travel(1)->day();
+        $issuer->update(['name' => 'Nama petugas diperbarui']);
+        $this->actingAs($this->actors['sales'])->post($issueUrl, ['operation_token' => $this->token()])->assertSessionHasNoErrors();
+        $this->assertSame($authorization->id, $order->pickupAuthorization()->id);
+        $this->actingAs($this->actors['clerk'])->get($printUrl)->assertOk()
+            ->assertSee($authorization->data['number'])->assertSee('Admin Penjualan penerbit: Petugas Penerbit')
+            ->assertSee('Tanggal terbit: '.$authorization->created_at->format('d/m/Y H:i'));
+
+        $this->sales()->cancel($order, 'Pelanggan membatalkan pengambilan.', $this->token());
+        $this->get($printUrl)->assertForbidden();
     }
 
     public function test_shared_schedule_rejects_collisions_and_expired_tentative_slots(): void

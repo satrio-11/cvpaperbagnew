@@ -3851,6 +3851,22 @@
                 "notnull": 1,
                 "dflt_value": "'0'",
                 "pk": 0
+            },
+            {
+                "cid": 19,
+                "name": "nama_kurir",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 20,
+                "name": "bukti_keluar_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [

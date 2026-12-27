@@ -223,6 +223,19 @@ small { font-size: .8rem; }
 .filter-actions { flex-wrap: wrap; }
 .search-input input { text-overflow: ellipsis; }
 
+.toolbar .filters {
+    --control-height: max(44px, 2.6rem);
+}
+
+.toolbar .filters :is(.search-input, select, input[type="date"], .filter-actions .btn) {
+    height: var(--control-height);
+}
+
+.toolbar .filters .search-input input {
+    min-height: 0;
+    height: 100%;
+}
+
 .table-wrap { max-width: 100%; }
 th { font-size: .78rem; }
 td { font-size: .88rem; }

@@ -1,5 +1,7 @@
 # Hasil pengujian BOM dan integrasi ISCP
 
+Hasil pengujian penyerahan barang terbaru dicatat di [HASIL-UJI.md](HASIL-UJI.md). Angka berikut merupakan riwayat pengujian BOM dan integrasi.
+
 ## Hasil aktual
 
 | Pemeriksaan | Hasil |

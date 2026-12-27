@@ -110,7 +110,7 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 1. Masuk sebagai Asisten Pimpinan dan buka **Pengaturan harga → Kebijakan pengiriman**. Tentukan layanan aktif, biaya minimum antar, ambang gratis ongkir, dan pilihan bayar langsung ke ekspedisi. Isikan alasan sebelum menyimpan.
 2. Sebagai Penjualan, buat Ready Stock 100 pcs × Rp2.500, pilih antar perusahaan, periksa alamat, dan isi ongkir Rp20.000 sesuai kebijakan uji. Setelah Rp270.000 benar-benar diterima, gunakan **Catat pembayaran & sahkan**.
 3. Untuk Custom 500 pcs × Rp4.000 dengan ongkir Rp50.000 dan DP 50%, catat Rp1.000.000 setelah dana diterima. Pesanan dapat disahkan saat desain sudah disepakati. Pelunasan sebelum pengiriman adalah Rp1.050.000. Untuk ekspedisi yang dibayar langsung, pilih opsi tersebut dan periksa ongkir tagihan perusahaan Rp0.
-4. Gudang membuka **Barang keluar**, lalu memproses jumlah fisik yang siap. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Surat jalan dapat dicetak setiap kali barang keluar. Setelah pelanggan menerima, buka bagian **Penyerahan & retur** dan pilih **Konfirmasi barang diterima** pada surat jalan bersangkutan.
+4. Gudang membuka **Barang keluar**, mengisi jumlah fisik, dan mencetak surat jalan sebelum mengonfirmasi pengeluaran. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Setelah pelanggan menerima, Admin Penjualan memilih **Konfirmasi penerimaan** pada surat jalan bersangkutan dan mengunggah bukti akhir.
 5. Uji pengiriman parsial dengan dua surat jalan. Pesanan menjadi **Selesai** setelah seluruh jumlah keluar dan kedua penerimaan dicatat. Ongkir tetap satu kali pada tagihan. Jika metode, alamat, atau ongkir berubah sebelum barang pertama keluar, gunakan **Revisi pengiriman** dan catat persetujuan serta alasannya.
 
 ## Backup dan pemulihan
@@ -132,10 +132,7 @@ Restore memverifikasi checksum dan integritas SQLite, lalu menulis **database ba
 
 ## Simulasi penerimaan pelanggan
 
-1. Buat pesanan **Diantar perusahaan** atau **Jasa ekspedisi**. Sahkan sesuai jenis transaksi dan lunasi tagihan sebelum barang keluar.
-2. Sebagai Petugas Gudang, buka **Barang keluar**, cari pesanan, masukkan jumlah yang diserahkan, lalu catat pengiriman. Tunjukkan status **Dikirim** dan surat jalan. Buat dua surat jalan bila ingin memperagakan pengiriman sebagian.
-3. Sebagai Admin Penjualan, buka **Pesanan → Menunggu penerimaan**, pilih surat jalan yang sesuai, lalu pilih **Konfirmasi penerimaan**. Periksa nama dan jumlah dari surat jalan. Isi tanggal serta sumber informasi pelanggan. Tambahkan catatan atau bukti bila ada.
-4. Tunjukkan surat jalan berstatus **Diterima**. Pesanan berubah ke **Selesai** setelah semua barang keluar, semua kiriman diterima, dan pembayaran lunas. Untuk **Diambil pelanggan**, Petugas Gudang mencatat penerima saat penyerahan fisik.
+Ikuti [alur penyerahan final](ALUR-PENYERAHAN-FINAL.md). Untuk antar perusahaan dan ekspedisi, simulasikan dua surat jalan dari **Barang keluar**, lalu unggah bukti untuk tiap surat jalan dari akun Admin Penjualan. Untuk ambil sendiri, tunjukkan bahwa konfirmasi Gudang menuntaskan penyerahan tanpa proses kedua di Penjualan.
 
 ## Database operasional kosong
 

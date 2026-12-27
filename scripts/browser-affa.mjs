@@ -1,6 +1,5 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
-import {receiveCustomer} from './browser-affa-helpers.mjs';
 
 const fixture = JSON.parse(await readFile('artifacts/browser-fixture.json', 'utf8'));
 const b = new Browser(process.env.ISCP_BASE_URL || 'http://127.0.0.1:8010', 9338);
@@ -24,39 +23,42 @@ try {
   await capture('impor', '/katalog/impor');
   await b.submit('/katalog/impor', {confirm: true});
   await assert('document.body.innerText.includes("0 produk baru")', 'Impor ulang lewat browser tidak menggandakan produk');
-  await b.go('/master/products?q=Tb%201%20Batik');
+  const demoProduct = 'Tas Kertas Kraft Motif Batik TB 1';
+  await b.go('/master/products?q='+encodeURIComponent(demoProduct));
   const itemPath = await b.eval('new URL(document.querySelector(\'a[href$="/ubah"]\').href).pathname');
   const itemId = itemPath.split('/').at(-2);
   await b.login('sales');
-  await capture('katalog', '/penjualan/katalog?q=Tb%201');
+  await capture('katalog', '/penjualan/katalog?q='+encodeURIComponent(demoProduct));
   await assert('[...document.images].some(img=>img.classList.contains("product-photo") && img.complete && img.naturalWidth>0)', 'Foto katalog lokal berhasil ditampilkan');
   await b.login('assistant');
   await b.go('/pengaturan-harga');
-  await b.submit('/pengaturan-harga', {item_id: itemId, price: 1000, reason: 'SIMULASI pengesahan harga untuk uji katalog asli.'});
+  const currentPrice = await b.eval(`Number(document.querySelector('#item_id option[value="${itemId}"]').textContent.split('·').at(-1).replace(/[^0-9]/g,''))`);
+  const price = currentPrice + 100;
+  await b.submit('/pengaturan-harga', {item_id: itemId, price, reason: 'SIMULASI pengesahan harga untuk uji katalog asli.'});
   await b.login('warehouse');
   await b.go('/gudang/persediaan/' + itemId);
-  await b.submit('/gudang/persediaan/' + itemId + '/adjust', {counted: 100, reason: 'SIMULASI hasil hitung fisik seratus pcs untuk pengujian.'});
+  const baseline = await b.eval('Number(document.querySelector("form[action$=\\\"/adjust\\\"] [name=baseline]").value)');
+  await b.submit('/gudang/persediaan/' + itemId + '/adjust', {counted: baseline + 100,
+    reason: 'SIMULASI stok terhitung bertambah seratus pcs untuk pengujian.'});
   await b.login('sales');
   await b.go('/penjualan/pesanan/buat');
   await b.fill('/penjualan/pesanan', {type: 'ready', customer_id: fixture.customer_id, title: 'AFFA Tb 1 Batik 40 pcs',
     due_date: fixture.due_date, delivery_method: 'pickup', address: 'Alamat simulasi'});
   await b.submit('/penjualan/pesanan', {'lines[0][item_id]': itemId, 'lines[0][quantity]': 40});
   const orderPath = await b.eval('location.pathname');
-  await b.submit(orderPath + '/payment', {amount: 40000, method: 'cash', reference: 'AFFA-CATALOG-PAY', notes: 'Dana simulasi diterima.'}, 'confirm_order');
+  await b.submit(orderPath + '/payment', {amount: 40 * price, method: 'cash', reference: 'AFFA-CATALOG-PAY', notes: 'Dana simulasi diterima.'}, 'confirm_order');
+  await b.submit(orderPath + '/issue-pickup');
   const orderId = orderPath.split('/').at(-1);
   await assert(`(async()=>{const r=await fetch('/dokumen/pickup/${orderId}?pdf=1');const bytes=new Uint8Array(await r.arrayBuffer());return r.ok && r.headers.get('content-type').includes('application/pdf') && String.fromCharCode(...bytes.slice(0,5))==='%PDF-';})()`, 'PDF otorisasi pengambilan terbuka di browser');
   await b.login('clerk');
   await b.go(orderPath);
   await b.submit('/gudang/pengeluaran/' + orderId, {recipient: 'Penerima simulasi', 'lines[0][quantity]': 25});
-  await assert('document.querySelector(".detail-title").innerText.includes("Menunggu bukti pengambilan")', 'Barang keluar belum dianggap selesai tanpa bukti');
   await capture('pengambilan', orderPath);
-  await receiveCustomer(b, fixture, orderPath);
   await assert('!document.querySelector(".detail-title").innerText.includes("Selesai")', 'Penerimaan parsial belum menyelesaikan pesanan');
   await b.login('clerk');
   await b.go(orderPath);
   await b.submit('/gudang/pengeluaran/' + orderId, {recipient: 'Penerima simulasi', 'lines[0][quantity]': 15});
-  await receiveCustomer(b, fixture, orderPath);
-  await assert('document.querySelector(".detail-title").innerText.includes("Selesai")', 'Empat puluh pcs selesai setelah dua penyerahan dan dua bukti');
+  await assert('document.querySelector(".detail-title").innerText.includes("Selesai")', 'Empat puluh pcs selesai setelah dua konfirmasi Gudang');
   await b.login('production');
   await capture('jadwal', '/jadwal-produksi');
   await b.login('operator');

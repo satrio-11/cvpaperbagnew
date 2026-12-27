@@ -1,6 +1,6 @@
 
 @extends('documents.layout')
-@section('document-title',match($kind){'quotation'=>'Penawaran','invoice'=>'Nota penjualan','purchase'=>'Pesanan pembelian','work'=>'Surat Perintah Kerja','delivery'=>$document->order->delivery_method==='pickup' ? 'Bukti serah terima' : 'Surat jalan'})
+@section('document-title',match($kind){'quotation'=>'Penawaran','invoice'=>'Nota penjualan','purchase'=>'Pesanan pembelian','work'=>'Surat Perintah Kerja','delivery'=>'Surat jalan'})
 @section('document-number',$document->number)
 @section('body')
 @if(in_array($kind,['quotation','invoice']))
@@ -33,16 +33,45 @@
 @endforeach</tbody></table><div class="note">Standar mutu: {{ $document->quality_standard }}<br>Hasil baru boleh diterima Gudang setelah lolos QC final. Bahan dan hasil aktual wajib direkonsiliasi sebelum penutupan.</div>
 @else
 <div class="meta">
-    <div><span class="label">Penerima tujuan</span><strong>{{ $document->recipient }}</strong><span class="muted">{{ $document->order->customer_name }}<br>{{ $document->order->address }}</span></div>
-    <div><span class="label">Dokumen sumber</span><strong>{{ $document->order->number }}</strong><span class="muted">{{ $document->order->delivery_label }} · {{ $document->label }}<br>
-        Keluar {{ ($document->waktu_kirim ?? $document->created_at)->format('d/m/Y H:i') }}
+    <div><span class="label">Pelanggan</span><strong>{{ $document->order->customer_name }}</strong>
+        @if($document->order->delivery_method !== 'pickup')<span class="muted">Penerima tujuan: {{ $document->recipient }}<br>{{ $document->order->address }}</span>@endif
+    </div>
+    <div><span class="label">Nomor pesanan</span><strong>{{ $document->order->number }}</strong><span class="muted">{{ $document->order->delivery_label }}<br>
+        @if($document->exists)
+            {{ $document->label }} · Keluar {{ ($document->waktu_kirim ?? $document->created_at)->format('d/m/Y H:i') }}
+        @else
+            Tanggal pengeluaran: __________________
+        @endif
         @if($document->nama_ekspedisi)<br>Ekspedisi {{ $document->nama_ekspedisi }}@endif
-        @if($document->reference)<br>Referensi / resi {{ $document->reference }}@endif
+        @if($document->nama_kurir)<br>Kurir perusahaan: {{ $document->nama_kurir }}@endif
+        @if($document->reference && $document->order->delivery_method !== 'pickup')
+            <br>{{ $document->order->delivery_method === 'expedition' ? 'Nomor resi' : 'Referensi serah terima' }}: {{ $document->reference }}
+        @endif
         @if($document->waktu_diterima)<br>Diterima {{ $document->diterima_oleh }} · {{ $document->waktu_diterima->format($document->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}@endif
     </span></div>
 </div>
 <table><thead><tr><th>Produk</th><th class="right">Jumlah keluar</th><th>Satuan</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->orderLine->name }}</td><td class="right">{{ $line->quantity }}</td><td>pcs</td></tr>
-@endforeach</tbody></table><div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div><div class="signatures"><div>Diserahkan oleh<strong>Petugas Gudang</strong></div><div>Diterima oleh<strong>{{ $document->diterima_oleh ?? ($document->awaiting_receipt ? '—' : $document->recipient) }}</strong></div></div>
+@endforeach</tbody></table>
+<div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div>
+@if($document->order->delivery_method === 'delivery')
+    <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
+        <thead><tr><th colspan="2" scope="colgroup">Saat barang keluar dari Gudang</th><th scope="col">Saat barang sampai tujuan</th></tr></thead>
+        <tbody><tr>
+            <td><strong>Petugas Gudang</strong><span class="signature-space"></span>Nama: {{ $document->creator?->name ?? '________________' }}</td>
+            <td><strong>Kurir perusahaan</strong><span class="signature-space"></span>Nama: __________________</td>
+            <td><strong>Pelanggan / penerima aktual</strong><span class="signature-space"></span>Nama: __________________<br>Tanggal: __________________</td>
+        </tr></tbody>
+    </table>
+    <p>Kurir menyerahkan surat jalan yang telah ditandatangani ketiga pihak kepada Admin Penjualan untuk diunggah.</p>
+@else
+    <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
+        <thead><tr><th scope="col">Diserahkan oleh</th><th scope="col">Diterima oleh</th></tr></thead>
+        <tbody><tr>
+            <td><strong>Petugas Gudang</strong><span class="signature-space"></span>Nama: {{ $document->creator?->name ?? '________________' }}</td>
+            <td><strong>{{ $document->order->delivery_method === 'pickup' ? 'Pelanggan atau perwakilan' : 'Pihak ekspedisi' }}</strong><span class="signature-space"></span>Nama: __________________</td>
+        </tr></tbody>
+    </table>
+@endif
 @endif
 @endsection

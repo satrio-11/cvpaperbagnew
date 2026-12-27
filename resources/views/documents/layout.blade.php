@@ -4,7 +4,7 @@
 
 @include('documents.readable-style')
 </style></head><body><div class="print-controls"><a href="{{ route('dashboard') }}">Kembali ke aplikasi</a><button onclick="window.print()">Cetak / Simpan sebagai PDF</button></div><article class="sheet
-@yield('sheet-class')"><header class="head"><div><div class="company">{{ App\Support\Settings::get('company_name','CV Paperbag Abadi') }}<small>INTEGRATED SUPPLY CHAIN PLATFORM</small></div><p class="address">{{ App\Support\Settings::get('company_address','') }}</p></div><div class="doc-type">
+@yield('sheet-class')"><header class="head"><div><div class="company"><img class="document-logo" src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('favicon.svg'))) }}" alt=""> {{ App\Support\Settings::get('company_name','CV Paperbag Abadi') }}<small>INTEGRATED SUPPLY CHAIN PLATFORM</small></div><p class="address">{{ App\Support\Settings::get('company_address','') }}</p></div><div class="doc-type">
 @yield('document-title')<span class="doc-number">
 @yield('document-number')</span></div></header>
 @if(config('app.demo_mode'))<div class="watermark">DOKUMEN DEMO · Data simulasi untuk pembelajaran dan demonstrasi.</div>

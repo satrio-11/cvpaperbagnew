@@ -55,8 +55,11 @@ class DocumentController extends Controller
     private function pickup(int $id)
     {
         Gate::authorize('sales.fulfillment');
-        $order = Order::with(['lines.item', 'payments', 'shipments'])->findOrFail($id);
+        $order = Order::with(['lines.item', 'lines.reservation', 'payments'])->findOrFail($id);
         abort_unless($order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0, 403);
+        $authorization = $order->pickupAuthorization();
+        abort_unless($authorization || $order->status === 'completed', 404, 'Otorisasi belum diterbitkan.');
+        $order->setRelation('printedPickupAuthorization', $authorization);
 
         return $order;
     }
@@ -120,6 +123,6 @@ class DocumentController extends Controller
     {
         Gate::authorize('sales.fulfillment');
 
-        return Shipment::with(['order', 'lines.orderLine'])->findOrFail($id);
+        return Shipment::with(['order', 'lines.orderLine', 'creator'])->findOrFail($id);
     }
 }

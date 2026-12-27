@@ -36,6 +36,6 @@ export async function receiveCustomer(browser, fixture, orderPath) {
   const actions = await browser.eval(`[...document.forms].filter(f=>new URL(f.action).pathname.endsWith('/diterima')).map(f=>new URL(f.action).pathname)`);
   for (const action of actions) {
     await browser.file(`form[action*="${action}"] input[name=bukti_penerimaan]`, fixture.receipt_proof || fixture.proof);
-    await browser.submit(action, {diterima_oleh: 'Penerima simulasi browser', sumber_konfirmasi: 'tanda_tangan'});
+    await browser.submit(action, {diterima_oleh: 'Penerima simulasi browser'});
   }
 }

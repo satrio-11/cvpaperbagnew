@@ -39,10 +39,13 @@ class SalesController extends Controller
 
     public function confirmReceipt(Request $request, Shipment $shipment)
     {
+        $companyDelivery = $shipment->order->delivery_method === 'delivery';
+        $pickup = $shipment->order->delivery_method === 'pickup';
+        Gate::authorize($pickup ? 'warehouse.execute' : 'sales.manage');
         $data = $request->validate(['operation_token' => 'required|uuid', 'diterima_oleh' => 'required|string|max:150',
             'tanggal_diterima' => 'required|date_format:Y-m-d|before_or_equal:today|after_or_equal:'.($shipment->waktu_kirim?->toDateString() ?? '1900-01-01'),
-            'sumber_konfirmasi' => 'required|in:'.implode(',', array_keys(Shipment::CONFIRMATION_SOURCES)),
-            'bukti_penerimaan' => ($shipment->requires_receipt ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
+            'sumber_konfirmasi' => ['nullable', Rule::in(array_keys(Shipment::confirmationSources($shipment->order->delivery_method)))],
+            'bukti_penerimaan' => (! $pickup && ($companyDelivery || $shipment->requires_receipt) ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
                 'tanggal_diterima.after_or_equal' => 'Tanggal penerimaan tidak boleh sebelum tanggal kirim.',
                 'tanggal_diterima.before_or_equal' => 'Tanggal penerimaan tidak boleh setelah hari ini.',
                 'bukti_penerimaan.mimes' => 'Unggah bukti JPG, PNG, atau PDF.',
@@ -53,6 +56,7 @@ class SalesController extends Controller
             throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
         }
         try {
+            $data['sumber_konfirmasi'] ??= $companyDelivery || $pickup ? 'tanda_tangan' : 'lainnya';
             $id = (new Sales($request->user()))->confirmReceipt($shipment, $data + ['bukti_penerimaan_path' => $path], $data['operation_token']);
         } finally {
             if ($path && ! Shipment::where('bukti_penerimaan_path', $path)->exists()) {
@@ -68,6 +72,7 @@ class SalesController extends Controller
 
     public function receiptProof(Shipment $shipment)
     {
+        Gate::authorize($shipment->order->delivery_method === 'pickup' ? 'sales.fulfillment' : 'sales.private');
         $disk = Storage::disk('local');
         $path = $shipment->bukti_penerimaan_path;
         abort_unless($path && $disk->exists($path), 404);
@@ -126,6 +131,10 @@ class SalesController extends Controller
         $service = new Sales($r->user());
         $token = $r->operation_token;
         switch ($action) {
+            case 'issue-pickup':
+                $service->issuePickupAuthorization($order, $token);
+
+                return back()->with('success', 'Otorisasi pengambilan tersedia untuk dicetak.');
             case 'confirm':
                 $service->confirm($order, $token);
                 if ($order->type === 'ready') {
@@ -190,7 +199,7 @@ class SalesController extends Controller
 
     private function shippingRules(): array
     {
-        return ['delivery_method' => 'required|in:pickup,delivery,expedition', 'address' => 'nullable|string|max:2000',
+        return ['delivery_method' => ['required', Rule::in(array_keys(ShippingTerms::METHODS))], 'address' => 'nullable|string|max:2000',
             'ongkos_kirim' => 'nullable|integer|min:0|max:1000000000', 'bayar_ekspedisi_langsung' => 'nullable|boolean'];
     }
 
