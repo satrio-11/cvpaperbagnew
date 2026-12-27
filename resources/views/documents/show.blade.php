@@ -1,13 +1,10 @@
 
 @extends('documents.layout')
-@section('document-title',match($kind){'quotation'=>'Penawaran','invoice'=>'Nota penjualan','purchase'=>'Pesanan pembelian','work'=>'Surat Perintah Kerja','pickup'=>'Bukti Pengambilan','delivery'=>$document->pickup_authorization_id ? 'Tanda Terima Pengambilan' : 'Surat jalan'})
+@section('document-title',match($kind){'quotation'=>'Penawaran','invoice'=>'Nota penjualan','purchase'=>'Pesanan pembelian','work'=>'Surat Perintah Kerja','delivery'=>'Surat jalan'})
 @section('document-number',$document->number)
-@if(in_array($kind, ['delivery','pickup'], true) && auth()->user()->can('order.read', $document->order))
-    @section('document-back',route('orders.show',$document->order).'#retur-pelanggan')
-@endif
 @section('body')
 @if(in_array($kind,['quotation','invoice']))
-<div class="meta"><div><span class="label">Kepada pelanggan</span><strong>{{ $document->customer_name }}</strong><span class="muted">{{ $document->address }}</span></div><div><span class="label">Informasi pesanan</span><strong>{{ $document->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $document->version }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y') }}<br>Target: {{ $document->due_date->format('d/m/Y') }}<br>Status: {{ $document->label }}</span></div></div><strong>{{ $document->title }}</strong><table><thead><tr><th>Produk / spesifikasi</th><th class="right">Jumlah</th><th class="right">Harga satuan</th><th class="right">Subtotal</th></tr></thead><tbody>
+<div class="meta"><div><span class="label">Kepada pelanggan</span><strong>{{ $document->buyer_name }}</strong><span class="muted">{{ $document->address }}</span></div><div><span class="label">Informasi pesanan</span><strong>{{ $document->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $document->version }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y') }}<br>Target: {{ $document->due_date->format('d/m/Y') }}<br>Status: {{ $document->label }}</span></div></div><strong>{{ $document->title }}</strong><table><thead><tr><th>Produk / spesifikasi</th><th class="right">Jumlah</th><th class="right">Harga satuan</th><th class="right">Subtotal</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->name }}<small>{{ $line->item->dimensions }} · {{ $line->item->material }}</small></td><td class="right">{{ $line->quantity }} pcs</td><td class="right">{{ App\Support\Format::money($line->unit_price) }}</td><td class="right">{{ App\Support\Format::money($line->quantity*$line->unit_price) }}</td></tr>
 @endforeach</tbody></table>
 <p class="note">{{ $document->delivery_label }} @if($document->shipping_payment_label) · {{ $document->shipping_payment_label }} @endif</p>
@@ -21,9 +18,9 @@
 </div>
 @if($kind === 'quotation' && $document->official_unit_price)<p class="note">Tarif resmi acuan {{ App\Support\Format::money($document->official_unit_price) }} per pcs. Harga kesepakatan tercantum di rincian.</p>@endif
 @if($document->specification)<div class="note"><strong>Spesifikasi Custom</strong><br>
-@foreach($document->specification as $key=>$value){{ ['material'=>'Bahan','grammage'=>'Gramatur','dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'][$key] ?? $key }}: {{ $value }}<br>
+@foreach(Illuminate\Support\Arr::only($document->current_agreement?->snapshot["specification"] ?? $document->specification ?? [], array_keys(App\Support\MaterialRecommendation::FIELDS)) as $key=>$value){{ ['material'=>'Bahan','grammage'=>'Gramatur','dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'][$key] ?? $key }}: {{ $value }}<br>
 @endforeach</div>
-@endif<div class="note">{{ $kind==='quotation' ? 'Penawaran menjadi dasar kesepakatan. Produksi Custom dimulai setelah desain dan spesifikasi disepakati serta DP yang diterima memenuhi syarat.' : 'Nota menggunakan data pesanan dan pembayaran yang dikonfirmasi. Status lunas terpisah dari penyelesaian penyerahan barang.' }}<br>{{ $document->notes }}</div><div class="signatures"><div>Perusahaan<strong>{{ App\Support\Settings::get('company_name') }}</strong></div><div>Pelanggan<strong>{{ $document->customer_name }}</strong></div></div>
+@endif<div class="note">{{ $kind==='quotation' ? 'Penawaran menjadi dasar kesepakatan. Produksi Custom dimulai setelah desain dan spesifikasi disepakati serta DP yang diterima memenuhi syarat.' : 'Nota menggunakan data pesanan dan pembayaran yang dikonfirmasi. Status lunas terpisah dari penyelesaian penyerahan barang.' }}<br>{{ $document->notes }}</div><div class="signatures"><div>Perusahaan<strong>{{ App\Support\Settings::get('company_name') }}</strong></div><div>Pelanggan<strong>{{ $document->buyer_name }}</strong></div></div>
 @elseif($kind==='purchase')
 <div class="meta"><div><span class="label">Supplier</span><strong>{{ $document->supplier->name }}</strong><span class="muted">{{ $document->supplier->address }}<br>{{ $document->supplier->phone }}</span></div><div><span class="label">Informasi pengadaan</span><strong>{{ $document->label }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y') }}<br>Perkiraan tiba: {{ $document->expected_date->format('d/m/Y') }}</span></div></div><table><thead><tr><th>Bahan</th><th class="right">Jumlah</th><th class="right">Harga</th><th class="right">Subtotal</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->item->name }}<small>{{ $line->item->code }}</small></td><td class="right">{{ App\Support\Format::qty($line->quantity) }} {{ $line->item->unit }}</td><td class="right">{{ App\Support\Format::money($line->unit_price) }}</td><td class="right">{{ App\Support\Format::money(round($line->quantity*$line->unit_price)) }}</td></tr>
@@ -32,48 +29,49 @@
 <div class="meta"><div><span class="label">Produk & sumber</span><strong>{{ $document->productionRequest->item->name }}</strong><span class="muted">{{ $document->productionRequest->number }} · {{ ucfirst($document->productionRequest->type) }}<br>Target: {{ $document->quantity }} pcs</span></div><div><span class="label">Penugasan</span><strong>{{ $document->operator->name }}</strong><span class="muted">Mulai: {{ $document->start_date->format('d/m/Y') }}<br>Tenggat: {{ $document->due_date->format('d/m/Y') }}</span></div></div><h3>Kebutuhan bahan</h3><table><thead><tr><th>Kode</th><th>Bahan</th><th class="right">Jumlah</th><th>Satuan</th></tr></thead><tbody>
 @foreach($document->materials as $m)<tr><td>{{ $m->item->code }}</td><td>{{ $m->item->name }}</td><td class="right">{{ App\Support\Format::qty($m->quantity) }}</td><td>{{ $m->item->unit }}</td></tr>
 @endforeach</tbody></table><h3>Tahapan produksi</h3><table><thead><tr><th>Urutan</th><th>Tahap</th><th>Kontrol</th></tr></thead><tbody>
-@foreach($document->stages as $stage)<tr><td>{{ $stage->position }}</td><td>{{ $stage->name }}</td><td>{{ $stage->is_final ? 'QC final wajib':'QC tahap' }}</td></tr>
+@foreach($document->stages as $stage)<tr><td>{{ $stage->position }}</td><td>{{ $stage->name }}</td><td>{{ $stage->requires_qc ? ($stage->is_final ? 'QC sebelum packing wajib' : 'QC setoran wajib') : 'Pencatatan hasil; tanpa QC' }}</td></tr>
 @endforeach</tbody></table><div class="note">Standar mutu: {{ $document->quality_standard }}<br>Hasil baru boleh diterima Gudang setelah lolos QC final. Bahan dan hasil aktual wajib direkonsiliasi sebelum penutupan.</div>
-@elseif($kind === 'pickup')
-<div class="meta">
-    <div><span class="label">Pelanggan</span><strong>{{ $document->order->customer_name }}</strong>
-        <span class="muted">Pengambil yang diizinkan {{ $document->recipient }}</span></div>
-    <div><span class="label">Lokasi pengambilan</span><strong>{{ $document->location }}</strong>
-        <span class="muted">{{ $document->order->number }} · {{ $document->created_at->format('d/m/Y H:i') }}</span></div>
-</div>
-@if(!$document->available())
-    <p class="note">{{ $document->voided_at ? 'Bukti pengambilan dibatalkan.' : 'Bukti pengambilan tidak dapat dipakai saat ini. Periksa sisa hak ambil dan status pesanan.' }}</p>
-@endif
-@php($taken = $document->shipments->flatMap->lines->groupBy('order_line_id'))
-<table><thead><tr><th>Produk</th><th class="right">Diizinkan</th><th class="right">Sisa</th></tr></thead><tbody>
-@foreach($document->lines as $line)
-    <tr><td>{{ $line['name'] }}<small>{{ $line['code'] }}</small></td>
-        <td class="right">{{ $line['quantity'] }} pcs</td>
-        <td class="right">{{ max(0, $line['quantity'] - ($taken->get($line['id'])?->sum('quantity') ?? 0)) }} pcs</td></tr>
-@endforeach
-</tbody></table>
-<p class="note">Bawa dokumen ini ke Gudang. Gudang mencocokkan nomor, pengambil, dan sisa hak ambil sebelum mengeluarkan barang. Tanda terima diterbitkan per pengambilan.</p>
-<div class="signatures"><div>Penjualan<strong>{{ $document->creator->name }}</strong></div>
-    <div>Pengambil<strong>{{ $document->recipient }}</strong></div></div>
 @else
 <div class="meta">
-    <div><span class="label">Penerima tujuan</span><strong>{{ $document->recipient }}</strong><span class="muted">{{ $document->order->customer_name }}<br>{{ $document->order->address }}</span></div>
-    <div><span class="label">Dokumen sumber</span><strong>{{ $document->order->number }}</strong><span class="muted">{{ $document->order->delivery_label }} · {{ $document->label }}<br>
-        Keluar {{ ($document->waktu_kirim ?? $document->created_at)->format('d/m/Y H:i') }}
+    <div><span class="label">Pelanggan</span><strong>{{ $document->order->buyer_name }}</strong>
+        @if($document->order->delivery_method !== 'pickup')<span class="muted">Penerima tujuan: {{ $document->recipient }}<br>{{ $document->order->address }}</span>@endif
+    </div>
+    <div><span class="label">Nomor pesanan</span><strong>{{ $document->order->number }}</strong><span class="muted">{{ $document->order->delivery_label }}<br>
+        @if($document->exists)
+            {{ $document->label }} · Keluar {{ ($document->waktu_kirim ?? $document->created_at)->format('d/m/Y H:i') }}
+        @else
+            Tanggal pengeluaran: __________________
+        @endif
         @if($document->nama_ekspedisi)<br>Ekspedisi {{ $document->nama_ekspedisi }}@endif
-        @if($document->reference)<br>Referensi / resi {{ $document->reference }}@endif
+        @if($document->nama_kurir)<br>Kurir perusahaan: {{ $document->nama_kurir }}@endif
+        @if($document->reference && $document->order->delivery_method !== 'pickup')
+            <br>{{ $document->order->delivery_method === 'expedition' ? 'Nomor resi' : 'Referensi serah terima' }}: {{ $document->reference }}
+        @endif
         @if($document->waktu_diterima)<br>Diterima {{ $document->diterima_oleh }} · {{ $document->waktu_diterima->format($document->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}@endif
     </span></div>
 </div>
 <table><thead><tr><th>Produk</th><th class="right">Jumlah keluar</th><th>Satuan</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->orderLine->name }}</td><td class="right">{{ $line->quantity }}</td><td>pcs</td></tr>
-@endforeach</tbody></table><div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div>
-<div class="signatures">
-    <div>Diserahkan oleh<strong>{{ $document->creator?->name ?? 'Petugas Gudang' }}</strong></div>
-    @if($document->order->delivery_method !== 'pickup')
-        <div>Dibawa oleh<strong>{{ $document->nama_ekspedisi ?: ' ' }}</strong></div>
-    @endif
-    <div>Diterima oleh<strong>{{ $document->diterima_oleh ?? ($document->awaiting_receipt ? ' ' : $document->recipient) }}</strong></div>
-</div>
+@endforeach</tbody></table>
+<div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div>
+@if($document->order->delivery_method === 'delivery')
+    <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
+        <thead><tr><th colspan="2" scope="colgroup">Saat barang keluar dari Gudang</th><th scope="col">Saat barang sampai tujuan</th></tr></thead>
+        <tbody><tr>
+            <td><strong>Petugas Gudang</strong><span class="signature-space"></span>Nama: {{ $document->creator?->name ?? '________________' }}</td>
+            <td><strong>Kurir perusahaan</strong><span class="signature-space"></span>Nama: __________________</td>
+            <td><strong>Pelanggan / penerima aktual</strong><span class="signature-space"></span>Nama: __________________<br>Tanggal: __________________</td>
+        </tr></tbody>
+    </table>
+    <p>Kurir menyerahkan surat jalan yang telah ditandatangani ketiga pihak kepada Admin Penjualan untuk diunggah.</p>
+@else
+    <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
+        <thead><tr><th scope="col">Diserahkan oleh</th><th scope="col">Diterima oleh</th></tr></thead>
+        <tbody><tr>
+            <td><strong>Petugas Gudang</strong><span class="signature-space"></span>Nama: {{ $document->creator?->name ?? '________________' }}</td>
+            <td><strong>{{ $document->order->delivery_method === 'pickup' ? 'Pelanggan atau perwakilan' : 'Pihak ekspedisi' }}</strong><span class="signature-space"></span>Nama: __________________</td>
+        </tr></tbody>
+    </table>
+@endif
 @endif
 @endsection

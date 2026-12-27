@@ -60,7 +60,7 @@ Asisten Pimpinan mengatur layanan antar perusahaan dan ekspedisi pada **Harga da
 
 Penawaran, nota, riwayat pembayaran, dan laporan mengacu pada tagihan yang sama. Ketentuan yang berlaku saat kesepakatan tersimpan pada pesanan. Revisi ongkir, metode, atau alamat dilakukan sebelum barang pertama keluar, dengan persetujuan pelanggan dan alasan yang dicatat. Selisih dana mengikuti saldo tagihan atau refund aktual yang ditangani Penjualan.
 
-Gudang menerbitkan surat jalan per pengeluaran, termasuk ketika barang dikirim bertahap. Ambil sendiri selesai saat jumlah penuh diserahkan. Untuk pengiriman, stok berkurang saat barang keluar dan surat jalan berstatus **Dikirim**. Setelah pelanggan menerima, Admin Penjualan mencatat penerima aktual, tanggal, serta sumber konfirmasi pada surat jalan terkait. Bukti privat dan catatan bersifat opsional. Pesanan selesai ketika tagihan lunas, jumlah terpenuhi, dan seluruh pengiriman diterima. Ongkir berlaku sekali per pesanan. Nama ekspedisi dan resi dicatat secara manual jika tersedia.
+Gudang mencetak surat jalan per pengeluaran dan mengonfirmasi barang setelah serah terima fisik. Gudang menyelesaikan ambil sendiri langsung dan dapat melampirkan bukti saat konfirmasi. Untuk antar perusahaan, Petugas Gudang, kurir, dan pelanggan menandatangani surat jalan yang sama. Admin Penjualan mengunggah surat jalan akhir serta mencatat penerima aktual dan tanggal penerimaan. Untuk ekspedisi, nama ekspedisi dan resi opsional, dan penerimaan dicatat melalui bukti pelanggan atau ekspedisi. Stok berkurang hanya saat pengeluaran. Pesanan selesai setelah jumlah terpenuhi, semua surat jalan diterima, dan pembayaran lunas. Lihat [alur penyerahan final](ALUR-PENYERAHAN-FINAL.md).
 
 **Katalog PDF.** Admin Penjualan mengunduh seluruh produk aktif, hasil filter, atau produk yang dipilih. Dokumen A4 memuat logo, identitas, nama, kode, foto atau ilustrasi, bahan, ukuran, harga jual, dan ketersediaan saat dibuat. Informasi supplier, harga beli, HPP, dan laba tetap di dokumen internal. Admin Sistem dapat mengunggah foto dan mengatur status produk dari master.
 
@@ -145,3 +145,13 @@ Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat sk
 - [Panduan demo, LAN dan pemulihan](PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
 - [Rancangan, matriks peran, DFD, ERD dan peta KF](RANCANGAN-SISTEM.md) memuat perubahan desain.
 - [ERD detail](ERD-detail.mmd) dan [skema aktual](schema-aktual.json) berasal dari database SQLite yang telah dimigrasikan.
+
+## Pembaruan implementasi branch affa — 26 Desember 2026
+
+Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname, 109 referensi produk dan pengambilan foto lokal opt-in. Pada demo terpisah tersedia 51 foto produk; 58 URL lain adalah placeholder sumber. Harga dan saldo demo tetap simulasi.
+
+Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
+
+Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
+
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md). Cara menjalankan dan skenario terbaru ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

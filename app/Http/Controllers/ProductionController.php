@@ -13,9 +13,12 @@ use App\Models\QcInspection;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Models\ScheduleSlot;
 use App\Services\Production;
+use App\Support\MaterialAvailability;
 use App\Support\MaterialPurchasePlan;
 use App\Support\MaterialRecommendation;
+use App\Support\ScheduleDates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -43,10 +46,11 @@ class ProductionController extends Controller
     {
         Gate::authorize('production.manage');
         $need->load(['item.bom.material', 'workOrders', 'orderLine.order.agreements', 'orderLine.order.referenceProduct']);
+        $draft = $r->anyFilled(['bom_item_id', 'mode']) ? [] : ($need->material_plan_draft ?? []);
         $filters = $r->validate(['bom_item_id' => 'nullable|integer', 'mode' => 'nullable|in:manual']);
         $bomProducts = $need->type === 'custom' ? MaterialRecommendation::candidates() : collect();
         $manual = ($filters['mode'] ?? null) === 'manual';
-        $reference = old('bom_item_id', $filters['bom_item_id'] ?? null);
+        $reference = old('bom_item_id', $filters['bom_item_id'] ?? $draft['bom_item_id'] ?? null);
         $bom = match (true) {
             $need->type === 'restock' => $need->item,
             $manual => null,
@@ -54,20 +58,44 @@ class ProductionController extends Controller
             default => MaterialRecommendation::automatic($need, $bomProducts),
         };
         $specification = MaterialRecommendation::specification($need);
+        $mappedRates = $need->type === 'custom' && ! $bom ? MaterialRecommendation::mappedRates($specification, $bomProducts) : collect();
+        $closestBoms = $bomProducts->filter(fn ($product) => $product->spesifikasi_bom)
+            ->sortBy(fn ($product) => count(MaterialRecommendation::differences($specification, $product->spesifikasi_bom)))->take(3);
         $differences = $need->type === 'custom' && $bom
             ? MaterialRecommendation::differences($specification, $bom->spesifikasi_bom) : [];
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
-        $committed = MaterialRequirement::awaitingIssue()->selectRaw('item_id, SUM(quantity - issued) AS committed')
-            ->groupBy('item_id')->pluck('committed', 'item_id');
+        $availability = MaterialAvailability::forItems($materials);
+        $schedule = ScheduleSlot::confirmedFor($need->orderLine?->order, $need);
+        $scheduleRisk = ScheduleDates::materialRisk($schedule, now());
 
-        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed') + [
+        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'availability', 'schedule', 'scheduleRisk', 'mappedRates', 'closestBoms', 'draft') + [
             'operators' => User::where('role', 'operator')->where('active', true)->get()]);
+    }
+
+    public function materialStock()
+    {
+        Gate::authorize('production.manage');
+
+        return response()->json(MaterialAvailability::forItems(Item::where('kind', 'material')->get()))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $r, ProductionRequest $need)
     {
+        if ($r->input('intent') === 'save-draft') {
+            $draft = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'nullable|integer|min:1|max:1000000',
+                'bom_item_id' => 'nullable|integer|exists:items,id', 'adjustment_reason' => 'nullable|string|max:2000',
+                'materials' => 'nullable|array|max:20', 'materials.*.item_id' => 'nullable|integer|exists:items,id',
+                'materials.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+                'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100']);
+            $token = $draft['operation_token'];
+            unset($draft['operation_token']);
+            (new Production($r->user()))->saveMaterialPlan($need, $draft, $token);
+
+            return redirect()->route('production.create', $need)->with('success', 'Draf bahan tersimpan.');
+        }
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000',
-            'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
+            'operator_id' => 'required|exists:users,id', 'start_date' => 'nullable|date', 'due_date' => 'nullable|date|after_or_equal:start_date',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
             'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
             'bom_revision' => 'nullable|string|size:64',
@@ -76,7 +104,10 @@ class ProductionController extends Controller
             'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
-            'stages' => 'required|array|min:1|max:10', 'stages.*' => 'required|string|max:150']);
+            'materials.*.seen_available' => 'nullable|numeric|min:0', 'adjustment_reason' => 'nullable|string|max:2000',
+            'stages' => 'required|array|min:3|max:5', 'stages.*' => ['required', 'string', 'distinct', Rule::in(Stage::PRODUCTION_STAGES)]]);
+        $d['qc_workflow'] = 'three_checkpoints';
+        $d['validate_material_plan'] = true;
         $id = (new Production($r->user()))->issue($need, $d, $d['operation_token']);
 
         return redirect()->route('production.show', $id)->with('success', 'SPK diterbitkan. Gudang dapat melihat kebutuhan bahan.');
@@ -133,11 +164,18 @@ class ProductionController extends Controller
         if ($action === 'start') {
             $d = $r->validate(['obstacle' => 'nullable|string|max:1000']);
             $workId = $service->start($stage, $r->operation_token, $d['obstacle'] ?? null);
-            $message = $stage->started_at ? 'Catatan hambatan tersimpan.' : 'Tahap dimulai. Kirim hasil ke QC setelah pekerjaan selesai.';
+            $message = $stage->started_at ? 'Catatan hambatan tersimpan.' : ($stage->requires_qc
+                ? 'Tahap dimulai. Setorkan hasil untuk pemeriksaan QC setelah pekerjaan selesai.'
+                : 'Tahap dimulai. Catat hasil selesai untuk melanjutkan ke tahap berikutnya.');
         } elseif ($action === 'submit') {
             $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'parent_id' => 'nullable|integer', 'notes' => 'required|string|min:3|max:2000']);
             $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $d['notes'], $r->operation_token);
-            $message = 'Hasil masuk antrean pemeriksaan Staf QC.';
+            $message = $stage->requires_qc ? 'Hasil masuk antrean pemeriksaan Staf QC.' : 'Hasil tahap tercatat dan dapat diteruskan ke tahap berikutnya.';
+        } elseif ($action === 'daily') {
+            $d = $r->validate(['target' => 'required|integer|min:1|max:1000000', 'quantity' => 'required|integer|min:0|max:1000000',
+                'started_at' => 'required|date|before_or_equal:now', 'finished_at' => 'required|date|after_or_equal:started_at|before_or_equal:now', 'notes' => 'required|string|min:5|max:2000']);
+            $workId = $service->logDaily($stage, $d, $r->operation_token);
+            $message = 'Hasil harian tersimpan. Setoran hasil dilakukan terpisah dan tidak menghitung hasil dua kali; QC mengikuti titik pemeriksaan tahap.';
         } else {
             abort(404);
         }
@@ -154,6 +192,7 @@ class ProductionController extends Controller
             return view('production.quality-history', compact('inspections'));
         }
         $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.operator'])
+            ->whereHas('stage', fn ($q) => $q->where('requires_qc', true))
             ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 
         $waiting = [];
@@ -165,8 +204,9 @@ class ProductionController extends Controller
             if ($work->isHeld() || ! $work->hasInitialMaterials()) {
                 continue;
             }
-            $stage = $work->stages->first(fn ($stage) => $stage->remainingFresh($work->stageCapacity($stage)) > 0
-                || $stage->submissions->contains(fn ($submission) => $submission->availableForRework() > 0));
+            $stage = $work->stages->first(fn ($stage) => $stage->requires_qc && (
+                $stage->remainingFresh($work->stageCapacity($stage)) > 0
+                || $stage->submissions->contains(fn ($submission) => $submission->availableForRework() > 0)));
             if ($stage) {
                 $waiting[] = $stage->setRelation('workOrder', $work);
                 if (count($waiting) === 5) {

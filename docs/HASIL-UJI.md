@@ -1,5 +1,20 @@
 # Hasil pengujian aktual
 
+Finalisasi [alur penyerahan barang](ALUR-PENYERAHAN-FINAL.md) diperiksa pada database pengujian terpisah.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| PHPUnit | 80 tes dan 1.297 asersi lulus. Termasuk penerbitan otorisasi, penolakan akses, cetak ulang dengan tanggal dan penerbit yang sama, stok tetap saat otorisasi diterbitkan, dan penolakan cetak setelah pembatalan. |
+| Blade | 81 tampilan lulus kompilasi. |
+| Browser E2E | Ready Stock ambil sendiri, Custom antar perusahaan setelah QC dan pelunasan, restock, pembayaran dan refund lulus. |
+| Browser pengiriman | Ready Stock antar perusahaan dan jasa ekspedisi lulus. Masing-masing memakai dua surat jalan, dengan nomor yang sama antara hasil cetak dan pengeluaran. Penerimaan pertama belum menyelesaikan pesanan. |
+| Tampilan | 183 pemeriksaan lintas peran lulus pada desktop dan ponsel dengan tulisan 22 px. Surat jalan antar perusahaan dan ekspedisi diperiksa pada 1366 px dan 390 px serta dirender sebagai PDF A4. |
+| Pemeriksaan tambahan | 62 pemeriksaan filter, navigasi, stok dan PDF lulus setelah tinggi kontrol filter disamakan. Pemeriksaan tiga titik QC juga lulus. |
+| Regresi katalog | 24 pemeriksaan lulus, termasuk impor ulang, foto lokal, penetapan harga, cetak otorisasi, ambil sendiri bertahap, dan log produksi. |
+| Katalon | Pengujian penyerahan menggunakan Laravel dan browser sesuai arahan pengguna. |
+
+Migrasi nama kurir dan lampiran pengeluaran diterapkan pada database demo lokal. Transaksi dan lampiran demo dicadangkan sebelum penerapan migrasi lampiran pengeluaran.
+
 Pembaruan rekomendasi bahan SPK, uji konkurensi, dan proyek Katalon dicatat pada [Hasil pengujian BOM dan integrasi](HASIL-PENGUJIAN.md).
 
 ## Penerimaan pelanggan dan antarmuka operasional
@@ -187,3 +202,13 @@ Pengujian memakai database `artifacts/browser-e2e-20261216173538.sqlite`; databa
 Untuk mengulang browser E2E: jalankan `php scripts/prepare-browser-e2e.php`, baca path database dari `artifacts/browser-fixture.json`, jalankan server port 8001 dengan `DB_DATABASE` path itu dan `SESSION_COOKIE=paperbag_e2e_session`, lalu `node scripts/browser-e2e.mjs` dan `php scripts/verify-browser-e2e.php`. Tutup server uji setelah selesai. Gunakan Chrome lokal; jalur dapat diubah lewat CHROME_PATH. Skrip mengoperasikan formulir nyata dan menyetujui dialog konfirmasi hanya di browser/database uji.
 
 Pada server uji yang sama, atur `BROWSER_BASE_URL` ke URL server tersebut sebelum menjalankan `node scripts/browser-workspace.mjs` dan `node scripts/browser-shipping.mjs`. Jalankan pemeriksaan smoke dengan `BROWSER_STOCK_FIXTURE=1` setelah E2E selesai untuk memeriksa status bahan pada saldo hasil simulasi.
+
+## Pembaruan implementasi branch affa — 26 Desember 2026
+
+Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname, 109 referensi produk dan pengambilan foto lokal opt-in. Pada demo terpisah tersedia 51 foto produk; 58 URL lain adalah placeholder sumber. Harga dan saldo demo tetap simulasi.
+
+Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
+
+Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
+
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md). Cara menjalankan dan skenario terbaru ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

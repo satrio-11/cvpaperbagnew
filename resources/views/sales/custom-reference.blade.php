@@ -4,8 +4,8 @@
             <option value="">Spesifikasi baru</option>
             @foreach($referenceProducts as $product)
                 <option value="{{ $product->id }}" @selected(old('produk_acuan_id',request('produk_acuan_id')) == $product->id)
-                    data-specification="{{ json_encode($product->spesifikasi_bom ?? array_filter($product->only(['material','dimensions']))) }}">
-                    {{ $product->code }} · {{ $product->name }}
+                    data-specification="{{ json_encode(App\Support\CustomSpecification::values($product->spesifikasi_bom ?? array_filter($product->only(['material','dimensions']))) + ['print' => $product->spesifikasi_bom['print'] ?? null]) }}">
+                    {{ $product->name }} · {{ $product->code }}
                 </option>
             @endforeach
         </select>

@@ -138,10 +138,6 @@ class Workflows {
         Map order = createOrder('ready', method, 10, total - 25000)
         assert !w.exists('form[action$="/confirm"]')
         payment(order, total, 'confirm_order')
-        if (method == 'pickup') {
-            w.submit('form[action$="/bukti-pengambilan"]', [recipient:'Penerima Katalon'])
-            order.pickupNumber = w.js('return document.querySelector(".doc-number").textContent.trim();')
-        }
         w.login('clerk')
         w.go('/gudang/pekerjaan?group=out&q='+order.number)
         w.includes('#pengiriman', order.number)
@@ -150,12 +146,7 @@ class Workflows {
             w.includes('.detail-title', 'Dikirim')
             w.login('sales')
             w.go(order.url)
-            receiveShipment('pengantar')
-        } else {
-            w.includes('.detail-title', 'Menunggu bukti')
-            String proofForm = 'form[action*="/gudang/pengambilan/"]'
-            w.upload(proofForm+' input[name="bukti_penerimaan"]', dataFile('Bukti-Uji.png'))
-            w.submit(proofForm)
+            receiveShipment()
         }
         w.includes('.detail-title', 'Selesai')
         order
@@ -163,21 +154,25 @@ class Workflows {
 
     private void dispatch(Map order, int quantity, String method) {
         w.go(order.url)
-        Map fields = [recipient:'Penerima Katalon', 'lines[0][quantity]':quantity, reference:'KS-RESI-'+runId]
-        if (method == 'pickup') fields.pickup_number = order.pickupNumber
+        Map fields = [recipient:'Penerima Katalon', 'lines[0][quantity]':quantity]
+        if (method != 'pickup') fields.reference = 'KS-SJ-'+runId
         if (method == 'expedition') fields.nama_ekspedisi = 'Ekspedisi Simulasi'
         w.submit('form[action*="/gudang/pengeluaran/"]', fields)
     }
 
-    private void receiveShipment(String source) {
+    private void receiveShipment() {
+        String receipt = 'form[action$="/diterima"],form[action*="/diterima?"]'
+        w.reveal(receipt)
+        w.upload(':is('+receipt+') input[name="bukti_penerimaan"]', dataFile('Bukti-Uji.png'))
         w.submit('form[action$="/diterima"],form[action*="/diterima?"]',
-            [diterima_oleh:'Penerima aktual Katalon', sumber_konfirmasi:source, receipt_evidence_reference:'Tanda terima simulasi '+runId+' '+source])
+            [diterima_oleh:'Penerima aktual Katalon'])
         w.includes('#retur-pelanggan', 'Diterima')
     }
 
     private Map customDraft(boolean verify = false) {
         Map order = createOrder('custom', 'delivery', 10)
         if (verify) w.includes('main', catalogProduct)
+        scheduleCustom(order)
         String agreement = 'form[action$="/agreement"]'
         w.reveal(agreement)
         w.upload(agreement+' input[name="proof"]', dataFile('Bukti-Uji.png'))
@@ -191,6 +186,23 @@ class Workflows {
             w.includes('#needs', order.number)
         }
         order
+    }
+
+    private void scheduleCustom(Map order) {
+        w.login('production')
+        w.go('/jadwal-produksi')
+        String resourceName = 'SIMULASI Katalon '+order.number
+        w.submit('form[action$="/jadwal-produksi/antrean"]', [name:resourceName, notes:'Antrean terpisah untuk isolasi pengujian, bukan kapasitas perusahaan.'])
+        String form = 'form[action$="/jadwal-produksi"]'
+        w.submit(form, [order_id:order.url.tokenize('/').last(), schedule_resource_id:w.option(form,'schedule_resource_id',resourceName),
+            start_date:LocalDate.now().toString(), end_date:due, material_due_date:LocalDate.now().toString(), reason:'Jadwal simulasi lintas divisi.'])
+        String action = w.js('''
+            const row = [...document.querySelectorAll('tr')].find(row => row.textContent.includes(arguments[0]));
+            return new URL(row.querySelector('form[action$="/keputusan"]').action).pathname;
+        ''', [order.number]) as String
+        w.submit('form[action$="'+action+'"]', [reason:'Kapasitas fixture sudah diperiksa.'], 'confirm')
+        w.login('sales')
+        w.go(order.url)
     }
 
     private Map makeWork(String source, int pieces, String material, int cadence = -1) {
@@ -209,8 +221,8 @@ class Workflows {
         if (cadence == 25) assert (w.value(form,'materials[0][quantity]') as BigDecimal) == 13G
         int demand = (w.value(form,'materials[0][quantity]') as BigDecimal).intValueExact()
         w.js('''
-            const stages = document.querySelectorAll('[name="stages[]"]');
-            stages.forEach((item, index) => item.checked = index === stages.length - 1);
+            const stages = document.querySelectorAll('input[type="checkbox"][name="stages[]"]');
+            stages.forEach(item => { if (!item.disabled) item.checked = false; });
         ''')
         w.submit(form, [quantity:pieces, operator_id:w.option(form,'operator_id'), start_date:LocalDate.now().toString(), due_date:due])
         String number = w.text('h1')
@@ -229,6 +241,20 @@ class Workflows {
         w.login('warehouse')
         w.go(work.url)
         w.submit('form[action*="/gudang/bahan/"][action$="/issue"]', [quantity:work.demand])
+        w.login('operator')
+        w.go(work.url)
+        List links = w.js('''
+            return [...document.querySelectorAll('#penerimaan-bahan a')].map(a=>new URL(a.href).pathname)
+                .filter(path=>new RegExp('^/serah-terima-bahan/[0-9]+$').test(path));
+        ''') as List
+        links.each { String link ->
+            w.go(link)
+            if (w.exists('form[action$="/terima"]')) {
+                String amount = w.js('return document.querySelector(\'form[action$="/terima"]\').elements.quantity.max;') as String
+                w.submit('form[action$="/terima"]', [quantity:amount, notes:'Fisik simulasi diterima lengkap oleh operator.'])
+            }
+        }
+        w.go(work.url)
         w.includes('.detail-title', 'Siap dikerjakan')
     }
 
@@ -276,10 +302,21 @@ class Workflows {
             w.go(work.url)
             w.submit(inspect, [passed:1, failed:0, notes:'Lolos setelah perekatan ulang.'])
         }
+        // The first checkpoint and its rework are complete. Inspect the penali
+        // deposit and the final pre-packing checkpoint before warehouse receipt.
+        for (int checkpoint = 1; checkpoint < 3; checkpoint++) {
+            startStage(work)
+            w.login('qc')
+            w.go(work.url)
+            w.submit(inspect, [passed:work.quantity, failed:0, notes:'Pemeriksaan titik QC berikutnya.'])
+        }
         assert w.text('.detail-overview > div:nth-child(2) dd') == work.quantity+' pcs'
     }
 
     private void receiveWork(Map work) {
+        w.login('production')
+        w.go(work.url)
+        w.submit('form[action*="/produksi/serah-hasil/"]', [quantity:work.quantity, notes:'Hasil baik simulasi diserahkan untuk pemeriksaan Gudang.'])
         w.login('clerk')
         w.go(work.url)
         w.submit('form[action*="/gudang/hasil/"]', [quantity:work.quantity,notes:'Jumlah fisik sesuai QC final.'])
@@ -299,7 +336,7 @@ class Workflows {
         w.includes('.detail-title', 'Dikirim')
         w.login('sales')
         w.go(order.url)
-        receiveShipment('pengantar')
+        receiveShipment()
         w.includes('.detail-title', 'Selesai')
     }
 
@@ -380,9 +417,9 @@ class Workflows {
         assert !w.exists('form[action$="/diterima"]')
         w.login('sales')
         w.go(order.url)
-        receiveShipment('resi')
+        receiveShipment()
         w.includes('.detail-title', 'Dikirim')
-        receiveShipment('whatsapp')
+        receiveShipment()
         w.includes('.detail-title', 'Selesai')
         w.login('clerk')
         w.go(order.url)

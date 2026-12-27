@@ -21,23 +21,22 @@
         <x-search-input label="Nomor pesanan, Bukti Pengambilan, atau pelanggan" placeholder="Nomor pesanan, bukti, atau pelanggan" :value="request('q')"/>
     </x-filter-bar>
     <div class="table-wrap"><table class="outbound-order-table" role="table">
-        <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pembeli</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
         <tbody role="rowgroup">
         @forelse($orders as $order)
             @php($readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0)
             @php($inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt))
-            @php($missingPickup = $order->delivery_method === 'pickup' && !$order->current_pickup)
             @php($detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out'] + request()->only('q')]))
             <tr role="row" class="outbound-order">
                 <td role="cell"><a class="document-link" href="{{ $detail }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
-                <td role="cell" class="outbound-customer">{{ $order->customer_name }}</td>
+                <td role="cell" class="outbound-customer">{{ $order->buyer_name }}</td>
                 <td role="cell" class="text-right"><span class="outbound-mobile-label">Teralokasi </span>{{ App\Support\Format::qty($order->available_to_ship) }} pcs</td>
-                <td role="cell"><x-badge :value="$readyToShip && $missingPickup ? 'Menunggu Bukti Pengambilan' : ($readyToShip ? 'Siap diserahkan' : $order->label)"/>
+                <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : $order->label"/>
                     @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu penerimaan</span>@endif
                 </td>
                 <td role="cell">{{ $order->delivery_label }}</td>
                 <td role="cell" class="text-right">
-                    <a class="btn btn-outline btn-sm" href="{{ $detail }}{{ $missingPickup || (!$readyToShip && $inTransit) ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip && !$missingPickup ? 'Serahkan pesanan' : 'Lihat status' }}</a>
+                    <a class="btn btn-outline btn-sm" href="{{ $detail }}{{ (!$readyToShip && $inTransit) ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip ? 'Serahkan pesanan' : 'Lihat status' }}</a>
                     @if($order->shipments->isNotEmpty())
                         <a class="btn-link" href="{{ $detail }}#retur-pelanggan">Riwayat dokumen</a>
                     @endif
@@ -49,8 +48,10 @@
         </tbody>
     </table></div>
 </section>
-<section class="panel section-gap"><div class="panel-header"><div><h2>Serahkan bahan ke produksi</h2><p>Penyerahan dapat dilakukan bertahap sesuai ketersediaan.</p></div><span class="count-pill">{{ $materials->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK</th><th>Bahan</th><th>Kebutuhan / diserahkan</th><th>Tersedia</th><th>Tindakan</th></tr></thead><tbody>
-@forelse($materials as $m)<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a></td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}<span class="subtext">Awal {{ App\Support\Format::qty($m->initial) }} · tambahan {{ App\Support\Format::qty($m->quantity-$m->initial) }}</span></td><td><strong>{{ App\Support\Format::qty($m->item->available) }}</strong></td><td>
+<section class="panel section-gap"><div class="panel-header"><div><h2>Bahan produksi</h2><a class="btn-link" href="{{ route('transfers.index') }}">Riwayat bukti serah terima</a><p>Penyerahan dapat dilakukan bertahap sesuai ketersediaan.</p></div><span class="count-pill">{{ $materials->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK</th><th>Bahan</th><th>Kebutuhan / diserahkan</th><th>Tersedia</th><th>Tindakan</th></tr></thead><tbody>
+@forelse($materials as $m)
+@php($availableForWork = $materialBalances[$m->id]['available'])
+<tr><td><a class="document-link" href="{{ route('production.show',$m->workOrder) }}">{{ $m->workOrder->number }}</a></td><td>{{ $m->item->name }}</td><td>{{ App\Support\Format::qty($m->quantity) }} / {{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}<span class="subtext">Awal {{ App\Support\Format::qty($m->initial) }} · tambahan {{ App\Support\Format::qty($m->quantity-$m->initial) }}</span></td><td><strong>{{ App\Support\Format::qty($availableForWork) }}</strong></td><td>
 @if($m->initial_remaining > 0)
     <span class="subtext">Bahan awal · sisa {{ App\Support\Format::qty($m->initial_remaining) }} {{ $m->item->unit }}</span>
     @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material',[$m,'issue']),'quantity'=>$m->initial_remaining,'item'=>$m->item])
@@ -69,8 +70,8 @@
         </div>
     </details>
 @endforeach
-@if($m->item->available < $m->quantity-$m->issued)
-<span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity-$m->issued-$m->item->available) }} {{ $m->item->unit }}</span>
+@if($availableForWork < $m->quantity-$m->issued)
+<span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity-$m->issued-$availableForWork) }} {{ $m->item->unit }}</span>
 @if(($purchasePlans->get($m->item_id)['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
     <a class="btn-link section-gap" href="{{ route('purchases.create',['item_id'=>$m->item_id,'recommendation'=>1]) }}">Ajukan pembelian <x-icon name="arrow"/></a>
 @else
@@ -96,7 +97,7 @@
 @if($group === 'returns')
 <section class="panel section-gap"><div class="panel-header"><h2>Pesanan dengan riwayat penyerahan</h2></div><div class="table-wrap"><table><thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Surat jalan</th><th></th></tr></thead><tbody>
 @forelse($orders as $order)
-<tr><td>{{ $order->number }}</td><td>{{ $order->customer_name }}</td><td>
+<tr><td>{{ $order->number }}</td><td>{{ $order->buyer_name }}</td><td>
     @foreach($order->shipments as $shipment)
         <a class="document-link" href="{{ route('documents.show',['delivery',$shipment->id]) }}">{{ $shipment->number }}</a>@unless($loop->last)<br>@endunless
     @endforeach

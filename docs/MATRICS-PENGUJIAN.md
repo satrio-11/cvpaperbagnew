@@ -13,7 +13,7 @@ Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan t
 | TC07 · QC | Hasil diajukan | 480 lolos, 20 gagal, rework 20 dan lulus. Coba kelebihan | 500 lolos unik. Kelebihan ditolak | Perhitungan unik dan kontrol kapasitas lulus | Passed | OperationalFlowTest, browser-e2e-database |
 | TC08 · Pengadaan | Bahan kurang dan kebutuhan aktif | Ajukan 250, setujui, terima 240, tolak 10 | Stok hanya bertambah 240. Kewajiban PO tersisa 10 | Browser dan cek database lulus | Passed | Browser E2E B, browser-e2e-database |
 | TC09 · Mutasi | Restock dan Custom lolos final | Terima 100 Ready Stock dan 500 Custom | Ready Stock bertambah. Custom tetap pada pesanan asal | Saldo Ready Stock 200 setelah Restock. Barang Custom habis sesuai pesanan terkait | Passed | Browser E2E B/C, browser-e2e-database |
-| TC10 · Pengiriman/retur | Lunas dan stok teralokasi | Antar, ekspedisi parsial, resi, konfirmasi, retur, refund | Dua surat jalan harus diterima. Retur dan refund mengikuti batas | Ready, Custom, ekspedisi terpisah, retur dan refund tercakup | Passed | Browser E2E, browser-shipping, OperationalFlowTest |
+| TC10 · Penyerahan dan retur | Lunas dan stok teralokasi | Ambil sendiri dikonfirmasi Gudang. Antar perusahaan dan ekspedisi dikonfirmasi per surat jalan. | Cetak tidak mengubah stok. Pengeluaran satu kali, pengiriman selesai setelah diterima, dan retur mengikuti penerimaan. | Ready Stock, Custom, dua surat jalan, bukti wajib, hak akses dan retur | Lulus | [Hasil pengujian](HASIL-UJI.md) |
 | TC11 · Laporan | Pesanan, pengiriman dan saldo tercatat | Periksa filter, nota, surat jalan, CSV dan PDF katalog | Identitas, angka, jenis dokumen dan hak akses benar | CSV, angka nota/surat jalan serta PDF diuji. Ekspor Excel asli belum tersedia | Passed | OperationalFlowTest dan browser-smoke |
 | TC12 A–D · End-to-end | Fixture pengujian terpisah | Ready Stock, Custom, Restock, pengadaan memakai data yang sama sepanjang alur | Semua jejak dan saldo cocok | Alur saling terhubung. Chrome D tambahan memeriksa bukti sementara dan refund | Passed | browser-e2e-result dan browser-e2e-database |
 | TC13 · Regresi | Suite fungsi kritis | Ulangi tes token, stok, pengadaan, laporan dan izin | Tidak ada duplikasi dan alur tetap jalan | Regresi otomatis lulus setelah perbaikan | Passed | Laravel, concurrency-check |
@@ -46,3 +46,16 @@ Kolom koleksi pertama mencatat semua pengulangan pada suite regresi. Tanda pisah
 | TC14_Antarmuka | Passed, Passed | — |
 
 Bukti JUnit dan ringkasan eksekusi tersedia pada [Hasil pengujian](HASIL-PENGUJIAN.md).
+
+## Matriks tambahan affa — 26 Desember 2026
+
+| ID | Cakupan | Aktual | Bukti |
+|---|---|---|---|
+| AFFA-01 | Impor ulang, nilai kosong, otorisasi, harga/opname dan foto lokal | Lulus pada feature test dan browser; 109 referensi, 51 foto, 58 placeholder | AffaWorkflowTest, browser-affa |
+| AFFA-02 | BPB, keluar parsial, bukti wajib, retry dan saldo | Lulus 25+15 pcs pada UI dan tes Laravel | AffaWorkflowTest, browser-affa |
+| AFFA-03 | Slot tentatif, konflik, expiry, kesepakatan dan SPK parsial | Lulus; dua proses tidak mendapat slot yang sama | AffaWorkflowTest, concurrency-check |
+| AFFA-04 | Persiapan, keluar, penerimaan 18/20, izin operator dan retry | Lulus; penerimaan tidak mengurangi stok lagi | AffaWorkflowTest, concurrency-check |
+| AFFA-05 | Log harian, alokasi pengajuan QC, serah hasil parsial | Lulus; 20+30 = 50, stok bertambah saat penerimaan | AffaWorkflowTest, browser-e2e |
+| AFFA-06 | PDF dan akses sembilan peran | Lulus MIME/header PDF, akses dan halaman baru | AffaWorkflowTest, browser-affa |
+| AFFA-07 | Migrasi lama, rollback dan backup restore SQLite | Lulus, data dan saldo tetap; tanpa bukti historis palsu | verify-affa-migration |
+| AFFA-08 | MySQL / LAN fisik / Katalon versi baru | BELUM DIJALANKAN | Batas cakupan pada AFFA-HASIL-PENGEMBANGAN.md |

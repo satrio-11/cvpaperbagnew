@@ -4,7 +4,7 @@
 @section('content')
 <a class="back-link" href="{{ route('inventory.index',Illuminate\Support\Arr::only((array) request('list'),['kind','q','filter','page'])) }}"><x-icon name="arrow"/>Kembali ke persediaan</a>
 <div class="page-heading"><div><h1>{{ $item->name }}</h1><p>{{ $item->code }} · {{ $item->unit }} · {{ $item->location }}</p></div><x-badge :value="\App\Models\Item::STOCK_LABELS[$item->stock_state]"/></div>
-<div class="metric-row"><div class="metric"><small>Tersedia</small><strong @class(['text-red'=>in_array($item->stock_state,['empty','low'])])>{{ App\Support\Format::qty($item->available) }} <small>{{ $item->unit }}</small></strong></div><div class="metric"><small>Stok fisik layak</small><strong>{{ App\Support\Format::qty($item->stock) }}</strong></div><div class="metric"><small>Dialokasikan</small><strong>{{ App\Support\Format::qty($item->reserved) }}</strong></div></div>
+<div class="metric-row"><div class="metric"><small>Tersedia</small><strong @class(['text-red'=>in_array($item->stock_state,['empty','low'])])>{{ App\Support\Format::qty($purchasePlan['available'] ?? $item->available) }} <small>{{ $item->unit }}</small></strong></div><div class="metric"><small>Stok fisik layak</small><strong>{{ App\Support\Format::qty($item->stock) }}</strong></div><div class="metric"><small>Terikat</small><strong>{{ App\Support\Format::qty($purchasePlan['held'] ?? $item->reserved) }}</strong></div></div>
 @if($purchasePlan)
     <section class="panel section-gap" id="rencana-pasokan">
         <div class="panel-header">

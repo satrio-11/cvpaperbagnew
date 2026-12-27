@@ -2,6 +2,7 @@
 
 | Area | Gejala awal | Penyebab | Perbaikan dan pemeriksaan |
 |---|---|---|---|
+| Penyerahan barang | Ambil sendiri masih menunggu konfirmasi Penjualan. Surat jalan hanya tersedia setelah barang keluar. | Ketiga metode memakai pola konfirmasi yang sama. | Gudang menuntaskan pengambilan langsung. Cetak surat jalan sebelum konfirmasi tidak mengubah stok. Pengiriman dicatat per surat jalan. |
 | Fungsional · Penghitungan BOM | SPK memakai pecahan lembar untuk hasil standar, misalnya 32,4 lembar. | Semua bahan memakai pembulatan ke 0,001. | Rekomendasi untuk lembar, buah dan pcs membulatkan ke satuan utuh. Uji lama diperbarui agar mengharapkan 33 lembar. Ketelitian bahan timbang diuji terpisah. |
 | Integrasi · Custom | Pesanan yang cocok masih memerlukan pemilihan BOM manual. | Produk acuan dan standar spesifikasi belum tersimpan. | Pencocokan memakai enam atribut dari kesepakatan. Acuan berbeda harus ditinjau. Kesamaan lebih dari satu BOM dan data kosong mengarah ke pilihan manual. |
 | Integrasi · Persediaan | Stok di formulir SPK terlihat tersedia meski sudah diperlukan SPK lain. | Formulir membaca saldo fisik dikurangi alokasi formal saja. | Rencana mengurangi komitmen SPK aktif yang belum diserahkan. Pengadaan menghitung kebutuhan saat SPK terbit melalui tabel kebutuhan yang sama. |
@@ -17,3 +18,16 @@
 | Otomatisasi · Logout | TC12C masih timeout setelah perbaikan penantian dokumen. | Driver melaporkan klik tombol logout, tetapi tangkapan kegagalan masih menampilkan dashboard Gudang. | Gunakan submit native pada formulir logout, tunggu dokumen baru, dan verifikasi URL halaman login sebelum berpindah peran. |
 
 Verifikasi setelah **Project → Refresh** mencatat 7 Passed dan 1 Error. Uji ulang setelah perbaikan logout mencatat 3 Passed di Chrome dengan profil Lokal. Lihat [JUnit dan matriks hasil](HASIL-PENGUJIAN.md).
+
+## Perubahan dan temuan saat implementasi affa
+
+| Area | Temuan | Tindakan / verifikasi |
+|---|---|---|
+| Kontrol fisik | Issue Gudang langsung dapat membuat SPK siap tanpa penerimaan Produksi. | SPK baru menunggu event penerimaan akun yang berwenang; parsial dan retry diuji. |
+| Pickup | Barang keluar dapat menyelesaikan pesanan tanpa bukti pelanggan. | Menunggu bukti sampai diterima; BPB, bukti wajib dan pengurangan stok tunggal diuji. |
+| Jadwal | Mulai/selesai hanya berupa tanggal pada SPK, belum antrean penawaran. | Slot pra-SPK, konfirmasi, snapshot dan validasi bentrok diimplementasikan. |
+| Antarmuka foto | Gambar tinggi intrinsik dapat melebihi track grid sehingga foto tampak kosong/terpotong. | Grid minmax(0,1fr), batas tinggi gambar dan review screenshot diperbaiki; pemeriksaan foto terhadap bingkai lulus. |
+| Infrastruktur | PHP CLI belum memuat GD dan belum memiliki trust bundle untuk unduhan. | Launcher memuat GD lokal bila DLL tersedia; unduhan memakai CA tepercaya tanpa mematikan HTTPS. |
+| Kualitas sumber | 58 dari 109 URL gambar ternyata placeholder WooCommerce. | Ditandai image_kind=source_placeholder dan dilewati; 51 foto nyata sumber tersimpan lokal. |
+
+Laporan rinci dan keterbatasan yang belum selesai: [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md).

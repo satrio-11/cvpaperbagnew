@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Agreement;
+use App\Models\AuditEvent;
+use App\Models\MaterialRequirement;
+use App\Models\MaterialTransfer;
+use App\Models\MaterialTransferLine;
+use App\Models\Order;
+use App\Services\CatalogImport;
+use App\Services\MaterialHandover;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+
+class WorkflowController extends Controller
+{
+    public function catalog(CatalogImport $importer)
+    {
+        Gate::authorize('products.manage');
+        $snapshot = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
+
+        return view('master.catalog-import', compact('snapshot'));
+    }
+
+    public function import(Request $request, CatalogImport $importer)
+    {
+        Gate::authorize('products.manage');
+        $request->validate(['confirm' => 'accepted']);
+        $counts = $importer->apply($importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json')), $request->user());
+
+        return back()->with('success', $counts['created'].' produk baru, '.$counts['updated'].' referensi diperbarui. Stok dan harga resmi tidak berubah.');
+    }
+
+    public function transfers(Request $request)
+    {
+        Gate::authorize('transfers.view');
+        $transfers = MaterialTransfer::with(['workOrder.operator', 'lines.requirement.item', 'lines.receipts'])
+            ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
+            ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id)')))
+            ->latest('id')->paginate(12)->withQueryString();
+
+        return view('warehouse.transfers', compact('transfers'));
+    }
+
+    public function transfer(MaterialTransfer $transfer)
+    {
+        Gate::authorize('transfers.view');
+        Gate::authorize('work.read', $transfer->workOrder);
+        $transfer->load(['workOrder.operator', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver']);
+
+        return view('warehouse.transfer-show', compact('transfer'));
+    }
+
+    public function prepare(Request $request, MaterialRequirement $material)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'notes' => 'required|string|min:3|max:2000']);
+        $id = (new MaterialHandover($request->user()))->prepare($material, $data['quantity'], $data['notes'], $data['operation_token']);
+
+        return redirect()->route('transfers.show', $id)->with('success', 'Dokumen persiapan dibuat. Stok belum berkurang.');
+    }
+
+    public function dispatch(Request $request, MaterialTransfer $transfer)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid']);
+        (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token']);
+
+        return back()->with('success', 'Pengeluaran fisik tercatat. Produksi perlu mengonfirmasi jumlah diterima.');
+    }
+
+    public function cancel(Request $request, MaterialTransfer $transfer)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
+        (new MaterialHandover($request->user()))->cancel($transfer, $data['reason'], $data['operation_token']);
+
+        return back()->with('success', 'Persiapan dibatalkan. Dokumen dan alasan tetap di riwayat; stok tidak berubah.');
+    }
+
+    public function receive(Request $request, MaterialTransferLine $line)
+    {
+        $data = $request->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'notes' => 'required|string|min:3|max:2000']);
+        $id = (new MaterialHandover($request->user()))->receive($line, $data['quantity'], $data['notes'], $data['operation_token']);
+
+        return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
+    }
+
+    public function design(Request $request, Order $order)
+    {
+        Gate::authorize('sales.manage');
+        $request->validate(['design' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240', 'version' => 'required|integer|min:1']);
+        $path = $request->file('design')->store('draft-designs', 'local');
+        abort_unless($path, 500, 'Desain belum berhasil disimpan.');
+        try {
+            $previous = DB::transaction(function () use ($request, $order, $path) {
+                $order = Order::lockForUpdate()->findOrFail($order->id);
+                abort_unless($order->type === 'custom' && $order->status === 'draft' && ! $order->current_agreement && $order->version === (int) $request->version, 422);
+                $old = $order->draft_design_path;
+                $order->update(['draft_design_path' => $path]);
+                AuditEvent::create(['subject_type' => 'order', 'subject_id' => $order->id, 'action' => 'Desain draf diunggah',
+                    'user_id' => $request->user()->id, 'data' => ['version' => $order->version]]);
+
+                return $old;
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($path);
+            throw $e;
+        }
+        if ($previous && ! Agreement::where('design_path', $previous)->exists() && ! Order::where('draft_design_path', $previous)->exists()) {
+            Storage::disk('local')->delete($previous);
+        }
+
+        return back()->with('success', 'Desain draf tersimpan. Cetak kesepakatan untuk persetujuan pelanggan.');
+    }
+}

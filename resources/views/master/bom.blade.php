@@ -37,6 +37,18 @@
                         :value="$item->spesifikasi_bom[$key] ?? match($key) {'dimensions'=>$item->dimensions, 'material'=>$item->material, default=>null}"/>
                 @endif
             @endforeach
+            @foreach(['material_item_id' => 'Barang Gudang untuk bahan utama', 'handle_item_id' => 'Barang Gudang untuk tali'] as $key => $label)
+                <x-field :label="$label" :name="'spesifikasi['.$key.']'">
+                    <select id="spesifikasi-{{ $key }}" name="spesifikasi[{{ $key }}]" data-select-search="Cari barang Gudang">
+                        <option value="">Tanpa pemetaan</option>
+                        @foreach($materials as $material)
+                            <option value="{{ $material->id }}" @selected((int) old('spesifikasi.'.$key, $item->spesifikasi_bom[$key] ?? null) === $material->id)>
+                                {{ $material->code }} · {{ $material->name }} ({{ $material->unit }})
+                            </option>
+                        @endforeach
+                    </select>
+                </x-field>
+            @endforeach
         </div>
         <div class="form-actions"><a class="btn btn-outline" href="{{ route('bom.index') }}">Batal</a><button class="btn btn-primary" data-testid="bom-simpan">Simpan BOM</button></div>
     </section>

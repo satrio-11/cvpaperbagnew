@@ -25,7 +25,9 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment('testing') && basename(config('database.connections.sqlite.database')) !== 'demo.sqlite') {
+        $database = DB::connection();
+        if ($database->getDriverName() !== 'sqlite'
+            || (! app()->environment('testing') && (! app()->environment('local') || basename($database->getDatabaseName()) !== 'demo.sqlite'))) {
             throw new \RuntimeException('DemoSeeder hanya boleh memakai database demo.sqlite, bukan database operasional.');
         }
         if (Settings::get('demo_seeded')) {
@@ -56,19 +58,12 @@ class DemoSeeder extends Seeder
                 Ledger::move($users['warehouse'], $item, $stock, 'Saldo awal', 'AWAL-DEMO', 'opening-'.$code, 'Saldo awal simulasi');
                 $materials[] = $item;
             }
-            $products = [];
-            foreach ([['PB-KRF-M', 'Paperbag Kraft Medium', 'kraft', 2500, 200, 120, 200, '25 × 12 × 32 cm', 'Kraft Paper 150 gsm'],
-                ['PB-WHT-M', 'Paperbag White Signature', 'white', 3500, 350, 100, 500, '24 × 10 × 30 cm', 'Art Paper 210 gsm'],
-                ['PB-KRF-L', 'Paperbag Kraft Large', 'kraft', 4200, 120, 100, 250, '32 × 14 × 40 cm', 'Kraft Paper 180 gsm'],
-                ['PB-NVY-P', 'Paperbag Navy Premium', 'navy', 6500, 80, 100, 200, '22 × 10 × 28 cm', 'Art Carton 260 gsm'],
-                ['PB-CRM-S', 'Paperbag Cream Petite', 'cream', 2800, 300, 100, 400, '18 × 8 × 24 cm', 'Ivory Paper 210 gsm'],
-                ['PB-WHT-S', 'Paperbag White Mini', 'white', 2200, 160, 80, 250, '15 × 7 × 20 cm', 'Art Paper 150 gsm']] as $row) {
-                [$code,$name,$color,$price,$stock,$minimum,$target,$dimensions,$material] = $row;
-                $item = Item::create(compact('code', 'name', 'color', 'price', 'minimum', 'target', 'dimensions', 'material') + ['kind' => 'product', 'unit' => 'pcs', 'location' => 'Rak produk B']);
-                Ledger::move($users['warehouse'], $item, $stock, 'Saldo awal', 'AWAL-DEMO', 'opening-'.$code, 'Saldo awal simulasi');
-                Bom::create(['item_id' => $item->id, 'material_id' => $materials[0]->id, 'per_unit' => 1.04]);
-                $products[] = $item;
-            }
+            $this->call(CatalogDemoSeeder::class);
+            $batik = Item::where('catalog_source_id', 'taskainmurah:183')->firstOrFail();
+            $flowers = Item::where('catalog_source_id', 'taskainmurah:306')->firstOrFail();
+            $plain = Item::where('catalog_source_id', 'taskainmurah:197')->firstOrFail();
+            $batik->update(['minimum' => 120, 'target' => 300]);
+            Bom::create(['item_id' => $batik->id, 'material_id' => $materials[0]->id, 'per_unit' => 1.04, 'catatan' => 'Standar bahan simulasi.']);
             $sales = new Sales($users['sales']);
             $warehouse = new Warehouse($users['warehouse']);
             $clerk = new Warehouse($users['clerk']);
@@ -89,6 +84,7 @@ class DemoSeeder extends Seeder
                     'specification' => array_replace(['material' => 'Kraft Paper', 'grammage' => 150, 'dimensions' => '25 × 12 × 32 cm', 'print' => 'Logo 1 warna', 'handle' => 'Tali kertas pilin', 'finishing' => 'Tanpa laminasi'], $overrides)], (string) Str::uuid()));
             };
             $agree = function ($order) use ($sales) {
+                $this->schedule($order);
                 $this->evidence($order);
                 $sales->agreement($order, ['channel' => 'WhatsApp', 'contact' => $order->customer_name, 'agreed_at' => now()->subHour(),
                     'proof_path' => 'demo/agreement-'.$order->id.'.png', 'design_path' => 'demo/design-'.$order->id.'.png'], (string) Str::uuid());
@@ -99,11 +95,11 @@ class DemoSeeder extends Seeder
                 return WorkOrder::find($production->issue($need, ['quantity' => $order->lines->sum('quantity'), 'operator_id' => $users['operator']->id,
                     'start_date' => today()->toDateString(), 'due_date' => today()->addDays(8)->toDateString(), 'priority' => 'normal',
                     'quality_standard' => 'Cetakan jelas; ukuran sesuai desain; lem kuat; tali tidak lepas; tidak sobek atau bernoda.',
-                    'materials' => [['item_id' => $material->id, 'quantity' => $qty]], 'stages' => ['Potong & persiapan', 'Cetak', 'Lipat & rekat', 'Pasang tali', 'Pra-packing & QC final']], (string) Str::uuid()));
+                    'materials' => [['item_id' => $material->id, 'quantity' => $qty]]], (string) Str::uuid()));
             };
-            // A: 200 physical, 100 allocated, 100 available; ready for warehouse handover.
-            $a = $ready($customers[4], $products[0], 100, 'Kemasan kraft Toko Laras');
-            $pay($a, 250000);
+            // Ready for warehouse handover after 100 units are allocated.
+            $a = $ready($customers[4], $batik, 100, 'Kemasan kraft Toko Laras');
+            $pay($a, $a->total);
             $sales->confirm($a, (string) Str::uuid());
             // B: 500 Custom, agreed v1, verified 50% DP, one SPK; supplier 250 -> 240 good + 10 rejected.
             $b = $custom($customers[0], 500, 'Paperbag logo Kedai Kopi Nusantara');
@@ -118,8 +114,8 @@ class DemoSeeder extends Seeder
             $assistant->reviewPurchase($po, true, 'Kebutuhan bahan dan jumlah sudah dicek.', (string) Str::uuid());
             $assistant->contactSupplier($po, ['channel' => 'WhatsApp', 'contact' => $supplier->name, 'notes' => 'Pengiriman PO simulasi telah dikonfirmasi.'], true, (string) Str::uuid());
             $clerk->receivePurchase($po->lines->first(), ['accepted' => 240, 'rejected' => 10, 'reference' => 'SJ-SIMULASI-001', 'notes' => '240 lembar layak; 10 lembar basah, ditahan untuk retur.'], (string) Str::uuid());
-            $draft = $ready($customers[1], $products[1], 50, 'Kemasan buket Bloom Florist');
-            $pay($draft, 175000, false);
+            $draft = $ready($customers[1], $flowers, 50, 'Kemasan buket Bloom Florist');
+            $pay($draft, $draft->total, false);
             // A running QC/rework case, using a different material balance.
             $c = $custom($customers[3], 200, 'Goodie bag Studio Ruang', ['material' => 'Duplex Paper', 'grammage' => 230]);
             $agree($c);
@@ -127,20 +123,24 @@ class DemoSeeder extends Seeder
             $sales->confirm($c, (string) Str::uuid());
             $wc = $issue($c, $materials[1], 208);
             $clerk->issueMaterial($wc->materials->first(), 208, (string) Str::uuid());
-            $stage = $wc->stages->first();
+            $this->acceptMaterials($wc);
+            foreach ($wc->stages->where('requires_qc', false) as $preparation) {
+                $operator->start($preparation, (string) Str::uuid());
+                $operator->submit($preparation, 200, null, 'Hasil tahap simulasi selesai dan tercatat.', (string) Str::uuid());
+            }
+            $stage = $wc->stages->firstWhere('requires_qc', true);
             $operator->start($stage, (string) Str::uuid());
-            $operator->submit($stage, 200, null, 'Potong selesai, mohon pemeriksaan ukuran.', (string) Str::uuid());
-            $qc->inspect($stage->submissions()->first(), ['passed' => 190, 'failed' => 10, 'defect' => 'Ukuran potong tidak presisi', 'cause' => 'proses', 'notes' => 'Perbaiki 10 pcs; ukur ulang.'], (string) Str::uuid());
-            // Ready-stock example waiting for the signed receipt in the demo.
-            $done = $ready($customers[2], $products[5], 100, 'Kemasan roti harian');
-            $pay($done, 220000);
+            $operator->submit($stage, 200, null, 'Setoran finishing pelipat siap diperiksa.', (string) Str::uuid());
+            $qc->inspect($stage->submissions()->first(), ['passed' => 190, 'failed' => 10, 'defect' => 'Lipatan dan perekatan kurang rapi', 'cause' => 'proses', 'notes' => 'Perbaiki lipatan 10 pcs lalu setorkan ulang.'], (string) Str::uuid());
+            // Pickup dispatched; receipt evidence remains to be completed by Sales.
+            $done = $ready($customers[2], $plain, 100, 'Kemasan roti harian');
+            $pay($done, $done->total);
             $sales->confirm($done, (string) Str::uuid());
-            $pickup = $done->pickupAuthorizations()->findOrFail($sales->authorizePickup($done, 'Sinta - Roti Senja', (string) Str::uuid()));
-            $clerk->ship($done, ['recipient' => $pickup->recipient, 'pickup_number' => $pickup->number, 'reference' => 'AMBIL-DEMO-001', 'notes' => 'Jumlah dan kondisi diterima baik (simulasi).',
+            $clerk->ship($done, ['recipient' => 'Sinta - Roti Senja', 'reference' => 'AMBIL-DEMO-001', 'notes' => 'Jumlah dan kondisi diterima baik (simulasi).',
                 'lines' => [['line_id' => $done->lines->first()->id, 'quantity' => 100]]], (string) Str::uuid());
             $custom($customers[2], 300, 'Kemasan Roti Senja edisi Natal');
-            $short = $ready($customers[5], $products[0], 450, 'Kemasan event - menunggu stok');
-            $pay($short, 1125000);
+            $short = $ready($customers[5], $batik, 450, 'Kemasan event - menunggu stok');
+            $pay($short, $short->total);
             $sales->waitStock($short, 'Pelanggan simulasi memilih menunggu restock', (string) Str::uuid());
             $revision = $custom($customers[5], 120, 'Goodie bag - revisi logo');
             $agree($revision);
@@ -150,6 +150,28 @@ class DemoSeeder extends Seeder
             // Keep data timestamps real; never fabricate historical verification or approval.
             Settings::put('demo_seeded', now()->toIso8601String());
         });
+    }
+
+    public function schedule(Order $order, int $days = 8): void
+    {
+        $actor = \App\Models\User::where('role', 'production')->firstOrFail();
+        $resource = \App\Models\ScheduleResource::firstOrCreate(['name' => 'Antrean SIMULASI '.$order->number], ['notes' => 'Resource demo terpisah, bukan kapasitas perusahaan.']);
+        $service = new \App\Services\Scheduling($actor);
+        $slot = \App\Models\ScheduleSlot::findOrFail($service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
+            'start_date' => today(), 'end_date' => today()->addDays($days), 'material_due_date' => today(), 'reason' => 'Jadwal simulasi terpisah untuk demonstrasi.'], (string) Str::uuid()));
+        $service->decide($slot, true, 'Jadwal demonstrasi disetujui.', (string) Str::uuid());
+    }
+
+    public function acceptMaterials(WorkOrder $work): void
+    {
+        $service = new \App\Services\MaterialHandover(User::findOrFail($work->operator_id));
+        foreach ($work->materialTransfers()->with('lines.receipts')->get() as $transfer) {
+            foreach ($transfer->lines as $line) {
+                if ($transfer->issued_at && $line->remaining > 0) {
+                    $service->receive($line, $line->remaining, 'Fisik simulasi diterima untuk demonstrasi.', (string) Str::uuid());
+                }
+            }
+        }
     }
 
     public function evidence(Order $order): void

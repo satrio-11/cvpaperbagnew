@@ -38,15 +38,23 @@ class ExceptionDemoSeeder extends Seeder
                 'title' => 'Sampel QC — rusak permanen', 'due_date' => today()->addDays(7)->toDateString(), 'quantity' => 20, 'unit_price' => 4000,
                 'specification' => ['material' => 'Duplex Paper', 'grammage' => 230, 'dimensions' => '25 × 12 × 32 cm', 'print' => 'Logo 1 warna', 'handle' => 'Tali kertas pilin', 'finishing' => 'Tanpa laminasi']], (string) Str::uuid()));
             (new DemoSeeder)->evidence($o);
+            (new DemoSeeder)->schedule($o, 5);
             $sales->agreement($o, ['channel' => 'Tatap muka', 'contact' => $customer->name, 'agreed_at' => now(),
                 'proof_path' => 'demo/agreement-'.$o->id.'.png', 'design_path' => 'demo/design-'.$o->id.'.png'], (string) Str::uuid());
             $sales->payment($o, ['kind' => 'receipt', 'amount' => 40000, 'method' => 'cash', 'reference' => 'NOTA-SIMULASI-RUSAK', 'notes' => 'Simulasi DP diterima Nadia Putri.'], (string) Str::uuid(), true);
             $sales->confirm($o, (string) Str::uuid());
             $w = WorkOrder::find($production->issue($o->lines->first()->productionRequest, ['quantity' => 20, 'operator_id' => $u['operator']->id, 'start_date' => today(),
                 'due_date' => today()->addDays(5), 'priority' => 'normal', 'quality_standard' => 'Hasil final tidak sobek, ukuran sesuai, lem dan tali kuat.',
-                'materials' => [['item_id' => $material->id, 'quantity' => 20.8]], 'stages' => ['Pra-packing & QC final']], (string) Str::uuid()));
+                'materials' => [['item_id' => $material->id, 'quantity' => 20.8]],
+                'qc_workflow' => 'three_checkpoints', 'stages' => \App\Models\Stage::QC_CHECKPOINTS], (string) Str::uuid()));
             $warehouse->issueMaterial($w->materials->first(), 20.8, (string) Str::uuid());
-            $stage = $w->stages->first();
+            (new DemoSeeder)->acceptMaterials($w);
+            foreach ($w->stages->where('is_final', false) as $finishing) {
+                $operator->start($finishing, (string) Str::uuid());
+                $operator->submit($finishing, 20, null, 'Setoran finishing simulasi diperiksa.', (string) Str::uuid());
+                $qc->inspect($finishing->submissions()->first(), ['passed' => 20, 'failed' => 0], (string) Str::uuid());
+            }
+            $stage = $w->stages->firstWhere('is_final', true);
             $operator->start($stage, (string) Str::uuid());
             $operator->submit($stage, 20, null, 'Sampel final untuk demonstrasi keputusan rusak.', (string) Str::uuid());
             $sub = $stage->submissions()->first();

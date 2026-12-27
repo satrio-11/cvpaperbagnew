@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OrderPricing;
 use App\Support\ShippingTerms;
 
 class Order extends Record
@@ -17,6 +18,24 @@ class Order extends Record
         return $this->belongsTo(Customer::class);
     }
 
+    public function getBuyerNameAttribute(): string
+    {
+        $snapshot = trim((string) $this->customer_name);
+
+        return $snapshot !== '' ? $snapshot : (string) $this->customer?->name;
+    }
+
+    public function getCanConvertToReadyAttribute(): bool
+    {
+        return $this->type === 'custom' && $this->status === 'draft'
+            && $this->agreements->isEmpty() && $this->payments->isEmpty();
+    }
+
+    public function designDrafts()
+    {
+        return $this->hasMany(OrderDesignDraft::class);
+    }
+
     public function lines()
     {
         return $this->hasMany(OrderLine::class)->where('active', true);
@@ -30,6 +49,27 @@ class Order extends Record
     public function revisions()
     {
         return $this->hasMany(OrderRevision::class);
+    }
+
+    public function pickupAuthorization(): ?AuditEvent
+    {
+        return AuditEvent::query()
+            ->where('subject_type', 'order')->where('subject_id', $this->id)
+            ->where('action', 'Otorisasi pengambilan diterbitkan')
+            ->where('data->version', (int) $this->version)
+            ->where('data->shipping_revision', $this->pickupShippingRevision())
+            ->latest('id')->first();
+    }
+
+    public function pickupShippingRevision(): int
+    {
+        return (int) $this->revisions()->where('proposal->jenis', 'pengiriman')->max('id');
+    }
+
+    public function canIssuePickupAuthorization(): bool
+    {
+        return $this->delivery_method === 'pickup' && $this->status === 'confirmed'
+            && $this->outstanding === 0 && $this->available_to_ship > 0;
     }
 
     public function payments()
@@ -158,7 +198,7 @@ class Order extends Record
 
     public function getConfirmationAmountAttribute(): int
     {
-        return $this->type === 'ready' ? (int) $this->total : (int) ceil($this->subtotal_produk * $this->deposit_percent / 100);
+        return $this->type === 'ready' ? (int) $this->total : OrderPricing::percentageRoundedUp($this->subtotal_produk, (int) $this->deposit_percent);
     }
 
     public function getLabelAttribute(): string
@@ -186,11 +226,8 @@ class Order extends Record
             return $this->payments->contains(fn ($payment) => $payment->status === 'pending' && $payment->kind === 'receipt')
                 ? 'Menunggu konfirmasi pembayaran' : 'Menunggu pembayaran';
         }
-        if ($this->delivery_method !== 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
-            return 'Dikirim';
-        }
-        if ($this->delivery_method === 'pickup' && $this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
-            return 'Menunggu bukti';
+        if ($this->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
+            return $this->delivery_method === 'pickup' ? 'Menunggu bukti pengambilan' : 'Dikirim';
         }
         if ($this->outstanding > 0 && $this->lines->every(fn ($line) => $line->delivered >= $line->quantity)) {
             return 'Menunggu pelunasan';

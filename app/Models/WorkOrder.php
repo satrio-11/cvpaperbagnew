@@ -6,7 +6,7 @@ class WorkOrder extends Record
 {
     protected function casts(): array
     {
-        return ['start_date' => 'date', 'due_date' => 'date'];
+        return ['start_date' => 'date', 'due_date' => 'date', 'material_approved_at' => 'datetime', 'two_party_handover' => 'boolean'];
     }
 
     public function productionRequest()
@@ -53,7 +53,26 @@ class WorkOrder extends Record
 
     public function hasInitialMaterials(): bool
     {
-        return $this->materials->every(fn ($material) => $material->initial_remaining <= 0);
+        if ($this->two_party_handover) {
+            $received = $this->transfers->where('kind', 'initial')->groupBy('material_requirement_id');
+
+            return $this->materials->every(fn ($material) => round($received->get($material->id)?->sum('received') ?? 0, 3) >= $material->initial);
+        }
+
+        return $this->materials->every(fn ($material) => $this->requires_material_receipt
+            ? $material->accepted_initial >= $material->initial : $material->initial_remaining <= 0);
+    }
+
+    public function transfers()
+    {
+        return $this->hasMany(WorkTransfer::class)->latest('id');
+    }
+
+    public function materialAtProduction(MaterialRequirement $material): float
+    {
+        return $this->two_party_handover
+            ? round($this->transfers->where('material_requirement_id', $material->id)->whereIn('kind', ['initial', 'addition'])->sum('received'), 3)
+            : (float) $material->issued;
     }
 
     public function stageCapacity(Stage $stage): int
@@ -73,7 +92,23 @@ class WorkOrder extends Record
 
     public function replacementMaterialsReady(): bool
     {
-        return $this->materialAdditions->where('reason', 'scrap')->every(fn ($addition) => $addition->remaining <= 0);
+        return $this->materialAdditions->where('reason', 'scrap')->every(function ($addition) {
+            if ($addition->remaining > 0) {
+                return false;
+            }
+
+            if ($this->two_party_handover) {
+                return $this->transfers->where('material_addition_id', $addition->id)->sum('received') >= $addition->issued;
+            }
+
+            return ! $this->requires_material_receipt || MaterialTransferLine::where('material_addition_id', $addition->id)
+                ->with('receipts')->get()->sum('accepted') >= $addition->issued;
+        });
+    }
+
+    public function materialTransfers()
+    {
+        return $this->hasMany(MaterialTransfer::class);
     }
 
     public function getFinalPassedAttribute(): int

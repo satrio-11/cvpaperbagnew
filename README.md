@@ -13,7 +13,7 @@ Jika dependensi belum ada: `composer install`; buat `.env` dari `.env.example` b
 Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php artisan serve --host=127.0.0.1 --port=8000`. Untuk akses dari perangkat satu jaringan, ganti nilai `--host` dengan IPv4 laptop server. Pada Laragon dengan MySQL, database dapat dikelola melalui [phpMyAdmin lokal](http://127.0.0.1/phpmyadmin/). `Start-Demo.ps1` khusus membuka database SQLite demo. Gunakan menu **Export** phpMyAdmin untuk mencadangkan database MySQL.
 
 - Penjualan mengelola Ready Stock dan Custom, konfirmasi pembayaran dan refund, revisi, penawaran, nota, serta katalog PDF A4 untuk pelanggan.
-- Pesanan mendukung ambil sendiri, antar perusahaan, dan ekspedisi. Ongkir tercatat pada tagihan, dan Admin Penjualan mengonfirmasi penerimaan pelanggan per surat jalan setelah Gudang mencatat barang keluar.
+- Pesanan baru mendukung ambil sendiri dan antar perusahaan. Untuk antar perusahaan, Gudang mencatat nama kurir dan stok berkurang saat barang keluar. Petugas Gudang dan kurir menandatangani surat jalan saat barang keluar, lalu pelanggan menandatanganinya saat barang sampai. Kurir menyerahkan surat jalan melalui WhatsApp atau langsung kepada Admin Penjualan. Admin Penjualan memeriksa ketiga tanda tangan dan mengunggah dokumen untuk setiap surat jalan. Pesanan selesai setelah seluruh barang diterima dan pembayaran lunas.
 - Produksi memakai standar bahan per unit sebagai acuan SPK, mencatat bahan tambahan dan realisasi, serta menangani rework dan pengganti pada SPK yang sama.
 - Gudang mengelola batas stok, rekomendasi pembelian bahan dari kebutuhan SPK dan sisa PO, restock produk standar, penerimaan parsial, retur, kartu stok, serta transaksi fisik.
 - Nomor penerimaan supplier dibuat otomatis. Surat jalan dan bukti opsional, alasan penolakan wajib jika ada bahan gagal. Penggantian tetap mengikuti PO asal.
@@ -22,6 +22,7 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 
 Dokumentasi:
 
+- [Hasil pengujian terbaru](docs/HASIL-UJI-TERBARU.md)
 - Rekomendasi bahan SPK, regresi Laravel, dan pengujian antarmodul · [Hasil pengujian](docs/HASIL-PENGUJIAN.md) · [Proyek Katalon](docs/README-KATALON.md) · [Cara menjalankan pengujian](docs/PANDUAN-JALANKAN-TESTING.md)
 
 - [Hasil sistem dan seluruh alur operasional (TXT)](docs/HASIL-SISTEM-ISCP.txt)
@@ -41,4 +42,4 @@ node --check public/assets/app.js
 
 `php artisan demo:backup` membuat snapshot SQLite dan lampiran. `php artisan demo:restore NAMA-FOLDER-BACKUP` memulihkan ke berkas baru tanpa menimpa database aktif. Tidak ada reset atau push GitHub otomatis.
 
-Dokumen memakai cetak A4 dan **Simpan sebagai PDF** dari browser. Ilustrasi katalog bukan foto produk asli. SQLite telah diuji untuk demo, belum untuk beban produksi perusahaan atau LAN lintas perangkat fisik.
+Katalog demo memuat 109 produk Tas Kain Murah, 51 gambar dari katalog sumber, serta harga dan stok simulasi. Produk tanpa gambar diberi keterangan di katalog. Dokumen memakai cetak A4 dan **Simpan sebagai PDF** dari browser. SQLite telah diuji untuk demo, belum untuk beban produksi perusahaan atau LAN lintas perangkat fisik.

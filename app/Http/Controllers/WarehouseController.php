@@ -10,18 +10,20 @@ use App\Models\Order;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
-use App\Models\Shipment;
 use App\Models\ShipmentLine;
+use App\Models\Shipment;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Services\Warehouse;
+use App\Services\MaterialHandover;
+use App\Services\WorkHandover;
 use App\Support\MaterialPurchasePlan;
+use App\Support\MaterialAvailability;
 use App\Support\StockPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class WarehouseController extends Controller
 {
@@ -89,6 +91,7 @@ class WarehouseController extends Controller
         $orders = collect();
         $returns = collect();
         $purchasePlans = collect();
+        $materialBalances = collect();
         if ($group === 'in') {
             $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
@@ -96,22 +99,40 @@ class WarehouseController extends Controller
         } elseif ($group === 'out') {
             $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
-            $orders = Order::with(['lines.reservation', 'payments', 'shipments', 'pickupAuthorizations'])->where('status', 'confirmed')
+            $requirements = $materials->groupBy('item_id');
+            $materialBalances = $materials->mapWithKeys(fn ($row) => [
+                $row->id => MaterialAvailability::balance($row->item, $requirements->get($row->item_id), $row->work_order_id),
+            ]);
+            $orders = Order::with(['customer', 'lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')
-                    ->orWhereHas('pickupAuthorizations', fn ($pickups) => $pickups->where('number', $term))))
+                    ->orWhere(fn ($legacy) => $legacy->whereRaw("COALESCE(TRIM(customer_name), '') = ''")
+                        ->whereHas('customer', fn ($customer) => $customer->where('name', 'like', '%'.$term.'%')))
+                    ->orWhereHas('pickupAuthorizations', fn ($authorization) => $authorization->where('number', $term))))
                 ->latest()->get()
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
         } else {
-            $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
+            $orders = Order::with(['customer', 'shipments.lines'])->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         }
 
-        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'purchasePlans'));
+        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'purchasePlans', 'materialBalances'));
     }
 
     public function issueAddition(Request $r, MaterialAddition $addition)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000']);
+        if ($addition->requirement->workOrder->two_party_handover) {
+            $work = $addition->requirement->workOrder;
+            $id = (new WorkHandover($r->user()))->prepare($work, 'addition', $addition->id, (float) $d['quantity'], $d['operation_token']);
+
+            return redirect(route('production.show', $work).'#serah-terima-'.$id);
+        }
+        if ($addition->requirement->workOrder->requires_material_receipt) {
+            $id = (new MaterialHandover($r->user()))->prepare($addition->requirement, (float) $d['quantity'],
+                'Persiapan bahan tambahan dari daftar Barang keluar.', $d['operation_token'], $addition);
+
+            return redirect()->route('transfers.show', $id)->with('success', 'Bahan tambahan disiapkan. Catat pengeluaran saat bahan benar-benar keluar.');
+        }
         (new Warehouse($r->user()))->issueAddition($addition, $d['quantity'], $d['operation_token']);
 
         return back()->with('success', 'Penyerahan bahan tambahan tercatat.');
@@ -122,6 +143,18 @@ class WarehouseController extends Controller
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'notes' => 'nullable|string|max:2000']);
         $service = new Warehouse($r->user());
         if ($action === 'issue') {
+            if ($material->workOrder->two_party_handover) {
+                $work = $material->workOrder;
+                $id = (new WorkHandover($r->user()))->prepare($work, 'initial', $material->id, (float) $d['quantity'], $d['operation_token']);
+
+                return redirect(route('production.show', $work).'#serah-terima-'.$id);
+            }
+            if ($material->workOrder->requires_material_receipt) {
+                $id = (new MaterialHandover($r->user()))->prepare($material, (float) $d['quantity'],
+                    $d['notes'] ?? 'Persiapan bahan awal dari daftar Barang keluar.', $d['operation_token']);
+
+                return redirect()->route('transfers.show', $id)->with('success', 'Dokumen persiapan bahan dibuat.');
+            }
             $service->issueMaterial($material, $d['quantity'], $d['operation_token']);
         } elseif ($action === 'return') {
             $r->validate(['notes' => 'required|string|min:5|max:2000']);
@@ -143,32 +176,48 @@ class WarehouseController extends Controller
 
     public function ship(Request $r, Order $order)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
-            'pickup_number' => 'nullable|string|max:50', 'nama_ekspedisi' => 'nullable|string|max:150',
-            'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
-            'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
-        (new Warehouse($r->user()))->ship($order, $d, $d['operation_token']);
-
-        return back()->with('success', $order->delivery_method === 'pickup' ? 'Barang keluar tercatat. Unggah tanda terima yang ditandatangani pada riwayat penyerahan.'
-            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
-    }
-
-    public function pickupProof(Request $request, Shipment $shipment)
-    {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'bukti_penerimaan' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120']);
-        $path = $request->file('bukti_penerimaan')->store('customer-receipts', 'local');
-        if (! $path) {
-            throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
+        $d = $this->shipmentData($r);
+        $proof = $r->file('bukti_keluar');
+        $path = $proof?->store('warehouse-dispatch', 'local');
+        if ($proof && ! $path) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
         }
         try {
-            (new Warehouse($request->user()))->recordPickupProof($shipment, $path, $data['operation_token']);
+            (new Warehouse($r->user()))->ship($order, $d + ['bukti_keluar_path' => $path], $d['operation_token']);
         } finally {
-            if (! Shipment::where('bukti_penerimaan_path', $path)->exists()) {
+            if ($path && ! Shipment::where('bukti_keluar_path', $path)->exists()) {
                 Storage::disk('local')->delete($path);
             }
         }
 
-        return back()->with('success', 'Tanda terima pengambilan tersimpan.');
+        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan dikonfirmasi oleh Gudang. Surat jalan tersedia pada detail pesanan.'
+            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
+    }
+
+    public function previewShipment(Request $r, Order $order)
+    {
+        $data = $this->shipmentData($r);
+        $document = (new Warehouse($r->user()))->previewShipment($order, $data, $data['operation_token']);
+
+        return response()->view('documents.show', ['document' => $document, 'kind' => 'delivery'])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function dispatchProof(Shipment $shipment)
+    {
+        $disk = Storage::disk('local');
+        abort_unless($shipment->bukti_keluar_path && $disk->exists($shipment->bukti_keluar_path), 404);
+
+        return $disk->download($shipment->bukti_keluar_path);
+    }
+
+    private function shipmentData(Request $r): array
+    {
+        return $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'nullable|string|max:150', 'pickup_delegate' => 'nullable|boolean',
+            'alternate_recipient' => 'nullable|required_if:pickup_delegate,1|string|max:150', 'reference' => 'nullable|string|max:150',
+            'nama_kurir' => 'nullable|string|max:150', 'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
+            'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
     }
 
     public function customerReturn(Request $r, ShipmentLine $line)

@@ -4,6 +4,8 @@
     "type": "module",
     "scripts": {
         "check": "node --check public/assets/app.js",
-        "test:browser": "node scripts/browser-smoke.mjs"
+        "test:browser": "node scripts/browser-smoke.mjs",
+        "test:affa": "node scripts/browser-affa.mjs",
+        "test:concurrency": "php scripts/concurrency-check.php"
     }
 }

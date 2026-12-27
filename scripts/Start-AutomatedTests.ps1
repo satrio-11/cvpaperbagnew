@@ -6,6 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
+    . (Join-Path $PSScriptRoot 'Enable-PhpGd.ps1')
     php scripts/prepare-browser-e2e.php
     if ($LASTEXITCODE -ne 0) { throw 'Fixture pengujian gagal dibuat.' }
     $fixture = Get-Content -LiteralPath 'artifacts/browser-fixture.json' -Raw | ConvertFrom-Json

@@ -63,9 +63,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('[name=password]').value = 'PaperbagDemo!2026';
   });
   document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', e => {
+    if (e.submitter?.matches('[data-print-preview], [data-save-draft]')) return;
     if (form.hasAttribute('data-submitting') || !window.confirm(form.dataset.confirm)) e.preventDefault();
   }));
   document.querySelectorAll('form[method=post]').forEach(form => form.addEventListener('submit', e => {
+    if (e.submitter?.hasAttribute('data-print-preview')) return;
     if (e.defaultPrevented) return;
     if (form.hasAttribute('data-submitting')) {
       e.preventDefault();
@@ -101,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const filter = () => {
         const term = search.value.trim().toLocaleLowerCase('id-ID');
         options.forEach(option => {
-          option.hidden = !!option.value && !option.selected && !option.text.toLocaleLowerCase('id-ID').includes(term);
+          option.hidden = option.disabled || (!!option.value && !option.selected && !option.text.toLocaleLowerCase('id-ID').includes(term));
         });
       };
       search.addEventListener('input', filter);
@@ -110,6 +112,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   addSelectSearch(document);
+  document.querySelectorAll('[data-pickup-delegate]').forEach(choice => {
+    const wrapper = choice.form.querySelector('[data-pickup-delegate-field]');
+    const field = wrapper.querySelector('input');
+    const update = () => {
+      wrapper.hidden = !choice.checked;
+      field.disabled = !choice.checked;
+      field.required = choice.checked;
+    };
+    choice.addEventListener('change', update);
+    update();
+  });
   document.querySelectorAll('[data-photo-preview]').forEach(input => {
     const preview = document.getElementById(input.dataset.photoPreview);
     if (!preview) return;
@@ -146,10 +159,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
-  const catalogExport = document.querySelector('[data-catalog-export]');
-  document.querySelector('a[href="#katalog-pdf"]')?.addEventListener('click', () => {
-    if (catalogExport) catalogExport.open = true;
-  });
   const workPlan = document.querySelector('[data-work-plan]');
   if (workPlan) {
     const target = workPlan.elements.quantity;
@@ -157,38 +166,75 @@ document.addEventListener('DOMContentLoaded', () => {
     const rateFormat = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 5});
     const list = workPlan.querySelector('[data-lines]');
     const template = workPlan.querySelector('template');
-    const useStandard = row => {
+    const refreshButton = workPlan.querySelector('[data-refresh-material-stock]');
+    const stockMessage = workPlan.querySelector('[data-material-stock-message]');
+    let stockLookup = null;
+    const standardQuantity = row => {
       const option = row.querySelector('[data-plan-item]').selectedOptions[0];
       const reserve = row.querySelector('[data-plan-reserve]');
-      if (!option?.dataset.rate || !target.checkValidity() || !reserve.checkValidity()) return;
+      if (!option?.dataset.rate || !target.checkValidity() || !reserve.checkValidity()) return null;
       const precision = Number(option.dataset.precision);
       const divisor = 1_000_000_000 / precision;
       const base = Math.round(Number(option.dataset.rate) * 100_000) * Number(target.value);
       const factor = 10_000 + Math.round(Number(reserve.value || option.dataset.reserve) * 100);
       const whole = Math.floor(base / divisor) * factor;
       const tail = Math.floor(((base % divisor) * factor + divisor - 1) / divisor);
-      row.querySelector('[data-plan-quantity]').value = (whole + tail) / precision;
+      return (whole + tail) / precision;
+    };
+    const useStandard = row => {
+      const recommended = standardQuantity(row);
+      if (recommended !== null) row.querySelector('[data-plan-quantity]').value = recommended;
     };
     const refresh = row => {
       const option = row.querySelector('[data-plan-item]').selectedOptions[0];
       const quantity = row.querySelector('[data-plan-quantity]');
       const reserve = row.querySelector('[data-plan-reserve]');
-      const {unit, rate, step, note, available} = option?.dataset ?? {};
+      const {unit, rate, step, note, available, physical, held, stockChecked} = option?.dataset ?? {};
       reserve.disabled = !rate;
       quantity.step = step || '0.001';
       quantity.min = quantity.step;
-      const stock = Number(available || 0);
+      const current = stockLookup === null
+        ? (unit ? {available: Number(available), physical: Number(physical), held: Number(held), stock_checked: stockChecked === '1'} : null)
+        : stockLookup[option?.value];
+      const stock = current?.available ?? 0;
+      row.querySelector('[data-plan-seen]').value = current?.available ?? '';
       const missing = Math.max(0, Math.round((Number(quantity.value) - stock) * 1000) / 1000);
       row.querySelector('[data-plan-rate]').textContent = rate ? rateFormat.format(rate) + ' ' + unit : '—';
       row.querySelector('[data-plan-note]').textContent = note || '';
-      row.querySelector('[data-plan-stock]').textContent = unit ? amount.format(stock) + ' ' + unit : '—';
-      row.querySelector('[data-plan-missing]').textContent = unit ? amount.format(missing) + ' ' + unit : '—';
-      const tone = !unit ? 'gray' : stock <= 0 ? 'red' : missing ? 'yellow' : 'green';
+      const recommended = standardQuantity(row);
+      row.querySelector('[data-plan-adjustment]').textContent = recommended !== null && quantity.value !== ''
+        && Number(quantity.value) !== recommended ? 'Penyesuaian · rekomendasi ' + amount.format(recommended) + ' ' + unit : '';
+      row.querySelector('[data-plan-stock]').textContent = current ? amount.format(stock) + ' ' + unit : '—';
+      row.querySelector('[data-plan-breakdown]').textContent = current
+        ? 'Fisik ' + amount.format(current.physical) + ' · Terikat ' + amount.format(current.held)
+          + (current.stock_checked ? '' : ' · Opname belum tercatat') : '';
+      row.querySelector('[data-plan-missing]').textContent = current ? amount.format(missing) + ' ' + unit : '—';
+      const tone = !current ? 'gray' : stock <= 0 ? 'red' : missing ? 'yellow' : 'green';
       const status = row.querySelector('[data-plan-status]');
       status.className = 'badge badge-' + tone;
       status.lastChild.textContent = {gray:'—', red:'Habis', yellow:'Kurang', green:'Cukup'}[tone];
     };
     const refreshAll = () => list.querySelectorAll('[data-line]').forEach(refresh);
+    const refreshStock = async () => {
+      if (!refreshButton || refreshButton.disabled) return;
+      refreshButton.disabled = true;
+      refreshButton.setAttribute('aria-busy', 'true');
+      stockMessage.textContent = 'Memuat saldo Gudang…';
+      try {
+        const response = await fetch(refreshButton.dataset.refreshMaterialStock, {headers: {Accept: 'application/json'}, cache: 'no-store'});
+        if (!response.ok) throw new Error('Saldo belum tersedia');
+        stockLookup = await response.json();
+        stockMessage.textContent = 'Saldo Gudang diperbarui.';
+      } catch {
+        stockLookup = {};
+        stockMessage.textContent = 'Saldo Gudang gagal dimuat. Pilih Perbarui stok untuk mencoba lagi.';
+      } finally {
+        refreshAll();
+        refreshButton.disabled = false;
+        refreshButton.removeAttribute('aria-busy');
+      }
+    };
+    refreshButton?.addEventListener('click', refreshStock);
     workPlan.addEventListener('input', event => {
       if (event.target === target) {
         list.querySelectorAll('[data-use-standard]').forEach(useStandard);
@@ -197,8 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (event.target.matches('[data-plan-quantity], [data-plan-reserve]')) {
         const row = event.target.closest('[data-line]');
         if (event.target.matches('[data-plan-reserve]')) {
-          row.setAttribute('data-use-standard', '');
-          useStandard(row);
+          if (row.hasAttribute('data-use-standard')) useStandard(row);
         } else row.removeAttribute('data-use-standard');
         refresh(row);
       }
@@ -213,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
       refresh(row);
       useStandard(row);
       refresh(row);
+      refreshStock();
     });
     workPlan.addEventListener('rows-added', refreshAll);
     workPlan.querySelector('[data-use-recommendation]')?.addEventListener('click', () => {
@@ -257,19 +303,86 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const currency = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
   const orderForm=document.querySelector('[data-order-form]');
+  document.querySelectorAll('[data-custom-specification]').forEach(panel => {
+    const variants = JSON.parse(panel.dataset.variants);
+    const fields = Array.from(panel.querySelectorAll('[data-specification-field]'));
+    const [material, grammage] = fields;
+    const updateOptions = () => {
+      const materialVariants = variants.filter(variant => !material.value || variant.material === material.value);
+      fields.slice(1).forEach(field => {
+        const name = field.dataset.specificationField;
+        const choices = name === 'grammage' ? materialVariants
+          : materialVariants.filter(variant => !grammage.value || variant.grammage === grammage.value);
+        const valid = new Set(choices.map(variant => variant[name]));
+        Array.from(field.options).forEach(option => {
+          option.disabled = option.value !== '' && !valid.has(option.value);
+          option.hidden = option.disabled;
+        });
+        if (field.selectedOptions[0]?.disabled) field.value = '';
+        const search = field.previousElementSibling;
+        if (search?.hasAttribute('data-option-search')) search.dispatchEvent(new Event('input'));
+      });
+    };
+    material.addEventListener('change', updateOptions);
+    grammage.addEventListener('change', updateOptions);
+    updateOptions();
+  });
   if (orderForm) {
     const reference = orderForm.querySelector('[data-catalog-reference]');
     const copy = orderForm.querySelector('[data-copy-specification]');
     const specification = () => JSON.parse(reference.selectedOptions[0]?.dataset.specification || '{}');
-    const showCopy = () => { copy.hidden = !Object.keys(specification()).length; };
-    reference.addEventListener('change', showCopy);
-    copy.addEventListener('click', () => {
+    const showCopy = () => { copy.hidden = !Object.values(specification()).some(Boolean); };
+    const applyReference = () => {
       Object.entries(specification()).forEach(([key, value]) => {
         const field = orderForm.elements['specification['+key+']'];
-        if (field) field.value = value;
+        if (!field || !value) return;
+        if (field instanceof HTMLSelectElement && !Array.from(field.options).some(option => option.value === value)) return;
+        field.value = value;
       });
+      orderForm.querySelector('[data-specification-field="material"]').dispatchEvent(new Event('change'));
+    };
+    reference.addEventListener('change', () => {
+      showCopy();
+      applyReference();
     });
+    copy.addEventListener('click', applyReference);
     showCopy();
+    if (!orderForm.querySelector('[data-specification-field="material"]').value) applyReference();
+
+    const picker = document.querySelector('[data-product-picker]');
+    const search = picker.querySelector('[data-picker-search]');
+    const options = [...picker.querySelectorAll('[data-picker-product]')];
+    const empty = picker.querySelector('[data-picker-empty]');
+    let productTrigger;
+    let productSelect;
+    const filterProducts = () => {
+      const terms = search.value.toLocaleLowerCase('id-ID').trim().split(/\s+/);
+      options.forEach(option => {
+        const label = option.dataset.search.toLocaleLowerCase('id-ID');
+        option.hidden = !terms.every(term => label.includes(term));
+      });
+      empty.hidden = options.some(option => !option.hidden);
+    };
+    orderForm.addEventListener('click', event => {
+      const trigger = event.target.closest('[data-open-product-picker]');
+      if (!trigger || picker.open) return;
+      productTrigger = trigger;
+      productSelect = trigger.closest('[data-line]').querySelector('[data-ready-product]');
+      search.value = '';
+      filterProducts();
+      picker.showModal();
+      search.focus();
+      search.scrollIntoView({ block: 'nearest' });
+    });
+    search.addEventListener('input', filterProducts);
+    picker.addEventListener('click', event => {
+      const option = event.target.closest('[data-picker-product]');
+      if (!option) return;
+      productSelect.value = option.dataset.pickerProduct;
+      productSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      picker.close();
+    });
+    picker.addEventListener('close', () => productTrigger?.focus());
   }
   function updateShipping(form, subtotal) {
     const shipping = form.querySelector('[data-shipping-fields]');
@@ -308,10 +421,21 @@ document.addEventListener('DOMContentLoaded', () => {
       total=qty*Number(orderForm.querySelector('[name=unit_price]')?.value || 0);
     } else {
       orderForm.querySelectorAll('[data-line]').forEach(row => {
-        const selected=row.querySelector('select')?.selectedOptions[0]; const count=Number(row.querySelector('[data-quantity]')?.value || 0);
-        qty+=count; total+=Number(selected?.dataset.price || 0)*count;
-        const hint=row.querySelector('[data-stock-hint]');
-        if(hint && selected) hint.textContent='Tersedia '+(selected.dataset.stock || 0)+' pcs · '+currency(Number(selected.dataset.price || 0))+'/pcs';
+        const selected = row.querySelector('[data-ready-product]').selectedOptions[0];
+        const count = Number(row.querySelector('[data-quantity]').value || 0);
+        const hint = row.querySelector('[data-stock-hint]');
+        const photo = row.querySelector('[data-selected-product-photo]');
+        const source = selected?.dataset.photo;
+        if (source && photo.getAttribute('src') !== source) photo.setAttribute('src', source);
+        photo.hidden = !source;
+        if (!selected?.value) {
+          hint.textContent = '';
+          return;
+        }
+        qty += count;
+        total += Number(selected.dataset.price) * count;
+        const stock = new Intl.NumberFormat('id-ID').format(Number(selected.dataset.stock));
+        hint.textContent = stock+' pcs tersedia · '+currency(Number(selected.dataset.price))+'/pcs';
       });
     }
     const fee = updateShipping(orderForm, total);

@@ -1,5 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
+import {scheduleCustom,acceptMaterials,proposeOutput} from './browser-affa-helpers.mjs';
 const fixture=JSON.parse(await readFile('artifacts/browser-fixture.json','utf8'));
 const b=new Browser(process.env.BROWSER_BASE_URL||'http://127.0.0.1:8010');
 const checks=[];
@@ -43,8 +44,12 @@ async function releasePurchase(po,channel){
   await b.login('warehouse');await b.go(po);
 }
 async function stageCycle(workPath,index,qty,withRework=false){
-  await b.login('operator');await b.go(workPath);const start=await b.eval(`new URL(document.querySelectorAll('.stage-card')[${index}].querySelector('form[action$="/start"]').action).pathname`);await b.submit(start,{obstacle:''});
+  await acceptMaterials(b,workPath);await b.login('operator');await b.go(workPath);const start=await b.eval(`new URL(document.querySelectorAll('.stage-card')[${index}].querySelector('form[action$="/start"]').action).pathname`);await b.submit(start,{obstacle:''});
   const submit=await b.eval(`new URL(document.querySelectorAll('.stage-card')[${index}].querySelector('form[action$="/submit"]').action).pathname`);await b.submit(submit,{quantity:qty,notes:'Tahap selesai dan diajukan untuk QC.'});
+  if (await b.eval(`document.querySelectorAll('.stage-card')[${index}].dataset.qcRequired === 'false'`)) {
+    if (withRework) throw new Error('Rework test must target a QC checkpoint');
+    return;
+  }
   await b.login('qc');await b.go(workPath);const inspect=await b.eval(`new URL(document.querySelectorAll('.stage-card')[${index}].querySelector('form[action$="/inspect"]').action).pathname`);
   await b.submit(inspect,{passed:withRework?qty-20:qty,failed:withRework?20:0,defect:withRework?'Lem terlepas':'',cause:withRework?'proses':'',notes:'Pemeriksaan aktual simulasi browser.'});
   if(withRework){await b.login('operator');await b.go(workPath);const parent=await b.eval(`document.querySelectorAll('.stage-card')[${index}].querySelector('select[name=parent_id] option:not([value=""])').value`);await b.submit(submit,{parent_id:parent,quantity:20,notes:'Lem diperbaiki pada 20 unit gagal.'});await b.login('qc');await b.go(workPath);const retry=await b.eval(`new URL([...document.querySelectorAll('.stage-card')[${index}].querySelectorAll('form[action$="/inspect"]')].at(-1).action).pathname`);await b.submit(retry,{passed:20,failed:0,defect:'',cause:'',notes:'Seluruh perbaikan lolos.'});}
@@ -53,28 +58,18 @@ try{await b.start();await b.login('sales');
   const a=await order('ready','E2E Ready Stock',100);
   if(await b.eval('[...document.forms].some(f=>f.action.endsWith("/confirm"))'))throw new Error('Unpaid confirmation visible');record('A: pengesahan masih terkunci sebelum pembayaran diterima.');
   await payment(a.path,250000,'confirm_order');record('A: Penjualan mencatat dana diterima dan mengesahkan Ready Stock dalam satu tindakan.');
-  await b.submit(a.path+'/bukti-pengambilan',{recipient:'Pelanggan E2E'});
-  const pickupNumber=await b.eval('document.querySelector(".doc-number").innerText.trim()');
-  await b.login('clerk');await b.go(a.path);
-  const shipA=await findAction('/gudang/pengeluaran/');
-  await b.submit(shipA,{recipient:'Pelanggan E2E',pickup_number:pickupNumber,'lines[0][quantity]':100,reference:'E2E-A'});
-  await b.until('document.querySelector(".detail-title").innerText.includes("Menunggu bukti")');
-  const pickupProof=await findAction('/gudang/pengambilan/');
-  await b.file('form[action*="/gudang/pengambilan/"] input[type=file]',fixture.proof);
-  await b.submit(pickupProof,{});
-  await b.until('document.querySelector(".detail-title").innerText.includes("Selesai")');
-  record('A: Gudang menyerahkan 100 pcs; pesanan selesai setelah tanda terima tersimpan.');
-  await b.login('sales');const c=await order('custom','E2E Custom Nusantara',500);
+  await b.login('clerk');await b.go(a.path);const shipA=await findAction('/gudang/pengeluaran/');await b.submit(shipA,{recipient:'Pelanggan E2E','lines[0][quantity]':100});if(!await b.eval('document.querySelector(".detail-title").innerText.includes("Selesai")'))throw new Error('Ready Stock not complete');record('A: Gudang menyerahkan 100 pcs; pesanan selesai saat Gudang mengonfirmasi pengambilan.');
+  await b.login('sales');const c=await order('custom','E2E Custom Nusantara',500);await scheduleCustom(b,fixture,c.path);
   await b.file('form[action$="/agreement"] input[name=proof]',fixture.proof);await b.submit(c.path+'/agreement',{channel:'WhatsApp',contact:'Pelanggan simulasi browser'});await payment(c.path,1000000);await b.submit(c.path+'/confirm');record('B: kesepakatan, desain, dan DP 50% dicatat melalui UI.');
   await b.login('production');await b.go('/produksi');const need=await b.eval(`new URL([...document.querySelectorAll('tr')].find(r=>r.innerText.includes(${JSON.stringify(c.number)})).querySelector('a[href*="/kebutuhan/"]').href).pathname`);const work=await makeWork(need,500,520);record('B: SPK 500 pcs dengan kebutuhan 520 lembar diterbitkan.');
   await b.login('warehouse');await b.go('/gudang/pengadaan/buat');await b.submit('/gudang/pengadaan',{supplier_id:fixture.supplier_id,work_order_id:work.split('/').at(-1),expected_date:fixture.due_date,reason:'Kekurangan 220 lembar kraft pada SPK E2E',channel:'WhatsApp','lines[0][item_id]':fixture.material_id,'lines[0][quantity]':250,'lines[0][unit_price]':1200});const po=await currentPath();await releasePurchase(po,'WhatsApp');const receipt=await findAction('/gudang/penerimaan/');await b.submit(receipt,{accepted:240,rejected:10,rejection_reason:'Kertas basah saat tiba',notes:'240 lembar layak dan 10 lembar basah ditolak.'});const supplierReturn=await findAction('/gudang/retur-supplier/');await b.submit(supplierReturn,{quantity:10,reason:'Barang basah dikembalikan; supplier mengganti kemudian.'});record('B: PO 250 diterima 240 layak / 10 ditolak tanpa nomor supplier; retur tidak menambah stok.');
   await b.go(work);const issue=await findAction('/gudang/bahan/','/issue');await b.submit(issue,{quantity:520});
-  for(let i=0;i<5;i++){await stageCycle(work,i,500,i===0);record('B: tahap '+(i+1)+' lolos 500 pcs'+(i===0?' setelah rework 20 pcs.':'.'));}
-  await b.login('clerk');await b.go(work);await b.submit(await findAction('/gudang/hasil/'),{quantity:500,notes:'Diterima 500 produk baik sesuai hasil QC final.'});const materialReturn=await findAction('/gudang/bahan/','/return');await b.submit(materialReturn,{quantity:10,notes:'10 lembar sisa diterima layak setelah diperiksa.'});
+  for(let i=0;i<5;i++){await stageCycle(work,i,500,i===2);record('B: tahap '+(i+1)+(i<2?' tercatat tanpa QC':' lolos QC')+' 500 pcs'+(i===2?' setelah rework 20 pcs.':'.'));}
+  await proposeOutput(b,work);await b.login('clerk');await b.go(work);await b.submit(await findAction('/gudang/hasil/'),{quantity:500,notes:'Diterima 500 produk baik sesuai hasil QC final.'});const materialReturn=await findAction('/gudang/bahan/','/return');await b.submit(materialReturn,{quantity:10,notes:'10 lembar sisa diterima layak setelah diperiksa.'});
   await b.go(c.path);if(await b.eval("[...document.forms].some(f=>f.action.includes('/gudang/pengeluaran/'))"))throw new Error('Unpaid delivery form is visible');record('B: hasil Custom diterima; pengeluaran sebelum lunas ditolak.');
   await b.login('operator');await b.go(work);await b.submit(await findAction('/produksi/bahan/','/realisasi'),{consumed:500,waste:10});await b.login('production');await b.go(work);await b.submit(work+'/tutup',{reason:'500 hasil baik diterima; konsumsi 500, waste 10 dan kembali 10 lembar.'});
-  await b.login('sales');await payment(c.path,1000000);await b.login('clerk');await b.go(c.path);const shipB=await findAction('/gudang/pengeluaran/');await b.submit(shipB,{recipient:'Kedai Kopi','lines[0][quantity]':500,reference:'E2E-CUSTOM-SELESAI'});await b.until('document.querySelector(".detail-title .badge").textContent.includes("Dikirim")');
-  await b.login('sales');await b.go(c.path);const receiptB=await findAction('/penjualan/pengiriman/');await b.submit(receiptB,{diterima_oleh:'Kedai Kopi',sumber_konfirmasi:'pengantar',receipt_evidence_reference:'Tanda terima pengantar simulasi Custom B'});
+  await b.login('sales');await payment(c.path,1000000);await b.login('clerk');await b.go(c.path);const shipB=await findAction('/gudang/pengeluaran/');await b.submit(shipB,{recipient:'Kedai Kopi',nama_kurir:'Kurir Simulasi','lines[0][quantity]':500,reference:'E2E-CUSTOM-SELESAI'});await b.until('document.querySelector(".detail-title .badge").textContent.includes("Dikirim")');
+  await b.login('sales');await b.go(c.path);const receiptB=await findAction('/penjualan/pengiriman/');await b.file('form[action*="/diterima"] input[name=bukti_penerimaan]',fixture.proof);await b.submit(receiptB,{diterima_oleh:'Kedai Kopi'});
   await b.until('document.querySelector(".detail-title .badge").textContent.includes("Selesai")');
   record('B: setelah lunas dan 500 pcs diantar perusahaan, Penjualan mencatat penerimaan. Bahan akhir 30 lembar diverifikasi terpisah.');await b.screenshot('e2e-custom-complete');
   await b.login('warehouse');await b.go('/gudang/persediaan/'+fixture.product_id);await b.submit('/gudang/persediaan/'+fixture.product_id+'/restock',{quantity:100,reason:'Stok 100 di bawah minimum 120; target 200 pcs.'});
@@ -82,7 +77,7 @@ try{await b.start();await b.login('sales');
   // The B material has 30 left, so buy a separate 104-sheet restock supply through normal PO receipt.
   await b.login('warehouse');await b.go('/gudang/pengadaan/buat');await b.submit('/gudang/pengadaan',{supplier_id:fixture.supplier_id,work_order_id:restockWork.split('/').at(-1),expected_date:fixture.due_date,reason:'Bahan tersendiri untuk restock E2E',channel:'Email','lines[0][item_id]':fixture.material_id,'lines[0][quantity]':104,'lines[0][unit_price]':1200});await releasePurchase(await currentPath(),'Email');await b.submit(await findAction('/gudang/penerimaan/'),{accepted:104,rejected:0,reference:'E2E-SJ-RESTOCK',notes:'104 lembar diterima dan layak.'});await b.go(restockWork);await b.submit(await findAction('/gudang/bahan/','/issue'),{quantity:104});
   for(let i=0;i<5;i++)await stageCycle(restockWork,i,100);
-  await b.login('clerk');await b.go(restockWork);await b.submit(await findAction('/gudang/hasil/'),{quantity:100,notes:'100 produk standar diterima ke stok Ready Stock.'});await b.login('operator');await b.go(restockWork);await b.submit(await findAction('/produksi/bahan/','/realisasi'),{consumed:104,waste:0});await b.login('production');await b.go(restockWork);await b.submit(restockWork+'/tutup',{reason:'Restock target penuh dan seluruh bahan selesai direkonsiliasi.'});record('C: SPK Restock tanpa pelanggan selesai; stok Ready Stock kembali 200 pcs.');
+  await proposeOutput(b,restockWork);await b.login('clerk');await b.go(restockWork);await b.submit(await findAction('/gudang/hasil/'),{quantity:100,notes:'100 produk standar diterima ke stok Ready Stock.'});await b.login('operator');await b.go(restockWork);await b.submit(await findAction('/produksi/bahan/','/realisasi'),{consumed:104,waste:0});await b.login('production');await b.go(restockWork);await b.submit(restockWork+'/tutup',{reason:'Restock target penuh dan seluruh bahan selesai direkonsiliasi.'});record('C: SPK Restock tanpa pelanggan selesai; stok Ready Stock kembali 200 pcs.');
   await b.login('sales');const exception=await order('ready','E2E Bukti dan Refund',25);
   await payment(exception.path,62500,'pending');
   if(await b.eval('[...document.forms].some(f=>f.action.endsWith("/confirm"))'))throw new Error('Pending receipt authorized Ready Stock');

@@ -15,8 +15,11 @@ use App\Models\Shipment;
 use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
+use App\Models\MaterialTransfer;
+use App\Models\OutputHandover;
 use App\Support\Format;
 use App\Support\MaterialPurchasePlan;
+use Illuminate\Support\Facades\Gate;
 
 class Warehouse extends Operation
 {
@@ -28,8 +31,10 @@ class Warehouse extends Operation
             $exists = ProductionRequest::with('workOrders')->where('item_id', $item->id)->where('type', 'restock')->get()
                 ->contains(fn ($request) => $request->quantity > $request->workOrders->sum('received') || $request->workOrders->contains(fn ($work) => $work->status !== 'closed'));
             $this->ensure(! $exists, 'Masih ada kebutuhan restock aktif. Lanjutkan melalui kebutuhan produksi yang sudah terbit.');
-            $id = ProductionRequest::create(['number' => self::number('RST'), 'type' => 'restock', 'item_id' => $item->id,
-                'quantity' => $quantity, 'due_date' => now()->addDays(7), 'reason' => $reason])->id;
+            $need = ProductionRequest::create(['number' => self::number('RST'), 'type' => 'restock', 'item_id' => $item->id,
+                'quantity' => $quantity, 'due_date' => now()->addDays(7), 'reason' => $reason]);
+            (new Scheduling($this->actor))->queue(null, $need);
+            $id = $need->id;
             $this->audit('request', $id, 'Kebutuhan restock dibuat', ['quantity' => $quantity, 'reason' => $reason]);
 
             return $id;
@@ -176,6 +181,7 @@ class Warehouse extends Operation
             $this->checkMaterialHandover($work, $quantity, $requirement->initial_remaining);
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
             $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
+            $this->recordMaterialTransfer($work, $requirement, $quantity);
             if ($work->status === 'materials' && $work->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
             }
@@ -196,6 +202,7 @@ class Warehouse extends Operation
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token);
             $addition->increment('issued', $quantity);
             $requirement->increment('issued', $quantity);
+            $this->recordMaterialTransfer($work, $requirement, $quantity, $addition->id);
             $this->audit('work', $work->id, 'Bahan tambahan diserahkan', ['addition_id' => $addition->id, 'quantity' => $quantity]);
 
             return $work->id;
@@ -209,6 +216,14 @@ class Warehouse extends Operation
         $this->ensure($quantity > 0 && $quantity <= $remaining && round($quantity, 3) === $quantity, 'Jumlah melebihi sisa kebutuhan bahan atau presisinya tidak valid.');
     }
 
+    private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null): void
+    {
+        $transfer = MaterialTransfer::create(['number' => self::number('STB'), 'work_order_id' => $work->id,
+            'created_by' => $this->actor->id, 'issued_by' => $this->actor->id, 'issued_at' => now()]);
+        $transfer->lines()->create(['material_requirement_id' => $requirement->id,
+            'material_addition_id' => $additionId, 'quantity' => $quantity]);
+    }
+
     public function returnMaterial(MaterialRequirement $requirement, float $quantity, string $notes, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'material.return.'.$requirement->id, function () use ($requirement, $quantity, $notes, $token) {
@@ -216,6 +231,11 @@ class Warehouse extends Operation
             $requirement = $requirement->fresh();
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $remaining = $requirement->unreconciled;
+            if ($work->requires_material_receipt) {
+                $this->ensure($work->isHeld() || $work->stages()->whereNotNull('started_at')->exists(), 'Sisa bahan baru dikembalikan setelah pekerjaan dimulai. Jika pekerjaan batal/revisi sebelum mulai, tahan SPK dan rekonsiliasi terlebih dahulu.');
+                $accepted = $requirement->transferLines()->with('receipts')->get()->sum('accepted');
+                $this->ensure($quantity <= round($accepted - $requirement->consumed - $requirement->waste - $requirement->returned, 3), 'Sisa belum tercatat diterima Produksi. Rekonsiliasi barang transit terlebih dahulu.');
+            }
             $this->ensure($quantity > 0 && $quantity <= $remaining, 'Pengembalian melebihi sisa bahan yang belum direkonsiliasi.');
             Ledger::move($this->actor, $requirement->item, $quantity, 'Bahan kembali', $work->number, $token, $notes);
             $requirement->update(['returned' => round($requirement->returned + $quantity, 3)]);
@@ -231,6 +251,8 @@ class Warehouse extends Operation
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['stages.submissions', 'productionRequest.orderLine']);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($quantity > 0 && $quantity <= $work->final_passed - $work->received, 'Hasil diterima melebihi sisa lolos QC final.');
+            $handovers = OutputHandover::where('work_order_id', $work->id)->with('receipts')->orderBy('id')->get();
+            $this->ensure(! $work->requires_material_receipt || $quantity <= $handovers->sum('remaining'), 'Produksi belum menerbitkan dokumen serah hasil untuk jumlah ini.');
             $request = $work->productionRequest;
             $item = $request->item;
             Ledger::move($this->actor, $item, $quantity, 'Hasil produksi', $work->number, $token, $notes);
@@ -241,79 +263,93 @@ class Warehouse extends Operation
                 $item->increment('reserved', $quantity);
             }
             $work->increment('received', $quantity);
+            $remaining = $quantity;
+            foreach ($handovers as $handover) {
+                $take = min($remaining, $handover->remaining);
+                if ($take > 0) {
+                    $handover->receipts()->create(['quantity' => $take, 'received_by' => $this->actor->id, 'notes' => $notes]);
+                    $remaining -= $take;
+                }
+            }
             $this->audit('work', $work->id, 'Hasil QC final diterima Gudang', ['quantity' => $quantity, 'notes' => $notes]);
 
             return $work->id;
         });
     }
 
+    public function previewShipment(Order $order, array $data, string $token): Shipment
+    {
+        Gate::forUser($this->actor)->authorize('warehouse.execute');
+        return $this->prepareShipment($order->load(['lines.reservation', 'payments']), $data, $token);
+    }
+
+    private function prepareShipment(Order $order, array $data, string $token): Shipment
+    {
+        $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
+        $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
+        $pickup = $order->delivery_method === 'pickup';
+        $recipient = trim((string) ($data['recipient'] ?? ''));
+        if ($pickup && ! empty($data['pickup_delegate'])) {
+            $recipient = trim((string) ($data['alternate_recipient'] ?? ''));
+            $this->ensure($recipient !== '', 'Isi nama pengambil yang mewakili pembeli.');
+        }
+        $recipient = $recipient !== '' ? $recipient : $order->buyer_name;
+        $this->ensure($recipient !== '', 'Nama pembeli atau penerima tujuan belum tercatat.');
+        $this->ensure($pickup || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
+        $courier = $order->delivery_method === 'delivery' ? trim($data['nama_kurir'] ?? '') : '';
+        $this->ensure(mb_strlen($courier) <= 150, 'Nama kurir maksimal 150 karakter.');
+        $shipment = new Shipment([
+            'number' => 'SJ-'.strtoupper(str_replace('-', '', $token)), 'order_id' => $order->id,
+            'recipient' => $recipient, 'nama_kurir' => $courier !== '' ? $courier : null,
+            'reference' => $pickup ? null : ($data['reference'] ?? null), 'notes' => $data['notes'] ?? null,
+            'created_by' => $this->actor->id, 'requires_receipt' => ! $pickup,
+            'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null,
+        ]);
+        $lines = collect();
+        foreach ($data['lines'] as $row) {
+            $line = $order->lines->firstWhere('id', (int) $row['line_id']);
+            $this->ensure($line !== null, 'Baris pengeluaran bukan milik pesanan ini.');
+            $qty = (int) $row['quantity'];
+            if ($qty === 0) {
+                continue;
+            }
+            $this->ensure(! $lines->contains('order_line_id', $line->id), 'Baris pengeluaran tidak boleh berulang.');
+            $this->ensure($qty > 0 && $qty <= $line->quantity - $line->delivered && $qty <= ($line->reservation?->quantity ?? 0), 'Jumlah melebihi sisa pesanan atau alokasi.');
+            $lines->push((new ShipmentLine(['order_line_id' => $line->id, 'quantity' => $qty]))->setRelation('orderLine', $line));
+        }
+        $this->ensure($lines->isNotEmpty(), 'Isi setidaknya satu jumlah pengeluaran.');
+
+        return $shipment->setRelation('order', $order)->setRelation('creator', $this->actor)->setRelation('lines', $lines);
+    }
+
     public function ship(Order $order, array $data, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'order.ship.'.$order->id, function () use ($order, $data, $token) {
             $order = Order::with(['lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
-            $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
-            $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
-            $dispatch = $order->delivery_method !== 'pickup';
-            $this->ensure(! $dispatch || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
-            $pickup = null;
-            if (! $dispatch) {
-                $pickup = $order->pickupAuthorizations()->where('number', strtoupper(trim($data['pickup_number'] ?? '')))
-                    ->where('order_version', $order->version)->whereNull('voided_at')->first();
-                $this->ensure($pickup !== null, 'Bukti pengambilan aktif untuk pesanan ini diperlukan.');
-                $this->ensure(mb_strtolower($pickup->recipient) === mb_strtolower(trim($data['recipient'])),
-                    'Nama pengambil harus sesuai dengan bukti pengambilan.');
+            $shipment = $this->prepareShipment($order, $data, $token);
+            $pickup = $order->delivery_method === 'pickup';
+            $shipment->waktu_kirim = now();
+            $shipment->bukti_keluar_path = $data['bukti_keluar_path'] ?? null;
+            if ($pickup) {
+                $shipment->diterima_oleh = $shipment->recipient;
+                $shipment->waktu_diterima = $shipment->waktu_kirim;
+                $shipment->dikonfirmasi_oleh = $this->actor->id;
+                $shipment->dikonfirmasi_pada = $shipment->waktu_kirim;
+                $shipment->sumber_konfirmasi = $shipment->bukti_keluar_path ? 'tanda_tangan' : 'serah_fisik';
             }
-            $shipment = Shipment::create(['number' => self::number($dispatch ? 'SJ' : 'TP'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
-                'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id,
-                'receipt_evidence_required' => true, 'pickup_authorization_id' => $pickup?->id,
-                'waktu_kirim' => now(), 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
-            $this->ensure(collect($data['lines'])->pluck('line_id')->map(fn ($id) => (int) $id)->duplicates()->isEmpty(),
-                'Setiap baris pengeluaran hanya boleh dicatat sekali.');
-            $pickupLimits = $pickup ? array_column($pickup->lines, 'quantity', 'id') : [];
-            $pickupCounts = $pickup ? $pickup->shipments()->with('lines')->get()->flatMap->lines->groupBy('order_line_id') : collect();
-            $sum = 0;
-            foreach ($data['lines'] as $row) {
-                $line = $order->lines->firstWhere('id', (int) $row['line_id']);
-                $this->ensure((bool) $line, 'Baris pengeluaran bukan milik pesanan ini.');
-                $qty = (int) $row['quantity'];
-                if (! $qty) {
-                    continue;
-                } $sum += $qty;
-                $this->ensure($qty > 0 && $qty <= $line->quantity - $line->delivered && $qty <= ($line->reservation?->quantity ?? 0), 'Jumlah melebihi sisa pesanan atau alokasi.');
-                if ($pickup) {
-                    $claimed = $pickupCounts->get($line->id)?->sum('quantity') ?? 0;
-                    $this->ensure($qty <= ($pickupLimits[$line->id] ?? 0) - $claimed, 'Jumlah melebihi sisa hak ambil pada dokumen.');
-                }
+            $shipment->save();
+            foreach ($shipment->lines as $row) {
+                $line = $row->orderLine;
+                $qty = $row->quantity;
                 $line->reservation->decrement('quantity', $qty);
                 Item::whereKey($line->item_id)->decrement('reserved', $qty);
                 Ledger::move($this->actor, $line->item, -$qty, 'Pengeluaran penjualan', $shipment->number, $token.'-'.$line->id);
                 $shipment->lines()->create(['order_line_id' => $line->id, 'quantity' => $qty]);
                 $line->increment('delivered', $qty);
             }
-            $this->ensure($sum > 0, 'Isi setidaknya satu jumlah pengeluaran.');
-            $this->audit('order', $order->id, $dispatch ? 'Barang dikirim' : 'Barang diserahkan; tanda terima belum diunggah',
-                ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
-
-            return $order->id;
-        });
-    }
-
-    public function recordPickupProof(Shipment $shipment, string $path, string $token): int
-    {
-        return $this->run('warehouse.execute', $token, 'shipment.pickup-proof.'.$shipment->id, function () use ($shipment, $path) {
-            $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
-            $shipment = $shipment->fresh();
-            $this->ensure($shipment->pickup_authorization_id !== null && $shipment->awaiting_receipt, 'Pengambilan ini tidak sedang menunggu bukti.');
-            $shipment->update([
-                'waktu_diterima' => $shipment->waktu_kirim,
-                'diterima_oleh' => $shipment->recipient,
-                'sumber_konfirmasi' => 'tanda_terima',
-                'bukti_penerimaan_path' => $path,
-                'dikonfirmasi_oleh' => $this->actor->id,
-                'dikonfirmasi_pada' => now(),
-            ]);
             $order->completeWhenFulfilled();
-            $this->audit('order', $order->id, 'Tanda terima pengambilan diverifikasi', ['shipment_id' => $shipment->id]);
+            $this->audit('order', $order->id, $pickup ? 'Barang diserahkan' : 'Barang dikirim',
+                ['shipment_id' => $shipment->id, 'quantity' => $shipment->lines->sum('quantity'), 'recipient' => $shipment->recipient]);
 
             return $order->id;
         });
@@ -340,6 +376,7 @@ class Warehouse extends Operation
             $this->ensure(round($item->stock - $baseline, 3) === 0.0, 'Saldo berubah sejak formulir dibuka. Hitung ulang sebelum koreksi.');
             $this->ensure($counted >= $item->reserved, 'Hasil hitung lebih kecil dari alokasi aktif. Selesaikan alokasi dahulu.');
             Ledger::move($this->actor, $item, $counted - $baseline, 'Penyesuaian opname', self::number('OPN'), $token, $reason);
+            $item->update(['stock_verified_at' => now()]);
             $this->audit('item', $item->id, 'Opname divalidasi', ['baseline' => $baseline, 'counted' => $counted, 'reason' => $reason]);
 
             return $item->id;

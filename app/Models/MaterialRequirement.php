@@ -39,6 +39,16 @@ class MaterialRequirement extends Record
         return $this->hasMany(MaterialAddition::class);
     }
 
+    public function transferLines()
+    {
+        return $this->hasMany(MaterialTransferLine::class);
+    }
+
+    public function getAcceptedInitialAttribute(): float
+    {
+        return round((float) $this->transferLines()->whereNull('material_addition_id')->with('receipts')->get()->sum('accepted'), 3);
+    }
+
     public function item()
     {
         return $this->belongsTo(Item::class);

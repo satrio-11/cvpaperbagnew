@@ -5,7 +5,7 @@
 <div class="page-heading">
     <div>
         <h1>Pemeriksaan mutu</h1>
-        <p>Periksa hasil tahap dan perbaikan yang sudah dikirim Operator.</p>
+        <p>QC pada setoran finishing pelipat, setoran finishing penali, dan sebelum packing. Periksa juga pengajuan ulang hasil perbaikan.</p>
     </div>
     <div class="heading-actions"><span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
         <a class="btn btn-outline" href="{{ route('quality.index',['history'=>1]) }}">Riwayat pemeriksaan</a>

@@ -1,5 +1,9 @@
 # Rancangan ISCP yang diimplementasikan
 
+[Alur penyerahan final](ALUR-PENYERAHAN-FINAL.md) menetapkan tanda tangan per metode, cetak sebelum barang keluar, konfirmasi ambil sendiri oleh Gudang, dan unggahan bukti pengiriman per surat jalan oleh Penjualan.
+
+Pembaruan proses 27 Desember 2026: [QC setoran finishing pelipat, setoran finishing penali, dan sebelum packing](QC-TIGA-TITIK.md) berlaku pada SPK baru. Kolom `stages.requires_qc` membedakan pencatatan hasil biasa dengan titik QC wajib.
+
 Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia; tidak diklaim telah diperbarui. Spesifikasi DFD berikut dapat digunakan untuk menggambar ulang secara formal. `ERD-detail.mmd` dan `schema-aktual.json` dihasilkan dari database aktual oleh `scripts/schema-docs.php` dan mencakup seluruh atribut dan foreign key.
 
 ## Kebutuhan fungsional dan penerimaan
@@ -253,3 +257,13 @@ erDiagram
 ```
 
 Riwayat harga menyimpan ketetapan baru dan usulan lama dalam tabel yang sama. `source_proposal_id` dapat menghubungkan ketetapan dengan usulan lama. `orders.official_unit_price` menyimpan tarif acuan Custom untuk penawaran baru. `payments.decision_note` menyimpan catatan verifikasi Asisten. Diagram detail menampilkan kolom dan relasi fisik per tabel.
+
+## Pembaruan implementasi branch affa — 26 Desember 2026
+
+Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname, 109 referensi produk dan pengambilan foto lokal opt-in. Pada demo terpisah tersedia 51 foto produk; 58 URL lain adalah placeholder sumber. Harga dan saldo demo tetap simulasi.
+
+Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
+
+Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
+
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md). Cara menjalankan dan skenario terbaru ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

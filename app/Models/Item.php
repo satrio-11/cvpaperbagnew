@@ -8,9 +8,33 @@ class Item extends Record
 {
     public const STOCK_LABELS = ['empty' => 'Habis', 'low' => 'Stok rendah', 'minimum' => 'Batas minimum', 'safe' => 'Aman'];
 
+    public const CATALOG_GROUPS = [
+        'paper' => ['label' => 'Tas kertas', 'categories' => ['tas-kertas-ready-stock', 'tas-kertas-custom']],
+        'fabric' => ['label' => 'Tas kain', 'categories' => ['spunbond-ready-stock']],
+        'packaging' => ['label' => 'Kotak & kemasan', 'categories' => ['box-ready-stock', 'box-custom']],
+    ];
+
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array'];
+        return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array',
+            'catalog_metadata' => 'array', 'stock_verified_at' => 'datetime', 'price_verified_at' => 'datetime'];
+    }
+
+    public function getSaleVerifiedAttribute(): bool
+    {
+        return ! $this->catalog_source_id || ($this->stock_verified_at !== null && $this->price_verified_at !== null);
+    }
+
+    public function getCatalogGroupAttribute(): ?string
+    {
+        $categories = $this->catalog_metadata['categories'] ?? [];
+        foreach (self::CATALOG_GROUPS as $group) {
+            if (array_intersect($group['categories'], $categories)) {
+                return $group['label'];
+            }
+        }
+
+        return null;
     }
 
     public function getAvailableAttribute(): float

@@ -23,7 +23,8 @@ class MasterController extends Controller
     public function catalog(Request $r)
     {
         Gate::authorize('catalog.view');
-        $filters = $r->validate(['q' => 'nullable|string|max:100', 'filter' => 'nullable|in:available']);
+        $filters = $r->validate(['q' => 'nullable|string|max:100', 'filter' => 'nullable|in:available',
+            'category' => ['nullable', Rule::in(array_keys(Item::CATALOG_GROUPS))]]);
         $items = $this->catalogItems($filters)->paginate(9)->withQueryString();
         $choices = $r->user()->can('sales.manage') ? $this->catalogItems()->get(['id', 'code', 'name']) : collect();
 
@@ -34,7 +35,8 @@ class MasterController extends Controller
     {
         Gate::authorize('sales.manage');
         $data = $r->validate(['scope' => 'required|in:all,filtered,selected', 'q' => 'nullable|string|max:100',
-            'filter' => 'nullable|in:available', 'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
+            'filter' => 'nullable|in:available', 'category' => ['nullable', Rule::in(array_keys(Item::CATALOG_GROUPS))],
+            'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
         $items = $this->catalogItems($data['scope'] === 'filtered' ? $data : [])
             ->when($data['scope'] === 'selected', fn ($query) => $query->whereKey($data['ids']))->get();
         if ($items->isEmpty()) {
@@ -60,10 +62,20 @@ class MasterController extends Controller
 
     private function catalogItems(array $filters = []): Builder
     {
+        $categories = Item::CATALOG_GROUPS[$filters['category'] ?? '']['categories'] ?? [];
+
         return Item::where('kind', 'product')->where('active', true)
-            ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
+            ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match
+                ->where('name', 'like', '%'.$term.'%')
+                ->orWhere('code', 'like', '%'.$term.'%')
+                ->orWhere('catalog_metadata->name', 'like', '%'.$term.'%')))
+            ->when($categories, fn ($q) => $q->where(function ($match) use ($categories) {
+                foreach ($categories as $category) {
+                    $match->orWhereJsonContains('catalog_metadata->categories', $category);
+                }
+            }))
             ->when(($filters['filter'] ?? null) === 'available', fn ($q) => $q->whereRaw('stock > reserved'))
-            ->orderBy('name')->orderBy('id');
+            ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->orderBy('id');
     }
 
     private function resource(string $kind): array
@@ -223,7 +235,17 @@ class MasterController extends Controller
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
             'materials.*.catatan' => 'nullable|string|max:2000',
             'cocokkan_spesifikasi' => 'nullable|boolean'
-        ] + ($r->boolean('cocokkan_spesifikasi') ? MaterialRecommendation::specificationRules('spesifikasi') : []));
+        ] + ($r->boolean('cocokkan_spesifikasi') ? MaterialRecommendation::specificationRules('spesifikasi') + [
+            'spesifikasi.material_item_id' => 'nullable|integer',
+            'spesifikasi.handle_item_id' => 'nullable|integer|different:spesifikasi.material_item_id',
+        ] : []));
+        $componentIds = collect($d['materials'])->pluck('material_id')->map(fn ($id) => (int) $id);
+        foreach (['material_item_id', 'handle_item_id'] as $key) {
+            $linked = $d['spesifikasi'][$key] ?? null;
+            if ($linked && ! $componentIds->containsStrict((int) $linked)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['spesifikasi.'.$key => 'Pilih barang Gudang yang terdaftar pada kebutuhan per unit.']);
+            }
+        }
         DB::transaction(function () use ($item, $d, $r) {
             $item = Item::lockForUpdate()->findOrFail($item->id);
             $item->bom()->delete();

@@ -35,14 +35,15 @@ class MaterialPurchasePlan
         $sent = $open->filter(fn ($line) => in_array($line->purchaseOrder->status, PurchaseOrder::OPEN_SENT, true));
         $pending = round($open->diff($sent)->sum($remaining), 3);
         $ordered = round($sent->sum($remaining), 3);
-        $demand = round($requirements->sum(fn ($row) => $row->quantity - $row->issued), 3);
-        $projection = round($item->available + $ordered - $demand, 3);
+        $balance = MaterialAvailability::balance($item, $requirements);
+        $demand = $balance['demand'];
+        $projection = round($balance['before_commitments'] + $ordered - $demand, 3);
         $required = $projection < $item->minimum || $projection < 0
             ? round(max(0, max($item->target, $item->minimum) - $projection), 3) : 0.0;
 
         $expected = $sent->filter(fn ($line) => $line->purchaseOrder->expected_date->gte($today))
             ->sortBy(fn ($line) => $line->purchaseOrder->expected_date)->values();
-        $supply = $item->available;
+        $supply = $balance['before_commitments'];
         $index = 0;
         $deadlineGap = 0.0;
         foreach ($requirements->sortBy(fn ($row) => $row->workOrder->due_date) as $row) {
@@ -55,14 +56,13 @@ class MaterialPurchasePlan
             $deadlineGap = max($deadlineGap, round(-$supply, 3));
         }
 
-        return [
-            'demand' => $demand,
+        return $balance + [
             'ordered' => $ordered,
             'pending' => $pending,
             'projection' => $projection,
             'required' => $required,
             'suggested' => round(max(0, $required - $pending), 3),
-            'shortage' => round(max(0, $demand - $item->available), 3),
+            'shortage' => round(max(0, $demand - $balance['before_commitments']), 3),
             'deadline_gap' => $deadlineGap,
             'overdue' => round($sent->filter(fn ($line) => $line->purchaseOrder->expected_date->lt($today))->sum($remaining), 3),
             'work' => $requirements->count() === 1 ? $requirements->first()->workOrder : null,

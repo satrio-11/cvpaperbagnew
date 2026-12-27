@@ -1,16 +1,23 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Masuk · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}" defer></script></head><body class="login-body">
-<section class="login-story"><a href="{{ route('login') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span></a><div class="login-story-content"><span class="eyebrow light">INTEGRATED SUPPLY CHAIN PLATFORM</span><h1>Dari ide menjadi<br>karya. Dari pesanan<br>hingga pelanggan.</h1><p>Penjualan, produksi, dan gudang terhubung dalam satu ruang kerja yang lebih sederhana.</p><div class="login-bags"><x-bag color="cream"/><x-bag color="kraft"/><x-bag color="navy"/></div><div class="login-modules"><span>01 <strong>Penjualan</strong></span><x-icon name="arrow"/><span>02 <strong>Produksi</strong></span><x-icon name="arrow"/><span>03 <strong>Gudang</strong></span></div></div><small>Dirancang untuk setiap langkah CV Paperbag Abadi.</small></section>
-<main class="login-main"><div class="login-card"><span class="login-label"><span class="online-dot"></span> WORKSPACE OPERASIONAL</span><h2>Selamat datang kembali.</h2><p class="muted">Masuk untuk melanjutkan pekerjaan Anda hari ini.</p>
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Masuk · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}" defer></script><x-readable-assets/></head><body class="login-body">
+<section class="login-story">
+    <a href="{{ route('login') }}" class="brand"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span></a>
+    <div class="login-story-content">
+        <h2>Ruang kerja operasional</h2>
+        <p>Penjualan, produksi, dan gudang CV Paperbag Abadi.</p>
+        <div class="login-bags" aria-hidden="true"><x-bag color="cream"/><x-bag color="kraft"/><x-bag color="navy"/></div>
+    </div>
+</section>
+<main class="login-main"><div class="login-card"><h1>Masuk ke akun</h1>
 @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>
 @endif
 <form method="post" action="{{ route('login.store') }}">
 @csrf
 <x-field label="Alamat email" name="email" type="email" placeholder="nama@paperbag.test" autocomplete="username" :required="true" data-testid="login-email"/>
 <x-field label="Kata sandi" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" :required="true" data-testid="login-password"/>
-<label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label><button class="btn btn-primary btn-block" type="submit" data-testid="login-submit">Masuk ke workspace <x-icon name="arrow"/></button></form>
+<label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label><button class="btn btn-primary btn-block" type="submit" data-testid="login-submit">Masuk ke aplikasi <x-icon name="arrow"/></button></form>
 @if(app()->environment('local','testing') && config('app.demo_mode'))
-<div class="demo-login"><div class="section-heading"><strong>Jelajahi akun demo</strong><span class="tag">LINGKUNGAN LOKAL</span></div><p>Pilih peran untuk mengisi kredensial, lalu tekan Masuk.</p><select id="demo-role" aria-label="Pilih akun demo"><option value="">Pilih peran operasional...</option>
+<div class="demo-login"><label for="demo-role">Akun demo</label><select id="demo-role"><option value="">Pilih peran operasional</option>
 @foreach(App\Support\Access::ROLES as $key=>$label)<option value="{{ $key }}">{{ $label }}</option>
-@endforeach</select><small>Data dan kebijakan dalam demo adalah simulasi.</small></div>
+@endforeach</select></div>
 @endif
-<div class="login-note"><x-icon name="check"/><span>Akses sesuai peran. Setiap tindakan tercatat.</span></div></div><small class="login-copyright">© {{ date('Y') }} CV Paperbag Abadi · ISCP</small></main></body></html>
+</div><footer class="login-footer"><x-reading-tools/><small class="login-copyright">© {{ date('Y') }} CV Paperbag Abadi</small></footer></main></body></html>

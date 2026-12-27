@@ -22,7 +22,7 @@ class Pricing extends Operation
             $previous = $item ? (int) $item->price : $this->lockSetting('custom_price', 4000);
             $this->ensure($price > 0 && $price !== $previous, 'Masukkan harga positif yang berbeda dari harga berlaku.');
             if ($item) {
-                $item->update(['price' => $price]);
+                $item->update(['price' => $price, 'price_verified_at' => now()]);
             } else {
                 Settings::put('custom_price', $price);
             }
