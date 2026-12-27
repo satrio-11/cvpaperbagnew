@@ -1,0 +1,1110 @@
+{
+  "passed": true,
+  "readingSize": 22,
+  "pages": [
+    {
+      "role": "guest",
+      "page": "login",
+      "width": 1366,
+      "title": "Kelola pekerjaandengan lebih mudah."
+    },
+    {
+      "role": "guest",
+      "page": "login",
+      "width": 1920,
+      "title": "Kelola pekerjaandengan lebih mudah."
+    },
+    {
+      "role": "guest",
+      "page": "login",
+      "width": 390,
+      "title": "Kelola pekerjaandengan lebih mudah."
+    },
+    {
+      "role": "sales",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "sales",
+      "page": "orders",
+      "width": 1366,
+      "title": "Pesanan"
+    },
+    {
+      "role": "sales",
+      "page": "ready",
+      "width": 1366,
+      "title": "Buat pesanan baru"
+    },
+    {
+      "role": "sales",
+      "page": "custom",
+      "width": 1366,
+      "title": "Buat pesanan baru"
+    },
+    {
+      "role": "sales",
+      "page": "catalog",
+      "width": 1366,
+      "title": "Katalog produk"
+    },
+    {
+      "role": "sales",
+      "page": "customers",
+      "width": 1366,
+      "title": "Pelanggan"
+    },
+    {
+      "role": "sales",
+      "page": "payments",
+      "width": 1366,
+      "title": "Pembayaran"
+    },
+    {
+      "role": "sales",
+      "page": "reports",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "sales",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "sales",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "sales",
+      "page": "orders",
+      "width": 1920,
+      "title": "Pesanan"
+    },
+    {
+      "role": "sales",
+      "page": "ready",
+      "width": 1920,
+      "title": "Buat pesanan baru"
+    },
+    {
+      "role": "sales",
+      "page": "custom",
+      "width": 1920,
+      "title": "Buat pesanan baru"
+    },
+    {
+      "role": "sales",
+      "page": "catalog",
+      "width": 1920,
+      "title": "Katalog produk"
+    },
+    {
+      "role": "sales",
+      "page": "customers",
+      "width": 1920,
+      "title": "Pelanggan"
+    },
+    {
+      "role": "sales",
+      "page": "payments",
+      "width": 1920,
+      "title": "Pembayaran"
+    },
+    {
+      "role": "sales",
+      "page": "reports",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "sales",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "sales",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "sales",
+      "page": "orders",
+      "width": 390,
+      "title": "Pesanan"
+    },
+    {
+      "role": "sales",
+      "page": "ready",
+      "width": 390,
+      "title": "Buat pesanan baru"
+    },
+    {
+      "role": "sales",
+      "page": "custom",
+      "width": 390,
+      "title": "Buat pesanan baru"
+    },
+    {
+      "role": "sales",
+      "page": "catalog",
+      "width": 390,
+      "title": "Katalog produk"
+    },
+    {
+      "role": "sales",
+      "page": "customers",
+      "width": 390,
+      "title": "Pelanggan"
+    },
+    {
+      "role": "sales",
+      "page": "payments",
+      "width": 390,
+      "title": "Pembayaran"
+    },
+    {
+      "role": "sales",
+      "page": "reports",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "sales",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "production",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "production",
+      "page": "production",
+      "width": 1366,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "production",
+      "page": "bom",
+      "width": 1366,
+      "title": "Standar bahan produksi"
+    },
+    {
+      "role": "production",
+      "page": "reports",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "production",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "production",
+      "page": "transfers",
+      "width": 1366,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "production",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "production",
+      "page": "production",
+      "width": 1920,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "production",
+      "page": "bom",
+      "width": 1920,
+      "title": "Standar bahan produksi"
+    },
+    {
+      "role": "production",
+      "page": "reports",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "production",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "production",
+      "page": "transfers",
+      "width": 1920,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "production",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "production",
+      "page": "production",
+      "width": 390,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "production",
+      "page": "bom",
+      "width": 390,
+      "title": "Standar bahan produksi"
+    },
+    {
+      "role": "production",
+      "page": "reports",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "production",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "production",
+      "page": "transfers",
+      "width": 390,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "operator",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "operator",
+      "page": "production",
+      "width": 1366,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "operator",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "operator",
+      "page": "transfers",
+      "width": 1366,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "operator",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "operator",
+      "page": "production",
+      "width": 1920,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "operator",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "operator",
+      "page": "transfers",
+      "width": 1920,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "operator",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "operator",
+      "page": "production",
+      "width": 390,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "operator",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "operator",
+      "page": "transfers",
+      "width": 390,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "qc",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "qc",
+      "page": "production",
+      "width": 1366,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "qc",
+      "page": "quality",
+      "width": 1366,
+      "title": "Pemeriksaan mutu"
+    },
+    {
+      "role": "qc",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "qc",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "qc",
+      "page": "production",
+      "width": 1920,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "qc",
+      "page": "quality",
+      "width": 1920,
+      "title": "Pemeriksaan mutu"
+    },
+    {
+      "role": "qc",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "qc",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "qc",
+      "page": "production",
+      "width": 390,
+      "title": "Produksi & pekerjaan"
+    },
+    {
+      "role": "qc",
+      "page": "quality",
+      "width": 390,
+      "title": "Pemeriksaan mutu"
+    },
+    {
+      "role": "qc",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "warehouse",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "warehouse",
+      "page": "inventory",
+      "width": 1366,
+      "title": "Persediaan"
+    },
+    {
+      "role": "warehouse",
+      "page": "purchases",
+      "width": 1366,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "warehouse",
+      "page": "new-purchase",
+      "width": 1366,
+      "title": "Ajukan permintaan barang"
+    },
+    {
+      "role": "warehouse",
+      "page": "inbound",
+      "width": 1366,
+      "title": "Barang masuk"
+    },
+    {
+      "role": "warehouse",
+      "page": "outbound",
+      "width": 1366,
+      "title": "Barang keluar"
+    },
+    {
+      "role": "warehouse",
+      "page": "returns",
+      "width": 1366,
+      "title": "Retur pelanggan"
+    },
+    {
+      "role": "warehouse",
+      "page": "suppliers",
+      "width": 1366,
+      "title": "Supplier"
+    },
+    {
+      "role": "warehouse",
+      "page": "reports",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "warehouse",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "warehouse",
+      "page": "transfers",
+      "width": 1366,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "warehouse",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "warehouse",
+      "page": "inventory",
+      "width": 1920,
+      "title": "Persediaan"
+    },
+    {
+      "role": "warehouse",
+      "page": "purchases",
+      "width": 1920,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "warehouse",
+      "page": "new-purchase",
+      "width": 1920,
+      "title": "Ajukan permintaan barang"
+    },
+    {
+      "role": "warehouse",
+      "page": "inbound",
+      "width": 1920,
+      "title": "Barang masuk"
+    },
+    {
+      "role": "warehouse",
+      "page": "outbound",
+      "width": 1920,
+      "title": "Barang keluar"
+    },
+    {
+      "role": "warehouse",
+      "page": "returns",
+      "width": 1920,
+      "title": "Retur pelanggan"
+    },
+    {
+      "role": "warehouse",
+      "page": "suppliers",
+      "width": 1920,
+      "title": "Supplier"
+    },
+    {
+      "role": "warehouse",
+      "page": "reports",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "warehouse",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "warehouse",
+      "page": "transfers",
+      "width": 1920,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "warehouse",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "warehouse",
+      "page": "inventory",
+      "width": 390,
+      "title": "Persediaan"
+    },
+    {
+      "role": "warehouse",
+      "page": "purchases",
+      "width": 390,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "warehouse",
+      "page": "new-purchase",
+      "width": 390,
+      "title": "Ajukan permintaan barang"
+    },
+    {
+      "role": "warehouse",
+      "page": "inbound",
+      "width": 390,
+      "title": "Barang masuk"
+    },
+    {
+      "role": "warehouse",
+      "page": "outbound",
+      "width": 390,
+      "title": "Barang keluar"
+    },
+    {
+      "role": "warehouse",
+      "page": "returns",
+      "width": 390,
+      "title": "Retur pelanggan"
+    },
+    {
+      "role": "warehouse",
+      "page": "suppliers",
+      "width": 390,
+      "title": "Supplier"
+    },
+    {
+      "role": "warehouse",
+      "page": "reports",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "warehouse",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "warehouse",
+      "page": "transfers",
+      "width": 390,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "clerk",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "clerk",
+      "page": "inventory",
+      "width": 1366,
+      "title": "Persediaan"
+    },
+    {
+      "role": "clerk",
+      "page": "purchases",
+      "width": 1366,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "clerk",
+      "page": "inbound",
+      "width": 1366,
+      "title": "Barang masuk"
+    },
+    {
+      "role": "clerk",
+      "page": "outbound",
+      "width": 1366,
+      "title": "Barang keluar"
+    },
+    {
+      "role": "clerk",
+      "page": "returns",
+      "width": 1366,
+      "title": "Retur pelanggan"
+    },
+    {
+      "role": "clerk",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "clerk",
+      "page": "transfers",
+      "width": 1366,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "clerk",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "clerk",
+      "page": "inventory",
+      "width": 1920,
+      "title": "Persediaan"
+    },
+    {
+      "role": "clerk",
+      "page": "purchases",
+      "width": 1920,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "clerk",
+      "page": "inbound",
+      "width": 1920,
+      "title": "Barang masuk"
+    },
+    {
+      "role": "clerk",
+      "page": "outbound",
+      "width": 1920,
+      "title": "Barang keluar"
+    },
+    {
+      "role": "clerk",
+      "page": "returns",
+      "width": 1920,
+      "title": "Retur pelanggan"
+    },
+    {
+      "role": "clerk",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "clerk",
+      "page": "transfers",
+      "width": 1920,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "clerk",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan operasional"
+    },
+    {
+      "role": "clerk",
+      "page": "inventory",
+      "width": 390,
+      "title": "Persediaan"
+    },
+    {
+      "role": "clerk",
+      "page": "purchases",
+      "width": 390,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "clerk",
+      "page": "inbound",
+      "width": 390,
+      "title": "Barang masuk"
+    },
+    {
+      "role": "clerk",
+      "page": "outbound",
+      "width": 390,
+      "title": "Barang keluar"
+    },
+    {
+      "role": "clerk",
+      "page": "returns",
+      "width": 390,
+      "title": "Retur pelanggan"
+    },
+    {
+      "role": "clerk",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "clerk",
+      "page": "transfers",
+      "width": 390,
+      "title": "Serah terima bahan"
+    },
+    {
+      "role": "assistant",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Pekerjaan Asisten Pimpinan"
+    },
+    {
+      "role": "assistant",
+      "page": "pricing",
+      "width": 1366,
+      "title": "Harga dan kebijakan"
+    },
+    {
+      "role": "assistant",
+      "page": "payments",
+      "width": 1366,
+      "title": "Riwayat pembayaran"
+    },
+    {
+      "role": "assistant",
+      "page": "purchases",
+      "width": 1366,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "assistant",
+      "page": "reports",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "assistant",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "assistant",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Pekerjaan Asisten Pimpinan"
+    },
+    {
+      "role": "assistant",
+      "page": "pricing",
+      "width": 1920,
+      "title": "Harga dan kebijakan"
+    },
+    {
+      "role": "assistant",
+      "page": "payments",
+      "width": 1920,
+      "title": "Riwayat pembayaran"
+    },
+    {
+      "role": "assistant",
+      "page": "purchases",
+      "width": 1920,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "assistant",
+      "page": "reports",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "assistant",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "assistant",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Pekerjaan Asisten Pimpinan"
+    },
+    {
+      "role": "assistant",
+      "page": "pricing",
+      "width": 390,
+      "title": "Harga dan kebijakan"
+    },
+    {
+      "role": "assistant",
+      "page": "payments",
+      "width": 390,
+      "title": "Riwayat pembayaran"
+    },
+    {
+      "role": "assistant",
+      "page": "purchases",
+      "width": 390,
+      "title": "Pengadaan"
+    },
+    {
+      "role": "assistant",
+      "page": "reports",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "assistant",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "leader",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Ringkasan Pimpinan"
+    },
+    {
+      "role": "leader",
+      "page": "report-sales",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-payments",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-production",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-warehouse",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-inventory",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-procurement",
+      "width": 1366,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "schedule",
+      "width": 1366,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "leader",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Ringkasan Pimpinan"
+    },
+    {
+      "role": "leader",
+      "page": "report-sales",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-payments",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-production",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-warehouse",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-inventory",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-procurement",
+      "width": 1920,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "schedule",
+      "width": 1920,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "leader",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Ringkasan Pimpinan"
+    },
+    {
+      "role": "leader",
+      "page": "report-sales",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-payments",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-production",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-warehouse",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-inventory",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "report-procurement",
+      "width": 390,
+      "title": "Laporan operasional"
+    },
+    {
+      "role": "leader",
+      "page": "schedule",
+      "width": 390,
+      "title": "Jadwal produksi bersama"
+    },
+    {
+      "role": "admin",
+      "page": "dashboard",
+      "width": 1366,
+      "title": "Pengaturan sistem"
+    },
+    {
+      "role": "admin",
+      "page": "users",
+      "width": 1366,
+      "title": "Pengguna"
+    },
+    {
+      "role": "admin",
+      "page": "products",
+      "width": 1366,
+      "title": "Produk standar"
+    },
+    {
+      "role": "admin",
+      "page": "catalog-import",
+      "width": 1366,
+      "title": "Impor katalog perusahaan"
+    },
+    {
+      "role": "admin",
+      "page": "dashboard",
+      "width": 1920,
+      "title": "Pengaturan sistem"
+    },
+    {
+      "role": "admin",
+      "page": "users",
+      "width": 1920,
+      "title": "Pengguna"
+    },
+    {
+      "role": "admin",
+      "page": "products",
+      "width": 1920,
+      "title": "Produk standar"
+    },
+    {
+      "role": "admin",
+      "page": "catalog-import",
+      "width": 1920,
+      "title": "Impor katalog perusahaan"
+    },
+    {
+      "role": "admin",
+      "page": "dashboard",
+      "width": 390,
+      "title": "Pengaturan sistem"
+    },
+    {
+      "role": "admin",
+      "page": "users",
+      "width": 390,
+      "title": "Pengguna"
+    },
+    {
+      "role": "admin",
+      "page": "products",
+      "width": 390,
+      "title": "Produk standar"
+    },
+    {
+      "role": "admin",
+      "page": "catalog-import",
+      "width": 390,
+      "title": "Impor katalog perusahaan"
+    }
+  ],
+  "readingPersistence": true,
+  "previewRemoved": true,
+  "modal": true,
+  "validation": true,
+  "loading": true,
+  "toast": true
+}

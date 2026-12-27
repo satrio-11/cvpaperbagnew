@@ -30,8 +30,6 @@ Route::middleware('guest')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
 });
-// One isolated, illustrative design preview; no customer data or transaction actions.
-Route::view('/contoh-tampilan', 'previews.comfort-dashboard')->name('design.preview');
 Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/jadwal-produksi', [ScheduleController::class, 'index'])->can('schedule.view')->name('schedule.index');

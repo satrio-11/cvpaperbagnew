@@ -5,27 +5,27 @@
     <title>Katalog produk {{ $company }}</title>
     <style>
         @page { margin: 15mm; }
-        body { margin: 0; color: #18263a; font: 10pt 'DejaVu Sans', sans-serif; }
+        body { margin: 0; color: #233a31; font: 11pt 'DejaVu Sans', sans-serif; }
         .sheet { page-break-after: always; }
         .sheet:last-child { page-break-after: auto; }
-        .brand { width: 100%; border-bottom: 3pt solid #f2c94c; padding-bottom: 4mm; margin-bottom: 6mm; }
+        .brand { width: 100%; border-bottom: 3pt solid #245443; padding-bottom: 4mm; margin-bottom: 6mm; }
         .brand td { border: 0; vertical-align: middle; }
         .logo { width: 14mm; height: 14mm; margin-right: 4mm; }
         h1 { font-size: 21pt; margin: 0 0 2mm; }
-        .company { font-weight: bold; color: #25364f; }
-        .address { font-size: 9pt; margin: 1mm 0; color: #58677a; }
+        .company { font-weight: bold; color: #245443; }
+        .address { font-size: 9pt; margin: 1mm 0; color: #52635a; }
         .products { width: 100%; border-spacing: 3mm; table-layout: fixed; }
         .products td { width: 50%; padding: 3mm; vertical-align: top; border: 1px solid #dce3eb; word-wrap: break-word; }
         .products tr { page-break-inside: avoid; }
         .visual { height: 46mm; line-height: 45mm; text-align: center; background: #f4f6fa; }
         .visual img { max-width: 68mm; max-height: 42mm; vertical-align: middle; }
         .visual .illustration { width: 42mm; }
-        .code { margin-top: 3mm; color: #58677a; font-size: 8pt; }
+        .code { margin-top: 3mm; color: #52635a; font-size: 10pt; }
         h2 { font-size: 13pt; margin: 1mm 0 2mm; }
         p { margin: 1mm 0; }
-        .price { margin-top: 3mm; font-size: 12pt; font-weight: bold; color: #25364f; }
-        .stock { font-size: 9pt; color: #58677a; }
-        .page-number { text-align: right; font-size: 8pt; color: #58677a; margin-top: 3mm; }
+        .price { margin-top: 3mm; font-size: 12pt; font-weight: bold; color: #245443; }
+        .stock { font-size: 9pt; color: #52635a; }
+        .page-number { text-align: right; font-size: 10pt; color: #52635a; margin-top: 3mm; }
     </style>
 </head>
 <body>
