@@ -100,7 +100,7 @@ class DemoSeeder extends Seeder
                 return WorkOrder::find($production->issue($need, ['quantity' => $order->lines->sum('quantity'), 'operator_id' => $users['operator']->id,
                     'start_date' => today()->toDateString(), 'due_date' => today()->addDays(8)->toDateString(), 'priority' => 'normal',
                     'quality_standard' => 'Cetakan jelas; ukuran sesuai desain; lem kuat; tali tidak lepas; tidak sobek atau bernoda.',
-                    'materials' => [['item_id' => $material->id, 'quantity' => $qty]], 'stages' => ['Potong & persiapan', 'Cetak', 'Lipat & rekat', 'Pasang tali', 'Pra-packing & QC final']], (string) Str::uuid()));
+                    'materials' => [['item_id' => $material->id, 'quantity' => $qty]]], (string) Str::uuid()));
             };
             // A: 200 physical, 100 allocated, 100 available; ready for warehouse handover.
             $a = $ready($customers[4], $products[0], 100, 'Kemasan kraft Toko Laras');
@@ -129,10 +129,14 @@ class DemoSeeder extends Seeder
             $wc = $issue($c, $materials[1], 208);
             $clerk->issueMaterial($wc->materials->first(), 208, (string) Str::uuid());
             $this->acceptMaterials($wc);
-            $stage = $wc->stages->first();
+            foreach ($wc->stages->where('requires_qc', false) as $preparation) {
+                $operator->start($preparation, (string) Str::uuid());
+                $operator->submit($preparation, 200, null, 'Hasil tahap simulasi selesai dan tercatat.', (string) Str::uuid());
+            }
+            $stage = $wc->stages->firstWhere('requires_qc', true);
             $operator->start($stage, (string) Str::uuid());
-            $operator->submit($stage, 200, null, 'Potong selesai, mohon pemeriksaan ukuran.', (string) Str::uuid());
-            $qc->inspect($stage->submissions()->first(), ['passed' => 190, 'failed' => 10, 'defect' => 'Ukuran potong tidak presisi', 'cause' => 'proses', 'notes' => 'Perbaiki 10 pcs; ukur ulang.'], (string) Str::uuid());
+            $operator->submit($stage, 200, null, 'Setoran finishing pelipat siap diperiksa.', (string) Str::uuid());
+            $qc->inspect($stage->submissions()->first(), ['passed' => 190, 'failed' => 10, 'defect' => 'Lipatan dan perekatan kurang rapi', 'cause' => 'proses', 'notes' => 'Perbaiki lipatan 10 pcs lalu setorkan ulang.'], (string) Str::uuid());
             // Pickup dispatched; receipt evidence remains to be completed by Sales.
             $done = $ready($customers[2], $products[5], 100, 'Kemasan roti harian');
             $pay($done, 220000);

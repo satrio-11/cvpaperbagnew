@@ -45,10 +45,16 @@ class ExceptionDemoSeeder extends Seeder
             $sales->confirm($o, (string) Str::uuid());
             $w = WorkOrder::find($production->issue($o->lines->first()->productionRequest, ['quantity' => 20, 'operator_id' => $u['operator']->id, 'start_date' => today(),
                 'due_date' => today()->addDays(5), 'priority' => 'normal', 'quality_standard' => 'Hasil final tidak sobek, ukuran sesuai, lem dan tali kuat.',
-                'materials' => [['item_id' => $material->id, 'quantity' => 20.8]], 'stages' => ['Pra-packing & QC final']], (string) Str::uuid()));
+                'materials' => [['item_id' => $material->id, 'quantity' => 20.8]],
+                'qc_workflow' => 'three_checkpoints', 'stages' => \App\Models\Stage::QC_CHECKPOINTS], (string) Str::uuid()));
             $warehouse->issueMaterial($w->materials->first(), 20.8, (string) Str::uuid());
             (new DemoSeeder)->acceptMaterials($w);
-            $stage = $w->stages->first();
+            foreach ($w->stages->where('is_final', false) as $finishing) {
+                $operator->start($finishing, (string) Str::uuid());
+                $operator->submit($finishing, 20, null, 'Setoran finishing simulasi diperiksa.', (string) Str::uuid());
+                $qc->inspect($finishing->submissions()->first(), ['passed' => 20, 'failed' => 0], (string) Str::uuid());
+            }
+            $stage = $w->stages->firstWhere('is_final', true);
             $operator->start($stage, (string) Str::uuid());
             $operator->submit($stage, 20, null, 'Sampel final untuk demonstrasi keputusan rusak.', (string) Str::uuid());
             $sub = $stage->submissions()->first();

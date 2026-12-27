@@ -80,7 +80,8 @@ class ProductionController extends Controller
             'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
-            'stages' => 'required|array|min:1|max:10', 'stages.*' => 'required|string|max:150']);
+            'stages' => 'required|array|min:3|max:5', 'stages.*' => ['required', 'string', 'distinct', Rule::in(Stage::PRODUCTION_STAGES)]]);
+        $d['qc_workflow'] = 'three_checkpoints';
         $id = (new Production($r->user()))->issue($need, $d, $d['operation_token']);
 
         return redirect()->route('production.show', $id)->with('success', 'SPK diterbitkan. Gudang dapat melihat kebutuhan bahan.');
@@ -137,16 +138,18 @@ class ProductionController extends Controller
         if ($action === 'start') {
             $d = $r->validate(['obstacle' => 'nullable|string|max:1000']);
             $workId = $service->start($stage, $r->operation_token, $d['obstacle'] ?? null);
-            $message = $stage->started_at ? 'Catatan hambatan tersimpan.' : 'Tahap dimulai. Kirim hasil ke QC setelah pekerjaan selesai.';
+            $message = $stage->started_at ? 'Catatan hambatan tersimpan.' : ($stage->requires_qc
+                ? 'Tahap dimulai. Setorkan hasil untuk pemeriksaan QC setelah pekerjaan selesai.'
+                : 'Tahap dimulai. Catat hasil selesai untuk melanjutkan ke tahap berikutnya.');
         } elseif ($action === 'submit') {
             $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'parent_id' => 'nullable|integer', 'notes' => 'required|string|min:3|max:2000']);
             $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $d['notes'], $r->operation_token);
-            $message = 'Hasil masuk antrean pemeriksaan Staf QC.';
+            $message = $stage->requires_qc ? 'Hasil masuk antrean pemeriksaan Staf QC.' : 'Hasil tahap tercatat dan dapat diteruskan ke tahap berikutnya.';
         } elseif ($action === 'daily') {
             $d = $r->validate(['target' => 'required|integer|min:1|max:1000000', 'quantity' => 'required|integer|min:0|max:1000000',
                 'started_at' => 'required|date|before_or_equal:now', 'finished_at' => 'required|date|after_or_equal:started_at|before_or_equal:now', 'notes' => 'required|string|min:5|max:2000']);
             $workId = $service->logDaily($stage, $d, $r->operation_token);
-            $message = 'Hasil harian tersimpan. Pengajuan QC dilakukan terpisah dan tidak menghitung hasil dua kali.';
+            $message = 'Hasil harian tersimpan. Setoran hasil dilakukan terpisah dan tidak menghitung hasil dua kali; QC mengikuti titik pemeriksaan tahap.';
         } else {
             abort(404);
         }
@@ -163,6 +166,7 @@ class ProductionController extends Controller
             return view('production.quality-history', compact('inspections'));
         }
         $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.operator'])
+            ->whereHas('stage', fn ($q) => $q->where('requires_qc', true))
             ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 
         $waiting = [];
@@ -174,8 +178,9 @@ class ProductionController extends Controller
             if ($work->isHeld() || ! $work->hasInitialMaterials()) {
                 continue;
             }
-            $stage = $work->stages->first(fn ($stage) => $stage->remainingFresh($work->stageCapacity($stage)) > 0
-                || $stage->submissions->contains(fn ($submission) => $submission->availableForRework() > 0));
+            $stage = $work->stages->first(fn ($stage) => $stage->requires_qc && (
+                $stage->remainingFresh($work->stageCapacity($stage)) > 0
+                || $stage->submissions->contains(fn ($submission) => $submission->availableForRework() > 0)));
             if ($stage) {
                 $waiting[] = $stage->setRelation('workOrder', $work);
                 if (count($waiting) === 5) {

@@ -88,10 +88,22 @@ class Production extends Operation
                         'rekomendasi' => $rate->quantityFor($work->quantity, $reserve), 'catatan' => $rate->catatan,
                     ] : ['satuan' => $item->unit]]);
             }
-            $names = $data['stages'] ?? ['Potong & persiapan', 'Cetak', 'Lipat & rekat', 'Pasang tali', 'Pra-packing & QC final'];
+            // Public issuance always uses the three-checkpoint plan. Explicit older
+            // plans remain available to existing internal callers and fixtures.
+            $checkpointPlan = ($data['qc_workflow'] ?? null) === 'three_checkpoints' || ! isset($data['stages'])
+                || ! array_diff(Stage::QC_CHECKPOINTS, $data['stages']);
+            $names = $data['stages'] ?? Stage::PRODUCTION_STAGES;
+            if ($checkpointPlan) {
+                $this->ensure(count($names) === count(array_unique($names))
+                    && ! array_diff($names, Stage::PRODUCTION_STAGES)
+                    && ! array_diff(Stage::QC_CHECKPOINTS, $names),
+                    'QC pada finishing pelipat, finishing penali, dan sebelum packing wajib tersedia.');
+                $names = array_values(array_intersect(Stage::PRODUCTION_STAGES, $names));
+            }
             $this->ensure(count($names) > 0, 'Minimal satu tahap dan QC final wajib tersedia.');
             foreach (array_values($names) as $i => $name) {
-                $work->stages()->create(['name' => $name, 'position' => $i + 1, 'is_final' => $i === count($names) - 1]);
+                $work->stages()->create(['name' => $name, 'position' => $i + 1, 'is_final' => $i === count($names) - 1,
+                    'requires_qc' => ! $checkpointPlan || in_array($name, Stage::QC_CHECKPOINTS, true)]);
             }
             $this->audit('work', $work->id, 'SPK diterbitkan', ['source' => $request->number, 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id]);
 
@@ -229,7 +241,9 @@ class Production extends Operation
             $stage = $stage->fresh(['submissions']);
             $this->operator($work);
             $this->notHeld($work);
-            $this->ensure($work->status !== 'closed' && (bool) $stage->started_at, 'Mulai tahap sebelum mengajukan QC.');
+            $this->ensure($work->status !== 'closed' && (bool) $stage->started_at, 'Mulai tahap sebelum menyetor hasil.');
+            $this->ensure(! $stage->is_final || $stage->requires_qc, 'Tahap terakhir wajib melalui QC sebelum packing.');
+            $this->ensure($stage->requires_qc || ! $parentId, 'Pengajuan rework hanya berlaku pada titik pemeriksaan QC.');
             if ($parentId) {
                 $parent = $stage->submissions->firstWhere('id', $parentId);
                 $this->ensure((bool) $parent, 'Sumber rework bukan milik tahap ini.');
@@ -244,6 +258,11 @@ class Production extends Operation
             $logs = $parentId ? collect() : ProductionDailyLog::where('stage_id', $stage->id)->with('allocations')->orderBy('id')->get();
             $this->ensure($logs->isEmpty() || $quantity <= $logs->sum('unsubmitted'), 'Jumlah melebihi hasil harian yang belum diajukan. Catat hasil baru terlebih dahulu.');
             $submission = $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes, 'submitted_by' => $this->actor->id]);
+            if (! $stage->requires_qc) {
+                // This is a production output record, not a QC decision: no
+                // inspection is created and the output never enters the QC queue.
+                $submission->update(['reviewed' => $quantity, 'passed' => $quantity]);
+            }
             $remaining = $quantity;
             foreach ($logs as $log) {
                 $use = min($remaining, $log->unsubmitted);
@@ -252,7 +271,8 @@ class Production extends Operation
                     $remaining -= $use;
                 }
             }
-            $this->audit('work', $work->id, $parentId ? 'Perbaikan diajukan QC ulang' : 'Hasil tahap diajukan QC', ['stage' => $stage->name, 'quantity' => $quantity]);
+            $action = ! $stage->requires_qc ? 'Hasil tahap dicatat' : ($parentId ? 'Perbaikan diajukan QC ulang' : 'Hasil tahap diajukan QC');
+            $this->audit('work', $work->id, $action, ['stage' => $stage->name, 'quantity' => $quantity]);
 
             return $work->id;
         });
@@ -263,6 +283,7 @@ class Production extends Operation
         return $this->run('quality.manage', $token, 'qc.inspect.'.$submission->id, function () use ($submission, $data) {
             $work = $this->lockSubmissionWork($submission);
             $submission = $submission->fresh();
+            $this->ensure($submission->stage->requires_qc, 'Tahap ini hanya mencatat hasil produksi dan bukan titik pemeriksaan QC.');
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($submission->submitted_by !== $this->actor->id, 'Pengaju hasil tidak dapat memeriksa hasilnya sendiri.');
             $count = $data['passed'] + $data['failed'];

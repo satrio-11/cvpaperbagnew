@@ -220,8 +220,8 @@ class Workflows {
         if (cadence == 25) assert (w.value(form,'materials[0][quantity]') as BigDecimal) == 13G
         int demand = (w.value(form,'materials[0][quantity]') as BigDecimal).intValueExact()
         w.js('''
-            const stages = document.querySelectorAll('[name="stages[]"]');
-            stages.forEach((item, index) => item.checked = index === stages.length - 1);
+            const stages = document.querySelectorAll('input[type="checkbox"][name="stages[]"]');
+            stages.forEach(item => { if (!item.disabled) item.checked = false; });
         ''')
         w.submit(form, [quantity:pieces, operator_id:w.option(form,'operator_id'), start_date:LocalDate.now().toString(), due_date:due])
         String number = w.text('h1')
@@ -300,6 +300,14 @@ class Workflows {
             w.login('qc')
             w.go(work.url)
             w.submit(inspect, [passed:1, failed:0, notes:'Lolos setelah perekatan ulang.'])
+        }
+        // The first checkpoint and its rework are complete. Inspect the penali
+        // deposit and the final pre-packing checkpoint before warehouse receipt.
+        for (int checkpoint = 1; checkpoint < 3; checkpoint++) {
+            startStage(work)
+            w.login('qc')
+            w.go(work.url)
+            w.submit(inspect, [passed:work.quantity, failed:0, notes:'Pemeriksaan titik QC berikutnya.'])
         }
         assert w.text('.detail-overview > div:nth-child(2) dd') == work.quantity+' pcs'
     }

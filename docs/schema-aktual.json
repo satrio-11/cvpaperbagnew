@@ -3968,6 +3968,14 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "requires_qc",
+                "type": "tinyint(1)",
+                "notnull": 1,
+                "dflt_value": "'1'",
+                "pk": 0
             }
         ],
         "foreign_keys": [

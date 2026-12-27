@@ -1,5 +1,7 @@
 # Menjalankan dan mencoba pengembangan affa
 
+Pembaruan 27 Desember 2026: [QC wajib pada tiga titik](QC-TIGA-TITIK.md), yaitu setoran finishing pelipat, setoran finishing penali, dan sebelum packing. Potong/cetak pada SPK baru cukup mencatat hasil.
+
 ## Demo lokal
 
 Dari PowerShell di folder proyek:

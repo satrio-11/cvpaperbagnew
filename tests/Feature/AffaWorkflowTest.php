@@ -132,7 +132,7 @@ class AffaWorkflowTest extends TestCase
             'reference' => 'NOTA-'.$order->id, 'notes' => 'Dana simulasi diterima petugas.'], $this->token(), true);
     }
 
-    private function work(int $quantity = 50): WorkOrder
+    private function work(int $quantity = 50, bool $checkpoints = false): WorkOrder
     {
         $order = $this->order(true);
         $slot = $this->schedule($order);
@@ -144,17 +144,103 @@ class AffaWorkflowTest extends TestCase
         return WorkOrder::findOrFail($this->production()->issue($order->lines()->sole()->productionRequest, [
             'quantity' => $quantity, 'operator_id' => $this->actors['operator']->id, 'start_date' => today(), 'due_date' => today()->addDays(2),
             'priority' => 'normal', 'quality_standard' => 'Ukuran, cetak dan kekuatan diperiksa.', 'materials' => [['item_id' => $this->material->id, 'quantity' => 50]],
-            'stages' => ['QC final']], $this->token()));
+            ...($checkpoints ? [] : ['stages' => ['QC final']])], $this->token()));
     }
 
-    private function acceptedWork(): WorkOrder
+    private function acceptedWork(bool $checkpoints = false): WorkOrder
     {
-        $work = $this->work();
+        $work = $this->work(checkpoints: $checkpoints);
         $this->warehouse()->issueMaterial($work->materials()->sole(), 50, $this->token());
         $line = MaterialTransferLine::sole();
         (new MaterialHandover($this->actors['operator']))->receive($line, 50, 'Fisik telah diterima lengkap.', $this->token());
 
         return $work->fresh();
+    }
+
+    public function test_public_spk_requires_three_checkpoints_and_normalizes_their_order(): void
+    {
+        $need = \App\Models\ProductionRequest::create(['number' => 'QC-PLAN', 'type' => 'restock',
+            'item_id' => $this->product->id, 'quantity' => 50, 'due_date' => today()->addDays(2)]);
+        $payload = ['operation_token' => $this->token(), 'quantity' => 50, 'operator_id' => $this->actors['operator']->id,
+            'start_date' => today()->toDateString(), 'due_date' => today()->addDays(2)->toDateString(), 'priority' => 'normal',
+            'quality_standard' => 'Lipatan rapi, tali kuat, siap packing.',
+            'materials' => [['item_id' => $this->material->id, 'quantity' => 50]],
+            'qc_workflow' => 'legacy', 'stages' => ['Potong & persiapan', 'Cetak', 'Finishing pelipat', 'Finishing penali']];
+        $this->actingAs($this->actors['production'])->post(route('production.store', $need), $payload)
+            ->assertSessionHasErrors('operation');
+        $this->assertDatabaseCount('work_orders', 0);
+        $payload['stages'] = array_reverse(\App\Models\Stage::PRODUCTION_STAGES);
+        $this->post(route('production.store', $need), $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $stages = WorkOrder::sole()->stages;
+        $this->assertSame(\App\Models\Stage::PRODUCTION_STAGES, $stages->pluck('name')->all());
+        $this->assertSame([false, false, true, true, true], $stages->pluck('requires_qc')->all());
+        $this->assertSame(['Sebelum packing'], $stages->where('is_final', true)->pluck('name')->all());
+        $this->assertSame(\App\Models\Stage::QC_CHECKPOINTS, $stages->where('requires_qc', true)->pluck('name')->all());
+    }
+
+    public function test_only_three_finishing_checkpoints_need_qc_and_final_approval_does_not_add_stock(): void
+    {
+        $work = $this->acceptedWork(checkpoints: true);
+        [$cut, $print, $fold, $handle, $packing] = $work->stages->all();
+        $qc = new Production($this->actors['qc']);
+        $this->operator()->start($cut, $this->token());
+        $this->operator()->submit($cut, 20, null, 'Dua puluh selesai dipotong.', $this->token());
+        $this->assertSame(20, $work->fresh()->stageCapacity($print));
+        $this->operator()->start($print, $this->token());
+        $this->rejected(fn () => $this->operator()->submit($print, 21, null, 'Melebihi hasil potong.', $this->token()));
+        $this->operator()->submit($cut, 30, null, 'Sisa potong selesai.', $this->token());
+        $this->operator()->submit($print, 50, null, 'Cetak selesai tanpa pemeriksaan QC.', $this->token());
+        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertSame(0, $cut->fresh()->pending);
+        $this->rejected(fn () => $qc->inspect($cut->submissions()->first(), ['passed' => 1, 'failed' => 0], $this->token()));
+        $this->actingAs($this->actors['qc'])->get(route('quality.index'))->assertOk()
+            ->assertSee('Antrean QC kosong')->assertSee('Finishing pelipat');
+
+        foreach ([$fold, $handle, $packing] as $stage) {
+            $this->operator()->start($stage, $this->token());
+            $this->operator()->submit($stage, 50, null, 'Setoran untuk pemeriksaan '.$stage->name, $this->token());
+            $submission = $stage->submissions()->sole();
+            $this->assertSame(50, $stage->fresh()->pending);
+            $this->rejected(fn () => $this->operator()->handoverOutput($work, 1, 'Belum lolos QC sebelum packing.', $this->token()));
+            $next = $work->stages->firstWhere('position', $stage->position + 1);
+            if ($next) {
+                $this->rejected(fn () => $this->operator()->start($next, $this->token()));
+            }
+            $qc->inspect($submission, ['passed' => 45, 'failed' => 5, 'defect' => 'Lem atau tali kurang kuat', 'cause' => 'proses'], $this->token());
+            $this->assertSame(5, $stage->fresh()->rework);
+            if ($next) {
+                $this->assertSame(45, $work->fresh()->stageCapacity($next));
+            } else {
+                $this->assertSame(45, $work->fresh()->final_passed);
+                $this->rejected(fn () => $this->operator()->handoverOutput($work, 46, 'Melebihi lolos QC final.', $this->token()));
+            }
+            $this->operator()->submit($stage, 5, $submission->id, 'Perbaikan pada sumber gagal yang sama.', $this->token());
+            $qc->inspect($stage->submissions()->latest('id')->first(), ['passed' => 5, 'failed' => 0], $this->token());
+            $this->assertSame(50, $stage->fresh()->passed);
+            $this->assertSame(0, $stage->fresh()->rework);
+        }
+        $this->assertDatabaseCount('qc_inspections', 6);
+        $this->assertSame(50, $work->fresh()->final_passed);
+        $this->assertEquals(0, $work->productionRequest->item->fresh()->stock);
+        $this->operator()->handoverOutput($work, 50, 'Hasil lolos ketiga pemeriksaan diserahkan.', $this->token());
+        $this->assertEquals(0, $work->productionRequest->item->fresh()->stock);
+        $this->warehouse()->receiveOutput($work, 50, 'Fisik hasil diterima Gudang.', $this->token());
+        $this->assertEquals(50, $work->productionRequest->item->fresh()->stock);
+    }
+
+    public function test_new_spk_can_omit_preparation_and_print_but_cannot_omit_a_qc_checkpoint(): void
+    {
+        $need = \App\Models\ProductionRequest::create(['number' => 'QC-OPTIONAL', 'type' => 'restock',
+            'item_id' => $this->product->id, 'quantity' => 50, 'due_date' => today()->addDays(2)]);
+        $data = ['quantity' => 50, 'operator_id' => $this->actors['operator']->id, 'start_date' => today(), 'due_date' => today()->addDays(2),
+            'priority' => 'normal', 'quality_standard' => 'QC ketiga titik pemeriksaan.', 'qc_workflow' => 'three_checkpoints',
+            'materials' => [['item_id' => $this->material->id, 'quantity' => 50]], 'stages' => ['Finishing pelipat', 'Sebelum packing']];
+        $this->rejected(fn () => $this->production()->issue($need, $data, $this->token()));
+        $data['stages'] = \App\Models\Stage::QC_CHECKPOINTS;
+        $work = WorkOrder::findOrFail($this->production()->issue($need, $data, $this->token()));
+        $this->assertSame(3, $work->stages->count());
+        $this->assertSame(3, $work->stages->where('requires_qc', true)->count());
+        $this->assertSame('Sebelum packing', $work->stages->last()->name);
     }
 
     public function test_snapshot_import_is_dry_run_then_idempotent_and_preserves_overrides_and_ledger(): void

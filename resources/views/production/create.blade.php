@@ -90,9 +90,12 @@
         <template>@include('production.material-plan-row',['i'=>0,'row'=>[]])</template>
     </div>
 </section>
-<section class="form-panel"><div class="form-section-heading"><div><h2>Tahap produksi dan pemeriksaan</h2><p>Centang tahap yang berlaku. Tahap terakhir menjadi QC final.</p></div></div>
-@foreach(['Potong & persiapan','Cetak','Lipat & rekat','Pasang tali','Pra-packing & QC final'] as $name)<label class="checkbox"><input type="checkbox" name="stages[]" value="{{ $name }}"
-@checked(in_array($name,old('stages',['Potong & persiapan','Cetak','Lipat & rekat','Pasang tali','Pra-packing & QC final'])))>{{ $name }}</label>
+<section class="form-panel"><div class="form-section-heading"><div><h2>Tahap produksi dan pemeriksaan</h2><p>QC wajib saat setoran barang dari finishing pelipat, setoran barang dari finishing penali, dan sebelum packing. Potong dan cetak cukup mencatat hasil produksi.</p></div></div>
+@foreach(App\Models\Stage::PRODUCTION_STAGES as $name)
+@php($mandatory = in_array($name, App\Models\Stage::QC_CHECKPOINTS, true))
+<label class="checkbox"><input type="checkbox" name="stages[]" value="{{ $name }}"
+@checked($mandatory || in_array($name,old('stages',App\Models\Stage::PRODUCTION_STAGES))) @disabled($mandatory)>{{ $name }}{{ $mandatory ? ' — QC wajib' : ' — pencatatan hasil' }}</label>
+@if($mandatory)<input type="hidden" name="stages[]" value="{{ $name }}">@endif
 @endforeach</section>
 <section class="form-panel">
     @if($need->orderLine)

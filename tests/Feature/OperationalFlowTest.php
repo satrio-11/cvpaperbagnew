@@ -1305,7 +1305,7 @@ class OperationalFlowTest extends TestCase
         $restock = ProductionRequest::findOrFail((new Warehouse($this->users['warehouse']))->restock($this->product, 200, 'Komitmen lain', $this->token()));
         $inputs = ['quantity' => 10, 'operator_id' => $this->users['operator']->id, 'start_date' => today()->toDateString(),
             'due_date' => today()->addDays(7)->toDateString(), 'priority' => 'normal', 'quality_standard' => 'Periksa kerapian tali.',
-            'materials' => [['item_id' => $cord->id, 'quantity' => 20]], 'stages' => ['QC final']];
+            'materials' => [['item_id' => $cord->id, 'quantity' => 20]], 'stages' => \App\Models\Stage::PRODUCTION_STAGES];
         $this->production()->issue($restock, $inputs, $this->token());
         $plan = $this->get(route('production.create', $need));
         $plan->assertOk()->assertSee('value="105"', false)->assertSee('80 buah')->assertSee('25 buah')->assertSee('Kurang');
@@ -1502,6 +1502,11 @@ class OperationalFlowTest extends TestCase
     {
         // Existing fixture already has users with different emails. Demo accounts are isolated and valid.
         $this->seed(DemoSeeder::class);
+        $this->seed(\Database\Seeders\ExceptionDemoSeeder::class);
+        $exceptionWork = WorkOrder::latest('id')->firstOrFail();
+        $this->assertSame(\App\Models\Stage::QC_CHECKPOINTS, $exceptionWork->stages->pluck('name')->all());
+        $this->assertSame(18, $exceptionWork->final_passed);
+        $this->assertSame(2, $exceptionWork->scrapped);
         foreach (Access::ROLES as $role => $label) {
             $user = User::where('email', $role.'@paperbag.test')->first();
             $this->actingAs($user)->followingRedirects()->get('/')->assertOk();

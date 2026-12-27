@@ -29,7 +29,7 @@
 <div class="meta"><div><span class="label">Produk & sumber</span><strong>{{ $document->productionRequest->item->name }}</strong><span class="muted">{{ $document->productionRequest->number }} · {{ ucfirst($document->productionRequest->type) }}<br>Target: {{ $document->quantity }} pcs</span></div><div><span class="label">Penugasan</span><strong>{{ $document->operator->name }}</strong><span class="muted">Mulai: {{ $document->start_date->format('d/m/Y') }}<br>Tenggat: {{ $document->due_date->format('d/m/Y') }}</span></div></div><h3>Kebutuhan bahan</h3><table><thead><tr><th>Kode</th><th>Bahan</th><th class="right">Jumlah</th><th>Satuan</th></tr></thead><tbody>
 @foreach($document->materials as $m)<tr><td>{{ $m->item->code }}</td><td>{{ $m->item->name }}</td><td class="right">{{ App\Support\Format::qty($m->quantity) }}</td><td>{{ $m->item->unit }}</td></tr>
 @endforeach</tbody></table><h3>Tahapan produksi</h3><table><thead><tr><th>Urutan</th><th>Tahap</th><th>Kontrol</th></tr></thead><tbody>
-@foreach($document->stages as $stage)<tr><td>{{ $stage->position }}</td><td>{{ $stage->name }}</td><td>{{ $stage->is_final ? 'QC final wajib':'QC tahap' }}</td></tr>
+@foreach($document->stages as $stage)<tr><td>{{ $stage->position }}</td><td>{{ $stage->name }}</td><td>{{ $stage->requires_qc ? ($stage->is_final ? 'QC sebelum packing wajib' : 'QC setoran wajib') : 'Pencatatan hasil; tanpa QC' }}</td></tr>
 @endforeach</tbody></table><div class="note">Standar mutu: {{ $document->quality_standard }}<br>Hasil baru boleh diterima Gudang setelah lolos QC final. Bahan dan hasil aktual wajib direkonsiliasi sebelum penutupan.</div>
 @else
 <div class="meta">

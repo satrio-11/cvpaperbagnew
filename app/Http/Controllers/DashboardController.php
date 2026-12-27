@@ -50,7 +50,8 @@ class DashboardController extends Controller
         $needs = $user->can('production.manage')
             ? ProductionRequest::with(['workOrders', 'orderLine.order'])->get()->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
             : collect();
-        $qc = $user->can('quality.manage') ? (int) QcSubmission::selectRaw('COALESCE(SUM(quantity - reviewed),0) as total')->value('total') : 0;
+        $qc = $user->can('quality.manage') ? (int) QcSubmission::whereHas('stage', fn ($q) => $q->where('requires_qc', true))
+            ->selectRaw('COALESCE(SUM(quantity - reviewed),0) as total')->value('total') : 0;
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
         $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
         $readyOrders = $user->can('warehouse.execute')

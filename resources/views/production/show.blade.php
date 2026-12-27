@@ -88,13 +88,14 @@
 @include('production.material-additions')
 @endunless
 @can('production.view')
-<section class="form-panel"><div class="form-section-heading"><span class="stat-icon tone-purple"><x-icon name="factory"/></span><div><h2>Tahap produksi & QC</h2><p>Hasil lolos dapat diteruskan ke tahap berikutnya. Staf QC memeriksa hasil yang sudah dikirim Operator.</p></div></div>
+<section class="form-panel"><div class="form-section-heading"><span class="stat-icon tone-purple"><x-icon name="factory"/></span><div><h2>Tahap produksi & QC</h2><p>QC wajib pada setoran finishing pelipat, setoran finishing penali, dan sebelum packing untuk SPK baru. Tahap tanpa QC cukup mencatat hasil; SPK lama tetap mengikuti rencana saat diterbitkan.</p></div></div>
 @php($held = $work->isHeld())
 @php($materialsReady = $work->hasInitialMaterials())
 @foreach($work->stages as $stage)
-<article class="stage-card" id="tahap-{{ $stage->id }}"><div class="stage-heading"><h3><span>{{ $stage->position }}</span>{{ $stage->name }}</h3>
-@if($stage->is_final)<span class="tag">QC FINAL</span>
-@endif</div><div class="stage-counts"><span><strong>{{ $stage->passed }}</strong>lolos</span><span><strong>{{ $stage->pending }}</strong>menunggu QC</span><span><strong>{{ $stage->rework }}</strong>perlu perbaikan</span><span><strong>{{ $stage->submissions->sum('scrapped') }}</strong>rusak permanen</span></div><div class="stage-body">
+<article class="stage-card" data-qc-required="{{ $stage->requires_qc ? 'true' : 'false' }}" id="tahap-{{ $stage->id }}"><div class="stage-heading"><h3><span>{{ $stage->position }}</span>{{ $stage->name }}</h3>
+@if($stage->requires_qc)<span class="tag">{{ $stage->is_final ? 'QC FINAL' : 'QC WAJIB' }}</span>
+@else<span class="tag">PENCATATAN HASIL</span>
+@endif</div><div class="stage-counts"><span><strong>{{ $stage->passed }}</strong>{{ $stage->requires_qc ? 'lolos QC' : 'hasil tercatat' }}</span>@if($stage->requires_qc)<span><strong>{{ $stage->pending }}</strong>menunggu QC</span><span><strong>{{ $stage->rework }}</strong>perlu perbaikan</span><span><strong>{{ $stage->submissions->sum('scrapped') }}</strong>rusak permanen</span>@endif</div><div class="stage-body">
 @if($stage->obstacle)<p class="inline-note">Hambatan: {{ $stage->obstacle }}</p>
 @endif
 @if($work->status!=='closed')
@@ -103,7 +104,7 @@
     @elseif(! $materialsReady)
         <p class="subtext">Menunggu Gudang menyerahkan seluruh bahan awal.</p>
     @elseif($work->stageCapacity($stage) === 0)
-        <p class="subtext">Menunggu hasil lolos QC dari tahap sebelumnya.</p>
+        <p class="subtext">Menunggu hasil tahap sebelumnya; hasil pada titik QC harus dinyatakan lolos lebih dahulu.</p>
     @elseif(! $stage->started_at)
         <p class="subtext">Siap dimulai oleh {{ $work->operator->name }}.</p>
         @can('production.operate')
@@ -131,9 +132,9 @@
                             @endforeach
                         </select>
                     </x-field>
-                    <x-field label="Jumlah siap diperiksa (pcs)" name="quantity" type="number" min="1" :required="true"/>
+                    <x-field :label="$stage->requires_qc ? 'Jumlah setoran untuk QC (pcs)' : 'Jumlah hasil selesai (pcs)'" name="quantity" type="number" min="1" :required="true"/>
                     <div class="full-width"><x-field label="Catatan pekerjaan / tindakan perbaikan" name="notes" minlength="3" maxlength="2000" :required="true"/></div>
-                    <div><button class="btn btn-primary">Kirim hasil ke QC</button></div>
+                    <div><button class="btn btn-primary">{{ $stage->requires_qc ? 'Kirim hasil ke QC' : 'Catat hasil tahap' }}</button></div>
                 </form>
             @else
                 <p class="subtext">Menunggu {{ $work->operator->name }} mengirim {{ $reworks->isNotEmpty() ? 'hasil atau perbaikan' : 'hasil tahap ini' }}.</p>
@@ -149,12 +150,12 @@
         @endcan
     @endif
 @endif
-@foreach($stage->submissions as $submission)<details class="accordion" style="margin-top:12px" @if(auth()->user()->can('quality.manage') && $submission->reviewed < $submission->quantity) open @endif><summary>#{{ $submission->id }} · {{ $submission->parent_id ? 'QC ulang' : 'Pengajuan' }} {{ $submission->quantity }} pcs · {{ $submission->reviewed }} diperiksa</summary><div class="accordion-content"><p class="inline-note">{{ $submission->notes }}<br>Lolos {{ $submission->passed }} · Gagal {{ $submission->failed }} · Rusak permanen {{ $submission->scrapped }}</p>
+@foreach($stage->submissions as $submission)<details class="accordion" style="margin-top:12px" @if(auth()->user()->can('quality.manage') && $submission->reviewed < $submission->quantity) open @endif><summary>#{{ $submission->id }} · {{ ! $stage->requires_qc ? 'Hasil tahap' : ($submission->parent_id ? 'QC ulang' : 'Pengajuan') }} {{ $submission->quantity }} pcs · {{ $stage->requires_qc ? $submission->reviewed.' diperiksa' : 'tercatat, tanpa pemeriksaan QC' }}</summary><div class="accordion-content"><p class="inline-note">{{ $submission->notes }}<br>@if($stage->requires_qc)Lolos {{ $submission->passed }} · Gagal {{ $submission->failed }} · Rusak permanen {{ $submission->scrapped }}@else Hasil selesai {{ $submission->quantity }} pcs @endif</p>
 @foreach($submission->inspections as $inspection)<p class="subtext">{{ $inspection->created_at->format('d/m H:i') }} · Lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }} · {{ $inspection->defect }} {{ $inspection->cause }} {{ $inspection->notes }}</p>
 @endforeach
 @if($work->status!=='closed')
 @can('quality.manage')
-@if($submission->reviewed < $submission->quantity)<div class="section-gap">
+@if($stage->requires_qc && $submission->reviewed < $submission->quantity)<div class="section-gap">
 @include('production.quality-form')</div>
 @endif 
 @if($submission->availableForRework() > 0)<form method="post" class="compact-form section-gap" action="{{ route('quality.action',[$submission,'propose']) }}"><x-token/><x-field label="Usulan rusak permanen (pcs)" name="quantity" type="number" min="1" :required="true"/><x-field label="Alasan tidak dapat diperbaiki" name="reason" :required="true"/><button class="btn btn-danger full-width">Usulkan rusak permanen</button></form>

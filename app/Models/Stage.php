@@ -4,9 +4,13 @@ namespace App\Models;
 
 class Stage extends Record
 {
+    public const PRODUCTION_STAGES = ['Potong & persiapan', 'Cetak', 'Finishing pelipat', 'Finishing penali', 'Sebelum packing'];
+
+    public const QC_CHECKPOINTS = ['Finishing pelipat', 'Finishing penali', 'Sebelum packing'];
+
     protected function casts(): array
     {
-        return ['is_final' => 'boolean', 'started_at' => 'datetime'];
+        return ['is_final' => 'boolean', 'requires_qc' => 'boolean', 'started_at' => 'datetime'];
     }
 
     public function workOrder()

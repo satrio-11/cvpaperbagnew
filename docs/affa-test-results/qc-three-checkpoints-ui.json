@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "checks": [
+    "Formulir SPK mengunci tiga titik QC wajib dan mengirim ketiganya; potong dan cetak opsional.",
+    "Detail SPK membedakan dua tahap pencatatan hasil dan tiga pemeriksaan QC.",
+    "Antrean QC menjelaskan tiga titik pemeriksaan yang baru."
+  ],
+  "controls": {
+    "locked": [
+      "Finishing pelipat",
+      "Finishing penali",
+      "Sebelum packing"
+    ],
+    "sent": [
+      "Finishing pelipat",
+      "Finishing penali",
+      "Sebelum packing"
+    ],
+    "optional": [
+      "Potong & persiapan",
+      "Cetak"
+    ]
+  },
+  "stages": [
+    {
+      "qc": "false",
+      "name": "1Potong & persiapan"
+    },
+    {
+      "qc": "false",
+      "name": "2Cetak"
+    },
+    {
+      "qc": "true",
+      "name": "3Finishing pelipat"
+    },
+    {
+      "qc": "true",
+      "name": "4Finishing penali"
+    },
+    {
+      "qc": "true",
+      "name": "5Sebelum packing"
+    }
+  ],
+  "errors": []
+}
