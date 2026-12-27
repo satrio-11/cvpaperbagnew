@@ -9,6 +9,7 @@ $env:APP_DEBUG = 'false'
 $env:DEMO_MODE = 'true'
 $env:DB_CONNECTION = 'sqlite'
 $env:DB_DATABASE = Join-Path $PSScriptRoot 'database/demo.sqlite'
+$env:DB_URL = 'null'
 $env:APP_URL = 'http://' + $ServerAddress + ':' + $Port
 $env:SESSION_DOMAIN = 'null'
 $env:PHP_CLI_SERVER_WORKERS = '1'

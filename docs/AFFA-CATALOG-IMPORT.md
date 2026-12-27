@@ -1,6 +1,6 @@
 # Data katalog nyata untuk pengembangan affa
 
-Importer dan preview kini sudah diimplementasikan. Sebanyak 109 referensi sudah masuk **database demo terpisah**, dengan 51 foto sumber tersimpan lokal; 58 URL gambar lain ternyata placeholder. Harga/saldo latihan tetap berlabel simulasi. Lihat [hasil pengembangan](AFFA-HASIL-PENGEMBANGAN.md) dan [perintah menjalankan](AFFA-PANDUAN-JALANKAN.md). Tidak ada impor ke database operasional perusahaan.
+Importer menyimpan metadata referensi. Saat demo disiapkan, seeder memuat 109 produk dengan nama lebih deskriptif, menyimpan 51 gambar sumber dari berkas lokal, dan mengisi stok simulasi lewat ledger gudang. Dari halaman sumber, 58 produk belum punya foto khusus. Untuk satu produk tanpa harga sumber, demo memakai harga contoh Rp1.500. Impor operasional mengikuti proses verifikasi harga dan stok dalam panduan di bawah. [Panduan menjalankan demo](AFFA-PANDUAN-JALANKAN.md)
 
 ## Yang sudah diambil
 
@@ -54,7 +54,7 @@ Perintah hanya melakukan GET terhadap enam halaman katalog dan menulis dua file 
 1. Staging -> validasi -> preview mapping -> review otoritas -> apply eksplisit. Mode dry-run sebagai default. Batasi file dan input server; jangan memercayai URL/HTML eksternal sebagai instruksi atau kode.
 2. Upsert berdasarkan identitas sumber dan varian yang disetujui; buat kode ISCP stabil jika SKU resmi tidak tersedia, dan label sebagai kode internal. Jangan memakai nama sebagai unique key.
 3. Kolom yang boleh diperbarui importer hanya metadata katalog miliknya. Jangan menimpa stok, reservasi, BOM, harga resmi yang diubah petugas, transaksi dan overrides. Import ulang harus menghasilkan nol item ganda dan nol mutasi ledger.
-4. Produk demo lama yang punya histori tidak dihapus. Siapkan mapping atau arsip setelah review. Jangan mengganti item transaksi lama menjadi produk katalog yang berbeda.
+4. Seeder mengarsipkan enam produk contoh lama dari katalog dan pilihan pesanan baru. Kode serta riwayat pesanan dan persediaannya tetap dapat ditelusuri. Seed ulang menjaga saldo yang sudah dicatat.
 5. Mode operasional: Kepala Gudang memasukkan opname yang disahkan sebagai ledger saldo awal, lalu status terverifikasi. Master baru tidak berarti barang fisiknya sudah datang.
 6. Mode demo: nama katalog asli boleh dipakai bersama stok/kapasitas/BOM contoh yang diberi label SIMULASI dan terisolasi dari DB kerja. Harga publik tetap berlabel rujukan sampai disahkan.
 7. Uji harga kosong, kategori ganda, nama sama/URL berbeda, impor ulang, kegagalan parsial/rollback, file berubah, serta tidak berubahnya saldo dan histori.

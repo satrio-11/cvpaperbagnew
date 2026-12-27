@@ -146,10 +146,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
-  const catalogExport = document.querySelector('[data-catalog-export]');
-  document.querySelector('a[href="#katalog-pdf"]')?.addEventListener('click', () => {
-    if (catalogExport) catalogExport.open = true;
-  });
   const workPlan = document.querySelector('[data-work-plan]');
   if (workPlan) {
     const target = workPlan.elements.quantity;
@@ -270,6 +266,41 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
     showCopy();
+
+    const picker = document.querySelector('[data-product-picker]');
+    const search = picker.querySelector('[data-picker-search]');
+    const options = [...picker.querySelectorAll('[data-picker-product]')];
+    const empty = picker.querySelector('[data-picker-empty]');
+    let productTrigger;
+    let productSelect;
+    const filterProducts = () => {
+      const terms = search.value.toLocaleLowerCase('id-ID').trim().split(/\s+/);
+      options.forEach(option => {
+        const label = option.dataset.search.toLocaleLowerCase('id-ID');
+        option.hidden = !terms.every(term => label.includes(term));
+      });
+      empty.hidden = options.some(option => !option.hidden);
+    };
+    orderForm.addEventListener('click', event => {
+      const trigger = event.target.closest('[data-open-product-picker]');
+      if (!trigger || picker.open) return;
+      productTrigger = trigger;
+      productSelect = trigger.closest('[data-line]').querySelector('[data-ready-product]');
+      search.value = '';
+      filterProducts();
+      picker.showModal();
+      search.focus();
+      search.scrollIntoView({ block: 'nearest' });
+    });
+    search.addEventListener('input', filterProducts);
+    picker.addEventListener('click', event => {
+      const option = event.target.closest('[data-picker-product]');
+      if (!option) return;
+      productSelect.value = option.dataset.pickerProduct;
+      productSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      picker.close();
+    });
+    picker.addEventListener('close', () => productTrigger?.focus());
   }
   function updateShipping(form, subtotal) {
     const shipping = form.querySelector('[data-shipping-fields]');
@@ -308,10 +339,21 @@ document.addEventListener('DOMContentLoaded', () => {
       total=qty*Number(orderForm.querySelector('[name=unit_price]')?.value || 0);
     } else {
       orderForm.querySelectorAll('[data-line]').forEach(row => {
-        const selected=row.querySelector('select')?.selectedOptions[0]; const count=Number(row.querySelector('[data-quantity]')?.value || 0);
-        qty+=count; total+=Number(selected?.dataset.price || 0)*count;
-        const hint=row.querySelector('[data-stock-hint]');
-        if(hint && selected) hint.textContent='Tersedia '+(selected.dataset.stock || 0)+' pcs · '+currency(Number(selected.dataset.price || 0))+'/pcs';
+        const selected = row.querySelector('[data-ready-product]').selectedOptions[0];
+        const count = Number(row.querySelector('[data-quantity]').value || 0);
+        const hint = row.querySelector('[data-stock-hint]');
+        const photo = row.querySelector('[data-selected-product-photo]');
+        const source = selected?.dataset.photo;
+        if (source && photo.getAttribute('src') !== source) photo.setAttribute('src', source);
+        photo.hidden = !source;
+        if (!selected?.value) {
+          hint.textContent = '';
+          return;
+        }
+        qty += count;
+        total += Number(selected.dataset.price) * count;
+        const stock = new Intl.NumberFormat('id-ID').format(Number(selected.dataset.stock));
+        hint.textContent = stock+' pcs tersedia · '+currency(Number(selected.dataset.price))+'/pcs';
       });
     }
     const fee = updateShipping(orderForm, total);

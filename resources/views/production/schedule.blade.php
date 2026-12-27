@@ -1,8 +1,25 @@
 @extends('layouts.app')
 @section('title','Jadwal produksi bersama')
 @section('content')
-<div class="page-heading"><div><h1>Jadwal produksi bersama</h1><p>Penjualan melihat janji waktu, Produksi mengatur antrean, Gudang menyiapkan bahan.</p></div></div>
-<div class="inline-note">Jadwal manual berdasarkan antrean eksklusif. Durasi dan tanggal perlu divalidasi Kepala Produksi. Slot tentatif berlaku 48 jam; tanggal mulai bukan jaminan kapasitas mesin yang belum diukur.</div>
+<div class="page-heading">
+    <div><h1>Jadwal produksi bersama</h1><p>Pantau antrean kerja dan tanggal bahan harus siap.</p></div>
+    @can('schedule.request')
+        <a class="btn btn-primary" href="#ajukan-slot"><x-icon name="plus"/>Ajukan slot</a>
+    @endcan
+</div>
+<nav class="schedule-overview" aria-label="Filter cepat status jadwal">
+    @foreach([
+        'tentative' => ['Tentatif', 'clock', 'yellow'],
+        'confirmed' => ['Dikonfirmasi', 'check', 'green'],
+        'cancelled' => ['Dibatalkan', 'close', 'blue'],
+    ] as $status => [$label, $icon, $tone])
+        <a class="schedule-summary" href="{{ route('schedule.index', array_filter(request()->only(['from', 'to']) + ['status' => request('status') === $status ? null : $status])) }}"
+            @if(request('status') === $status) aria-current="true" @endif>
+            <span class="stat-icon tone-{{ $tone }}"><x-icon :name="$icon"/></span>
+            <span>{{ $label }}<strong>{{ $statusCounts[$status] ?? 0 }}</strong></span>
+        </a>
+    @endforeach
+</nav>
 <section class="panel section-gap schedule-panel">
     <x-filter-bar :action="route('schedule.index')" :reset="request()->anyFilled(['status','from','to']) ? route('schedule.index') : null" :count="$slots->total().' jadwal'">
         <select name="status" aria-label="Status jadwal">
@@ -42,7 +59,7 @@
                         </td>
                         <td role="cell"><span class="schedule-cell-label" aria-hidden="true">Bahan siap</span>{{ $slot->material_due_date->format('d M Y') }}</td>
                         <td role="cell">
-                            <span class="schedule-cell-label" aria-hidden="true">Status</span><x-badge :value="$slot->label"/>
+                            <span class="schedule-cell-label" aria-hidden="true">Status</span><x-badge :value="$slot->label" :tone="match($slot->status) {'confirmed' => 'green', 'tentative' => 'yellow', default => null}"/>
                             @if($slot->status==='tentative')
                                 <span class="subtext">{{ $slot->expires_at?->isPast() ? 'Kedaluwarsa, ajukan ulang' : 'Berlaku hingga '.$slot->expires_at?->format('d/m H:i') }}</span>
                             @endif
@@ -80,6 +97,6 @@
     </div>
 </section>
 {{ $slots->links() }}
-@can('schedule.request')<section class="panel section-gap"><div class="panel-header"><h2>Ajukan slot tentatif</h2></div><form class="panel-body form-grid" method="post" action="{{ route('schedule.store') }}"><x-token/><x-field label="Pesanan Custom (pilih salah satu sumber)" name="order_id"><select name="order_id"><option value="">Pilih pesanan</option>@foreach($orders as $order)<option value="{{ $order->id }}" @selected((string)request('order')===(string)$order->id)>{{ $order->number }} · {{ $order->title }} · target {{ $order->due_date->format('d/m/Y') }}</option>@endforeach</select></x-field>@can('production.manage')<x-field label="Atau kebutuhan Restock" name="production_request_id"><select name="production_request_id"><option value="">Pilih Restock</option>@foreach($restocks as $restock)<option value="{{ $restock->id }}">{{ $restock->number }} · {{ $restock->item->name }}</option>@endforeach</select></x-field>@endcan<x-field label="Antrean kerja" name="schedule_resource_id"><select name="schedule_resource_id" required>@foreach($resources as $resource)<option value="{{ $resource->id }}">{{ $resource->name }}</option>@endforeach</select></x-field><x-field label="Rencana mulai" name="start_date" type="date" :min="today()->toDateString()" :required="true"/><x-field label="Rencana selesai" name="end_date" type="date" :min="today()->toDateString()" :required="true"/><x-field label="Bahan harus siap" name="material_due_date" type="date" :required="true"/><x-field label="Dasar estimasi / alasan perubahan" name="reason" :required="true"/><button class="btn btn-primary">Periksa bentrok & ajukan slot</button></form></section>@endcan
+@can('schedule.request')<section class="panel section-gap" id="ajukan-slot"><div class="panel-header"><div><h2>Ajukan slot tentatif</h2><p>Slot berlaku 48 jam dan perlu dikonfirmasi Kepala Produksi.</p></div></div><form class="panel-body form-grid" method="post" action="{{ route('schedule.store') }}"><x-token/><x-field label="Pesanan Custom (pilih salah satu sumber)" name="order_id"><select name="order_id"><option value="">Pilih pesanan</option>@foreach($orders as $order)<option value="{{ $order->id }}" @selected((string)request('order')===(string)$order->id)>{{ $order->number }} · {{ $order->title }} · target {{ $order->due_date->format('d/m/Y') }}</option>@endforeach</select></x-field>@can('production.manage')<x-field label="Atau kebutuhan Restock" name="production_request_id"><select name="production_request_id"><option value="">Pilih Restock</option>@foreach($restocks as $restock)<option value="{{ $restock->id }}">{{ $restock->number }} · {{ $restock->item->name }}</option>@endforeach</select></x-field>@endcan<x-field label="Antrean kerja" name="schedule_resource_id"><select name="schedule_resource_id" required>@foreach($resources as $resource)<option value="{{ $resource->id }}">{{ $resource->name }}</option>@endforeach</select></x-field><x-field label="Rencana mulai" name="start_date" type="date" :min="today()->toDateString()" :required="true"/><x-field label="Rencana selesai" name="end_date" type="date" :min="today()->toDateString()" :required="true"/><x-field label="Bahan harus siap" name="material_due_date" type="date" :required="true"/><x-field label="Dasar estimasi / alasan perubahan" name="reason" :required="true"/><button class="btn btn-primary">Periksa bentrok & ajukan slot</button></form></section>@endcan
 @can('production.manage')<details class="accordion section-gap"><summary>Daftarkan antrean kerja terpisah</summary><form class="accordion-content form-grid" method="post" action="{{ route('schedule.resource') }}"><x-token/><x-field label="Nama lini / kelompok kerja" name="name" maxlength="100" :required="true"/><x-field label="Dasar kapasitas & tanggung jawab" name="notes" type="textarea" hint="Antrean yang terpisah berarti pekerjaan dapat berjalan bersamaan. Jangan membuat resource semu untuk melewati bentrok." :required="true"/><button class="btn btn-outline">Simpan antrean kerja</button></form></details>@endcan
 @endsection

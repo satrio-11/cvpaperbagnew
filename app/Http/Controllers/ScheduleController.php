@@ -26,17 +26,19 @@ class ScheduleController extends Controller
     {
         Gate::authorize('schedule.view');
         $filters = $request->validate(['status' => 'nullable|in:tentative,confirmed,cancelled', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from']);
-        $slots = ScheduleSlot::with(['resource', 'order', 'productionRequest.item', 'workOrder.operator'])
+        $schedule = ScheduleSlot::query()
             ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
-            ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($filters['from'] ?? null, fn ($q, $s) => $q->whereDate('end_date', '>=', $s))
-            ->when($filters['to'] ?? null, fn ($q, $s) => $q->whereDate('start_date', '<=', $s))
+            ->when($filters['to'] ?? null, fn ($q, $s) => $q->whereDate('start_date', '<=', $s));
+        $statusCounts = (clone $schedule)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
+        $slots = $schedule->with(['resource', 'order', 'productionRequest.item', 'workOrder.operator'])
+            ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->orderBy('start_date')->paginate(15)->withQueryString();
         $orders = $request->user()->can('schedule.request') ? Order::where('type', 'custom')->where('status', 'draft')->whereDoesntHave('agreements', fn ($q) => $q->whereColumn('version', 'orders.version'))->latest('id')->get() : collect();
         $restocks = $request->user()->can('production.manage') ? ProductionRequest::where('type', 'restock')->with('item')->get()->filter(fn ($r) => $r->remaining > 0) : collect();
         $resources = ScheduleResource::where('active', true)->get();
 
-        return view('production.schedule', compact('slots', 'orders', 'restocks', 'resources'));
+        return view('production.schedule', compact('slots', 'orders', 'restocks', 'resources', 'statusCounts'));
     }
 
     public function store(Request $request)

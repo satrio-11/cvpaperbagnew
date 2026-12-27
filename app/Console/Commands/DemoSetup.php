@@ -26,13 +26,16 @@ class DemoSetup extends Command
         if (! is_file($path)) {
             touch($path);
         }
-        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $path]);
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => $path, 'database.connections.sqlite.url' => null]);
         DB::purge('sqlite');
-        $this->call('migrate', ['--force' => true]);
-        $this->call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
-        $this->call('db:seed', ['--class' => AccessDemoSeeder::class, '--force' => true]);
-        $this->call('db:seed', ['--class' => ExceptionDemoSeeder::class, '--force' => true]);
-        $this->call('db:seed', ['--class' => CatalogDemoSeeder::class, '--force' => true]);
+        if ($this->call('migrate', ['--force' => true]) !== self::SUCCESS) {
+            return self::FAILURE;
+        }
+        foreach ([DemoSeeder::class, AccessDemoSeeder::class, ExceptionDemoSeeder::class, CatalogDemoSeeder::class] as $seeder) {
+            if ($this->call('db:seed', ['--class' => $seeder, '--force' => true]) !== self::SUCCESS) {
+                return self::FAILURE;
+            }
+        }
         $this->info('Database demo: '.$path);
         $this->info('Akun: sales@paperbag.test | Kata sandi: PaperbagDemo!2026');
 

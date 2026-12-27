@@ -27,20 +27,22 @@ Pada `database/demo.sqlite`, 109 referensi katalog telah diimpor, 108 harga dipa
 
 Foto berada di storage privat yang diabaikan Git; clone baru perlu menjalankan perintah pengambilan foto bila diizinkan. Source aplikasi, snapshot metadata dan screenshot demo masuk branch; database, `.env`, key, storage, backup dan lampiran privat tidak ikut commit.
 
-## Pengujian aktual
+## Pengujian historis
 
-| Metode | Hasil baru | Bukti |
-|---|---|---|
-| Baseline sebelum perubahan | 59 tes / 1.034 asersi lulus setelah APP_KEY lokal dan GD tersedia. | Dicatat saat awal implementasi; angka baseline tetap terpisah. |
-| Regresi + fitur baru | **76 tes / 1.190 asersi lulus**, SQLite di memori. Termasuk 17 tes baru dan penyesuaian skenario lama agar menjalankan penerimaan bahan, jadwal, serah hasil serta bukti pelanggan. | [JUnit baru](affa-test-results/phpunit.xml) |
-| Browser terintegrasi | Ready Stock, Custom 500 pcs/lima tahap/rework, pengadaan parsial, pengembalian bahan, pelunasan/penerimaan, Restock dan refund lulus melalui UI. | [Hasil E2E](affa-test-results/browser-e2e.json) |
-| Integritas setelah E2E | 14 pemeriksaan saldo, alokasi, hasil final unik, pembayaran, retur/refund dan sisa kewajiban supplier lulus. | [Verifikasi database](affa-test-results/ledger.json) |
-| Browser fitur affa | 25 pemeriksaan termasuk katalog asli, impor ulang, foto lokal, BPB PDF, pickup 25+15, log harian dan 18 tampilan pada 1366x768 / 1920x1080 / 390x844. | [Hasil fitur affa](affa-test-results/browser-affa.json) |
-| Tinjauan visual terakhir | Delapan pemeriksaan ulang katalog/pesanan/jadwal/transfer pada laptop dan ponsel, termasuk ukuran foto terhadap bingkai, tanpa luapan halaman. Tabel lebar memakai scroll di dalam tabel. | [Review visual](affa-test-results/visual-review.json), [screenshot](affa-screenshots/) |
-| Ekspedisi | Dua surat jalan masing-masing diterima dengan bukti; baru selesai setelah keduanya diterima. Form desktop/mobile dan dialog diuji. | [Pengiriman](affa-test-results/browser-shipping.json) |
-| Konkurensi SQLite | Lima skenario dua proses: alokasi stok, rekomendasi PO, penerbitan SPK, slot resource dan penerimaan bahan. Semuanya lulus; satu penulis diblok saat jumlah/slot sudah dipakai. | [Konkurensi](affa-test-results/concurrency-sqlite.json) |
-| Migrasi/rollback/restore | Data dan saldo historis tetap sama, rollback tiga migrasi menjaga data lama, backup dapat dipulihkan/dibaca, tanpa pelanggaran foreign key atau bukti historis palsu. | [Hasil migrasi](affa-test-results/migration.json) |
-| Sintaks dan view | PHP lint, JavaScript dan PowerShell diperiksa; **72 Blade** dapat dikompilasi. | Perintah pada panduan. |
+Hasil versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md). Tabel ini mencatat pemeriksaan saat pengembangan Affa.
+
+| Metode | Hasil saat pengembangan |
+|---|---|
+| Baseline sebelum perubahan | 59 tes dan 1.034 asersi lulus setelah APP_KEY lokal dan GD tersedia. |
+| Regresi dan fitur baru | 76 tes dan 1.190 asersi lulus pada SQLite di memori. Termasuk 17 tes baru dan penyesuaian skenario penerimaan bahan, jadwal, serah hasil, dan bukti pelanggan. |
+| Browser terintegrasi | Ready Stock, Custom 500 pcs dengan lima tahap dan rework, pengadaan parsial, pengembalian bahan, pelunasan, penerimaan, Restock, dan refund lulus melalui UI. |
+| Integritas setelah E2E | 14 pemeriksaan saldo, alokasi, hasil final unik, pembayaran, retur, refund, dan sisa kewajiban supplier lulus. |
+| Browser fitur Affa | 25 pemeriksaan termasuk katalog asli, impor ulang, foto lokal, BPB PDF, pickup 25+15, log harian, dan 18 tampilan pada 1366×768, 1920×1080, serta 390×844. |
+| Tinjauan visual | Delapan pemeriksaan katalog, pesanan, jadwal, dan transfer pada laptop serta ponsel. Gambar sesuai bingkai dan tabel lebar bisa digulir di dalam panel. |
+| Ekspedisi | Dua surat jalan diterima dengan bukti sebelum pesanan selesai. Form desktop, ponsel, dan dialog diperiksa. |
+| Konkurensi SQLite | Lima skenario dua proses lulus, meliputi alokasi stok, rekomendasi PO, penerbitan SPK, slot resource, dan penerimaan bahan. |
+| Migrasi, rollback, dan pemulihan | Data serta saldo historis sama, rollback tiga migrasi menjaga data lama, dan cadangan dapat dipulihkan tanpa pelanggaran foreign key. |
+| Sintaks dan view | PHP, JavaScript, dan PowerShell diperiksa. Sebanyak 72 Blade dapat dikompilasi. |
 
 Browser yang tersedia dan benar-benar dijalankan adalah **Microsoft Edge headless berbasis Chromium**, memakai client CDP existing. Nama beberapa skrip/kelas historis menyebut Chrome; itu bukan klaim Chrome terpasang pada sesi ini. Pengujian yang menulis data memakai fixture SQLite terpisah bertanda `ISCP_AUTOMATED_TEST`, bukan demo kerja.
 

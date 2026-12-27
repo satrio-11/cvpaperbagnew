@@ -1515,6 +1515,17 @@ class OperationalFlowTest extends TestCase
         foreach (['/penjualan/pesanan', '/penjualan/pesanan/buat', '/penjualan/katalog', '/master/customers', '/master/customers/buat', '/laporan'] as $url) {
             $this->get($url)->assertOk();
         }
+        $catalog = Item::where('catalog_source_id', 'like', 'taskainmurah:%')->where('active', true);
+        $this->assertEquals(109, (clone $catalog)->whereRaw('stock > reserved')->where('price', '>', 0)->count());
+        $this->assertEquals(51, (clone $catalog)->whereNotNull('photo_path')->count());
+        $this->assertDatabaseMissing('items', ['code' => 'PB-KRF-M']);
+        $batik = $catalog->where('code', 'WEB-183')->firstOrFail();
+        $changes = $batik->movements()->count();
+        $this->seed(\Database\Seeders\CatalogDemoSeeder::class);
+        $this->assertEquals($changes, $batik->movements()->count());
+        $this->get(route('catalog', ['q' => 'Tb 1 Batik', 'category' => 'paper']))
+            ->assertOk()->assertSee('Tas Kertas Kraft Motif Batik TB 1');
+        $this->get(route('catalog.photo', $batik))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         foreach (Order::all() as $order) {
             $this->get(route('orders.show', $order))->assertOk();
         }

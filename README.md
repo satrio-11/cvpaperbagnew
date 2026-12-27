@@ -22,6 +22,7 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 
 Dokumentasi:
 
+- [Hasil pengujian terbaru](docs/HASIL-UJI-TERBARU.md)
 - Rekomendasi bahan SPK, regresi Laravel, dan pengujian antarmodul · [Hasil pengujian](docs/HASIL-PENGUJIAN.md) · [Proyek Katalon](docs/README-KATALON.md) · [Cara menjalankan pengujian](docs/PANDUAN-JALANKAN-TESTING.md)
 
 - [Hasil sistem dan seluruh alur operasional (TXT)](docs/HASIL-SISTEM-ISCP.txt)
@@ -41,4 +42,4 @@ node --check public/assets/app.js
 
 `php artisan demo:backup` membuat snapshot SQLite dan lampiran. `php artisan demo:restore NAMA-FOLDER-BACKUP` memulihkan ke berkas baru tanpa menimpa database aktif. Tidak ada reset atau push GitHub otomatis.
 
-Dokumen memakai cetak A4 dan **Simpan sebagai PDF** dari browser. Ilustrasi katalog bukan foto produk asli. SQLite telah diuji untuk demo, belum untuk beban produksi perusahaan atau LAN lintas perangkat fisik.
+Katalog demo memuat 109 produk Tas Kain Murah, 51 gambar dari katalog sumber, serta harga dan stok simulasi. Produk tanpa gambar diberi keterangan di katalog. Dokumen memakai cetak A4 dan **Simpan sebagai PDF** dari browser. SQLite telah diuji untuk demo, belum untuk beban produksi perusahaan atau LAN lintas perangkat fisik.

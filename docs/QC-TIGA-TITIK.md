@@ -20,8 +20,9 @@ Database demo lokal sudah dicadangkan sebelum migrasi. Pada instalasi lain, laku
 
 - Hasil akhir: **79 pengujian PHPUnit dan 1.242 assertion lulus**, serta kompilasi 78 Blade view lulus.
 - PHPUnit menguji kelengkapan dan urutan ketiga titik, hasil potong/cetak tanpa pemeriksaan QC, batas jumlah antar tahap, rework pada ketiga titik, serta stok yang baru berubah setelah penerimaan Gudang.
-- Empat alur browser lulus: Ready Stock, Custom dengan dua tahap tanpa QC dan tiga pemeriksaan QC, Restock, dan pembayaran/pembatalan/refund. Bukti: [qc-three-checkpoints-e2e.json](affa-test-results/qc-three-checkpoints-e2e.json).
-- Form SPK, penanda tahap, dan petunjuk antrean diperiksa melalui browser, termasuk form desktop dan ponsel: [qc-three-checkpoints-ui.json](affa-test-results/qc-three-checkpoints-ui.json).
+- Pada pengujian awal, browser memeriksa Ready Stock, Custom dengan dua tahap tanpa QC dan tiga pemeriksaan QC, Restock, serta pembayaran, pembatalan, dan refund. Form SPK, penanda tahap, dan petunjuk antrean juga diperiksa di desktop dan ponsel.
 - Keyword Katalon disesuaikan agar memilih ketiga titik wajib dan memeriksa ketiganya. Katalon Studio dan perangkat fisik belum dijalankan ulang.
+
+Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
 
 Untuk mengulang pengujian browser, jalankan `scripts/Start-AutomatedTests.ps1 -Port 8012`, atur `BROWSER_BASE_URL=http://127.0.0.1:8012` dan `CHROME_PATH`, lalu jalankan `node scripts/browser-e2e.mjs` diikuti `node scripts/browser-qc-checkpoints.mjs`. Pengujian ini memakai fixture terpisah dari database demo utama.

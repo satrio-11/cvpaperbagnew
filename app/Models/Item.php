@@ -8,6 +8,12 @@ class Item extends Record
 {
     public const STOCK_LABELS = ['empty' => 'Habis', 'low' => 'Stok rendah', 'minimum' => 'Batas minimum', 'safe' => 'Aman'];
 
+    public const CATALOG_GROUPS = [
+        'paper' => ['label' => 'Tas kertas', 'categories' => ['tas-kertas-ready-stock', 'tas-kertas-custom']],
+        'fabric' => ['label' => 'Tas kain', 'categories' => ['spunbond-ready-stock']],
+        'packaging' => ['label' => 'Kotak & kemasan', 'categories' => ['box-ready-stock', 'box-custom']],
+    ];
+
     protected function casts(): array
     {
         return ['active' => 'boolean', 'bom_updated_at' => 'datetime', 'spesifikasi_bom' => 'array',
@@ -19,13 +25,16 @@ class Item extends Record
         return ! $this->catalog_source_id || ($this->stock_verified_at !== null && $this->price_verified_at !== null);
     }
 
-    public function getCatalogCategoryLabelsAttribute(): array
+    public function getCatalogGroupAttribute(): ?string
     {
-        return array_map(fn ($category) => match ($category) {
-            'tas-kertas-ready-stock' => 'Ready Stock',
-            'tas-kertas-custom' => 'Custom',
-            default => \Illuminate\Support\Str::headline($category),
-        }, $this->catalog_metadata['categories'] ?? []);
+        $categories = $this->catalog_metadata['categories'] ?? [];
+        foreach (self::CATALOG_GROUPS as $group) {
+            if (array_intersect($group['categories'], $categories)) {
+                return $group['label'];
+            }
+        }
+
+        return null;
     }
 
     public function getAvailableAttribute(): float

@@ -23,7 +23,8 @@ class MasterController extends Controller
     public function catalog(Request $r)
     {
         Gate::authorize('catalog.view');
-        $filters = $r->validate(['q' => 'nullable|string|max:100', 'filter' => 'nullable|in:available']);
+        $filters = $r->validate(['q' => 'nullable|string|max:100', 'filter' => 'nullable|in:available',
+            'category' => ['nullable', Rule::in(array_keys(Item::CATALOG_GROUPS))]]);
         $items = $this->catalogItems($filters)->paginate(9)->withQueryString();
         $choices = $r->user()->can('sales.manage') ? $this->catalogItems()->get(['id', 'code', 'name']) : collect();
 
@@ -34,7 +35,8 @@ class MasterController extends Controller
     {
         Gate::authorize('sales.manage');
         $data = $r->validate(['scope' => 'required|in:all,filtered,selected', 'q' => 'nullable|string|max:100',
-            'filter' => 'nullable|in:available', 'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
+            'filter' => 'nullable|in:available', 'category' => ['nullable', Rule::in(array_keys(Item::CATALOG_GROUPS))],
+            'ids' => 'required_if:scope,selected|array|max:250', 'ids.*' => 'integer|distinct']);
         $items = $this->catalogItems($data['scope'] === 'filtered' ? $data : [])
             ->when($data['scope'] === 'selected', fn ($query) => $query->whereKey($data['ids']))->get();
         if ($items->isEmpty()) {
@@ -60,8 +62,18 @@ class MasterController extends Controller
 
     private function catalogItems(array $filters = []): Builder
     {
+        $categories = Item::CATALOG_GROUPS[$filters['category'] ?? '']['categories'] ?? [];
+
         return Item::where('kind', 'product')->where('active', true)
-            ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
+            ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($match) => $match
+                ->where('name', 'like', '%'.$term.'%')
+                ->orWhere('code', 'like', '%'.$term.'%')
+                ->orWhere('catalog_metadata->name', 'like', '%'.$term.'%')))
+            ->when($categories, fn ($q) => $q->where(function ($match) use ($categories) {
+                foreach ($categories as $category) {
+                    $match->orWhereJsonContains('catalog_metadata->categories', $category);
+                }
+            }))
             ->when(($filters['filter'] ?? null) === 'available', fn ($q) => $q->whereRaw('stock > reserved'))
             ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->orderBy('id');
     }

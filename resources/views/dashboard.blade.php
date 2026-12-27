@@ -5,7 +5,7 @@
 <div class="page-heading"><h1>Ringkasan operasional</h1><div class="heading-actions"><span class="date-pill"><x-icon name="calendar"/>{{ now()->translatedFormat('l, d M Y') }}</span>
 @can('sales.manage')<a class="btn btn-primary" href="{{ route('orders.create') }}"><x-icon name="plus"/>Buat pesanan</a>
 @endcan</div></div>
-<div class="stats-grid">
+<div class="stats-grid dashboard-metrics">
 @foreach($cards as $card)<a href="{{ $card['href'] }}" class="stat-card"><div class="stat-top"><span>{{ $card['label'] }}</span><span class="stat-icon tone-{{ $card['tone'] }}"><x-icon :name="$card['icon']"/></span></div><strong class="stat-number">{{ $card['value'] }}</strong><span class="stat-note">{{ $card['note'] }}</span></a>
 @endforeach</div>
 <div class="dashboard-grid"><section class="panel">
@@ -20,10 +20,10 @@
 <section class="panel" id="priorities"><div class="panel-header"><h2 class="panel-title-icon"><x-icon name="clock"/>Perlu perhatian</h2><span class="count-pill">{{ count($priorities) }}</span></div><div class="priority-list">
 @forelse($priorities as $priority)<a class="priority-item" href="{{ $priority['href'] }}"><span class="stat-icon tone-{{ $priority['tone'] }}"><x-icon :name="$priority['icon']"/></span><div><strong>{{ $priority['title'] }}</strong><p>{{ $priority['description'] }}</p></div><x-icon name="chevron"/></a>
 @empty<x-empty title="Semua tertangani" description="Tidak ada pekerjaan mendesak saat ini." icon="check"/>
-@endforelse</div><div class="priority-footer"><x-icon name="help"/>Diperbarui dari transaksi dan persediaan saat ini</div></section></div>
+@endforelse</div></section></div>
 <div class="dashboard-grid">
 @canany(['sales.view','warehouse.execute'])
 @include('dashboard.recent-orders')
 @endcanany
-<section class="panel"><div class="panel-header"><h2>Aktivitas terbaru</h2><span class="tag">RIWAYAT SISTEM</span></div><div class="panel-body"><x-timeline :events="$events"/></div></section></div>
+<section class="panel"><div class="panel-header"><h2>Aktivitas terbaru</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section></div>
 @endsection

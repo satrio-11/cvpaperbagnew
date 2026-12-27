@@ -42,9 +42,14 @@ async function layout(role, page, width) {
     scheduleOverflow: [...document.querySelectorAll('.schedule-panel .table-wrap, .schedule-panel .filters')].some(el => el.scrollWidth > el.clientWidth + 1),
     font: parseFloat(getComputedStyle(document.body).fontSize),
     sidebarOverlap: innerWidth > 760 && !!document.querySelector('.sidebar') && document.querySelector('.sidebar').getBoundingClientRect().right > document.querySelector('.app-shell').getBoundingClientRect().left + 1,
-    workspace: !!document.querySelector('#workspace-sidebar')
+    workspace: !!document.querySelector('#workspace-sidebar'),
+    readingInLoginFooter: !!document.querySelector('.login-footer [data-reading-preferences]'),
+    readingInSidebarFooter: !!document.querySelector('.sidebar-bottom [data-reading-preferences]'),
+    readingInHeader: !!document.querySelector('.topbar [data-reading-preferences]')
   })`);
-  if (!info.title || (role !== 'guest' && !info.workspace) || info.overflow || info.scheduleOverflow || info.sidebarOverlap || info.font !== readingSize) {
+  const readingInFooter = role === 'guest' ? info.readingInLoginFooter : info.readingInSidebarFooter;
+  if (!info.title || (role !== 'guest' && !info.workspace) || !readingInFooter || info.readingInHeader ||
+      info.overflow || info.scheduleOverflow || info.sidebarOverlap || info.font !== readingSize) {
     throw new Error(role+'/'+page+'/'+width+': '+JSON.stringify(info));
   }
   pages.push({role,page,width,title:info.title});
@@ -103,6 +108,7 @@ try {
   await browser.go('/login');
   await browser.eval('localStorage.removeItem("iscp.reading-size")');
   await browser.go('/login');
+  await browser.eval('document.querySelector(".login-footer [data-reading-preferences] summary").click()');
   await browser.eval('document.querySelector("[data-reading-smaller]").click()');
   if (!await browser.eval('getComputedStyle(document.body).fontSize === "16px" && document.querySelector("[data-reading-smaller]").disabled')) {
     throw new Error('Ukuran tulisan standar tidak bisa diperkecil ke 16 px.');
@@ -113,10 +119,22 @@ try {
   if (!await browser.eval('getComputedStyle(document.body).fontSize === "22px" && document.querySelector("[data-reading-larger]").disabled')) {
     throw new Error('Ukuran tulisan tidak tersimpan setelah pindah halaman.');
   }
+  await browser.eval('document.querySelector(".login-footer [data-reading-preferences] summary").click()');
   await browser.eval('document.querySelector("[data-reading-smaller]").click()');
   if (!await browser.eval('getComputedStyle(document.body).fontSize === "20px" && !document.querySelector("[data-reading-larger]").disabled')) {
     throw new Error('Ukuran tulisan maksimum tidak bisa diturunkan kembali.');
   }
+  await browser.login('sales');
+  await browser.call('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  await browser.eval('document.querySelector("[data-sidebar-toggle]").click()');
+  await browser.eval('document.querySelector(".sidebar-bottom [data-reading-preferences] summary").click()');
+  await browser.eval('document.querySelector(".sidebar-bottom [data-reading-larger]").click()');
+  await browser.eval('document.querySelector("[data-sidebar-close]").click()');
+  await browser.go('/jadwal-produksi');
+  if (!await browser.eval('getComputedStyle(document.body).fontSize === "22px" && !document.body.classList.contains("sidebar-open")')) {
+    throw new Error('Ukuran dari menu ponsel tidak tersimpan setelah navigasi.');
+  }
+  await browser.submit('/logout', {}, null, false);
   await browser.eval(`localStorage.setItem('iscp.reading-size', '${readingSize}')`);
   for (const [role, routes] of Object.entries({guest:[['login','/login']],...roles})) {
     if (role !== 'guest') await browser.login(role);

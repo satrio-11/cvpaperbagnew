@@ -30,6 +30,8 @@ $paths = [
  'help'=>'M9 9a3 3 0 116 0c0 2-3 2-3 5 M12 18h.01 M22 12a10 10 0 11-20 0 10 10 0 0120 0z',
  'edit'=>'M15 5l4 4 M4 20l4-1L21 6l-4-4L4 15v5z',
  'link'=>'M10 13a5 5 0 007 0l4-4a5 5 0 00-7-7l-2 2 M14 11a5 5 0 00-7 0l-4 4a5 5 0 007 7l2-2',
+ 'image'=>'M3 4h18v16H3z M3 17l5-5 3 3 4-5 6 7 M9 8h.01',
+ 'text-size'=>'M3 18l5-12 5 12 M5 14h6 M14 13a4 4 0 0 1 7 2v3 M21 16h-3a2 2 0 1 0 0 4h3',
 ];
 @endphp
 <svg {{ $attributes->class(['icon']) }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $paths[$name] ?? $paths['box'] }}"/></svg>

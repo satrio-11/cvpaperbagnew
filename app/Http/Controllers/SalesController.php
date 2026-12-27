@@ -81,7 +81,10 @@ class SalesController extends Controller
         Gate::authorize('sales.manage');
 
         return view('sales.create', ['customers' => Customer::orderBy('name')->get(),
-            'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)->get(),
+            'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)
+                ->where(fn ($query) => $query->whereNull('catalog_source_id')
+                    ->orWhere(fn ($imported) => $imported->whereNotNull('stock_verified_at')->whereNotNull('price_verified_at')))
+                ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->get(),
             'referenceProducts' => Item::where('kind', 'product')->where('active', true)->orderBy('name')->get(),
             'shippingPolicy' => ShippingTerms::policy()]);
     }
