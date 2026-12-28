@@ -151,6 +151,26 @@ class OperationalFlowTest extends TestCase
         $this->post(route('orders.action', [$order, 'revise']), $payload + ['operation_token' => $this->token(),
             'unit_price' => 10000, 'reason' => 'Harga baru disepakati pelanggan.'])->assertSessionHasNoErrors();
         $this->assertEquals(1000000, $order->fresh()->total);
+
+        // Catalog product without saved BOM/master specs still exposes a 6-field template spec
+        $pizza = Item::create([
+            'code' => 'WEB-200',
+            'name' => 'Kotak Kemasan Pizza',
+            'kind' => 'product',
+            'unit' => 'pcs',
+            'price' => 3500,
+            'catalog_metadata' => ['categories' => ['box-custom', 'box-ready-stock']],
+        ]);
+        $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom']))
+            ->assertOk()
+            ->assertSee('data-spec-source="master"', false)
+            ->assertSee('data-spec-source="template"', false)
+            ->assertSee('Tanpa tali')
+            ->assertSee('Karton corrugated E-Flute');
+        $ref = \App\Support\CatalogReferenceSpec::forItem($pizza);
+        $this->assertSame('template', $ref['source']);
+        $this->assertSame('Tanpa tali', $ref['specification']['handle']);
+        $this->assertCount(6, $ref['specification']);
     }
 
     private function pay(Order $order, int $amount, bool $confirmed = true, string $kind = 'receipt'): void

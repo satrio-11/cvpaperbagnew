@@ -36,10 +36,10 @@
     <div class="form-section-heading"><span class="section-number">02</span><div><h2>Spesifikasi Custom</h2><p>Desain final dan bukti kesepakatan dicatat setelah draf disimpan.</p></div></div>
     <div class="form-grid">
         @include('sales.custom-reference')
-        <x-field label="Bahan" name="specification[material]" maxlength="150" :required="true"/>
-        <x-field label="Gramatur (gsm)" name="specification[grammage]" type="number" min="50" max="600" :required="true"/>
-        <x-field label="Ukuran P × L × T (cm)" name="specification[dimensions]" maxlength="100" :required="true"/>
-        <x-field label="Cetakan & warna" name="specification[print]" maxlength="200" :required="true"/>
+        <x-field label="Bahan" name="specification[material]" maxlength="150" autocomplete="off" :required="true"/>
+        <x-field label="Gramatur (gsm)" name="specification[grammage]" type="number" min="50" max="600" autocomplete="off" :required="true"/>
+        <x-field label="Ukuran P × L × T (cm)" name="specification[dimensions]" maxlength="100" autocomplete="off" :required="true"/>
+        <x-field label="Cetakan & warna" name="specification[print]" maxlength="200" autocomplete="off" :required="true"/>
         <x-field label="Jenis tali" name="specification[handle]" input-id="custom-handle" :required="true">
             @php($selectedHandle = old('specification.handle'))
             <select id="custom-handle" name="specification[handle]" required data-select-search="Cari jenis tali"
@@ -54,7 +54,7 @@
             </select>
             @if($handleOptions->isEmpty())<small>Jenis tali belum tersedia. Lengkapi master bahan atau standar produk.</small>@endif
         </x-field>
-        <x-field label="Finishing" name="specification[finishing]" maxlength="200" :required="true"/>
+        <x-field label="Finishing" name="specification[finishing]" maxlength="200" autocomplete="off" :required="true"/>
         <x-field label="Jumlah (pcs)" name="quantity" type="number" value="500" min="1" max="1000000" :required="true"/>
         <div>
             <x-field label="Harga kesepakatan / pcs (Rp)" name="unit_price" type="number" :value="$customTariff"

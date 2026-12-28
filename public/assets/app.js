@@ -414,16 +414,34 @@ document.addEventListener('DOMContentLoaded', () => {
   if (orderForm) {
     const reference = orderForm.querySelector('[data-catalog-reference]');
     const copy = orderForm.querySelector('[data-copy-specification]');
+    const refHint = orderForm.querySelector('[data-reference-hint]');
     const specification = () => JSON.parse(reference.selectedOptions[0]?.dataset.specification || '{}');
     const appliedValues = new Map();
     const specificationFields = [...orderForm.querySelectorAll('[name^="specification["]')];
+    const updateReferenceHint = (values) => {
+      const hasAny = Object.values(values).some(Boolean);
+      copy.hidden = !hasAny;
+      if (!refHint) return;
+      const source = reference.selectedOptions[0]?.dataset.specSource || '';
+      if (!hasAny || !source) {
+        refHint.hidden = true;
+        refHint.textContent = '';
+        return;
+      }
+      refHint.hidden = false;
+      refHint.textContent = source === 'master'
+        ? 'Spesifikasi awal dimuat dari standar produk. Ubah kolom mana saja sesuai permintaan pelanggan.'
+        : (source === 'partial'
+          ? 'Sebagian spesifikasi berasal dari data produk dan dilengkapi template kategori. Silakan sesuaikan bila perlu.'
+          : 'Spesifikasi awal diisi otomatis dari template kategori (belum ada standar BOM tersimpan). Anda bebas mengubah semua kolom.');
+    };
     const applyReference = (overwrite = false) => {
       const values = specification();
       for (const field of specificationFields) {
         const key = field.name.slice('specification['.length, -1);
         const value = String(values[key] ?? '').trim();
         const wasFilled = appliedValues.has(field) && field.value === appliedValues.get(field);
-        if (field.value && !wasFilled && !(overwrite && value)) {
+        if (field.value && !wasFilled && !(overwrite && (value || !reference.value))) {
           appliedValues.delete(field);
           continue;
         }
@@ -433,14 +451,14 @@ document.addEventListener('DOMContentLoaded', () => {
         field.value = nextValue;
         appliedValues.set(field, nextValue);
       }
-      copy.hidden = !Object.values(values).some(Boolean);
+      updateReferenceHint(values);
     };
-    reference.addEventListener('change', () => applyReference());
+    reference.addEventListener('change', () => applyReference(Boolean(reference.value)));
     copy.addEventListener('click', () => applyReference(true));
     if (orderForm.dataset.restoredOrder === '1') {
-      copy.hidden = !Object.values(specification()).some(Boolean);
+      updateReferenceHint(specification());
     } else {
-      applyReference();
+      applyReference(false);
     }
 
     const picker = document.querySelector('[data-product-picker]');

@@ -100,6 +100,7 @@ class SalesController extends Controller
 
         $referenceProducts = Item::where('kind', 'product')->where('active', true)->orderBy('name')->get();
         $handleOptions = $referenceProducts->map(fn (Item $product) => $product->spesifikasi_bom['handle'] ?? null)
+            ->merge(\App\Support\CatalogReferenceSpec::DEFAULT_HANDLES)
             ->merge(Item::where('kind', 'material')->where('active', true)->where('name', 'like', 'Tali %')->pluck('name'))
             ->filter(fn ($handle) => is_string($handle) && trim($handle) !== '')
             ->map(fn (string $handle) => trim($handle))->unique(fn (string $handle) => mb_strtolower($handle))->sort(SORT_NATURAL | SORT_FLAG_CASE);
