@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Contoh Bukti Pembayaran">
+  <rect width="640" height="420" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" rx="8"/>
+  <rect x="70" y="24" width="500" height="372" fill="#ffffff" stroke="#cbd5e1" rx="8"/>
+  <rect x="70" y="24" width="500" height="58" fill="#182a42" rx="8"/>
+  <rect x="70" y="72" width="500" height="10" fill="#182a42"/>
+  <text x="96" y="54" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">BUKTI PEMBAYARAN RESMI · CV PAPERBAG ABADI</text>
+  <rect x="96" y="100" width="132" height="24" fill="#dcfce7" rx="4"/>
+  <text x="162" y="116" text-anchor="middle" fill="#166534" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">TRANSAKSI BERHASIL</text>
+
+  <text x="96" y="150" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">NOMINAL TRANSFER / TUNAI</text>
+  <text x="96" y="176" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Rp 1.000.000</text>
+  <line x1="96" y1="194" x2="544" y2="194" stroke="#e2e8f0"/>
+
+  <text x="96" y="220" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">Referensi Bank / Mutasi</text>
+  <text x="340" y="220" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">TRF-BCA-20261228-0412</text>
+  <text x="96" y="246" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">Tujuan Rekening</text>
+  <text x="340" y="246" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">CV Paperbag Abadi · BCA 8810-4421-90</text>
+  <text x="96" y="272" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">Pesanan Terkait</text>
+  <text x="340" y="272" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">SO-2612-8812 (DP 50% Custom)</text>
+  <text x="96" y="298" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">Waktu Konfirmasi</text>
+  <text x="340" y="298" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">28 Des 2026 · 10:15 WIB</text>
+  <line x1="96" y1="318" x2="544" y2="318" stroke="#e2e8f0"/>
+  <text x="96" y="346" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="11">Pastikan nomor referensi, tanggal masuk dana, dan nominal mutasi terbaca jelas.</text>
+  <text x="96" y="366" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10">Format didukung: JPG, PNG, atau PDF hingga 5 MB.</text>
+</svg>

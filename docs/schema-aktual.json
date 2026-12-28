@@ -1045,6 +1045,22 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "ttd_penerima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "bukti_terima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -1141,6 +1157,14 @@
                 "cid": 8,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -1396,6 +1420,22 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "ttd_penerima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "bukti_terima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -1508,6 +1548,14 @@
                 "cid": 10,
                 "name": "cancelled_by",
                 "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -2210,6 +2258,14 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -2298,6 +2354,22 @@
                 "cid": 6,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "ttd_penerima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "bukti_terima_path",
+                "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -2825,7 +2897,7 @@
         ],
         "indexes": [
             {
-                "name": "production_log_allocations_production_daily_log_id_qc_submission_id_unique",
+                "name": "prod_log_alloc_log_qc_uniq",
                 "unique": true,
                 "columns": [
                     "production_daily_log_id",
@@ -4246,6 +4318,22 @@
             {
                 "cid": 20,
                 "name": "bukti_keluar_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 21,
+                "name": "ttd_gudang_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 22,
+                "name": "ttd_penerima_path",
                 "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,

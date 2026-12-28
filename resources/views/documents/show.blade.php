@@ -54,13 +54,15 @@
 @foreach($document->lines as $line)<tr><td>{{ $line->orderLine->name }}</td><td class="right">{{ $line->quantity }}</td><td>pcs</td></tr>
 @endforeach</tbody></table>
 <div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div>
+@php($warehouseSig = App\Support\SignatureStorage::dataUri($document->ttd_gudang_path))
+@php($receiverSig = App\Support\SignatureStorage::dataUri($document->ttd_penerima_path))
 @if($document->order->delivery_method === 'delivery')
     <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
         <thead><tr><th colspan="2" scope="colgroup">Saat barang keluar dari Gudang</th><th scope="col">Saat barang sampai tujuan</th></tr></thead>
         <tbody><tr>
-            <td><strong>Petugas Gudang</strong><span class="signature-space"></span>Nama: {{ $document->creator?->name ?? '________________' }}</td>
-            <td><strong>Kurir perusahaan</strong><span class="signature-space"></span>Nama: __________________</td>
-            <td><strong>Pelanggan / penerima aktual</strong><span class="signature-space"></span>Nama: __________________<br>Tanggal: __________________</td>
+            <td><strong>Petugas Gudang</strong><span class="signature-space">@if($warehouseSig)<img src="{{ $warehouseSig }}" alt="Tanda tangan Petugas Gudang" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->creator?->name ?? '________________' }}@if($document->waktu_kirim)<br><small>{{ $document->waktu_kirim->format('d/m/Y H:i') }}</small>@endif</td>
+            <td><strong>Kurir perusahaan</strong><span class="signature-space"></span>Nama: {{ $document->nama_kurir ?: '__________________' }}</td>
+            <td><strong>Pelanggan / penerima aktual</strong><span class="signature-space">@if($receiverSig)<img src="{{ $receiverSig }}" alt="Tanda tangan penerima" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->diterima_oleh ?: '__________________' }}<br>Tanggal: {{ $document->waktu_diterima ? $document->waktu_diterima->format('d/m/Y') : '__________________' }}</td>
         </tr></tbody>
     </table>
     <p>Kurir menyerahkan surat jalan yang telah ditandatangani ketiga pihak kepada Admin Penjualan untuk diunggah.</p>
@@ -68,8 +70,8 @@
     <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
         <thead><tr><th scope="col">Diserahkan oleh</th><th scope="col">Diterima oleh</th></tr></thead>
         <tbody><tr>
-            <td><strong>Petugas Gudang</strong><span class="signature-space"></span>Nama: {{ $document->creator?->name ?? '________________' }}</td>
-            <td><strong>{{ $document->order->delivery_method === 'pickup' ? 'Pelanggan atau perwakilan' : 'Pihak ekspedisi' }}</strong><span class="signature-space"></span>Nama: __________________</td>
+            <td><strong>Petugas Gudang</strong><span class="signature-space">@if($warehouseSig)<img src="{{ $warehouseSig }}" alt="Tanda tangan Petugas Gudang" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->creator?->name ?? '________________' }}@if($document->waktu_kirim)<br><small>{{ $document->waktu_kirim->format('d/m/Y H:i') }}</small>@endif</td>
+            <td><strong>{{ $document->order->delivery_method === 'pickup' ? 'Pelanggan atau perwakilan' : 'Pihak ekspedisi' }}</strong><span class="signature-space">@if($receiverSig)<img src="{{ $receiverSig }}" alt="Tanda tangan penerima" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->diterima_oleh ?: '__________________' }}@if($document->dikonfirmasi_pada)<br><small>{{ $document->dikonfirmasi_pada->format('d/m/Y H:i') }}</small>@endif</td>
         </tr></tbody>
     </table>
 @endif

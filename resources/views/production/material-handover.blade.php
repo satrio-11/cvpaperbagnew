@@ -161,18 +161,27 @@
         <div class="panel-body">
             <details class="accordion">
                 <summary>Ajukan pengembalian sisa bahan layak (SRB)</summary>
-                <form class="accordion-content form-stack" method="post" action="{{ route('returns.request', $work) }}">
-                    <x-token/>
-                    <div class="form-grid">
-                        @foreach($returnableMaterials->values() as $idx => $mat)
-                            <input type="hidden" name="lines[{{ $idx }}][material_requirement_id]" value="{{ $mat->id }}">
-                            <x-field label="{{ $mat->item->name }} (maks. {{ App\Support\Format::qty($mat->returnable) }} {{ $mat->item->unit }})"
-                                name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->returnable"/>
-                        @endforeach
-                    </div>
-                    <x-field label="Kondisi sisa bahan &amp; alasan pengembalian" name="notes" type="textarea" minlength="5" :required="true"/>
-                    <div><button class="btn btn-primary">Terbitkan dokumen SRB</button></div>
-                </form>
+                <div class="accordion-content evidence-split">
+                    <form class="evidence-main form-stack" method="post" action="{{ route('returns.request', $work) }}">
+                        <x-token/>
+                        <div class="form-grid">
+                            @foreach($returnableMaterials->values() as $idx => $mat)
+                                <input type="hidden" name="lines[{{ $idx }}][material_requirement_id]" value="{{ $mat->id }}">
+                                <x-field label="{{ $mat->item->name }} (maks. {{ App\Support\Format::qty($mat->returnable) }} {{ $mat->item->unit }})"
+                                    name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->returnable"/>
+                            @endforeach
+                        </div>
+                        <x-field label="Kondisi sisa bahan &amp; alasan pengembalian" name="notes" type="textarea" minlength="5" :required="true"/>
+                        <x-signature-pad name="signature_data" :inputId="'sig-srb-out-'.$work->id" label="Tanda tangan pengaju Produksi" :previewTarget="'preview-sig-srb-out-'.$work->id"/>
+                        <div><button class="btn btn-primary">Terbitkan dokumen SRB</button></div>
+                    </form>
+                    <x-evidence-panel
+                        title="Pratinjau &amp; contoh SRB"
+                        :liveSigId="'preview-sig-srb-out-'.$work->id"
+                        sampleKind="srb"
+                        :previous="[['label' => 'Alur persetujuan SRB', 'empty' => 'Tanda tangan pengaju akan tampil di dokumen cetak SRB dan menjadi acuan petugas Gudang sebelum konfirmasi fisik.']]"
+                    />
+                </div>
             </details>
         </div>
     @endif

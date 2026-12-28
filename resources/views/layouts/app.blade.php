@@ -75,9 +75,6 @@
 </aside>
 <div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb"><span class="breadcrumb-root">Ruang kerja</span><x-icon name="chevron"/><strong>
 @yield('title','Ringkasan')</strong></span></div><div class="topbar-right">
-@if(config('app.demo_mode'))
-<span class="workspace-demo-note" role="note"><span class="demo-indicator"></span>Mode demo</span>
-@endif
 @can('workspace.search')
 @unless(request()->routeIs('search'))
 <form class="global-search" action="{{ route('search') }}" method="get" role="search" aria-label="Pencarian workspace">

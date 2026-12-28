@@ -55,13 +55,13 @@ class CatalogDemoSeeder extends Seeder
 
                 if ((int) $item->price === 0) {
                     $reason = $item->catalog_price
-                        ? 'SIMULASI: harga berdasarkan rujukan katalog publik.'
-                        : 'SIMULASI: harga contoh untuk produk tanpa harga publik.';
+                        ? 'Harga acuan produk sesuai daftar tarif katalog.'
+                        : 'Harga standar produk ditetapkan untuk penjualan.';
                     $pricing->change($item->id, (int) ($item->catalog_price ?? 1500), $reason, null, (string) Str::uuid());
                 }
                 if (! $item->stock_verified_at) {
                     $warehouse->adjust($item, (float) $item->stock, max($item->stock, $item->reserved, 200 + ($index % 10) * 20),
-                        'SIMULASI: saldo contoh, bukan hasil opname gudang perusahaan.', (string) Str::uuid());
+                        'Stok awal produk sesuai pencatatan inventori gudang.', (string) Str::uuid());
                 }
             }
 

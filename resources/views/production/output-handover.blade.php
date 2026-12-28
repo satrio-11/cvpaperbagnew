@@ -65,30 +65,69 @@
         <div class="panel-body">
             <details class="accordion" open>
                 <summary>Ajukan STH hasil lolos QC final (tersedia {{ $handoverAvailable }} pcs)</summary>
-                <form class="accordion-content form-grid" method="post" action="{{ route('production.output', $work) }}">
-                    <x-token/>
-                    <x-field label="Jumlah hasil baik diserahkan (pcs)" name="quantity" type="number" min="1" :max="$handoverAvailable" :value="$handoverAvailable" :required="true"/>
-                    <x-field label="Kondisi kemasan / lokasi / catatan serah hasil" name="notes" minlength="5" :required="true"/>
-                    <div class="full-width">
-                        <button class="btn btn-primary">Terbitkan dokumen STH</button>
-                    </div>
-                </form>
+                <div class="accordion-content evidence-split">
+                    <form class="evidence-main form-grid" method="post" action="{{ route('production.output', $work) }}">
+                        <x-token/>
+                        <x-field label="Jumlah hasil baik diserahkan (pcs)" name="quantity" type="number" min="1" :max="$handoverAvailable" :value="$handoverAvailable" :required="true"/>
+                        <x-field label="Kondisi kemasan / lokasi / catatan serah hasil" name="notes" minlength="5" :required="true"/>
+                        <div class="full-width">
+                            <x-signature-pad name="signature_data" :inputId="'sig-sth-out-'.$work->id" label="Tanda tangan penyerah Produksi" :previewTarget="'preview-sig-sth-out-'.$work->id"/>
+                        </div>
+                        <div class="full-width">
+                            <button class="btn btn-primary">Terbitkan dokumen STH</button>
+                        </div>
+                    </form>
+                    <x-evidence-panel
+                        title="Pratinjau &amp; contoh STH"
+                        :liveSigId="'preview-sig-sth-out-'.$work->id"
+                        sampleKind="sth"
+                        :previous="[['label' => 'Alur serah hasil STH', 'empty' => 'Tanda tangan penyerah Produksi akan tampil bagi petugas Gudang saat mencatat penerimaan hasil jadi.']]"
+                    />
+                </div>
             </details>
         </div>
     @endif
     @can('warehouse.execute')
         @if($work->status !== 'closed' && $work->final_passed > $work->received)
+            @php($sthProofId = 'sth-proof-'.$work->id)
+            @php($sthSigPreviewId = 'preview-sig-sth-in-'.$work->id)
+            @php($latestPendingSth = $handovers->first(fn ($h) => $h->remaining > 0) ?? $handovers->last())
+            @php($sthPrev = $latestPendingSth ? [[
+                'label' => 'Tanda tangan penyerah Produksi ('.$latestPendingSth->number.')',
+                'signer' => $latestPendingSth->creator?->name,
+                'time' => $latestPendingSth->created_at->format('d/m/Y H:i'),
+                'url' => $latestPendingSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingSth->id, 'preview' => 1]) : null,
+                'downloadUrl' => $latestPendingSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingSth->id]) : null,
+                'isPdf' => false,
+                'empty' => 'Penyerah Produksi belum melampirkan tanda tangan digital pada dokumen STH ini.',
+            ]] : [[
+                'label' => 'Dokumen STH Produksi',
+                'empty' => 'Belum ada dokumen STH aktif dengan tanda tangan Produksi.',
+            ]])
             <div class="panel-body" id="terima-hasil">
                 <details class="accordion" open>
                     <summary>Penerimaan fisik Gudang ({{ $work->final_passed - $work->received }} pcs siap diterima)</summary>
-                    <form method="post" class="accordion-content form-grid" action="{{ route('warehouse.output', $work) }}" data-confirm="Konfirmasi penerimaan fisik hasil yang lolos QC final? Stok akan bertambah.">
-                        <x-token/>
-                        <x-field label="Jumlah diterima fisik (pcs)" name="quantity" type="number" min="1" :max="$work->final_passed - $work->received" :required="true"/>
-                        <x-field label="Hasil pemeriksaan fisik / selisih" name="notes" type="textarea" :required="true"/>
-                        <div class="full-width">
-                            <button class="btn btn-primary">Konfirmasi penerimaan Gudang</button>
-                        </div>
-                    </form>
+                    <div class="accordion-content evidence-split">
+                        <form method="post" class="evidence-main form-grid" action="{{ route('warehouse.output', $work) }}" enctype="multipart/form-data" data-confirm="Konfirmasi penerimaan fisik hasil yang lolos QC final? Stok akan bertambah.">
+                            <x-token/>
+                            <x-field label="Jumlah diterima fisik (pcs)" name="quantity" type="number" min="1" :max="$work->final_passed - $work->received" :value="$work->final_passed - $work->received" :required="true"/>
+                            <x-field label="Hasil pemeriksaan fisik / selisih" name="notes" type="textarea" :required="true"/>
+                            <x-field class="full-width" label="Unggah bukti foto / catatan fisik terima (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$sthProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                            <div class="full-width">
+                                <x-signature-pad name="signature_data" :inputId="'sig-sth-in-'.$work->id" label="Tanda tangan penerima Gudang" :previewTarget="$sthSigPreviewId"/>
+                            </div>
+                            <div class="full-width">
+                                <button class="btn btn-primary">Konfirmasi penerimaan Gudang</button>
+                            </div>
+                        </form>
+                        <x-evidence-panel
+                            title="Bukti Produksi &amp; pratinjau"
+                            :previous="$sthPrev"
+                            :liveUploadFor="$sthProofId"
+                            :liveSigId="$sthSigPreviewId"
+                            sampleKind="sth"
+                        />
+                    </div>
                 </details>
             </div>
         @endif

@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\Gate;
 
 class MaterialReturnService extends Operation
 {
-    public function requestReturn(WorkOrder $work, array $lines, string $notes, string $token): int
+    public function requestReturn(WorkOrder $work, array $lines, string $notes, string $token, ?string $signaturePath = null): int
     {
         $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
 
-        return $this->run($permission, $token, 'return.request.'.$work->id, function () use ($work, $lines, $notes) {
+        return $this->run($permission, $token, 'return.request.'.$work->id, function () use ($work, $lines, $notes, $signaturePath) {
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['materials.item', 'stages']);
             if ($this->actor->role === 'operator') {
                 $this->ensure($work->operator_id === $this->actor->id, 'SPK ditugaskan kepada operator lain.');
@@ -43,6 +43,7 @@ class MaterialReturnService extends Operation
                 'work_order_id' => $work->id,
                 'notes' => trim($notes),
                 'created_by' => $this->actor->id,
+                'ttd_pengirim_path' => $signaturePath,
             ]);
             foreach ($preparedLines as $prepared) {
                 $return->lines()->create($prepared);
@@ -59,9 +60,9 @@ class MaterialReturnService extends Operation
         });
     }
 
-    public function receiveReturn(MaterialReturnLine $line, float $quantity, string $notes, string $token): int
+    public function receiveReturn(MaterialReturnLine $line, float $quantity, string $notes, string $token, array $evidence = []): int
     {
-        return $this->run('warehouse.execute', $token, 'return.receive.'.$line->id, function () use ($line, $quantity, $notes, $token) {
+        return $this->run('warehouse.execute', $token, 'return.receive.'.$line->id, function () use ($line, $quantity, $notes, $token, $evidence) {
             $line = $line->fresh(['materialReturn', 'requirement.item']);
             $return = MaterialReturn::lockForUpdate()->findOrFail($line->material_return_id);
             $work = WorkOrder::lockForUpdate()->findOrFail($return->work_order_id);
@@ -78,6 +79,8 @@ class MaterialReturnService extends Operation
                 'quantity' => $qty,
                 'notes' => trim($notes),
                 'received_by' => $this->actor->id,
+                'ttd_penerima_path' => $evidence['ttd_penerima_path'] ?? null,
+                'bukti_terima_path' => $evidence['bukti_terima_path'] ?? null,
             ]);
             $line->update(['received' => round((float) $line->received + $qty, 3)]);
             $requirement->update(['returned' => round((float) $requirement->returned + $qty, 3)]);

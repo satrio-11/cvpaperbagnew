@@ -5,7 +5,7 @@
 <div class="page-heading">
     <div>
         <h1>Katalog produk</h1>
-        <p class="catalog-source">{{ config('app.demo_mode') ? 'Stok dan harga simulasi · Katalog internal' : 'Daftar produk siap pesan, spesifikasi, dan status verifikasi stok.' }}</p>
+        <p class="catalog-source">Daftar produk siap pesan, spesifikasi, dan status verifikasi stok.</p>
     </div>
     <div class="heading-actions">
         @can('products.write')

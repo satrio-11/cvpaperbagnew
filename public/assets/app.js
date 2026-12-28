@@ -52,12 +52,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (trigger.dataset.dialogOpen !== dialog.id) continue;
       trigger.addEventListener('click', event => {
         event.preventDefault();
-        if (document.querySelector('dialog[open]')) return;
+        if (document.querySelector('dialog[open]') && !dialog.hasAttribute('data-allow-nested')) return;
         opener = trigger;
         dialog.showModal();
       });
     }
-    dialog.querySelectorAll('[data-dialog-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
+    dialog.querySelectorAll('[data-dialog-close]').forEach(button => {
+      if (button.closest('dialog') !== dialog) return;
+      button.addEventListener('click', () => dialog.close());
+    });
     dialog.addEventListener('close', () => opener?.focus());
     if (dialog.hasAttribute('data-reopen')) {
       opener = [...document.querySelectorAll('[data-dialog-open]')].find(trigger => trigger.dataset.dialogOpen === dialog.id);
@@ -77,10 +80,138 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) setSidebarOpen(false);
   });
-  document.getElementById('demo-role')?.addEventListener('change', e => {
-    if (!e.target.value) return;
-    document.querySelector('[name=email]').value = e.target.value + '@paperbag.test';
-    document.querySelector('[name=password]').value = 'PaperbagDemo!2026';
+  document.querySelectorAll('[data-signature-pad]').forEach(pad => {
+    const canvas = pad.querySelector('canvas');
+    const input = pad.querySelector('[data-signature-input]');
+    const clearBtn = pad.querySelector('[data-signature-clear]');
+    const statusEl = pad.querySelector('[data-signature-status]');
+    const liveImg = pad.dataset.liveSigTarget ? document.getElementById(pad.dataset.liveSigTarget) : null;
+    if (!canvas || !input) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const resetStyle = () => {
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#17283d';
+    };
+    resetStyle();
+
+    let drawing = false;
+    let hasInk = false;
+
+    const coords = event => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) * (canvas.width / Math.max(1, rect.width)),
+        y: (event.clientY - rect.top) * (canvas.height / Math.max(1, rect.height)),
+      };
+    };
+
+    const syncLive = () => {
+      if (hasInk) {
+        const dataUrl = canvas.toDataURL('image/png');
+        input.value = dataUrl;
+        if (statusEl) statusEl.textContent = 'Tersimpan (siap dikirim)';
+        if (liveImg) {
+          liveImg.src = dataUrl;
+          const wrap = liveImg.closest('[data-live-sig-wrap]');
+          if (wrap) wrap.hidden = false;
+        }
+      } else {
+        input.value = '';
+        if (statusEl) statusEl.textContent = 'Belum digambar';
+        if (liveImg) {
+          liveImg.removeAttribute('src');
+          const wrap = liveImg.closest('[data-live-sig-wrap]');
+          if (wrap) wrap.hidden = true;
+        }
+      }
+    };
+
+    canvas.addEventListener('pointerdown', event => {
+      if (event.button && event.button !== 0) return;
+      drawing = true;
+      try { canvas.setPointerCapture?.(event.pointerId); } catch {}
+      const pt = coords(event);
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x + 0.01, pt.y + 0.01);
+      ctx.stroke();
+      hasInk = true;
+    });
+
+    canvas.addEventListener('pointermove', event => {
+      if (!drawing) return;
+      const pt = coords(event);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+      hasInk = true;
+    });
+
+    const stopDrawing = () => {
+      if (!drawing) return;
+      drawing = false;
+      ctx.closePath();
+      syncLive();
+    };
+    canvas.addEventListener('pointerup', stopDrawing);
+    canvas.addEventListener('pointercancel', stopDrawing);
+
+    const clearPad = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      resetStyle();
+      hasInk = false;
+      syncLive();
+    };
+    clearBtn?.addEventListener('click', clearPad);
+    pad.closest('form')?.addEventListener('reset', () => queueMicrotask(clearPad));
+  });
+
+  document.querySelectorAll('[data-live-upload-for]').forEach(box => {
+    const targetId = box.dataset.liveUploadFor;
+    const input = document.getElementById(targetId) || box.closest('.evidence-split')?.querySelector('[name="' + targetId + '"]');
+    if (!input) return;
+    const emptyEl = box.querySelector('[data-live-upload-empty]');
+    const imgEl = box.querySelector('[data-live-upload-img]');
+    const pdfEl = box.querySelector('[data-live-upload-pdf]');
+    const nameEl = box.querySelector('[data-live-upload-name]');
+    const openEl = box.querySelector('[data-live-upload-open]');
+    let objectUrl = null;
+
+    input.addEventListener('change', () => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+      const file = input.files?.[0];
+      if (!file) {
+        if (emptyEl) emptyEl.hidden = false;
+        if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
+        if (pdfEl) pdfEl.hidden = true;
+        return;
+      }
+      objectUrl = URL.createObjectURL(file);
+      if (emptyEl) emptyEl.hidden = true;
+      if (file.type === 'application/pdf') {
+        if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
+        if (pdfEl) pdfEl.hidden = false;
+        if (nameEl) nameEl.textContent = file.name;
+        if (openEl) openEl.href = objectUrl;
+      } else if (['image/jpeg', 'image/png'].includes(file.type)) {
+        if (pdfEl) pdfEl.hidden = true;
+        if (imgEl) { imgEl.src = objectUrl; imgEl.hidden = false; }
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-quick-role], #demo-role').forEach(select => {
+    select.addEventListener('change', e => {
+      if (!e.target.value) return;
+      document.querySelector('[name=email]').value = e.target.value + '@paperbag.test';
+      document.querySelector('[name=password]').value = 'PaperbagDemo!2026';
+    });
   });
   document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', e => {
     if (e.submitter?.hasAttribute('data-print-preview')) return;

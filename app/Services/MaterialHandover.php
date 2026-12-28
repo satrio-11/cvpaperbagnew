@@ -30,9 +30,9 @@ class MaterialHandover extends Operation
         });
     }
 
-    public function dispatch(MaterialTransfer $transfer, string $token): int
+    public function dispatch(MaterialTransfer $transfer, string $token, ?string $signaturePath = null): int
     {
-        return $this->run('warehouse.execute', $token, 'transfer.dispatch.'.$transfer->id, function () use ($transfer, $token) {
+        return $this->run('warehouse.execute', $token, 'transfer.dispatch.'.$transfer->id, function () use ($transfer, $token, $signaturePath) {
             $work = WorkOrder::lockForUpdate()->findOrFail($transfer->work_order_id);
             $transfer = $transfer->fresh(['lines.requirement.item']);
             $this->ensure(! $transfer->issued_at && ! $transfer->cancelled_at && $work->status !== 'closed' && ! $work->isHeld(), 'Dokumen sudah keluar, dibatalkan atau SPK tidak aktif.');
@@ -42,18 +42,18 @@ class MaterialHandover extends Operation
                 Ledger::move($this->actor, $material->item, -$line->quantity, 'Pengeluaran bahan', $transfer->number, $token.'-'.$line->id);
                 $material->increment('issued', $line->quantity);
             }
-            $transfer->update(['issued_at' => now(), 'issued_by' => $this->actor->id]);
+            $transfer->update(['issued_at' => now(), 'issued_by' => $this->actor->id, 'ttd_pengirim_path' => $signaturePath]);
             $this->audit('work', $work->id, 'Bahan keluar; menunggu Produksi', ['transfer_id' => $transfer->id]);
 
             return $transfer->id;
         });
     }
 
-    public function receive(MaterialTransferLine $line, float $quantity, string $notes, string $token): int
+    public function receive(MaterialTransferLine $line, float $quantity, string $notes, string $token, array $evidence = []): int
     {
         $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
 
-        return $this->run($permission, $token, 'transfer.receive.'.$line->id, function () use ($line, $quantity, $notes) {
+        return $this->run($permission, $token, 'transfer.receive.'.$line->id, function () use ($line, $quantity, $notes, $evidence) {
             $line = $line->fresh(['transfer']);
             $work = WorkOrder::lockForUpdate()->findOrFail($line->transfer->work_order_id);
             Gate::forUser($this->actor)->authorize('work.read', $work);
@@ -61,7 +61,13 @@ class MaterialHandover extends Operation
             $this->ensure($work->status !== 'closed' && $line->transfer->issued_at !== null, 'Barang belum dikeluarkan atau SPK ditutup.');
             $this->ensure($quantity > 0 && round($quantity, 3) === $quantity && $quantity <= $line->remaining, 'Penerimaan melebihi sisa barang keluar.');
             $this->ensure(mb_strlen(trim($notes)) >= 3, 'Catat kondisi fisik dan selisih yang ditemukan.');
-            $line->receipts()->create(['quantity' => $quantity, 'received_by' => $this->actor->id, 'notes' => $notes]);
+            $line->receipts()->create([
+                'quantity' => $quantity,
+                'received_by' => $this->actor->id,
+                'notes' => $notes,
+                'ttd_penerima_path' => $evidence['ttd_penerima_path'] ?? null,
+                'bukti_terima_path' => $evidence['bukti_terima_path'] ?? null,
+            ]);
             if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
             }

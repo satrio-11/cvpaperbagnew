@@ -124,9 +124,9 @@ class ProductionController extends Controller
         Gate::authorize('work.read', $work);
         $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
             'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections',
-            'stages.submissions.reworks', 'scheduleSlot.resource', 'scheduleSlot.rescheduler', 'outputHandovers.receipts',
-            'materialTransfers.lines.receipts', 'materialTransfers.lines.resolver', 'materialReturns.lines.requirement.item',
-            'materialReturns.lines.receipts.receiver', 'materialReturns.creator', 'materialReturns.canceller']);
+            'stages.submissions.reworks', 'scheduleSlot.resource', 'scheduleSlot.rescheduler', 'outputHandovers.creator', 'outputHandovers.receipts.receiver',
+            'materialTransfers.creator', 'materialTransfers.issuer', 'materialTransfers.lines.receipts.receiver', 'materialTransfers.lines.resolver',
+            'materialReturns.lines.requirement.item', 'materialReturns.lines.receipts.receiver', 'materialReturns.creator', 'materialReturns.canceller']);
         if (auth()->user()->can('warehouse.execute')) {
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }

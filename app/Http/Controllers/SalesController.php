@@ -12,6 +12,7 @@ use App\Models\Shipment;
 use App\Services\Sales;
 use App\Support\MaterialRecommendation;
 use App\Support\ShippingTerms;
+use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
@@ -45,7 +46,9 @@ class SalesController extends Controller
         $data = $request->validate(['operation_token' => 'required|uuid', 'diterima_oleh' => 'required|string|max:150',
             'tanggal_diterima' => 'required|date_format:Y-m-d|before_or_equal:today|after_or_equal:'.($shipment->waktu_kirim?->toDateString() ?? '1900-01-01'),
             'sumber_konfirmasi' => ['nullable', Rule::in(array_keys(Shipment::confirmationSources($shipment->order->delivery_method)))],
-            'bukti_penerimaan' => (! $pickup && ($companyDelivery || $shipment->requires_receipt) ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120', 'catatan_penerimaan' => 'nullable|string|max:2000'], [
+            'bukti_penerimaan' => (! $pickup && ($companyDelivery || $shipment->requires_receipt) ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'catatan_penerimaan' => 'nullable|string|max:2000',
+            'signature_data' => 'nullable|string|max:3000000'], [
                 'tanggal_diterima.after_or_equal' => 'Tanggal penerimaan tidak boleh sebelum tanggal kirim.',
                 'tanggal_diterima.before_or_equal' => 'Tanggal penerimaan tidak boleh setelah hari ini.',
                 'bukti_penerimaan.mimes' => 'Unggah bukti JPG, PNG, atau PDF.',
@@ -55,12 +58,21 @@ class SalesController extends Controller
         if ($file && ! $path) {
             throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
         }
+        $signaturePath = null;
         try {
+            $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/sj-in');
             $data['sumber_konfirmasi'] ??= $companyDelivery || $pickup ? 'tanda_tangan' : 'lainnya';
-            $id = (new Sales($request->user()))->confirmReceipt($shipment, $data + ['bukti_penerimaan_path' => $path], $data['operation_token']);
+            $id = (new Sales($request->user()))->confirmReceipt(
+                $shipment,
+                $data + ['bukti_penerimaan_path' => $path, 'ttd_penerima_path' => $signaturePath],
+                $data['operation_token']
+            );
         } finally {
             if ($path && ! Shipment::where('bukti_penerimaan_path', $path)->exists()) {
                 Storage::disk('local')->delete($path);
+            }
+            if ($signaturePath && ! Shipment::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
             }
         }
 
@@ -117,7 +129,7 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
-        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.lines.orderLine', 'revisions']);
+        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.creator', 'shipments.lines.orderLine', 'revisions']);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
         return view('sales.show', ['order' => $order, 'events' => $events,
@@ -285,6 +297,62 @@ class SalesController extends Controller
             $line = \App\Models\MaterialTransferLine::with('transfer.workOrder')->findOrFail($id);
             Gate::authorize('work.read', $line->transfer->workOrder);
             $path = $line->discrepancy_proof_path;
+        } elseif ($kind === 'shipment-dispatch-sig') {
+            Gate::authorize('sales.fulfillment');
+            $path = Shipment::findOrFail($id)->ttd_gudang_path;
+        } elseif ($kind === 'shipment-dispatch-proof') {
+            Gate::authorize('sales.fulfillment');
+            $path = Shipment::findOrFail($id)->bukti_keluar_path;
+        } elseif ($kind === 'shipment-receipt-sig') {
+            Gate::authorize('sales.fulfillment');
+            $path = Shipment::findOrFail($id)->ttd_penerima_path;
+        } elseif ($kind === 'shipment-receipt-proof') {
+            Gate::authorize('sales.fulfillment');
+            $path = Shipment::findOrFail($id)->bukti_penerimaan_path;
+        } elseif ($kind === 'transfer-sender-sig') {
+            Gate::authorize('transfers.view');
+            $transfer = \App\Models\MaterialTransfer::with('workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $transfer->workOrder);
+            $path = $transfer->ttd_pengirim_path;
+        } elseif ($kind === 'transfer-receipt-sig') {
+            Gate::authorize('transfers.view');
+            $receipt = \App\Models\MaterialTransferReceipt::with('line.transfer.workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $receipt->line->transfer->workOrder);
+            $path = $receipt->ttd_penerima_path;
+        } elseif ($kind === 'transfer-receipt-proof') {
+            Gate::authorize('transfers.view');
+            $receipt = \App\Models\MaterialTransferReceipt::with('line.transfer.workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $receipt->line->transfer->workOrder);
+            $path = $receipt->bukti_terima_path;
+        } elseif ($kind === 'handover-sender-sig') {
+            $handover = \App\Models\OutputHandover::with('workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $handover->workOrder);
+            $path = $handover->ttd_pengirim_path;
+        } elseif ($kind === 'handover-receipt-sig') {
+            $receipt = \App\Models\OutputReceipt::with('handover.workOrder')->findOrFail($id);
+            abort_unless($receipt->handover?->workOrder, 404);
+            Gate::authorize('work.read', $receipt->handover->workOrder);
+            $path = $receipt->ttd_penerima_path;
+        } elseif ($kind === 'handover-receipt-proof') {
+            $receipt = \App\Models\OutputReceipt::with('handover.workOrder')->findOrFail($id);
+            abort_unless($receipt->handover?->workOrder, 404);
+            Gate::authorize('work.read', $receipt->handover->workOrder);
+            $path = $receipt->bukti_terima_path;
+        } elseif ($kind === 'return-sender-sig') {
+            Gate::authorize('transfers.view');
+            $return = \App\Models\MaterialReturn::with('workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $return->workOrder);
+            $path = $return->ttd_pengirim_path;
+        } elseif ($kind === 'return-receipt-sig') {
+            Gate::authorize('transfers.view');
+            $receipt = \App\Models\MaterialReturnReceipt::with('line.materialReturn.workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $receipt->line->materialReturn->workOrder);
+            $path = $receipt->ttd_penerima_path;
+        } elseif ($kind === 'return-receipt-proof') {
+            Gate::authorize('transfers.view');
+            $receipt = \App\Models\MaterialReturnReceipt::with('line.materialReturn.workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $receipt->line->materialReturn->workOrder);
+            $path = $receipt->bukti_terima_path;
         } else {
             $agreement = Agreement::findOrFail($id);
             if ($kind === 'proof') {
@@ -299,7 +367,25 @@ class SalesController extends Controller
         }
         abort_unless($path && Storage::exists($path), 404);
 
-        if (in_array($kind, ['design', 'draft-design', 'discrepancy'], true) && $request->boolean('preview')) {
+        $previewable = [
+            'design',
+            'draft-design',
+            'discrepancy',
+            'shipment-dispatch-sig',
+            'shipment-dispatch-proof',
+            'shipment-receipt-sig',
+            'shipment-receipt-proof',
+            'transfer-sender-sig',
+            'transfer-receipt-sig',
+            'transfer-receipt-proof',
+            'handover-sender-sig',
+            'handover-receipt-sig',
+            'handover-receipt-proof',
+            'return-sender-sig',
+            'return-receipt-sig',
+            'return-receipt-proof',
+        ];
+        if (in_array($kind, $previewable, true) && $request->boolean('preview')) {
             $mime = Storage::mimeType($path);
             abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true), 404);
 

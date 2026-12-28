@@ -8,8 +8,14 @@
 })
 @section('body')
 @if($kind === 'output')
-<p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }}</p><p>Diajukan {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Jumlah hasil baik: {{ $document->quantity }} pcs · Belum diterima Gudang: {{ $document->remaining }} pcs</p><p>{{ $document->notes }}</p><table><thead><tr><th>Penerimaan fisik</th><th>Petugas Gudang</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody>@foreach($document->receipts as $receipt)<tr><td>{{ $receipt->created_at->format('d/m/Y H:i') }}</td><td>{{ $receipt->receiver->name }}</td><td>{{ $receipt->quantity }} pcs</td><td>{{ $receipt->notes }}</td></tr>@endforeach</tbody></table><div class="signatures"><div>Penyerah Produksi<strong>{{ $document->creator->name }}</strong></div><div>Penerima Gudang<strong>________________</strong></div></div>
+@php($outSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
+@php($lastOutRec = $document->receipts->last())
+@php($recSig = App\Support\SignatureStorage::dataUri($lastOutRec?->ttd_penerima_path))
+<p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }}</p><p>Diajukan {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Jumlah hasil baik: {{ $document->quantity }} pcs · Belum diterima Gudang: {{ $document->remaining }} pcs</p><p>{{ $document->notes }}</p><table><thead><tr><th>Penerimaan fisik</th><th>Petugas Gudang</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody>@foreach($document->receipts as $receipt)<tr><td>{{ $receipt->created_at->format('d/m/Y H:i') }}</td><td>{{ $receipt->receiver->name }}</td><td>{{ $receipt->quantity }} pcs</td><td>{{ $receipt->notes }}</td></tr>@endforeach</tbody></table><div class="signatures"><div>Penyerah Produksi<span class="sig-slot">@if($outSig)<img src="{{ $outSig }}" alt="Tanda tangan Penyerah Produksi">@endif</span><strong>{{ $document->creator->name }}</strong><span>{{ $document->created_at->format('d/m/Y H:i') }} WIB</span></div><div>Penerima Gudang<span class="sig-slot">@if($recSig)<img src="{{ $recSig }}" alt="Tanda tangan Penerima Gudang">@endif</span><strong>{{ $lastOutRec?->receiver->name ?? '________________' }}</strong>@if($lastOutRec)<span>{{ $lastOutRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @elseif($kind === 'transfer')
+@php($stbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
+@php($lastStbRec = $document->lines->flatMap->receipts->sortBy('id')->last())
+@php($stbInSig = App\Support\SignatureStorage::dataUri($lastStbRec?->ttd_penerima_path))
 <p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->label }}</p>
 <p>Disiapkan: {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Keluar: {{ $document->issuer?->name ?? 'Belum keluar' }} · {{ $document->issued_at?->format('d/m/Y H:i') ?? '—' }}</p>
 <table><thead><tr><th>Bahan</th><th>Satuan</th><th>Disiapkan</th><th>Keluar</th><th>Diterima</th><th>Selisih transit</th><th>Sisa transit</th></tr></thead><tbody>
@@ -22,8 +28,11 @@
     @endif
 @endforeach
 <p>{{ $document->notes }}</p>
-<div class="signatures"><div>Penyerah Gudang<strong>{{ $document->issuer?->name ?? '________________' }}</strong></div><div>Penerima Produksi<strong>________________</strong></div></div>
+<div class="signatures"><div>Penyerah Gudang<span class="sig-slot">@if($stbOutSig)<img src="{{ $stbOutSig }}" alt="Tanda tangan Penyerah Gudang">@endif</span><strong>{{ $document->issuer?->name ?? '________________' }}</strong>@if($document->issued_at)<span>{{ $document->issued_at->format('d/m/Y H:i') }} WIB</span>@endif</div><div>Penerima Produksi<span class="sig-slot">@if($stbInSig)<img src="{{ $stbInSig }}" alt="Tanda tangan Penerima Produksi">@endif</span><strong>{{ $lastStbRec?->receiver->name ?? '________________' }}</strong>@if($lastStbRec)<span>{{ $lastStbRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @elseif($kind === 'return')
+@php($srbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
+@php($lastSrbRec = $document->lines->flatMap->receipts->sortBy('id')->last())
+@php($srbInSig = App\Support\SignatureStorage::dataUri($lastSrbRec?->ttd_penerima_path))
 <p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }} · {{ $document->label }}</p>
 <p>Diajukan: {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}</p>
 <table><thead><tr><th>Bahan</th><th>Satuan</th><th>Diajukan kembali</th><th>Diterima Gudang</th><th>Menunggu terima</th></tr></thead><tbody>
@@ -33,7 +42,7 @@
     @foreach($line->receipts as $receipt)<p>Diterima Gudang {{ $receipt->receiver->name }} · {{ $receipt->created_at->format('d/m/Y H:i') }} · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->notes }}</p>@endforeach
 @endforeach
 <p>{{ $document->notes }}</p>
-<div class="signatures"><div>Penyerah Produksi<strong>{{ $document->creator->name }}</strong></div><div>Penerima Gudang<strong>________________</strong></div></div>
+<div class="signatures"><div>Penyerah Produksi<span class="sig-slot">@if($srbOutSig)<img src="{{ $srbOutSig }}" alt="Tanda tangan Pengaju Produksi">@endif</span><strong>{{ $document->creator->name }}</strong><span>{{ $document->created_at->format('d/m/Y H:i') }} WIB</span></div><div>Penerima Gudang<span class="sig-slot">@if($srbInSig)<img src="{{ $srbInSig }}" alt="Tanda tangan Penerima Gudang">@endif</span><strong>{{ $lastSrbRec?->receiver->name ?? '________________' }}</strong>@if($lastSrbRec)<span>{{ $lastSrbRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @else
 <p><strong>Pesanan {{ $document->number }}</strong> · {{ $document->customer_name }} · Versi {{ $document->version }}</p>
 <p>{{ $document->address }}</p>
@@ -55,7 +64,16 @@
 </tbody></table>
 @if($kind === 'agreement')<p>Total termasuk ongkir: <strong>{{ App\Support\Format::money($document->total) }}</strong><br>DP minimum: {{ App\Support\Format::money($document->confirmation_amount) }} · Sisa tagihan saat cetak: {{ App\Support\Format::money($document->outstanding) }}<br>Target selesai: {{ $document->due_date->format('d/m/Y') }}</p><p>Perubahan desain, jumlah, spesifikasi atau jadwal yang memengaruhi kesepakatan memerlukan persetujuan versi baru. Tanggal persetujuan: __________________</p>@endif
 @if($kind !== 'pickup')
-<div class="signatures"><div>Petugas Penjualan<strong>{{ auth()->user()->name }}</strong></div><div>Pelanggan yang menyetujui<strong>{{ $document->customer_name }}</strong></div></div>
+<div class="signatures"><div>Petugas Penjualan<span class="sig-slot"></span><strong>{{ auth()->user()->name }}</strong></div><div>Pelanggan yang menyepakati<span class="sig-slot"></span><strong>{{ $document->customer_name }}</strong></div></div>
+@else
+@php($lastPickup = $document->shipments->last())
+@php($pickupGudangSig = App\Support\SignatureStorage::dataUri($lastPickup?->ttd_gudang_path))
+@php($pickupRecSig = App\Support\SignatureStorage::dataUri($lastPickup?->ttd_penerima_path))
+<div class="signatures">
+    <div>Penerbit Penjualan<span class="sig-slot"></span><strong>{{ $authorization->data['issuer_name'] ?? auth()->user()->name }}</strong>@if($authorization)<span>{{ $authorization->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div>
+    <div>Petugas Gudang<span class="sig-slot">@if($pickupGudangSig)<img src="{{ $pickupGudangSig }}" alt="Tanda tangan Petugas Gudang">@endif</span><strong>{{ $lastPickup?->creator?->name ?? '________________' }}</strong>@if($lastPickup?->waktu_kirim)<span>{{ $lastPickup->waktu_kirim->format('d/m/Y H:i') }} WIB</span>@endif</div>
+    <div>Pengambil / Pelanggan<span class="sig-slot">@if($pickupRecSig)<img src="{{ $pickupRecSig }}" alt="Tanda tangan Pengambil">@endif</span><strong>{{ $lastPickup?->diterima_oleh ?? $document->customer_name }}</strong>@if($lastPickup?->waktu_diterima)<span>{{ $lastPickup->waktu_diterima->format('d/m/Y H:i') }} WIB</span>@endif</div>
+</div>
 @endif
 @endif
 @endsection

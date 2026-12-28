@@ -7,13 +7,16 @@ use App\Models\AuditEvent;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialReturn;
 use App\Models\MaterialReturnLine;
+use App\Models\MaterialReturnReceipt;
 use App\Models\MaterialTransfer;
 use App\Models\MaterialTransferLine;
+use App\Models\MaterialTransferReceipt;
 use App\Models\Order;
 use App\Models\WorkOrder;
 use App\Services\CatalogImport;
 use App\Services\MaterialHandover;
 use App\Services\MaterialReturnService;
+use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -108,11 +111,19 @@ class WorkflowController extends Controller
         $data = $request->validate([
             'operation_token' => 'required|uuid',
             'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
             'lines' => 'required|array|min:1|max:20',
             'lines.*.material_requirement_id' => 'required|integer|exists:material_requirements,id',
             'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
         ]);
-        $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token']);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-out');
+        try {
+            $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token'], $signaturePath);
+        } finally {
+            if ($signaturePath && ! MaterialReturn::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+        }
 
         return redirect()->route('returns.show', $id)->with('success', 'Dokumen pengembalian sisa bahan (SRB) dibuat. Stok Gudang bertambah setelah konfirmasi fisik Gudang.');
     }
@@ -124,8 +135,27 @@ class WorkflowController extends Controller
             'operation_token' => 'required|uuid',
             'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
-        $id = (new MaterialReturnService($request->user()))->receiveReturn($line, (float) $data['quantity'], $data['notes'], $data['operation_token']);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-in');
+        $proofPath = $request->file('bukti_terima')?->store('srb-receipts', 'local');
+        try {
+            $id = (new MaterialReturnService($request->user()))->receiveReturn(
+                $line,
+                (float) $data['quantity'],
+                $data['notes'],
+                $data['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! MaterialReturnReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialReturnReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
 
         return redirect()->route('returns.show', $id)->with('success', 'Penerimaan fisik sisa bahan (SRB) dikonfirmasi. Saldo Gudang diperbarui.');
     }
@@ -149,8 +179,18 @@ class WorkflowController extends Controller
 
     public function dispatch(Request $request, MaterialTransfer $transfer)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid']);
-        (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token']);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'signature_data' => 'nullable|string|max:3000000',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-out');
+        try {
+            (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token'], $signaturePath);
+        } finally {
+            if ($signaturePath && ! MaterialTransfer::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+        }
 
         return back()->with('success', 'Pengeluaran fisik tercatat. Produksi perlu mengonfirmasi jumlah diterima.');
     }
@@ -165,8 +205,31 @@ class WorkflowController extends Controller
 
     public function receive(Request $request, MaterialTransferLine $line)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'notes' => 'required|string|min:3|max:2000']);
-        $id = (new MaterialHandover($request->user()))->receive($line, $data['quantity'], $data['notes'], $data['operation_token']);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'required|string|min:3|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
+        $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
+        try {
+            $id = (new MaterialHandover($request->user()))->receive(
+                $line,
+                $data['quantity'],
+                $data['notes'],
+                $data['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! MaterialTransferReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialTransferReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
 
         return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
     }

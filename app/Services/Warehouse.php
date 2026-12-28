@@ -245,9 +245,9 @@ class Warehouse extends Operation
         });
     }
 
-    public function receiveOutput(WorkOrder $work, int $quantity, string $notes, string $token): int
+    public function receiveOutput(WorkOrder $work, int $quantity, string $notes, string $token, array $evidence = []): int
     {
-        return $this->run('warehouse.execute', $token, 'work.receive.'.$work->id, function () use ($work, $quantity, $notes, $token) {
+        return $this->run('warehouse.execute', $token, 'work.receive.'.$work->id, function () use ($work, $quantity, $notes, $token, $evidence) {
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['stages.submissions', 'productionRequest.orderLine']);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($quantity > 0 && $quantity <= $work->final_passed - $work->received, 'Hasil diterima melebihi sisa lolos QC final.');
@@ -267,7 +267,13 @@ class Warehouse extends Operation
             foreach ($handovers as $handover) {
                 $take = min($remaining, $handover->remaining);
                 if ($take > 0) {
-                    $handover->receipts()->create(['quantity' => $take, 'received_by' => $this->actor->id, 'notes' => $notes]);
+                    $handover->receipts()->create([
+                        'quantity' => $take,
+                        'received_by' => $this->actor->id,
+                        'notes' => $notes,
+                        'ttd_penerima_path' => $evidence['ttd_penerima_path'] ?? null,
+                        'bukti_terima_path' => $evidence['bukti_terima_path'] ?? null,
+                    ]);
                     $remaining -= $take;
                 }
             }
@@ -323,6 +329,7 @@ class Warehouse extends Operation
             $pickup = $order->delivery_method === 'pickup';
             $shipment->waktu_kirim = now();
             $shipment->bukti_keluar_path = $data['bukti_keluar_path'] ?? null;
+            $shipment->ttd_gudang_path = $data['ttd_gudang_path'] ?? null;
             if ($pickup) {
                 $shipment->diterima_oleh = $shipment->recipient;
                 $shipment->waktu_diterima = $shipment->waktu_kirim;

@@ -115,6 +115,8 @@ erDiagram
         integer received_by FK
         datetime created_at
         datetime updated_at
+        varchar ttd_penerima_path
+        varchar bukti_terima_path
     }
     material_returns {
         integer id PK
@@ -126,6 +128,7 @@ erDiagram
         integer cancelled_by FK
         datetime created_at
         datetime updated_at
+        varchar ttd_pengirim_path
     }
     material_transfer_lines {
         integer id PK
@@ -150,6 +153,8 @@ erDiagram
         text notes
         datetime created_at
         datetime updated_at
+        varchar ttd_penerima_path
+        varchar bukti_terima_path
     }
     material_transfers {
         integer id PK
@@ -163,6 +168,7 @@ erDiagram
         datetime updated_at
         datetime cancelled_at
         integer cancelled_by FK
+        varchar ttd_pengirim_path
     }
     operations {
         varchar token PK
@@ -234,6 +240,7 @@ erDiagram
         text notes
         datetime created_at
         datetime updated_at
+        varchar ttd_pengirim_path
     }
     output_receipts {
         integer id PK
@@ -243,6 +250,8 @@ erDiagram
         text notes
         datetime created_at
         datetime updated_at
+        varchar ttd_penerima_path
+        varchar bukti_terima_path
     }
     payments {
         integer id PK
@@ -445,6 +454,8 @@ erDiagram
         tinyint_1_ requires_receipt
         varchar nama_kurir
         varchar bukti_keluar_path
+        varchar ttd_gudang_path
+        varchar ttd_penerima_path
     }
     stages {
         integer id PK

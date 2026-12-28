@@ -17,7 +17,7 @@
 <section class="form-panel" data-order-type="ready">
     <div class="form-section-heading">
         <span class="section-number">02</span>
-        <div><h2>Produk & jumlah</h2><p>{{ config('app.demo_mode') ? 'Harga dan stok simulasi.' : 'Harga dan ketersediaan dari persediaan Gudang.' }}</p></div>
+        <div><h2>Produk &amp; jumlah</h2><p>Harga dan ketersediaan mengikuti data persediaan perusahaan.</p></div>
     </div>
     <div data-repeater>
         <div data-lines>

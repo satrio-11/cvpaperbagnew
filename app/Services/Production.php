@@ -254,11 +254,11 @@ class Production extends Operation
         });
     }
 
-    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token): int
+    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token, ?string $signaturePath = null): int
     {
         $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
 
-        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes) {
+        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes, $signaturePath) {
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load('stages.submissions');
             if ($this->actor->role === 'operator') {
                 $this->operator($work);
@@ -267,7 +267,7 @@ class Production extends Operation
             $submitted = OutputHandover::where('work_order_id', $work->id)->sum('quantity');
             $this->ensure($work->status !== 'closed' && $quantity > 0 && $quantity <= $work->final_passed - max($submitted, $work->received), 'Jumlah melebihi hasil lolos final yang belum diajukan.');
             $handover = OutputHandover::create(['number' => self::number('STH'), 'work_order_id' => $work->id,
-                'quantity' => $quantity, 'notes' => $notes, 'created_by' => $this->actor->id]);
+                'quantity' => $quantity, 'notes' => $notes, 'created_by' => $this->actor->id, 'ttd_pengirim_path' => $signaturePath]);
             $this->audit('work', $work->id, 'Hasil produksi diajukan untuk penerimaan Gudang', ['handover_id' => $handover->id, 'quantity' => $quantity]);
 
             return $handover->id;

@@ -384,30 +384,32 @@ td { font-size: .88rem; }
 .login-card input::placeholder { color: var(--muted); }
 .login-footer { display: grid; justify-items: center; gap: 6px; }
 .login-copyright { position: static; margin: 0; text-align: center; font-size: .75rem; color: var(--muted); }
-.demo-login { margin-top: 20px; padding: 12px 14px; }
-.demo-login label { display: block; margin-bottom: 5px; font-size: .8rem; font-weight: 600; }
-.demo-login select { font-size: max(16px, .86rem); max-width: 100%; }
+.quick-access-panel {
+    margin-top: 18px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f8fafc;
+}
+.quick-access-panel summary {
+    cursor: pointer;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--ink);
+}
+.quick-access-panel .quick-access-body {
+    margin-top: 10px;
+}
+.quick-access-panel select {
+    width: 100%;
+    font-size: max(16px, .86rem);
+    max-width: 100%;
+}
 
 .error-body { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
 .error-card { max-width: 650px; padding: clamp(16px, 4vw, 36px); text-align: center; }
 .error-card p { margin: 16px 0 24px; }
 .error-card .reading-preferences { margin: 20px auto 0; width: fit-content; }
-
-.workspace-demo-note {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border: 1px solid #d5e2f2;
-    border-radius: 999px;
-    background: #eef4fc;
-    color: #294c7a;
-    font-size: .74rem;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.demo-indicator { width: 7px; height: 7px; border-radius: 50%; background: #2c62a6; }
 
 .schedule-overview {
     display: grid;
@@ -795,4 +797,181 @@ td { font-size: .88rem; }
     border-left: 4px solid #b45309;
     background: #fffbeb;
     color: #78350f;
+}
+
+.evidence-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.evidence-main {
+    min-width: 0;
+}
+
+.evidence-panel {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.evidence-panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.evidence-card {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.evidence-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 10px;
+}
+
+.evidence-thumb,
+.evidence-live-box {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.evidence-thumb img,
+.evidence-sig-preview,
+.evidence-upload-preview {
+    display: block;
+    max-width: 100%;
+    max-height: 150px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    padding: 4px;
+}
+
+.evidence-pdf-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px dashed #94a3b8;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: .82rem;
+}
+
+.signature-field {
+    min-width: 0;
+}
+
+.signature-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.signature-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.signature-box {
+    border: 1px dashed #94a3b8;
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.signature-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 440 / 140;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.form-dialog.dialog-wide {
+    width: min(920px, calc(100vw - 24px));
+    max-height: 94dvh;
+}
+
+.form-dialog.dialog-wide .form-dialog-body {
+    padding: 14px 18px;
+}
+
+.form-dialog.dialog-wide .receipt-summary {
+    padding: 8px 12px;
+    font-size: .82rem;
+}
+
+.form-dialog.dialog-wide .field {
+    margin-bottom: 6px;
+}
+
+.form-dialog.dialog-wide .section-gap {
+    margin-top: 10px;
+}
+
+.form-dialog.dialog-wide .signature-canvas {
+    height: 74px;
+    max-height: 74px;
+}
+
+.form-dialog.dialog-wide .evidence-thumb img,
+.form-dialog.dialog-wide .evidence-sig-preview,
+.form-dialog.dialog-wide .evidence-upload-preview {
+    max-height: 105px;
+}
+
+.sample-evidence-body {
+    display: grid;
+    gap: 12px;
+}
+
+.sample-evidence-frame {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 10px;
+    max-height: 68vh;
+    overflow: auto;
+}
+
+.sample-evidence-frame img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+
+@media (max-width: 960px) {
+    .evidence-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

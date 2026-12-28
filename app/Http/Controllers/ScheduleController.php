@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\OutputHandover;
 use App\Models\ProductionRequest;
 use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
 use App\Models\WorkOrder;
 use App\Services\Production;
 use App\Services\Scheduling;
+use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class ScheduleController extends Controller
 {
@@ -77,8 +80,20 @@ class ScheduleController extends Controller
 
     public function output(Request $request, WorkOrder $work)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000', 'notes' => 'required|string|min:5|max:2000']);
-        $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token']);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|integer|min:1|max:1000000',
+            'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/sth-out');
+        try {
+            $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath);
+        } finally {
+            if ($signaturePath && ! OutputHandover::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+        }
 
         return redirect()->route('documents.show', ['output', $id])->with('success', 'Serah hasil diajukan, menunggu pemeriksaan dan penerimaan Gudang.');
     }

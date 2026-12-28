@@ -15,9 +15,17 @@
 <x-field label="Alamat email" name="email" type="email" placeholder="nama@paperbag.test" autocomplete="username" :required="true" data-testid="login-email"/>
 <x-field label="Kata sandi" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" :required="true" data-testid="login-password"/>
 <label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label><button class="btn btn-primary btn-block" type="submit" data-testid="login-submit">Masuk ke aplikasi <x-icon name="arrow"/></button></form>
-@if(app()->environment('local','testing') && config('app.demo_mode'))
-<div class="demo-login"><label for="demo-role">Akun demo</label><select id="demo-role"><option value="">Pilih peran operasional</option>
-@foreach(App\Support\Access::ROLES as $key=>$label)<option value="{{ $key }}">{{ $label }}</option>
-@endforeach</select></div>
+@if(app()->environment('local','testing') && (config('app.expo_quick_login') || config('app.demo_mode')))
+<details class="quick-access-panel">
+    <summary>Akses Cepat Peran</summary>
+    <div class="quick-access-body">
+        <select id="quick-role-select" data-quick-role aria-label="Pilih peran operasional">
+            <option value="">Pilih peran operasional</option>
+            @foreach(App\Support\Access::ROLES as $key=>$label)
+                <option value="{{ $key }}">{{ $label }}</option>
+            @endforeach
+        </select>
+    </div>
+</details>
 @endif
 </div><footer class="login-footer"><x-reading-tools/><small class="login-copyright">© {{ date('Y') }} CV Paperbag Abadi</small></footer></main></body></html>

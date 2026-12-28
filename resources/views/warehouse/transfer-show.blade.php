@@ -80,10 +80,19 @@
             <div class="panel-body">
                 <h2>Catat barang keluar</h2>
                 <p>Pastikan barang sudah benar-benar diserahkan. Saldo Gudang akan berkurang satu kali.</p>
-                <form method="post" action="{{ route('transfers.dispatch', $transfer) }}" data-confirm="Barang fisik sudah keluar dari Gudang?">
-                    <x-token/>
-                    <button class="btn btn-primary section-gap">Catat pengeluaran fisik</button>
-                </form>
+                <div class="evidence-split section-gap">
+                    <form class="evidence-main form-stack" method="post" action="{{ route('transfers.dispatch', $transfer) }}" data-confirm="Barang fisik sudah keluar dari Gudang?">
+                        <x-token/>
+                        <x-signature-pad name="signature_data" :inputId="'sig-stb-out-'.$transfer->id" label="Tanda tangan petugas Gudang pengirim" :previewTarget="'preview-sig-stb-out-'.$transfer->id"/>
+                        <div><button class="btn btn-primary">Catat pengeluaran fisik</button></div>
+                    </form>
+                    <x-evidence-panel
+                        title="Pratinjau &amp; contoh dokumen STB"
+                        :liveSigId="'preview-sig-stb-out-'.$transfer->id"
+                        sampleKind="stb"
+                        :previous="[['label' => 'Jejak pengeluaran Gudang', 'empty' => 'Setelah Anda menandatangani dan mencatat barang keluar, tanda tangan akan tampil bagi Produksi saat menerima STB.']]"
+                    />
+                </div>
             </div>
         </section>
     @endcan
@@ -92,16 +101,40 @@
 @foreach($transfer->lines as $line)
     @if($transfer->issued_at && ! $transfer->cancelled_at && $line->remaining > 0 && $transfer->workOrder->status !== 'closed')
         @if(auth()->user()->canAny(['production.manage', 'production.operate']))
+            @php($stbProofId = 'stb-proof-'.$line->id)
+            @php($stbSigPreviewId = 'preview-sig-stb-in-'.$line->id)
+            @php($stbPrev = [[
+                'label' => 'Tanda tangan pengirim Gudang ('.$transfer->number.')',
+                'signer' => $transfer->issuer?->name,
+                'time' => $transfer->issued_at?->format('d/m/Y H:i'),
+                'url' => $transfer->ttd_pengirim_path ? route('attachments.show', ['transfer-sender-sig', $transfer->id, 'preview' => 1]) : null,
+                'downloadUrl' => $transfer->ttd_pengirim_path ? route('attachments.show', ['transfer-sender-sig', $transfer->id]) : null,
+                'isPdf' => false,
+                'empty' => 'Petugas Gudang belum melampirkan tanda tangan digital pada pengeluaran STB ini.',
+            ]])
             <section class="panel section-gap">
                 <div class="panel-body">
                     <h2>Terima susulan / fisik · {{ $line->requirement->item->name }}</h2>
                     <p>Sisa transit {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Masukkan jumlah yang benar-benar diterima di Produksi.</p>
-                    <form class="form-grid section-gap" method="post" action="{{ route('transfers.receive', $line) }}">
-                        <x-token/>
-                        <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :required="true"/>
-                        <x-field label="Kondisi fisik / catatan selisih" name="notes" maxlength="2000" :required="true"/>
-                        <div class="full-width"><button class="btn btn-primary">Konfirmasi diterima atas akun saya</button></div>
-                    </form>
+                    <div class="evidence-split section-gap">
+                        <form class="evidence-main form-grid" method="post" action="{{ route('transfers.receive', $line) }}" enctype="multipart/form-data">
+                            <x-token/>
+                            <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :required="true"/>
+                            <x-field label="Kondisi fisik / catatan selisih" name="notes" maxlength="2000" :required="true"/>
+                            <x-field class="full-width" label="Unggah bukti foto / berita acara terima (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                            <div class="full-width">
+                                <x-signature-pad name="signature_data" :inputId="'sig-stb-in-'.$line->id" label="Tanda tangan penerima Produksi" :previewTarget="$stbSigPreviewId"/>
+                            </div>
+                            <div class="full-width"><button class="btn btn-primary">Konfirmasi diterima atas akun saya</button></div>
+                        </form>
+                        <x-evidence-panel
+                            title="Bukti pengirim &amp; pratinjau"
+                            :previous="$stbPrev"
+                            :liveUploadFor="$stbProofId"
+                            :liveSigId="$stbSigPreviewId"
+                            sampleKind="stb"
+                        />
+                    </div>
                 </div>
             </section>
         @endif
@@ -142,7 +175,19 @@
         <div class="panel-header"><h2>Riwayat penerimaan &amp; selisih · {{ $line->requirement->item->name }}</h2></div>
         <div class="panel-body">
             @forelse($line->receipts as $receipt)
-                <p><strong>{{ $receipt->receiver->name }}</strong> · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->created_at->format('d/m/Y H:i') }}<br>{{ $receipt->notes }}</p>
+                <div class="evidence-card section-gap">
+                    <p><strong>{{ $receipt->receiver->name }}</strong> · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->created_at->format('d/m/Y H:i') }}<br>{{ $receipt->notes }}</p>
+                    @if($receipt->ttd_penerima_path || $receipt->bukti_terima_path)
+                        <div class="heading-actions">
+                            @if($receipt->ttd_penerima_path)
+                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-sig', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat tanda tangan</a>
+                            @endif
+                            @if($receipt->bukti_terima_path)
+                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-proof', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti terima</a>
+                            @endif
+                        </div>
+                    @endif
+                </div>
             @empty
                 <p class="subtext">Belum ada penerimaan fisik di Produksi.</p>
             @endforelse

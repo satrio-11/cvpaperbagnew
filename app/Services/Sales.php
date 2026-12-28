@@ -259,7 +259,9 @@ class Sales extends Operation
             $this->ensure(! $requiresProof || ! empty($data['bukti_penerimaan_path']), 'Bukti serah terima wajib dilampirkan sebelum pesanan diselesaikan.');
             $shipment->update(['waktu_diterima' => $data['tanggal_diterima'].' 00:00:00', 'diterima_oleh' => $data['diterima_oleh'],
                 'dikonfirmasi_oleh' => $this->actor->id, 'dikonfirmasi_pada' => now(), 'sumber_konfirmasi' => $data['sumber_konfirmasi'],
-                'bukti_penerimaan_path' => $data['bukti_penerimaan_path'] ?? null, 'catatan_penerimaan' => $data['catatan_penerimaan'] ?? null]);
+                'bukti_penerimaan_path' => $data['bukti_penerimaan_path'] ?? null,
+                'ttd_penerima_path' => $data['ttd_penerima_path'] ?? null,
+                'catatan_penerimaan' => $data['catatan_penerimaan'] ?? null]);
             $completed = $order->completeWhenFulfilled();
             $this->audit('order', $order->id, 'Barang diterima pelanggan', ['shipment_id' => $shipment->id,
                 'recipient' => $shipment->diterima_oleh, 'tanggal_diterima' => $data['tanggal_diterima'],

@@ -58,16 +58,40 @@
     @can('warehouse.execute')
         @foreach($materialReturn->lines as $line)
             @if($line->remaining > 0)
+                @php($srbProofId = 'srb-proof-'.$line->id)
+                @php($srbSigPreviewId = 'preview-sig-srb-in-'.$line->id)
+                @php($srbPrev = [[
+                    'label' => 'Tanda tangan pengaju Produksi ('.$materialReturn->number.')',
+                    'signer' => $materialReturn->creator?->name,
+                    'time' => $materialReturn->created_at->format('d/m/Y H:i'),
+                    'url' => $materialReturn->ttd_pengirim_path ? route('attachments.show', ['return-sender-sig', $materialReturn->id, 'preview' => 1]) : null,
+                    'downloadUrl' => $materialReturn->ttd_pengirim_path ? route('attachments.show', ['return-sender-sig', $materialReturn->id]) : null,
+                    'isPdf' => false,
+                    'empty' => 'Pengaju Produksi belum membubuhkan tanda tangan digital pada dokumen SRB ini.',
+                ]])
                 <section class="panel section-gap">
                     <div class="panel-body">
                         <h2>Konfirmasi penerimaan fisik · {{ $line->requirement->item->name }}</h2>
                         <p>Sisa diajukan: {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Hanya konfirmasi jumlah fisik yang benar-benar layak disimpan kembali ke stok Gudang.</p>
-                        <form class="form-grid section-gap" method="post" action="{{ route('returns.receive', $line) }}" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
-                            <x-token/>
-                            <x-field label="Jumlah diterima fisik ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :required="true"/>
-                            <x-field label="Hasil pemeriksaan fisik &amp; lokasi penyimpanan" name="notes" minlength="5" maxlength="2000" :required="true"/>
-                            <div class="full-width"><button class="btn btn-primary">Konfirmasi diterima Gudang</button></div>
-                        </form>
+                        <div class="evidence-split section-gap">
+                            <form class="evidence-main form-grid" method="post" action="{{ route('returns.receive', $line) }}" enctype="multipart/form-data" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
+                                <x-token/>
+                                <x-field label="Jumlah diterima fisik ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :required="true"/>
+                                <x-field label="Hasil pemeriksaan fisik &amp; lokasi penyimpanan" name="notes" minlength="5" maxlength="2000" :required="true"/>
+                                <x-field class="full-width" label="Unggah bukti fisik / foto penerimaan (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$srbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                                <div class="full-width">
+                                    <x-signature-pad name="signature_data" :inputId="'sig-srb-in-'.$line->id" label="Tanda tangan penerima Gudang" :previewTarget="$srbSigPreviewId"/>
+                                </div>
+                                <div class="full-width"><button class="btn btn-primary">Konfirmasi diterima Gudang</button></div>
+                            </form>
+                            <x-evidence-panel
+                                title="Bukti pengaju &amp; pratinjau"
+                                :previous="$srbPrev"
+                                :liveUploadFor="$srbProofId"
+                                :liveSigId="$srbSigPreviewId"
+                                sampleKind="srb"
+                            />
+                        </div>
                     </div>
                 </section>
             @endif
@@ -80,7 +104,19 @@
         <div class="panel-header"><h2>Riwayat penerimaan Gudang · {{ $line->requirement->item->name }}</h2></div>
         <div class="panel-body">
             @forelse($line->receipts as $receipt)
-                <p><strong>{{ $receipt->receiver->name }}</strong> · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->created_at->format('d/m/Y H:i') }}<br>{{ $receipt->notes }}</p>
+                <div class="evidence-card section-gap">
+                    <p><strong>{{ $receipt->receiver->name }}</strong> · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->created_at->format('d/m/Y H:i') }}<br>{{ $receipt->notes }}</p>
+                    @if($receipt->ttd_penerima_path || $receipt->bukti_terima_path)
+                        <div class="heading-actions">
+                            @if($receipt->ttd_penerima_path)
+                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-receipt-sig', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat tanda tangan</a>
+                            @endif
+                            @if($receipt->bukti_terima_path)
+                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-receipt-proof', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti terima</a>
+                            @endif
+                        </div>
+                    @endif
+                </div>
             @empty
                 <p class="subtext">Belum ada konfirmasi penerimaan fisik dari Gudang. Stok Gudang belum berubah.</p>
             @endforelse

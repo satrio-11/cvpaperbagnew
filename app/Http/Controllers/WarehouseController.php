@@ -8,6 +8,7 @@ use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialReturn;
 use App\Models\Order;
+use App\Models\OutputReceipt;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
@@ -17,6 +18,7 @@ use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Services\Warehouse;
 use App\Support\MaterialPurchasePlan;
+use App\Support\SignatureStorage;
 use App\Support\StockPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -137,8 +139,37 @@ class WarehouseController extends Controller
 
     public function output(Request $r, WorkOrder $work)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000', 'notes' => 'required|string|min:5|max:2000']);
-        (new Warehouse($r->user()))->receiveOutput($work, $d['quantity'], $d['notes'], $d['operation_token']);
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|integer|min:1|max:1000000',
+            'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($d['signature_data'] ?? null, 'signatures/sth-in');
+        $proofPath = $r->file('bukti_terima')?->store('sth-receipts', 'local');
+        if ($r->hasFile('bukti_terima') && ! $proofPath) {
+            if ($signaturePath) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Bukti penerimaan gagal disimpan. Unggah kembali.']);
+        }
+        try {
+            (new Warehouse($r->user()))->receiveOutput(
+                $work,
+                $d['quantity'],
+                $d['notes'],
+                $d['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! OutputReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! OutputReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
 
         return back()->with('success', 'Hasil produksi diterima. Stok dan alokasi diperbarui.');
     }
@@ -151,11 +182,20 @@ class WarehouseController extends Controller
         if ($proof && ! $path) {
             throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
         }
+        $signaturePath = null;
         try {
-            (new Warehouse($r->user()))->ship($order, $d + ['bukti_keluar_path' => $path], $d['operation_token']);
+            $signaturePath = SignatureStorage::storeBase64Png($d['signature_data'] ?? null, 'signatures/sj-out');
+            (new Warehouse($r->user()))->ship(
+                $order,
+                $d + ['bukti_keluar_path' => $path, 'ttd_gudang_path' => $signaturePath],
+                $d['operation_token']
+            );
         } finally {
             if ($path && ! Shipment::where('bukti_keluar_path', $path)->exists()) {
                 Storage::disk('local')->delete($path);
+            }
+            if ($signaturePath && ! Shipment::where('ttd_gudang_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
             }
         }
 
@@ -184,6 +224,7 @@ class WarehouseController extends Controller
     {
         return $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
             'nama_kurir' => 'nullable|string|max:150', 'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'signature_data' => 'nullable|string|max:3000000',
             'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
             'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
     }
