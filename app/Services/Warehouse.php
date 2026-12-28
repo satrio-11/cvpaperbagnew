@@ -19,6 +19,7 @@ use App\Models\MaterialTransfer;
 use App\Models\OutputHandover;
 use App\Support\Format;
 use App\Support\MaterialPurchasePlan;
+use Illuminate\Support\Facades\Gate;
 
 class Warehouse extends Operation
 {
@@ -274,36 +275,72 @@ class Warehouse extends Operation
         });
     }
 
+    public function previewShipment(Order $order, array $data, string $token): Shipment
+    {
+        Gate::forUser($this->actor)->authorize('warehouse.execute');
+        return $this->prepareShipment($order->load(['lines.reservation', 'payments']), $data, $token);
+    }
+
+    private function prepareShipment(Order $order, array $data, string $token): Shipment
+    {
+        $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
+        $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
+        $pickup = $order->delivery_method === 'pickup';
+        $this->ensure($pickup || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
+        $courier = $order->delivery_method === 'delivery' ? trim($data['nama_kurir'] ?? '') : '';
+        $this->ensure(mb_strlen($courier) <= 150, 'Nama kurir maksimal 150 karakter.');
+        $shipment = new Shipment([
+            'number' => 'SJ-'.strtoupper(str_replace('-', '', $token)), 'order_id' => $order->id,
+            'recipient' => $data['recipient'], 'nama_kurir' => $courier !== '' ? $courier : null,
+            'reference' => $pickup ? null : ($data['reference'] ?? null), 'notes' => $data['notes'] ?? null,
+            'created_by' => $this->actor->id, 'requires_receipt' => ! $pickup,
+            'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null,
+        ]);
+        $lines = collect();
+        foreach ($data['lines'] as $row) {
+            $line = $order->lines->firstWhere('id', (int) $row['line_id']);
+            $this->ensure($line !== null, 'Baris pengeluaran bukan milik pesanan ini.');
+            $qty = (int) $row['quantity'];
+            if ($qty === 0) {
+                continue;
+            }
+            $this->ensure(! $lines->contains('order_line_id', $line->id), 'Baris pengeluaran tidak boleh berulang.');
+            $this->ensure($qty > 0 && $qty <= $line->quantity - $line->delivered && $qty <= ($line->reservation?->quantity ?? 0), 'Jumlah melebihi sisa pesanan atau alokasi.');
+            $lines->push((new ShipmentLine(['order_line_id' => $line->id, 'quantity' => $qty]))->setRelation('orderLine', $line));
+        }
+        $this->ensure($lines->isNotEmpty(), 'Isi setidaknya satu jumlah pengeluaran.');
+
+        return $shipment->setRelation('order', $order)->setRelation('creator', $this->actor)->setRelation('lines', $lines);
+    }
+
     public function ship(Order $order, array $data, string $token): int
     {
         return $this->run('warehouse.execute', $token, 'order.ship.'.$order->id, function () use ($order, $data, $token) {
             $order = Order::with(['lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
-            $this->ensure($order->status === 'confirmed', 'Pesanan belum disahkan atau telah selesai.');
-            $this->ensure($order->outstanding === 0, 'Pesanan belum lunas. Barang boleh disiapkan, belum boleh diserahkan.');
-            $dispatch = $order->delivery_method !== 'pickup';
-            $this->ensure(! $dispatch || trim($order->address ?? '') !== '', 'Alamat tujuan diperlukan sebelum barang dikirim.');
-            $shipment = Shipment::create(['number' => self::number('SJ'), 'order_id' => $order->id, 'recipient' => $data['recipient'],
-                'reference' => $data['reference'] ?? null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id,
-                'requires_receipt' => true, 'waktu_kirim' => now(), 'nama_ekspedisi' => $order->delivery_method === 'expedition' ? ($data['nama_ekspedisi'] ?? null) : null]);
-            $sum = 0;
-            foreach ($data['lines'] as $row) {
-                $line = $order->lines->firstWhere('id', (int) $row['line_id']);
-                $this->ensure((bool) $line, 'Baris pengeluaran bukan milik pesanan ini.');
-                $qty = (int) $row['quantity'];
-                if (! $qty) {
-                    continue;
-                } $sum += $qty;
-                $this->ensure($qty > 0 && $qty <= $line->quantity - $line->delivered && $qty <= ($line->reservation?->quantity ?? 0), 'Jumlah melebihi sisa pesanan atau alokasi.');
+            $shipment = $this->prepareShipment($order, $data, $token);
+            $pickup = $order->delivery_method === 'pickup';
+            $shipment->waktu_kirim = now();
+            $shipment->bukti_keluar_path = $data['bukti_keluar_path'] ?? null;
+            if ($pickup) {
+                $shipment->diterima_oleh = $shipment->recipient;
+                $shipment->waktu_diterima = $shipment->waktu_kirim;
+                $shipment->dikonfirmasi_oleh = $this->actor->id;
+                $shipment->dikonfirmasi_pada = $shipment->waktu_kirim;
+                $shipment->sumber_konfirmasi = 'tanda_tangan';
+            }
+            $shipment->save();
+            foreach ($shipment->lines as $row) {
+                $line = $row->orderLine;
+                $qty = $row->quantity;
                 $line->reservation->decrement('quantity', $qty);
                 Item::whereKey($line->item_id)->decrement('reserved', $qty);
                 Ledger::move($this->actor, $line->item, -$qty, 'Pengeluaran penjualan', $shipment->number, $token.'-'.$line->id);
                 $shipment->lines()->create(['order_line_id' => $line->id, 'quantity' => $qty]);
                 $line->increment('delivered', $qty);
             }
-            $this->ensure($sum > 0, 'Isi setidaknya satu jumlah pengeluaran.');
             $order->completeWhenFulfilled();
-            $this->audit('order', $order->id, $dispatch ? 'Barang dikirim' : 'Barang diserahkan',
-                ['shipment_id' => $shipment->id, 'quantity' => $sum, 'recipient' => $data['recipient']]);
+            $this->audit('order', $order->id, $pickup ? 'Barang diserahkan' : 'Barang dikirim',
+                ['shipment_id' => $shipment->id, 'quantity' => $shipment->lines->sum('quantity'), 'recipient' => $data['recipient']]);
 
             return $order->id;
         });

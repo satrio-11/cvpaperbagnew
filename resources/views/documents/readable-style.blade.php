@@ -10,3 +10,10 @@ th{background:#eff3eb;color:#233a31;font-size:13px}td,.report-sheet td{font-size
 .print-controls a{color:#245443;background:#fffefb;border:1px solid #dce1d9}
 .print-controls button:focus-visible,.print-controls a:focus-visible{outline:3px solid #b28b35;outline-offset:3px}
 @media print{body,.report-sheet{font-size:13px}td,.report-sheet td{font-size:12px}th{font-size:11px}.head,table,.total-row{break-inside:auto}.head,tr,.signatures{break-inside:avoid}thead{display:table-header-group}}
+.delivery-signatures{display:table;table-layout:fixed;break-inside:avoid;page-break-inside:avoid}
+.delivery-signatures th,.delivery-signatures td{border:1px solid #dce1d9;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word}
+.delivery-signatures th[scope="col"]{width:34%}
+.signature-space{display:block;height:54px;margin:4px 0 8px;border-bottom:1px solid #52635a}
+
+.document-logo{width:28px;height:28px;vertical-align:middle}.doc-number{overflow-wrap:anywhere;word-wrap:break-word}
+@media screen and (max-width:480px){.delivery-signatures th,.delivery-signatures td{padding:8px 5px;font-size:11px}}

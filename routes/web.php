@@ -81,8 +81,10 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/gudang/bahan-tambahan/{addition}', [WarehouseController::class, 'issueAddition'])->can('warehouse.execute')->name('warehouse.material.addition');
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('warehouse.execute')->name('warehouse.ship');
-    Route::post('/penjualan/pengiriman/{shipment}/diterima', [SalesController::class, 'confirmReceipt'])->can('sales.manage')->name('shipments.received');
-    Route::get('/penjualan/pengiriman/{shipment}/bukti', [SalesController::class, 'receiptProof'])->can('sales.private')->name('shipments.proof');
+    Route::post('/gudang/pengeluaran/{order}/surat-jalan', [WarehouseController::class, 'previewShipment'])->can('warehouse.execute')->name('warehouse.ship.preview');
+    Route::get('/gudang/surat-jalan/{shipment}/bukti', [WarehouseController::class, 'dispatchProof'])->can('sales.fulfillment')->name('warehouse.ship.proof');
+    Route::post('/penjualan/pengiriman/{shipment}/diterima', [SalesController::class, 'confirmReceipt'])->name('shipments.received');
+    Route::get('/penjualan/pengiriman/{shipment}/bukti', [SalesController::class, 'receiptProof'])->name('shipments.proof');
     Route::post('/gudang/retur-pelanggan/{line}', [WarehouseController::class, 'customerReturn'])->can('warehouse.execute')->name('warehouse.customer-return');
     Route::get('/gudang/pengadaan', [WarehouseController::class, 'purchases'])->name('purchases.index');
     Route::get('/gudang/pengadaan/buat', [WarehouseController::class, 'createPurchase'])->name('purchases.create');

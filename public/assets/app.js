@@ -63,9 +63,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelector('[name=password]').value = 'PaperbagDemo!2026';
   });
   document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', e => {
+    if (e.submitter?.hasAttribute('data-print-preview')) return;
     if (form.hasAttribute('data-submitting') || !window.confirm(form.dataset.confirm)) e.preventDefault();
   }));
   document.querySelectorAll('form[method=post]').forEach(form => form.addEventListener('submit', e => {
+    if (e.submitter?.hasAttribute('data-print-preview')) return;
     if (e.defaultPrevented) return;
     if (form.hasAttribute('data-submitting')) {
       e.preventDefault();

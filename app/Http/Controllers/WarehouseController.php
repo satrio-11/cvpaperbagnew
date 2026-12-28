@@ -11,6 +11,7 @@ use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
 use App\Models\ShipmentLine;
+use App\Models\Shipment;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Services\Warehouse;
@@ -140,13 +141,47 @@ class WarehouseController extends Controller
 
     public function ship(Request $r, Order $order)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
+        $d = $this->shipmentData($r);
+        $proof = $r->file('bukti_keluar');
+        $path = $proof?->store('warehouse-dispatch', 'local');
+        if ($proof && ! $path) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+        }
+        try {
+            (new Warehouse($r->user()))->ship($order, $d + ['bukti_keluar_path' => $path], $d['operation_token']);
+        } finally {
+            if ($path && ! Shipment::where('bukti_keluar_path', $path)->exists()) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+
+        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan dikonfirmasi oleh Gudang. Surat jalan tersedia pada detail pesanan.'
+            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
+    }
+
+    public function previewShipment(Request $r, Order $order)
+    {
+        $data = $this->shipmentData($r);
+        $document = (new Warehouse($r->user()))->previewShipment($order, $data, $data['operation_token']);
+
+        return response()->view('documents.show', ['document' => $document, 'kind' => 'delivery'])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function dispatchProof(Shipment $shipment)
+    {
+        $disk = Storage::disk('local');
+        abort_unless($shipment->bukti_keluar_path && $disk->exists($shipment->bukti_keluar_path), 404);
+
+        return $disk->download($shipment->bukti_keluar_path);
+    }
+
+    private function shipmentData(Request $r): array
+    {
+        return $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
+            'nama_kurir' => 'nullable|string|max:150', 'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
             'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
-        (new Warehouse($r->user()))->ship($order, $d, $d['operation_token']);
-
-        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan tercatat. Surat jalan tersedia pada detail pesanan.'
-            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
     }
 
     public function customerReturn(Request $r, ShipmentLine $line)

@@ -13,6 +13,13 @@ class Shipment extends Record
         'tanda_tangan' => 'Tanda terima bertanda tangan',
     ];
 
+    public static function confirmationSources(string $deliveryMethod): array
+    {
+        return $deliveryMethod === 'expedition'
+            ? self::CONFIRMATION_SOURCES
+            : array_diff_key(self::CONFIRMATION_SOURCES, ['resi' => true]);
+    }
+
     protected function casts(): array
     {
         return ['waktu_kirim' => 'datetime', 'waktu_diterima' => 'datetime', 'dikonfirmasi_pada' => 'datetime'];
@@ -36,6 +43,11 @@ class Shipment extends Record
     public function order()
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function lines()

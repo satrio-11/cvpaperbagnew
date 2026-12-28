@@ -1,5 +1,7 @@
 # Rancangan ISCP yang diimplementasikan
 
+[Alur penyerahan final](ALUR-PENYERAHAN-FINAL.md) menetapkan tanda tangan per metode, cetak sebelum barang keluar, konfirmasi ambil sendiri oleh Gudang, dan unggahan bukti pengiriman per surat jalan oleh Penjualan.
+
 Pembaruan proses 27 Desember 2026: [QC setoran finishing pelipat, setoran finishing penali, dan sebelum packing](QC-TIGA-TITIK.md) berlaku pada SPK baru. Kolom `stages.requires_qc` membedakan pencatatan hasil biasa dengan titik QC wajib.
 
 Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia; tidak diklaim telah diperbarui. Spesifikasi DFD berikut dapat digunakan untuk menggambar ulang secara formal. `ERD-detail.mmd` dan `schema-aktual.json` dihasilkan dari database aktual oleh `scripts/schema-docs.php` dan mencakup seluruh atribut dan foreign key.

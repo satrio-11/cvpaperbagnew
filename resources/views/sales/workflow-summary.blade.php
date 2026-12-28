@@ -4,7 +4,22 @@
 <div><span>Barang keluar</span><strong>{{ $order->lines->sum('delivered') }} / {{ $order->lines->sum('quantity') }} pcs</strong></div>
 <div><span>Penerimaan pelanggan</span><strong>{{ $order->shipments->whereNotNull('waktu_kirim')->whereNull('waktu_diterima')->count() }} belum tuntas</strong></div></div>
 <div class="heading-actions section-gap">@if($order->type === 'custom')@can('schedule.request')<a class="btn btn-outline" href="{{ route('schedule.index',['order'=>$order->id]) }}">Lihat / ajukan jadwal produksi</a>@endcan @endif
-@if($order->delivery_method === 'pickup' && $order->status === 'confirmed' && $order->outstanding === 0)@can('sales.fulfillment')<a class="btn btn-primary" target="_blank" rel="noopener" href="{{ route('documents.show',['pickup',$order->id]) }}">Cetak otorisasi pengambilan</a><a class="btn btn-outline" href="{{ route('documents.show',['pickup',$order->id,'pdf'=>1]) }}">PDF pengambilan</a>@endcan @endif
+@if($order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0)
+    @can('sales.fulfillment')
+        @if($order->pickupAuthorization() || $order->status === 'completed')
+            <a class="btn btn-primary" target="_blank" rel="noopener" href="{{ route('documents.show',['pickup',$order->id]) }}">Cetak otorisasi pengambilan</a>
+            <a class="btn btn-outline" href="{{ route('documents.show',['pickup',$order->id,'pdf'=>1]) }}">PDF pengambilan</a>
+        @elseif($order->canIssuePickupAuthorization())
+            @can('sales.manage')
+                <form method="post" action="{{ route('orders.action',[$order,'issue-pickup']) }}">
+                    <x-token/><button class="btn btn-primary" type="submit">Terbitkan otorisasi pengambilan</button>
+                </form>
+            @else
+                <span class="subtext">Otorisasi pengambilan belum diterbitkan oleh Admin Penjualan.</span>
+            @endcan
+        @endif
+    @endcan
+@endif
 @if($order->type === 'custom')@can('sales.private')<a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show',['agreement',$order->id]) }}">Lembar persetujuan desain v{{ $order->version }}</a><a class="btn btn-outline" href="{{ route('documents.show',['agreement',$order->id,'pdf'=>1]) }}">PDF persetujuan</a>@endcan @endif
 </div></div></section>
 @if($order->type === 'custom' && $order->status === 'draft' && !$order->current_agreement)@can('sales.manage')

@@ -18,6 +18,25 @@ use Illuminate\Support\Facades\DB;
 
 class Sales extends Operation
 {
+    public function issuePickupAuthorization(Order $order, string $token): int
+    {
+        return $this->run('sales.manage', $token, 'order.pickup-authorization.'.$order->id, function () use ($order) {
+            $order = Order::with(['lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
+            $this->ensure($order->canIssuePickupAuthorization(), 'Otorisasi tersedia untuk pesanan ambil sendiri yang sah, lunas, dan memiliki stok teralokasi.');
+            if (! $order->pickupAuthorization()) {
+                $revision = $order->pickupShippingRevision();
+                $this->audit('order', $order->id, 'Otorisasi pengambilan diterbitkan', [
+                    'number' => 'BPB-'.$order->number.'-V'.$order->version.($revision ? '-R'.$revision : ''),
+                    'version' => (int) $order->version,
+                    'shipping_revision' => $revision,
+                    'issuer_name' => $this->actor->name,
+                ]);
+            }
+
+            return $order->id;
+        });
+    }
+
     public function create(array $data, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.create', function () use ($data) {
@@ -227,15 +246,17 @@ class Sales extends Operation
 
     public function confirmReceipt(Shipment $shipment, array $data, string $token): int
     {
-        return $this->run('sales.manage', $token, 'shipment.received.'.$shipment->id, function () use ($shipment, $data) {
+        $permission = $shipment->order->delivery_method === 'pickup' ? 'warehouse.execute' : 'sales.manage';
+        return $this->run($permission, $token, 'shipment.received.'.$shipment->id, function () use ($shipment, $data) {
             $order = Order::lockForUpdate()->findOrFail($shipment->order_id);
             $shipment = $shipment->fresh();
             $this->ensure($order->status === 'confirmed' && $shipment->awaiting_receipt,
                 'Surat jalan ini tidak sedang menunggu konfirmasi penerimaan.');
             $this->ensure($data['tanggal_diterima'] >= $shipment->waktu_kirim->toDateString()
                 && $data['tanggal_diterima'] <= today()->toDateString(), 'Tanggal penerimaan harus antara tanggal kirim dan hari ini.');
-            $this->ensure(isset(Shipment::CONFIRMATION_SOURCES[$data['sumber_konfirmasi']]), 'Pilih sumber konfirmasi yang sesuai.');
-            $this->ensure(! $shipment->requires_receipt || ! empty($data['bukti_penerimaan_path']), 'Bukti serah terima wajib dilampirkan sebelum pesanan diselesaikan.');
+            $this->ensure(isset(Shipment::confirmationSources($order->delivery_method)[$data['sumber_konfirmasi']]), 'Pilih sumber konfirmasi yang sesuai.');
+            $requiresProof = $order->delivery_method !== 'pickup' && ($order->delivery_method === 'delivery' || $shipment->requires_receipt);
+            $this->ensure(! $requiresProof || ! empty($data['bukti_penerimaan_path']), 'Bukti serah terima wajib dilampirkan sebelum pesanan diselesaikan.');
             $shipment->update(['waktu_diterima' => $data['tanggal_diterima'].' 00:00:00', 'diterima_oleh' => $data['diterima_oleh'],
                 'dikonfirmasi_oleh' => $this->actor->id, 'dikonfirmasi_pada' => now(), 'sumber_konfirmasi' => $data['sumber_konfirmasi'],
                 'bukti_penerimaan_path' => $data['bukti_penerimaan_path'] ?? null, 'catatan_penerimaan' => $data['catatan_penerimaan'] ?? null]);

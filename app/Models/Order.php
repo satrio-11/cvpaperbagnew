@@ -32,6 +32,27 @@ class Order extends Record
         return $this->hasMany(OrderRevision::class);
     }
 
+    public function pickupAuthorization(): ?AuditEvent
+    {
+        return AuditEvent::query()
+            ->where('subject_type', 'order')->where('subject_id', $this->id)
+            ->where('action', 'Otorisasi pengambilan diterbitkan')
+            ->where('data->version', (int) $this->version)
+            ->where('data->shipping_revision', $this->pickupShippingRevision())
+            ->latest('id')->first();
+    }
+
+    public function pickupShippingRevision(): int
+    {
+        return (int) $this->revisions()->where('proposal->jenis', 'pengiriman')->max('id');
+    }
+
+    public function canIssuePickupAuthorization(): bool
+    {
+        return $this->delivery_method === 'pickup' && $this->status === 'confirmed'
+            && $this->outstanding === 0 && $this->available_to_ship > 0;
+    }
+
     public function payments()
     {
         return $this->hasMany(Payment::class);

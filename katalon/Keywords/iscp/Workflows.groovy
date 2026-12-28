@@ -144,27 +144,28 @@ class Workflows {
         dispatch(order, 10, method)
         if (method != 'pickup') {
             w.includes('.detail-title', 'Dikirim')
+            w.login('sales')
+            w.go(order.url)
+            receiveShipment()
         }
-        w.login('sales')
-        w.go(order.url)
-        receiveShipment(method == 'pickup' ? 'tanda_tangan' : 'pengantar')
         w.includes('.detail-title', 'Selesai')
         order
     }
 
     private void dispatch(Map order, int quantity, String method) {
         w.go(order.url)
-        Map fields = [recipient:'Penerima Katalon', 'lines[0][quantity]':quantity, reference:'KS-RESI-'+runId]
+        Map fields = [recipient:'Penerima Katalon', 'lines[0][quantity]':quantity]
+        if (method != 'pickup') fields.reference = 'KS-SJ-'+runId
         if (method == 'expedition') fields.nama_ekspedisi = 'Ekspedisi Simulasi'
         w.submit('form[action*="/gudang/pengeluaran/"]', fields)
     }
 
-    private void receiveShipment(String source) {
+    private void receiveShipment() {
         String receipt = 'form[action$="/diterima"],form[action*="/diterima?"]'
         w.reveal(receipt)
         w.upload(':is('+receipt+') input[name="bukti_penerimaan"]', dataFile('Bukti-Uji.png'))
         w.submit('form[action$="/diterima"],form[action*="/diterima?"]',
-            [diterima_oleh:'Penerima aktual Katalon', sumber_konfirmasi:source])
+            [diterima_oleh:'Penerima aktual Katalon'])
         w.includes('#retur-pelanggan', 'Diterima')
     }
 
@@ -335,7 +336,7 @@ class Workflows {
         w.includes('.detail-title', 'Dikirim')
         w.login('sales')
         w.go(order.url)
-        receiveShipment('pengantar')
+        receiveShipment()
         w.includes('.detail-title', 'Selesai')
     }
 
@@ -416,9 +417,9 @@ class Workflows {
         assert !w.exists('form[action$="/diterima"]')
         w.login('sales')
         w.go(order.url)
-        receiveShipment('resi')
+        receiveShipment()
         w.includes('.detail-title', 'Dikirim')
-        receiveShipment('whatsapp')
+        receiveShipment()
         w.includes('.detail-title', 'Selesai')
         w.login('clerk')
         w.go(order.url)
