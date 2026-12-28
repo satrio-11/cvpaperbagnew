@@ -303,6 +303,18 @@ class Sales extends Operation
             }
             $order->update(['status' => 'confirmed', 'confirmed_at' => now()]);
             $this->audit('order', $order->id, 'Pesanan disahkan', ['version' => $order->version]);
+            if ($order->type === 'custom') {
+                NotificationHub::notifyRoles(
+                    ['production'],
+                    'custom_confirmed',
+                    'Pesanan Custom disahkan',
+                    $order->number.' · '.$order->title.' siap direncanakan SPK.',
+                    route('production.index').'#needs',
+                    'order',
+                    $order->id,
+                    $this->actor
+                );
+            }
 
             return $order->id;
         });

@@ -146,6 +146,16 @@ class Production extends Operation
                     'requires_qc' => ! $checkpointPlan || in_array($name, Stage::QC_CHECKPOINTS, true)]);
             }
             $this->audit('work', $work->id, 'SPK diterbitkan', ['source' => $request->number, 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id]);
+            NotificationHub::notifyRoles(
+                ['warehouse', 'clerk'],
+                'spk_issued',
+                'SPK baru diterbitkan',
+                $work->number.' · '.$request->item->name.' membutuhkan penyiapan bahan.',
+                route('production.show', $work),
+                'work',
+                $work->id,
+                $this->actor
+            );
 
             return $work->id;
         });
@@ -176,6 +186,16 @@ class Production extends Operation
             $requirement->update(['initial_quantity' => $requirement->initial, 'quantity' => round($requirement->quantity + $addition->quantity, 3)]);
             $this->audit('work', $work->id, 'Bahan tambahan diminta', ['addition_id' => $addition->id, 'quantity' => $addition->quantity,
                 'stage' => $stage->name, 'reason' => MaterialAddition::REASONS[$addition->reason], 'submission_id' => $reference]);
+            NotificationHub::notifyRoles(
+                ['warehouse', 'clerk'],
+                'addition_requested',
+                'Permintaan bahan tambahan',
+                $work->number.' · '.$item->name.' ('.\App\Support\Format::qty($addition->quantity).' '.$item->unit.').',
+                route('production.show', $work).'#bahan-tambahan',
+                'work',
+                $work->id,
+                $this->actor
+            );
 
             return $work->id;
         });
@@ -269,6 +289,16 @@ class Production extends Operation
             $handover = OutputHandover::create(['number' => self::number('STH'), 'work_order_id' => $work->id,
                 'quantity' => $quantity, 'notes' => $notes, 'created_by' => $this->actor->id, 'ttd_pengirim_path' => $signaturePath]);
             $this->audit('work', $work->id, 'Hasil produksi diajukan untuk penerimaan Gudang', ['handover_id' => $handover->id, 'quantity' => $quantity]);
+            NotificationHub::notifyRoles(
+                ['warehouse', 'clerk'],
+                'sth_issued',
+                'Serah hasil STH siap diterima',
+                $handover->number.' dari '.$work->number.' ('.$quantity.' pcs lolos final) menunggu konfirmasi fisik Gudang.',
+                route('production.show', $work).'#terima-hasil',
+                'work',
+                $work->id,
+                $this->actor
+            );
 
             return $handover->id;
         });
@@ -313,6 +343,18 @@ class Production extends Operation
             }
             $action = ! $stage->requires_qc ? 'Hasil tahap dicatat' : ($parentId ? 'Perbaikan diajukan QC ulang' : 'Hasil tahap diajukan QC');
             $this->audit('work', $work->id, $action, ['stage' => $stage->name, 'quantity' => $quantity]);
+            if ($stage->requires_qc) {
+                NotificationHub::notifyRoles(
+                    ['qc'],
+                    'qc_submitted',
+                    $parentId ? 'Pengajuan QC ulang (Rework)' : 'Setoran pemeriksaan QC baru',
+                    $work->number.' · '.$stage->name.' ('.$quantity.' pcs) masuk antrean QC.',
+                    route('quality.index'),
+                    'work',
+                    $work->id,
+                    $this->actor
+                );
+            }
 
             return $work->id;
         });
@@ -351,6 +393,16 @@ class Production extends Operation
             $this->ensure($quantity > 0 && $quantity <= $available, 'Jumlah usulan melebihi sisa unit gagal.');
             $submission->increment('scrap_proposed', $quantity);
             $this->audit('work', $submission->stage->work_order_id, 'Rusak permanen diusulkan', ['submission_id' => $submission->id, 'quantity' => $quantity, 'reason' => $reason]);
+            NotificationHub::notifyRoles(
+                ['production'],
+                'scrap_proposed',
+                'Usulan rusak permanen QC',
+                $work->number.' · '.$quantity.' pcs pada '.$submission->stage->name.' menunggu keputusan Kepala Produksi.',
+                route('production.show', $work),
+                'work',
+                $work->id,
+                $this->actor
+            );
 
             return $submission->stage->work_order_id;
         });
@@ -448,7 +500,7 @@ class Production extends Operation
                 $order->allLines()->create(['item_id' => $item->id, 'name' => $item->name, 'quantity' => $p['quantity'], 'unit_price' => $p['unit_price'], 'active' => true]);
                 $order->update(['version' => $order->version + 1, 'status' => 'draft', 'specification' => $p['specification'],
                     'total' => $p['quantity'] * $p['unit_price'] + $order->ongkos_kirim, 'official_unit_price' => $p['official_unit_price'] ?? null,
-                    'due_date' => $p['due_date'], 'confirmed_at' => null]);
+                    'due_date' => $p['due_date'], 'confirmed_at' => null, 'draft_design_path' => null]);
             } else {
                 $order->update(['status' => 'confirmed']);
             }

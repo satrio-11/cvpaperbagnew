@@ -40,6 +40,20 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    interdivision_notifications {
+        integer id PK
+        integer user_id FK
+        varchar event_key
+        varchar title
+        varchar message
+        varchar url
+        varchar subject_type
+        integer subject_id
+        integer actor_id FK
+        datetime read_at
+        datetime created_at
+        datetime updated_at
+    }
     items {
         integer id PK
         varchar code
@@ -529,6 +543,8 @@ erDiagram
     users ||--o{ audit_events : "user_id"
     items ||--o{ boms : "material_id"
     items ||--o{ boms : "item_id"
+    users |o--o{ interdivision_notifications : "actor_id"
+    users ||--o{ interdivision_notifications : "user_id"
     suppliers |o--o{ items : "supplier_id"
     users ||--o{ material_additions : "created_by"
     qc_submissions |o--o{ material_additions : "qc_submission_id"

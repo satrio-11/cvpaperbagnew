@@ -1,6 +1,6 @@
 # Laporan finalisasi ISCP CV Paperbag Abadi
 
-21 Desember 2026
+28 Desember 2026
 Integrated Supply Chain Platform
 
 ## Ringkasan
@@ -11,7 +11,7 @@ Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta.
 
 Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
-Regresi awal sebelumnya lulus 59 tes dan 1.034 asersi. Setelah pembaruan finalisasi 28 Desember 2026, suite penuh lulus **89 tes PHPUnit (1.529 asersi)** pada SQLite, **9 tes kritis + 19 migrasi lulus pada MySQL**, **85 view Blade** terkompilasi tanpa error, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844`, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
+Regresi awal sebelumnya lulus 59 tes dan 1.034 asersi. Setelah pembaruan finalisasi 28 Desember 2026, suite penuh lulus **95 tes PHPUnit (1.863 asersi)** pada SQLite, **15 tes kritis (532 asersi) + 21 migrasi lulus pada MySQL**, **88 view Blade** terkompilasi tanpa error, **41 tabel bisnis/otorisasi**, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844`, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
 
 ## Rekomendasi kebutuhan bahan ketika menerbitkan SPK
 
@@ -101,6 +101,7 @@ Tombol **Ajukan pembelian** mengisi bahan, jumlah, satuan, supplier utama jika t
 | Penjualan | Nilai pesanan sah menurut tanggal pengesahan, penerimaan bersih menurut tanggal konfirmasi, tagihan, pemenuhan dan filter Ready Stock/Custom. |
 | Pembayaran dan piutang | Rincian penerimaan dan refund aktual, serta posisi piutang pesanan berjalan. |
 | Produksi | Target, hasil final, hasil diterima, kekurangan, status aktif atau selesai, serta keterlambatan dan temuan QC. |
+| Efisiensi Produksi | First-Pass Yield QC (tahap `requires_qc` awal), rasio rework, jumlah rusak permanen, standar BOM vs realisasi (`consumed + waste + transit_loss`), serta ketepatan jadwal tutup SPK (`due_date`). |
 | Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, minimum, target, serta status stok tersedia. |
 | Pengadaan | Permintaan, keputusan, PO, penerimaan dan retur supplier. |
 | Dokumen | Katalog PDF A4, penawaran, nota, SPK, PO, bukti penerimaan dan surat jalan. |
@@ -152,14 +153,16 @@ Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname
 
 Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
 
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
+Pengujian integrasi dasar tim (26 Desember 2026) mencapai 76 tes Laravel / 1.190 asersi pada SQLite dan 72 Blade; pengujian lengkap lintas database MySQL dan akses LAN 9 akun sudah dijalankan pada fase finalisasi 28 Desember 2026.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema terbaru (40 tabel bisnis/otorisasi) dihasilkan dari skema migrasi aktual (`ERD-detail.mmd` dan `schema-aktual.json`). Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema terbaru (**41 tabel bisnis/otorisasi**) dihasilkan dari skema migrasi aktual (`ERD-detail.mmd` dan `schema-aktual.json`). Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
 
 ## Pembaruan finalisasi — 28 Desember 2026
 
-- **Penyelesaian selisih transit bahan (STB):** Menambahkan tindakan terkendali untuk mencatat sisa hilang/rusak transit (`waste` atau `shortage` transit) oleh Kepala Produksi atau Kepala Gudang dengan alasan wajib, bukti opsional, dan cetakan A4/`?pdf=1` tanpa menambah stok Gudang secara otomatis.
+- **Penyelesaian & proteksi selisih transit bahan (STB):** Menambahkan tindakan terkendali untuk mencatat sisa hilang/rusak transit (`waste` atau `shortage` transit) oleh Kepala Produksi atau Kepala Gudang dengan alasan wajib, bukti opsional, dan cetakan A4/`?pdf=1` tanpa menambah stok Gudang secara otomatis; SPK tetap tertahan di `materials` selama penerimaan fisik layak (`accepted_initial + accepted_transit_replacement`) masih kurang dari kebutuhan awal (`initial_quantity`) hingga bahan tambahan (`reason = transit`) diterima fisik.
 - **Pengembalian sisa bahan dua pihak (SRB):** Menambahkan alur dokumen pengajuan `SRB` (`material_returns`, `material_return_lines`, `material_return_receipts`) beserta cetak A4/`?pdf=1`; saldo stok Gudang baru bertambah saat Gudang mencatat penerimaan fisik.
 - **Slot jadwal Restock & Reschedule terkontrol:** Penerbitan SPK Restock baru ikut dicatat ke `schedule_slots`. Kepala Produksi dapat menjalankan Reschedule dengan alasan wajib, pemeriksaan bentrok antrean eksklusif, proteksi progres SPK berjalan, serta audit penuh.
-- **Detail SPK 6 tab kerja & pratinjau Custom terarah:** Halaman SPK memisahkan Ringkasan & Desain (`object-contain`), Bahan & STB/Retur (indikator progres fisik STB & SRB), Tahap & Log Harian (penanda tegas Non-QC vs 3 titik QC wajib), QC & Rework, Serah Hasil STH, serta Penyelesaian & Audit.
-- **Hasil verifikasi terbaru:** 89 tes PHPUnit (1.529 asersi) pada SQLite, 9/9 tes kritis (202 asersi) + seluruh 19 migrasi pada MySQL (`prod_log_alloc_log_qc_uniq` memperbaiki batas panjang identifier MySQL pada migrasi `000080`), 85 view Blade, verifikasi browser headless lintas peran (`1366×768`, `1920×1080`, `390×844`), dan uji smoke LAN 9 akun lulus seluruhnya.
+- **Tanda tangan digital dua pihak & kebersihan UI Expo:** Menyediakan tanda tangan canvas HTML5 (`ttd_*` privat berizin) serta panel pratinjau bukti dua kolom pada STB, STH, SRB, dan Surat Jalan; menghapus seluruh label demo/simulasi/latihan dari tampilan utama dan seeder.
+- **Pelacakan pesanan end-to-end, notifikasi antardivisi, peringatan tenggat & Efisiensi Produksi:** Panel kronologi 8 tahap transaksi nyata pada detail pesanan (`OrderTimeline`), notifikasi lintas peran berbasis database di header (`interdivision_notifications`), badge merah/amber untuk keterlambatan atau tenggat `<= 2 hari` (`DeadlineAlert`), serta laporan **Efisiensi Produksi** (`module=efficiency`) layar, A4, dan CSV.
+- **Detail SPK 6 tab kerja & pratinjau Custom terarah:** Halaman SPK memisahkan Ringkasan & Desain (`object-contain`), Bahan & STB/Retur (indikator progres fisik STB & SRB serta peringatan kekurangan transit), Tahap & Log Harian (penanda tegas Non-QC vs 3 titik QC wajib), QC & Rework, Serah Hasil STH, serta Penyelesaian & Audit.
+- **Hasil verifikasi terbaru:** **95 tes PHPUnit (1.863 asersi)** pada SQLite, **15/15 tes kritis (532 asersi) + seluruh 21 migrasi pada MySQL**, **88 view Blade**, **41 tabel bisnis/otorisasi**, verifikasi browser headless lintas peran (`1366×768`, `1920×1080`, `390×844`), dan uji smoke LAN 9 akun (`http://192.168.1.6:8000`) lulus seluruhnya.

@@ -5,7 +5,7 @@ namespace App\Support;
 class Access
 {
     public const REPORTS = ['sales' => 'Penjualan', 'payments' => 'Pembayaran & piutang', 'production' => 'Produksi',
-        'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pengadaan'];
+        'efficiency' => 'Efisiensi Produksi', 'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pengadaan'];
 
     public const ROLES = [
         'sales' => 'Admin Penjualan', 'leader' => 'Pimpinan', 'assistant' => 'Asisten Pimpinan',
@@ -55,7 +55,7 @@ class Access
         return match ($role) {
             'sales' => ['sales', 'payments'],
             'warehouse' => ['warehouse', 'inventory', 'procurement'],
-            'production' => ['production'],
+            'production' => ['production', 'efficiency'],
             default => [],
         };
     }

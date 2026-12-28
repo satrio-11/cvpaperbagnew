@@ -176,15 +176,25 @@ class FinalizationIterationTest extends TestCase
         $this->assertEquals(0.0, (float) $line->remaining);
         $this->assertEquals(2.0, (float) $line->discrepancy_quantity);
         $this->assertEquals(2.0, (float) $mat->waste);
+        $this->assertEquals(2.0, $mat->transit_shortfall);
         $this->assertEquals(0, StockMovement::count() - $stockMovementsBefore);
         $this->assertEquals(480.0, (float) $this->sheet->fresh()->stock); // Stock unchanged!
-        $this->assertSame('ready', $work->fresh()->status);
+        // SPK remains held in 'materials' because physical sheets received (18) < initial (20)
+        $this->assertSame('materials', $work->fresh()->status);
 
         // Discrepancy proof preview route works for authorized roles and blocks sales/admin
         $this->actingAs($this->users['production'])->get(route('attachments.show', ['discrepancy', $line->id, 'preview' => 1]))->assertOk();
         $this->actingAs($this->users['sales'])->get(route('attachments.show', ['discrepancy', $line->id]))->assertForbidden();
 
-        // Can request replacement material with 'transit' reason
+        // Requesting stage start must still fail until transit replacement is requested, issued, and physically received
+        try {
+            (new Production($this->users['operator']))->start($work->stages()->orderBy('position')->firstOrFail(), $this->token());
+            $this->fail('Tahap 1 harus tetap terkunci sebelum pengganti kehilangan transit diterima.');
+        } catch (ValidationException $e) {
+            $this->assertNotEmpty($e->errors());
+        }
+
+        // Kepala Produksi requests replacement material with 'transit' reason
         (new Production($this->users['production']))->requestMaterial($work->fresh(), [
             'item_id' => $this->sheet->id,
             'stage_id' => $work->stages()->orderBy('position')->firstOrFail()->id,
@@ -192,7 +202,20 @@ class FinalizationIterationTest extends TestCase
             'reason' => 'transit',
             'notes' => 'Pengganti 2 lembar hilang transit',
         ], $this->token());
-        $this->assertSame('transit', MaterialAddition::sole()->reason);
+        $addition = MaterialAddition::sole();
+        $this->assertSame('transit', $addition->reason);
+        $this->assertSame('materials', $work->fresh()->status);
+
+        // Warehouse dispatches the transit replacement -> creates STB-2, still materials while in transit
+        (new Warehouse($this->users['clerk']))->issueAddition($addition, 2, $this->token());
+        $this->assertEquals(478.0, (float) $this->sheet->fresh()->stock);
+        $this->assertSame('materials', $work->fresh()->status);
+
+        // Production confirms physical receipt of replacement -> SPK unlocks to ready
+        $replacementLine = MaterialTransferLine::where('material_addition_id', $addition->id)->sole();
+        (new MaterialHandover($this->users['operator']))->receive($replacementLine, 2, 'Pengganti transit diterima fisik lengkap.', $this->token());
+        $this->assertSame('ready', $work->fresh()->status);
+        $this->assertEquals(0.0, $mat->fresh()->transit_shortfall);
 
         // STB HTML & ?pdf=1 display discrepancy resolution details
         $this->actingAs($this->users['production'])
@@ -220,8 +243,28 @@ class FinalizationIterationTest extends TestCase
         ], $this->token());
 
         $this->assertEquals(480.0, (float) $this->sheet->fresh()->stock);
+        $this->assertSame('materials', $work->fresh()->status);
 
-        // Start work, record consumption = 10 lembar -> physical returnable in Production = 18 - 10 = 8 lembar
+        // Fulfill 2 replacement transit sheets so physical accepted becomes 20 and SPK unlocks
+        (new Production($this->users['production']))->requestMaterial($work->fresh(), [
+            'item_id' => $this->sheet->id,
+            'stage_id' => $work->stages()->orderBy('position')->firstOrFail()->id,
+            'quantity' => 2,
+            'reason' => 'transit',
+            'notes' => 'Pengganti kurang muat transit',
+        ], $this->token());
+        $replacement = MaterialAddition::sole();
+        (new Warehouse($this->users['clerk']))->issueAddition($replacement, 2, $this->token());
+        (new MaterialHandover($this->users['operator']))->receive(
+            MaterialTransferLine::where('material_addition_id', $replacement->id)->sole(),
+            2,
+            'Diterima 2 lembar pengganti',
+            $this->token()
+        );
+        $this->assertEquals(478.0, (float) $this->sheet->fresh()->stock);
+        $this->assertSame('ready', $work->fresh()->status);
+
+        // Start work, record consumption = 12 lembar -> physical returnable in Production = 20 - 12 = 8 lembar
         $stages = $work->stages()->orderBy('position')->get();
         foreach ([$stages[0], $stages[1]] as $nonQc) {
             (new Production($this->users['operator']))->start($nonQc, $this->token());
@@ -234,7 +277,7 @@ class FinalizationIterationTest extends TestCase
         }
         (new Production($this->users['operator']))->handoverOutput($work->fresh(), 18, 'STH 18 pcs', $this->token());
         (new Warehouse($this->users['clerk']))->receiveOutput($work->fresh(), 18, 'Diterima Gudang', $this->token());
-        (new Production($this->users['operator']))->reconcile($mat->fresh(), 10, 0, $this->token());
+        (new Production($this->users['operator']))->reconcile($mat->fresh(), 12, 0, $this->token());
 
         $this->assertEquals(8.0, $mat->fresh()->returnable);
 
@@ -263,7 +306,7 @@ class FinalizationIterationTest extends TestCase
         $srb = MaterialReturn::sole();
         $srbLine = MaterialReturnLine::sole();
         $this->assertEquals(0, StockMovement::count() - $movementsBefore);
-        $this->assertEquals(480.0, (float) $this->sheet->fresh()->stock);
+        $this->assertEquals(478.0, (float) $this->sheet->fresh()->stock);
         $this->assertEquals(0.0, (float) $mat->fresh()->returned);
 
         // Cannot close SPK while SRB is pending Warehouse receipt
@@ -298,11 +341,11 @@ class FinalizationIterationTest extends TestCase
                 'notes' => 'Retry batch 1',
             ])->assertSessionHasNoErrors();
 
-        $this->assertEquals(485.0, (float) $this->sheet->fresh()->stock);
+        $this->assertEquals(483.0, (float) $this->sheet->fresh()->stock);
         $this->assertEquals(5.0, (float) $srbLine->fresh()->received);
         $this->assertEquals(3.0, (float) $srbLine->fresh()->remaining);
 
-        // Warehouse receives remaining 3 lembar -> stock becomes 488, unreconciled becomes 0 (20 - 10 - 0 waste - 2 transit_loss - 8 returned = 0)
+        // Warehouse receives remaining 3 lembar -> stock becomes 486, unreconciled becomes 0 (22 - 12 - 0 waste - 2 transit_loss - 8 returned = 0)
         $this->actingAs($this->users['clerk'])
             ->post(route('returns.receive', $srbLine), [
                 'operation_token' => $this->token(),
@@ -310,7 +353,7 @@ class FinalizationIterationTest extends TestCase
                 'notes' => 'Batch 2: 3 lembar sisa diterima.',
             ])->assertSessionHasNoErrors();
 
-        $this->assertEquals(488.0, (float) $this->sheet->fresh()->stock);
+        $this->assertEquals(486.0, (float) $this->sheet->fresh()->stock);
         $this->assertEquals(8.0, (float) $mat->fresh()->returned);
         $this->assertEquals(0.0, (float) $mat->fresh()->unreconciled);
 

@@ -2,7 +2,11 @@
 @extends('layouts.app')
 @section('title','Detail pengadaan')
 @section('content')
-<a class="back-link" href="{{ route('purchases.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke pengadaan</a><div class="page-heading"><div><div class="detail-title"><h1>{{ $purchase->number }}</h1><x-badge :value="$purchase->label"/></div><p>{{ $purchase->supplier->name }} · Perkiraan tiba {{ $purchase->expected_date->translatedFormat('d M Y') }}</p></div>
+@php
+    $poRemaining = $purchase->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted));
+    $poDueAlert = App\Support\DeadlineAlert::forDate($purchase->expected_date, ! in_array($purchase->status, App\Models\PurchaseOrder::OPEN_SENT, true) || $poRemaining <= 0, 'Tiba');
+@endphp
+<a class="back-link" href="{{ route('purchases.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke pengadaan</a><div class="page-heading"><div><div class="detail-title"><h1>{{ $purchase->number }}</h1><x-badge :value="$purchase->label"/>@if($poDueAlert)<x-badge :value="$poDueAlert['text']" :tone="$poDueAlert['tone']"/>@endif</div><p>{{ $purchase->supplier->name }} · Perkiraan tiba {{ $purchase->expected_date->translatedFormat('d M Y') }}</p></div>
 @can('purchase.financial')
 @if($purchase->status === 'supplier' || in_array($purchase->status,App\Models\PurchaseOrder::RELEASED,true))
 <a class="btn btn-outline" href="{{ route('documents.show',['purchase',$purchase->id]) }}" target="_blank"><x-icon name="print"/>Cetak PO</a>

@@ -179,11 +179,12 @@ class Warehouse extends Operation
             $this->checkMaterialHandover($work, $quantity, $requirement->initial_remaining);
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
             $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
-            $this->recordMaterialTransfer($work, $requirement, $quantity);
+            $transfer = $this->recordMaterialTransfer($work, $requirement, $quantity);
             if ($work->status === 'materials' && $work->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
             }
             $this->audit('work', $work->id, 'Bahan diserahkan', ['requirement_id' => $requirement->id, 'quantity' => $quantity]);
+            $this->notifyStbDispatched($work, $transfer);
 
             return $work->id;
         });
@@ -200,8 +201,9 @@ class Warehouse extends Operation
             Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token);
             $addition->increment('issued', $quantity);
             $requirement->increment('issued', $quantity);
-            $this->recordMaterialTransfer($work, $requirement, $quantity, $addition->id);
+            $transfer = $this->recordMaterialTransfer($work, $requirement, $quantity, $addition->id);
             $this->audit('work', $work->id, 'Bahan tambahan diserahkan', ['addition_id' => $addition->id, 'quantity' => $quantity]);
+            $this->notifyStbDispatched($work, $transfer);
 
             return $work->id;
         });
@@ -214,12 +216,22 @@ class Warehouse extends Operation
         $this->ensure($quantity > 0 && $quantity <= $remaining && round($quantity, 3) === $quantity, 'Jumlah melebihi sisa kebutuhan bahan atau presisinya tidak valid.');
     }
 
-    private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null): void
+    private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null): MaterialTransfer
     {
         $transfer = MaterialTransfer::create(['number' => self::number('STB'), 'work_order_id' => $work->id,
             'created_by' => $this->actor->id, 'issued_by' => $this->actor->id, 'issued_at' => now()]);
         $transfer->lines()->create(['material_requirement_id' => $requirement->id,
             'material_addition_id' => $additionId, 'quantity' => $quantity]);
+
+        return $transfer;
+    }
+
+    private function notifyStbDispatched(WorkOrder $work, MaterialTransfer $transfer): void
+    {
+        $msg = $transfer->number.' untuk '.$work->number.' telah dikeluarkan Gudang dan menunggu konfirmasi penerimaan fisik.';
+        $url = route('transfers.show', $transfer);
+        NotificationHub::notifyUsers([$work->operator_id], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+        NotificationHub::notifyRoles(['production'], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
     }
 
     public function returnMaterial(MaterialRequirement $requirement, float $quantity, string $notes, string $token): int
@@ -350,6 +362,18 @@ class Warehouse extends Operation
             $order->completeWhenFulfilled();
             $this->audit('order', $order->id, $pickup ? 'Barang diserahkan' : 'Barang dikirim',
                 ['shipment_id' => $shipment->id, 'quantity' => $shipment->lines->sum('quantity'), 'recipient' => $data['recipient']]);
+            if (! $pickup) {
+                NotificationHub::notifyRoles(
+                    ['sales'],
+                    'shipment_dispatched',
+                    'Surat jalan dikirim ke pelanggan',
+                    $shipment->number.' untuk '.$order->number.' telah dikirim Gudang dan menunggu konfirmasi penerimaan.',
+                    route('orders.show', $order).'#retur-pelanggan',
+                    'order',
+                    $order->id,
+                    $this->actor
+                );
+            }
 
             return $order->id;
         });

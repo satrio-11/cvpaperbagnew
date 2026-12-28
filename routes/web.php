@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\MasterController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\ReferenceController;
@@ -54,6 +55,9 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/pengembalian-bahan/baris/{line}/terima', [WorkflowController::class, 'receiveReturn'])->can('warehouse.execute')->name('returns.receive');
     Route::post('/pengembalian-bahan/{materialReturn}/batalkan', [WorkflowController::class, 'cancelReturn'])->name('returns.cancel');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::post('/notifikasi/{notification}/baca', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::get('/search', [DashboardController::class, 'search'])->name('search');
     Route::get('/referensi/{number}', [ReferenceController::class, 'show'])->name('references.show');
     Route::get('/penjualan/pesanan', [SalesController::class, 'index'])->name('orders.index');

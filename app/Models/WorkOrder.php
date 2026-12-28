@@ -54,7 +54,8 @@ class WorkOrder extends Record
     public function hasInitialMaterials(): bool
     {
         return $this->materials->every(fn ($material) => $this->requires_material_receipt
-            ? $material->resolved_transit_initial >= $material->initial : $material->initial_remaining <= 0);
+            ? ($material->initial <= 0 || $material->physical_ready_for_initial >= $material->initial)
+            : $material->initial_remaining <= 0);
     }
 
     public function stageCapacity(Stage $stage): int

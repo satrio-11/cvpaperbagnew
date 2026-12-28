@@ -50,13 +50,17 @@
     <button type="button" class="work-tab" data-tab-target="group-reconciliation">Penyelesaian SPK</button>
 </nav>
 
+@php
+    $workDueAlert = App\Support\DeadlineAlert::forDate($work->due_date, $work->status === 'closed');
+    $matDueAlert = $work->status === 'materials' ? App\Support\DeadlineAlert::forDate($work->scheduleSlot?->material_due_date, false, 'Bahan') : null;
+@endphp
 <div class="work-group-stack section-gap" data-work-group="group-overview" id="ringkasan-desain">
     <section class="form-panel" aria-label="Ringkasan SPK">
         <dl class="detail-overview">
             <div><dt>Target SPK</dt><dd>{{ $work->quantity }} pcs @if($work->replacement_quantity > 0)<span class="subtext">+{{ $work->replacement_quantity }} pengganti</span>@endif</dd></div>
             <div><dt>Lolos final</dt><dd>{{ $work->final_passed }} pcs</dd></div>
             <div><dt>Diterima Gudang</dt><dd>{{ $work->received }} pcs</dd></div>
-            <div><dt>Jadwal pelaksanaan</dt><dd>{{ $work->start_date->translatedFormat('d M') }} – {{ $work->due_date->translatedFormat('d M Y') }}@if($work->scheduleSlot?->resource)<span class="subtext">{{ $work->scheduleSlot->resource->name }}</span>@endif</dd></div>
+            <div><dt>Jadwal pelaksanaan</dt><dd>{{ $work->start_date->translatedFormat('d M') }} – {{ $work->due_date->translatedFormat('d M Y') }}@if($workDueAlert) <x-badge :value="$workDueAlert['text']" :tone="$workDueAlert['tone']"/>@endif @if($matDueAlert) <x-badge :value="$matDueAlert['text']" :tone="$matDueAlert['tone']"/>@endif @if($work->scheduleSlot?->resource)<span class="subtext">{{ $work->scheduleSlot->resource->name }}</span>@endif</dd></div>
             <div><dt>Operator</dt><dd>{{ $work->operator->name }}</dd></div>
             <div><dt>Prioritas</dt><dd>{{ $work->priority === 'high' ? 'Tinggi' : 'Normal' }}</dd></div>
         </dl>

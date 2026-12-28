@@ -129,7 +129,22 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
-        $order->load(['referenceProduct', 'lines.item', 'lines.reservation', 'lines.productionRequest.workOrders.stages.submissions', 'agreements', 'payments.creator', 'payments.verifier', 'shipments.creator', 'shipments.lines.orderLine', 'revisions']);
+        $order->load([
+            'referenceProduct',
+            'lines.item',
+            'lines.reservation',
+            'lines.productionRequest.workOrders.stages.submissions',
+            'lines.productionRequest.workOrders.materialTransfers.lines.receipts',
+            'lines.productionRequest.workOrders.outputHandovers.receipts',
+            'lines.productionRequest.workOrders.materials.transferLines.receipts',
+            'lines.productionRequest.workOrders.materials.additions',
+            'agreements',
+            'payments.creator',
+            'payments.verifier',
+            'shipments.creator',
+            'shipments.lines.orderLine',
+            'revisions',
+        ]);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
         return view('sales.show', ['order' => $order, 'events' => $events,

@@ -55,6 +55,16 @@ class MaterialReturnService extends Operation
                 'lines' => $preparedLines,
                 'notes' => $return->notes,
             ]);
+            NotificationHub::notifyRoles(
+                ['warehouse', 'clerk'],
+                'srb_requested',
+                'Pengajuan SRB sisa bahan',
+                $return->number.' dari '.$work->number.' menunggu konfirmasi penerimaan fisik Gudang.',
+                route('returns.show', $return),
+                'return',
+                $return->id,
+                $this->actor
+            );
 
             return $return->id;
         });

@@ -21,7 +21,12 @@
 <th class="text-right">Nilai PO</th>
 @endcan
 <th>Status</th><th class="text-right">Aksi</th></tr></thead><tbody>
-@forelse($purchases as $po)<tr><td><a class="document-link" href="{{ route('purchases.show',['purchase'=>$po,'list'=>request()->only(['q','status','page'])]) }}">{{ $po->number }}</a><span class="subtext">{{ $po->lines->count() }} jenis bahan</span></td><td>{{ $po->supplier->name }}</td><td>{{ $po->expected_date->translatedFormat('d M Y') }}</td>
+@forelse($purchases as $po)
+@php
+    $poRemaining = $po->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted));
+    $poDueAlert = App\Support\DeadlineAlert::forDate($po->expected_date, ! in_array($po->status, App\Models\PurchaseOrder::OPEN_SENT, true) || $poRemaining <= 0, 'Tiba');
+@endphp
+<tr><td><a class="document-link" href="{{ route('purchases.show',['purchase'=>$po,'list'=>request()->only(['q','status','page'])]) }}">{{ $po->number }}</a><span class="subtext">{{ $po->lines->count() }} jenis bahan</span></td><td>{{ $po->supplier->name }}</td><td>{{ $po->expected_date->translatedFormat('d M Y') }}@if($poDueAlert)<span class="subtext"><x-badge :value="$poDueAlert['text']" :tone="$poDueAlert['tone']"/></span>@endif</td>
 @can('purchase.financial')
 <td class="text-right"><strong>{{ App\Support\Format::money($po->total) }}</strong></td>
 @endcan

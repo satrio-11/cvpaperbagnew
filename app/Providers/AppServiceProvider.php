@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Agreement;
+use App\Models\InterdivisionNotification;
 use App\Models\Order;
 use App\Models\PurchaseOrder;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Support\Access;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -64,5 +66,22 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::defaultView('components.pagination');
         Date::setLocale('id');
+
+        View::composer('layouts.app', function ($view) {
+            if (! auth()->check()) {
+                return;
+            }
+            $uid = auth()->id();
+            $unread = InterdivisionNotification::where('user_id', $uid)->whereNull('read_at')->count();
+            $items = InterdivisionNotification::where('user_id', $uid)
+                ->orderByRaw('CASE WHEN read_at IS NULL THEN 0 ELSE 1 END')
+                ->latest('id')
+                ->limit(15)
+                ->get();
+            $view->with([
+                'unreadNotificationCount' => $unread,
+                'headerNotifications' => $items,
+            ]);
+        });
     }
 }

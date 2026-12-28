@@ -34,9 +34,13 @@
 @endcan<th>Tenggat</th>
 @can('sales.private')<th class="text-right">Total / sisa</th>
 @endcan<th>Status</th><th class="text-right">Aksi</th></tr></thead><tbody>
-@forelse($orders as $order)<tr><td><a class="document-link" href="{{ route('orders.show',['order'=>$order,'list'=>request()->only(['type','q','status','sort','penerimaan','page'])]) }}">{{ $order->number }}</a><span class="subtext">{{ $order->title }}</span><span class="subtext">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td>
+@forelse($orders as $order)
+@php
+    $dueAlert = App\Support\DeadlineAlert::forDate($order->due_date, in_array($order->status, ['completed', 'cancelled'], true));
+@endphp
+<tr><td><a class="document-link" href="{{ route('orders.show',['order'=>$order,'list'=>request()->only(['type','q','status','sort','penerimaan','page'])]) }}">{{ $order->number }}</a><span class="subtext">{{ $order->title }}</span><span class="subtext">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td>
 @can('sales.private')<td>{{ $order->customer_name }}</td>
-@endcan<td>{{ $order->due_date->translatedFormat('d M Y') }}</td>
+@endcan<td>{{ $order->due_date->translatedFormat('d M Y') }}@if($dueAlert)<span class="subtext"><x-badge :value="$dueAlert['text']" :tone="$dueAlert['tone']"/></span>@endif</td>
 @can('sales.private')<td class="money-stack text-right"><strong>{{ App\Support\Format::money($order->total) }}</strong><small>{{ $order->status === 'cancelled' ? 'Dana tersisa '.App\Support\Format::money($order->paid) : 'Sisa '.App\Support\Format::money($order->outstanding) }}</small></td>
 @endcan<td><x-badge :value="$order->label"/></td><td class="text-right"><a class="btn btn-outline btn-sm" href="{{ route('orders.show',['order'=>$order,'list'=>request()->only(['type','q','status','sort','penerimaan','page'])]) }}{{ $order->can_confirm ? '#pengesahan' : '' }}" aria-label="Lihat pesanan {{ $order->number }}">{{ $order->can_confirm ? 'Tinjau' : 'Lihat' }}</a></td></tr>
 @empty<tr><td colspan="{{ auth()->user()->can('sales.private') ? 6 : 4 }}"><x-empty title="Tidak ada pesanan yang sesuai" description="Buat pesanan baru atau ubah filter pencarian."/></td></tr>

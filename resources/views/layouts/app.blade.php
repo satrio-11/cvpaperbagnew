@@ -84,13 +84,47 @@
 </form>
 <a class="icon-button mobile-search" href="{{ route('search') }}" data-mobile-search aria-label="Cari dokumen atau item"><x-icon name="search"/></a>
 @endunless
-<a class="icon-button notification" href="{{ route('dashboard') }}#priorities" aria-label="Pekerjaan yang perlu perhatian"><x-icon name="bell"/><span></span></a>
 <span class="topbar-divider"></span>
 @endcan
+<button type="button" class="icon-button notification {{ ($unreadNotificationCount ?? 0) > 0 ? 'has-unread' : '' }}" data-dialog-open="notifikasi-panel" aria-label="Notifikasi antardivisi ({{ $unreadNotificationCount ?? 0 }} belum dibaca)"><x-icon name="bell"/>@if(($unreadNotificationCount ?? 0) > 0)<span class="notif-count">{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>@endif</button>
+<span class="topbar-divider"></span>
 <div class="topbar-user"><span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span><span class="topbar-user-role">{{ App\Support\Access::ROLES[auth()->user()->role] }}</span></div></div></header>
 <main id="main" class="main-content">
 @yield('content')
 <footer class="page-footer"><span>© {{ date('Y') }} CV Paperbag Abadi</span><span>ISCP <span>·</span> Integrated Supply Chain Platform</span></footer></main></div>
+<x-dialog id="notifikasi-panel" title="Notifikasi antardivisi">
+    @if(($headerNotifications ?? collect())->isNotEmpty())
+        @if(($unreadNotificationCount ?? 0) > 0)
+            <div class="notif-toolbar">
+                <span class="subtext">{{ $unreadNotificationCount }} notifikasi belum dibaca</span>
+                <form method="post" action="{{ route('notifications.read-all') }}">@csrf
+                    <button type="submit" class="btn btn-outline btn-sm">Tandai semua dibaca</button>
+                </form>
+            </div>
+        @endif
+        <ul class="notif-list">
+            @foreach($headerNotifications as $notif)
+                <li class="notif-item {{ $notif->read_at === null ? 'is-unread' : '' }}">
+                    <div class="notif-item-body">
+                        <strong>{{ $notif->title }}</strong>
+                        <p>{{ $notif->message }}</p>
+                        <small>{{ $notif->created_at?->diffForHumans() }}</small>
+                    </div>
+                    <div class="notif-item-actions">
+                        <a class="btn btn-primary btn-sm" href="{{ route('notifications.open', $notif) }}">Buka</a>
+                        @if($notif->read_at === null)
+                            <form method="post" action="{{ route('notifications.read', $notif) }}">@csrf
+                                <button type="submit" class="btn btn-outline btn-sm">Dibaca</button>
+                            </form>
+                        @endif
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    @else
+        <x-empty title="Belum ada notifikasi" description="Peristiwa lintas divisi muncul otomatis saat ada pengesahan Custom, SPK baru, STB, antrean QC, STH/SRB, atau Surat Jalan." icon="bell"/>
+    @endif
+</x-dialog>
 <x-flash-messages/>
 @stack('scripts')
 </body></html>

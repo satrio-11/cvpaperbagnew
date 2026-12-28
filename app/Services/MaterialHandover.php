@@ -44,6 +44,10 @@ class MaterialHandover extends Operation
             }
             $transfer->update(['issued_at' => now(), 'issued_by' => $this->actor->id, 'ttd_pengirim_path' => $signaturePath]);
             $this->audit('work', $work->id, 'Bahan keluar; menunggu Produksi', ['transfer_id' => $transfer->id]);
+            $msg = $transfer->number.' untuk '.$work->number.' telah dikeluarkan Gudang dan menunggu konfirmasi penerimaan fisik.';
+            $url = route('transfers.show', $transfer);
+            NotificationHub::notifyUsers([$work->operator_id], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+            NotificationHub::notifyRoles(['production'], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
 
             return $transfer->id;
         });

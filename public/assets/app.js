@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     canvas.addEventListener('pointerdown', event => {
       if (event.button && event.button !== 0) return;
       drawing = true;
-      try { canvas.setPointerCapture?.(event.pointerId); } catch {}
+      try { canvas.setPointerCapture?.(event.pointerId); } catch { }
       const pt = coords(event);
       ctx.beginPath();
       ctx.moveTo(pt.x, pt.y);
@@ -224,11 +224,11 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       return;
     }
-    form.setAttribute('data-submitting','');
+    form.setAttribute('data-submitting', '');
     const btn = e.submitter;
     if (btn) {
-      if (btn.name) { const input = document.createElement('input'); input.type='hidden'; input.name=btn.name; input.value=btn.value; input.dataset.savedSubmitter=''; form.append(input); }
-      btn.disabled = true; btn.setAttribute('aria-busy','true');
+      if (btn.name) { const input = document.createElement('input'); input.type = 'hidden'; input.name = btn.name; input.value = btn.value; input.dataset.savedSubmitter = ''; form.append(input); }
+      btn.disabled = true; btn.setAttribute('aria-busy', 'true');
     }
   }));
   window.addEventListener('pageshow', () => {
@@ -278,32 +278,32 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   const reindex = el => {
-    el.querySelectorAll('[data-line]').forEach((row,i) => row.querySelectorAll('[name]').forEach(input => {
-      input.name = input.name.replace(/\[\d+\]/,'['+i+']');
-      if (input.id) input.id=input.name;
-      const label=input.closest('.field')?.querySelector('label'); if(label) label.htmlFor=input.name;
+    el.querySelectorAll('[data-line]').forEach((row, i) => row.querySelectorAll('[name]').forEach(input => {
+      input.name = input.name.replace(/\[\d+\]/, '[' + i + ']');
+      if (input.id) input.id = input.name;
+      const label = input.closest('.field')?.querySelector('label'); if (label) label.htmlFor = input.name;
     }));
   };
   document.querySelectorAll('[data-repeater]').forEach(el => {
     el.addEventListener('click', e => {
-      const remove=e.target.closest('[data-remove-line]');
-      if (remove && el.querySelectorAll('[data-line]').length>1) { remove.closest('[data-line]').remove(); reindex(el); calculate(); }
+      const remove = e.target.closest('[data-remove-line]');
+      if (remove && el.querySelectorAll('[data-line]').length > 1) { remove.closest('[data-line]').remove(); reindex(el); calculate(); }
       if (e.target.closest('[data-add-line]')) {
-        const template=el.querySelector('template');
-        const node=template.content.cloneNode(true);
+        const template = el.querySelector('template');
+        const node = template.content.cloneNode(true);
         addSelectSearch(node);
         el.querySelector('[data-lines]').append(node);
         reindex(el);
         calculate();
-        el.dispatchEvent(new Event('rows-added', {bubbles: true}));
+        el.dispatchEvent(new Event('rows-added', { bubbles: true }));
       }
     });
   });
   const workPlan = document.querySelector('[data-work-plan]');
   if (workPlan) {
     const target = workPlan.elements.quantity;
-    const amount = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 3});
-    const rateFormat = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 5});
+    const amount = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
+    const rateFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 5 });
     const list = workPlan.querySelector('[data-lines]');
     const template = workPlan.querySelector('template');
     const useStandard = row => {
@@ -322,7 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const option = row.querySelector('[data-plan-item]').selectedOptions[0];
       const quantity = row.querySelector('[data-plan-quantity]');
       const reserve = row.querySelector('[data-plan-reserve]');
-      const {unit, rate, step, note, available} = option?.dataset ?? {};
+      const { unit, rate, step, note, available } = option?.dataset ?? {};
       reserve.disabled = !rate;
       quantity.step = step || '0.001';
       quantity.min = quantity.step;
@@ -335,7 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const tone = !unit ? 'gray' : stock <= 0 ? 'red' : missing ? 'yellow' : 'green';
       const status = row.querySelector('[data-plan-status]');
       status.className = 'badge badge-' + tone;
-      status.lastChild.textContent = {gray:'—', red:'Habis', yellow:'Kurang', green:'Cukup'}[tone];
+      status.lastChild.textContent = { gray: '—', red: 'Habis', yellow: 'Kurang', green: 'Cukup' }[tone];
     };
     const refreshAll = () => list.querySelectorAll('[data-line]').forEach(refresh);
     workPlan.addEventListener('input', event => {
@@ -393,7 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const estimate = Number(item?.dataset.estimate || 0);
     const hint = extraMaterial.querySelector('[data-replacement-estimate]');
     hint.hidden = extraMaterial.querySelector('[name="reason"]').value !== 'scrap' || estimate <= 0;
-    if (!hint.hidden) hint.textContent = 'Acuan untuk pengganti yang belum direncanakan: '+new Intl.NumberFormat('id-ID').format(estimate)+' dalam satuan bahan yang dipilih. Sesuaikan menurut tahap dan komponen yang masih layak.';
+    if (!hint.hidden) hint.textContent = 'Acuan untuk pengganti yang belum direncanakan: ' + new Intl.NumberFormat('id-ID').format(estimate) + ' dalam satuan bahan yang dipilih. Sesuaikan menurut tahap dan komponen yang masih layak.';
   }
   extraMaterial?.addEventListener('change', showMaterialEstimate);
   if (extraMaterial) showMaterialEstimate();
@@ -404,8 +404,8 @@ document.addEventListener('DOMContentLoaded', () => {
     rejected.addEventListener('input', requireReason);
     requireReason();
   });
-  const currency = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
-  const orderForm=document.querySelector('[data-order-form]');
+  const currency = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+  const orderForm = document.querySelector('[data-order-form]');
   if (orderForm) {
     const reference = orderForm.querySelector('[data-catalog-reference]');
     const copy = orderForm.querySelector('[data-copy-specification]');
@@ -414,7 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reference.addEventListener('change', showCopy);
     copy.addEventListener('click', () => {
       Object.entries(specification()).forEach(([key, value]) => {
-        const field = orderForm.elements['specification['+key+']'];
+        const field = orderForm.elements['specification[' + key + ']'];
         if (field) field.value = value;
       });
     });
@@ -475,21 +475,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     shipping.querySelector('[data-shipping-hint]').textContent = direct ? 'Ongkir dibayar langsung ke ekspedisi.'
       : free ? 'Pesanan memenuhi kebijakan gratis ongkir.'
-      : method === 'delivery' ? 'Minimum antar perusahaan '+currency(policy.minimum_antar)+'. Ongkir dibayar saat pelunasan.'
-      : method === 'expedition' ? 'Gunakan ongkir yang disepakati. Dibayar saat pelunasan.' : '';
+        : method === 'delivery' ? 'Minimum antar perusahaan ' + currency(policy.minimum_antar) + '. Ongkir dibayar saat pelunasan.'
+          : method === 'expedition' ? 'Gunakan ongkir yang disepakati. Dibayar saat pelunasan.' : '';
     return charged ? Number(fee.value || 0) : 0;
   }
   function calculate() {
-    if(!orderForm) return;
-    const type=orderForm.querySelector('[name=type]:checked')?.value || 'ready';
+    if (!orderForm) return;
+    const type = orderForm.querySelector('[name=type]:checked')?.value || 'ready';
     orderForm.querySelectorAll('[data-order-type]').forEach(section => {
-      const active=section.dataset.orderType===type; section.hidden=!active;
-      section.querySelectorAll('input,select,textarea').forEach(input => input.disabled=!active);
+      const active = section.dataset.orderType === type; section.hidden = !active;
+      section.querySelectorAll('input,select,textarea').forEach(input => input.disabled = !active);
     });
-    let total=0,qty=0;
-    if(type==='custom') {
-      qty=Number(orderForm.querySelector('[name=quantity]')?.value || 0);
-      total=qty*Number(orderForm.querySelector('[name=unit_price]')?.value || 0);
+    let total = 0, qty = 0;
+    if (type === 'custom') {
+      qty = Number(orderForm.querySelector('[name=quantity]')?.value || 0);
+      total = qty * Number(orderForm.querySelector('[name=unit_price]')?.value || 0);
     } else {
       orderForm.querySelectorAll('[data-line]').forEach(row => {
         const selected = row.querySelector('[data-ready-product]').selectedOptions[0];
@@ -506,26 +506,26 @@ document.addEventListener('DOMContentLoaded', () => {
         qty += count;
         total += Number(selected.dataset.price) * count;
         const stock = new Intl.NumberFormat('id-ID').format(Number(selected.dataset.stock));
-        hint.textContent = stock+' pcs tersedia · '+currency(Number(selected.dataset.price))+'/pcs';
+        hint.textContent = stock + ' pcs tersedia · ' + currency(Number(selected.dataset.price)) + '/pcs';
       });
     }
     const fee = updateShipping(orderForm, total);
     const bill = total + fee;
-    const deposit=type==='custom' ? Number(orderForm.dataset.depositPercent) : 100;
-    const minimum = type === 'custom' ? Math.ceil(total*deposit/100) : bill;
+    const deposit = type === 'custom' ? Number(orderForm.dataset.depositPercent) : 100;
+    const minimum = type === 'custom' ? Math.ceil(total * deposit / 100) : bill;
     document.querySelector('[data-product-subtotal]').textContent = currency(total);
     document.querySelector('[data-shipping-fee]').textContent = currency(fee);
     document.querySelector('[data-total]')?.replaceChildren(document.createTextNode(currency(bill)));
-    document.querySelector('[data-total-qty]')?.replaceChildren(document.createTextNode(qty+' pcs'));
+    document.querySelector('[data-total-qty]')?.replaceChildren(document.createTextNode(qty + ' pcs'));
     document.querySelector('[data-deposit]')?.replaceChildren(document.createTextNode(currency(minimum)));
-    document.querySelector('[data-deposit-label]')?.replaceChildren(document.createTextNode(type==='custom' ? 'DP minimum ('+deposit+'%)' : 'Pembayaran penuh'));
+    document.querySelector('[data-deposit-label]')?.replaceChildren(document.createTextNode(type === 'custom' ? 'DP minimum (' + deposit + '%)' : 'Pembayaran penuh'));
     const balance = document.querySelector('[data-balance-row]');
     balance.hidden = type !== 'custom';
-    balance.querySelector('[data-balance]').textContent = currency(bill-minimum);
+    balance.querySelector('[data-balance]').textContent = currency(bill - minimum);
   }
-  orderForm?.addEventListener('input',calculate); orderForm?.addEventListener('change',calculate); calculate();
+  orderForm?.addEventListener('input', calculate); orderForm?.addEventListener('change', calculate); calculate();
   document.querySelector('[data-customer-select]')?.addEventListener('change', e => {
-    const field=document.querySelector('[name=address]'); if(field) field.value=e.target.selectedOptions[0]?.dataset.address || '';
+    const field = document.querySelector('[name=address]'); if (field) field.value = e.target.selectedOptions[0]?.dataset.address || '';
   });
   const revision = document.querySelector('[data-shipping-revision]');
   if (revision) {
@@ -538,7 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
     revision.addEventListener('change', preview);
     preview();
   }
-  document.querySelectorAll('[data-print]').forEach(el=>el.addEventListener('click',()=>window.print()));
+  document.querySelectorAll('[data-print]').forEach(el => el.addEventListener('click', () => window.print()));
   const workTabs = document.querySelector('[data-work-tabs]');
   if (workTabs) {
     const buttons = Array.from(workTabs.querySelectorAll('[data-tab-target]'));

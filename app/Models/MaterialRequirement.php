@@ -64,6 +64,30 @@ class MaterialRequirement extends Record
         return round((float) $this->transferLines()->whereNull('material_addition_id')->with('receipts')->get()->sum('accepted'), 3);
     }
 
+    public function getAcceptedTransitReplacementAttribute(): float
+    {
+        return round((float) $this->transferLines()
+            ->whereHas('addition', fn ($q) => $q->where('reason', 'transit'))
+            ->with('receipts')
+            ->get()
+            ->sum('accepted'), 3);
+    }
+
+    public function getPhysicalReadyForInitialAttribute(): float
+    {
+        return round($this->accepted_initial + $this->accepted_transit_replacement, 3);
+    }
+
+    public function getTransitShortfallAttribute(): float
+    {
+        $initialDiscrepancy = round((float) $this->transferLines()->whereNull('material_addition_id')->sum('discrepancy_quantity'), 3);
+        if ($initialDiscrepancy <= 0) {
+            return 0.0;
+        }
+
+        return max(0.0, round($this->initial - $this->physical_ready_for_initial, 3));
+    }
+
     public function getResolvedTransitInitialAttribute(): float
     {
         return round((float) $this->transferLines()->whereNull('material_addition_id')->with('receipts')->get()

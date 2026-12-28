@@ -64,7 +64,10 @@
                         @endif
                     </td>
                     <td><strong>{{ $need->remaining }} pcs</strong></td>
-                    <td>{{ \Carbon\Carbon::parse($need->due_date)->format('d/m/Y') }}</td>
+                    @php
+                        $needAlert = App\Support\DeadlineAlert::forDate(\Carbon\Carbon::parse($need->due_date), false);
+                    @endphp
+                    <td>{{ \Carbon\Carbon::parse($need->due_date)->format('d/m/Y') }}@if($needAlert)<span class="subtext"><x-badge :value="$needAlert['text']" :tone="$needAlert['tone']"/></span>@endif</td>
                     <td class="text-right"><a class="btn btn-primary btn-sm" href="{{ route('production.create', $need) }}"><x-icon name="plus"/>Terbitkan SPK</a></td>
                 </tr>
             @empty
@@ -145,11 +148,17 @@
                         @if($scrapProposed > 0)<span class="subtext text-red">{{ $scrapProposed }} pcs usulan rusak</span>@endif
                     </td>
                     <td>
+                        @php
+                            $workDueAlert = App\Support\DeadlineAlert::forDate($work->due_date, $work->status === 'closed');
+                            $matDueAlert = $work->status === 'materials' ? App\Support\DeadlineAlert::forDate($work->scheduleSlot?->material_due_date, false, 'Bahan') : null;
+                        @endphp
                         <strong>{{ $work->operator->name }}</strong>
                         <span class="subtext">{{ $work->start_date->format('d/m') }} – {{ $work->due_date->format('d/m/Y') }}</span>
                         @if($work->scheduleSlot?->resource)
                             <span class="subtext">{{ $work->scheduleSlot->resource->name }}</span>
                         @endif
+                        @if($workDueAlert)<span class="subtext"><x-badge :value="$workDueAlert['text']" :tone="$workDueAlert['tone']"/></span>@endif
+                        @if($matDueAlert)<span class="subtext"><x-badge :value="$matDueAlert['text']" :tone="$matDueAlert['tone']"/></span>@endif
                     </td>
                     <td>
                         <strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs lolos final</strong>

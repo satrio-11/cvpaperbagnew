@@ -56,11 +56,11 @@ Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:se
 5. Jika Windows Firewall meminta izin, izinkan port untuk jaringan privat yang dipakai demo. Skrip tidak mengubah firewall otomatis.
 6. Muat ulang halaman setelah peran lain menyimpan perubahan. Tidak memerlukan websocket/queue worker.
 
-Aset menggunakan alamat request; tidak ditulis khusus ke 127.0.0.1. `SESSION_DOMAIN=null`. Jangan memindahkan SQLite ke folder network share. Jika Wi-Fi kampus memakai client isolation, gunakan hotspot sendiri atau jaringan yang mengizinkan koneksi antarperangkat. Uji LAN lintas perangkat belum dilakukan di lingkungan pengembangan ini; pengujian browser memakai localhost dengan akun berbeda.
+Aset menggunakan alamat request; tidak ditulis khusus ke 127.0.0.1. `SESSION_DOMAIN=null`. Jangan memindahkan SQLite ke folder network share. Jika Wi-Fi kampus memakai client isolation, gunakan hotspot sendiri atau jaringan yang mengizinkan koneksi antarperangkat. Uji akses LAN 9 akun melalui HTTP pada antarmuka Wi-Fi telah diverifikasi berjalan; untuk simulasi 3 laptop, jalankan MySQL terpusat sesuai konfigurasi `.env`.
 
-## Data latihan bawaan
+## Data operasional awal & kebersihan tampilan Expo
 
-Semua harga, kontak, alamat, bukti, dan logo adalah simulasi. PNG kesepakatan demo diberi penanda SIMULASI, bukan bukti persetujuan nyata.
+Seluruh tampilan antarmuka utama dan gambar kesepakatan bawaan telah dibersihkan dari label *Mode demo*, *Simulasi*, maupun *Latihan* untuk kesiapan presentasi Expo. Data bawaan tetap memuat skenario operasional realistis berikut (nilai harga/saldo acuan tetap perlu verifikasi resmi perusahaan sebelum pemakaian produksi live):
 
 - Ready Stock Kraft: fisik 200, alokasi 100, tersedia 100. Pesanan Toko Laras sudah lunas dan disahkan; Petugas Gudang dapat menyerahkan 100 untuk mencapai fisik 100, alokasi 0.
 - Custom Nusantara: 500 pcs × Rp4.000, DP Rp1.000.000, desain v1 disepakati, satu SPK dengan kebutuhan 520 lembar Kraft. Bahan awal 300; PO 250 sudah diterima 240 baik/10 gagal. Saldo Kraft 540; kewajiban PO masih 10.

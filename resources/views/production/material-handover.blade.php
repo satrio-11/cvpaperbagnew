@@ -21,6 +21,19 @@
         <a class="btn-link" href="{{ route('transfers.index') }}">Semua dokumen STB</a>
     </div>
 
+    @php($transitShortfalls = $work->materials->filter(fn ($m) => $m->transit_shortfall > 0))
+    @if($transitShortfalls->isNotEmpty())
+        <div class="panel-body">
+            <div class="inline-note is-warning" role="alert">
+                <strong>Kekurangan bahan fisik akibat selisih transit:</strong>
+                @foreach($transitShortfalls as $shortMat)
+                    <span>{{ $shortMat->item->name }} diterima fisik {{ App\Support\Format::qty($shortMat->physical_ready_for_initial) }} dari {{ App\Support\Format::qty($shortMat->initial) }} {{ $shortMat->item->unit }} (kurang <strong>{{ App\Support\Format::qty($shortMat->transit_shortfall) }} {{ $shortMat->item->unit }}</strong>).</span>
+                @endforeach
+                SPK tetap ditahan pada status <strong>Menunggu bahan</strong> sampai Kepala Produksi mengajukan bahan pengganti transit, Gudang menyerahkan, dan Produksi mengonfirmasi penerimaannya.
+            </div>
+        </div>
+    @endif
+
     @if($issuedTotal > 0)
         <div class="panel-body">
             <div class="flow-meter" aria-label="Indikator progres fisik STB">

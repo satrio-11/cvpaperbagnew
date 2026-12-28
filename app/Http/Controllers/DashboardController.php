@@ -42,7 +42,7 @@ class DashboardController extends Controller
                 ->latest('id')->get();
         }
         $works = $user->canAny(['production.view', 'warehouse.execute'])
-            ? WorkOrder::with(['stages.submissions'])->where('status', '!=', 'closed')
+            ? WorkOrder::with(['stages.submissions', 'scheduleSlot'])->where('status', '!=', 'closed')
                 ->when($role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->get()
             : collect();
         $low = $user->can('warehouse.view') ? Item::where('kind', 'material')->stockCondition('attention')->count() : 0;
@@ -102,6 +102,17 @@ class DashboardController extends Controller
             $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
         }
         if ($user->can('sales.manage')) {
+            $activeOrders = $orders->whereNotIn('status', ['completed', 'cancelled']);
+            $overdueOrders = $activeOrders->filter(fn ($o) => $o->due_date->lt(today()))->count();
+            $soonOrders = $activeOrders->filter(fn ($o) => $o->due_date->between(today(), today()->addDays(2)))->count();
+            if ($overdueOrders || $soonOrders) {
+                $parts = array_filter([
+                    $overdueOrders ? $overdueOrders.' pesanan melewati tenggat' : null,
+                    $soonOrders ? $soonOrders.' pesanan tenggat ≤ 2 hari' : null,
+                ]);
+                $priorities[] = ['icon' => 'clock', 'tone' => $overdueOrders ? 'red' : 'yellow', 'title' => implode(' · ', $parts),
+                    'description' => 'Tinjau pesanan yang mendekati atau melewati tanggal target selesai.', 'href' => route('orders.index')];
+            }
             $pendingReceipts = $orders->where('status', 'confirmed')->sum(fn ($order) => $order->shipments->where('awaiting_receipt')->count());
             if ($pendingReceipts) {
                 $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $pendingReceipts.' pengiriman menunggu konfirmasi pelanggan',
@@ -126,6 +137,18 @@ class DashboardController extends Controller
             }
         }
         if (in_array($role, ['production', 'operator', 'qc'], true)) {
+            $overdueWorks = $works->filter(fn ($w) => $w->due_date->lt(today()))->count();
+            $soonWorks = $works->filter(fn ($w) => $w->due_date->between(today(), today()->addDays(2)))->count();
+            $matDueWorks = $works->filter(fn ($w) => $w->status === 'materials' && $w->scheduleSlot?->material_due_date && $w->scheduleSlot->material_due_date->lte(today()->addDays(2)))->count();
+            if ($overdueWorks || $soonWorks || $matDueWorks) {
+                $parts = array_filter([
+                    $overdueWorks ? $overdueWorks.' SPK terlambat' : null,
+                    $soonWorks ? $soonWorks.' SPK tenggat ≤ 2 hari' : null,
+                    $matDueWorks ? $matDueWorks.' SPK tenggat bahan ≤ 2 hari' : null,
+                ]);
+                $priorities[] = ['icon' => 'clock', 'tone' => $overdueWorks ? 'red' : 'yellow', 'title' => implode(' · ', $parts),
+                    'description' => 'Periksa jadwal SPK dan kesiapan bahan agar tidak menghambat penyerahan.', 'href' => route('production.index')];
+            }
             $readyWorks = $works->where('status', 'ready')->count();
             $materialsWorks = $works->where('status', 'materials')->count();
             if ($revisionsPending) {
@@ -165,6 +188,12 @@ class DashboardController extends Controller
             }
         }
         if ($user->can('warehouse.execute')) {
+            $matAlertWorks = $works->filter(fn ($w) => $w->status === 'materials'
+                && (($w->scheduleSlot?->material_due_date && $w->scheduleSlot->material_due_date->lte(today()->addDays(2))) || $w->due_date->lte(today()->addDays(2))))->count();
+            if ($matAlertWorks) {
+                $priorities[] = ['icon' => 'clock', 'tone' => 'yellow', 'title' => $matAlertWorks.' SPK menunggu bahan dekat/lewat tenggat',
+                    'description' => 'Prioritaskan pengeluaran STB agar SPK dapat segera mulai.', 'href' => route('warehouse.tasks', ['group' => 'out'])];
+            }
             if ($awaitingMaterials) {
                 $priorities[] = ['icon' => 'factory', 'tone' => 'yellow', 'title' => $awaitingMaterials.' SPK menunggu bahan',
                     'description' => 'Siapkan bahan sesuai kebutuhan SPK.', 'href' => route('warehouse.tasks', ['group' => 'out'])];
@@ -203,6 +232,18 @@ class DashboardController extends Controller
             }
         }
         if (in_array($role, ['warehouse', 'clerk']) && $openPurchases) {
+            $openPoList = PurchaseOrder::with('lines')->whereIn('status', PurchaseOrder::OPEN_SENT)->get()
+                ->filter(fn ($po) => $po->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted)) > 0);
+            $overduePos = $openPoList->filter(fn ($po) => $po->expected_date->lt(today()))->count();
+            $soonPos = $openPoList->filter(fn ($po) => $po->expected_date->between(today(), today()->addDays(2)))->count();
+            if ($overduePos || $soonPos) {
+                $poParts = array_filter([
+                    $overduePos ? $overduePos.' PO melewati perkiraan tiba' : null,
+                    $soonPos ? $soonPos.' PO tiba ≤ 2 hari' : null,
+                ]);
+                $priorities[] = ['icon' => 'clock', 'tone' => $overduePos ? 'red' : 'yellow', 'title' => implode(' · ', $poParts),
+                    'description' => 'Tindak lanjuti penerimaan barang atau koordinasi supplier.', 'href' => route('purchases.index')];
+            }
             $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $openPurchases.' PO belum terpenuhi', 'description' => 'Catat jumlah datang, lolos, dan ditolak.', 'href' => route('purchases.index')];
         }
         $recent = $orders->take(5);
