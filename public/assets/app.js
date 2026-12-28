@@ -53,6 +53,10 @@ document.addEventListener('DOMContentLoaded', () => {
       trigger.addEventListener('click', event => {
         event.preventDefault();
         if (document.querySelector('dialog[open]') && !dialog.hasAttribute('data-allow-nested')) return;
+        if (trigger.dataset.presetReason) {
+          const reasonSelect = dialog.querySelector('select[name="reason"]');
+          if (reasonSelect) reasonSelect.value = trigger.dataset.presetReason;
+        }
         opener = trigger;
         dialog.showModal();
       });

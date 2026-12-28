@@ -43,7 +43,7 @@
                 <p>
                     @if($order->status === 'draft')
                         @if($order->type==='custom')
-                            DP minimum {{ App\Support\Format::money($order->confirmation_amount) }} ({{ $order->deposit_percent }}%). Sahkan pesanan setelah jadwal, kesepakatan v{{ $order->version }}, dan DP terpenuhi.
+                            DP minimum {{ App\Support\Format::money($order->confirmation_amount) }} ({{ $order->deposit_percent }}%). Sahkan pesanan setelah kesepakatan v{{ $order->version }} dan DP terpenuhi.
                         @elseif($order->can_confirm)
                             Pembayaran sudah lunas dan stok cukup. Sahkan agar pesanan muncul di Barang keluar Gudang.
                         @elseif($order->label === 'Menunggu stok')
@@ -501,7 +501,7 @@
                     @endforeach
                     <x-field label="Jumlah baru (pcs)" name="quantity" type="number" min="1" :value="$order->lines->sum('quantity')" dialog="dialog-revise-custom" :required="true"/>
                     <x-field label="Harga / pcs (Rp)" name="unit_price" type="number" min="1" step="1" :value="$order->lines->first()->unit_price" dialog="dialog-revise-custom" :required="true"
-                        :hint="'Jika harga diubah, minimum '.App\Support\Format::money(App\Support\OrderPricing::minimum($customTariff)).' per pcs.'"/>
+                        :hint="'Batas bawah jika diubah: '.App\Support\Format::money(App\Support\OrderPricing::minimum($customTariff)).'/pcs. Harga di atas tarif standar diperbolehkan sesuai spesifikasi.'"/>
                     <x-field label="Target baru" name="due_date" type="date" :value="$order->due_date->toDateString()" dialog="dialog-revise-custom" :required="true"/>
                 </div>
                 <x-field label="Ringkasan perubahan" name="reason" type="textarea" dialog="dialog-revise-custom" :required="true"/>

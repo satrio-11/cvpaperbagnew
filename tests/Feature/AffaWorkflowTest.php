@@ -112,11 +112,11 @@ class AffaWorkflowTest extends TestCase
 
     private function schedule(Order $order, ?int $resource = null, int $start = 0, int $end = 2): ScheduleSlot
     {
-        $service = new Scheduling($this->actors['sales']);
+        $service = new Scheduling($this->actors['production']);
 
         return ScheduleSlot::findOrFail($service->propose(['order_id' => $order->id, 'schedule_resource_id' => $resource ?? ScheduleResource::first()->id,
             'start_date' => today()->addDays($start), 'end_date' => today()->addDays($end), 'material_due_date' => today()->addDays($start),
-            'reason' => 'Usulan slot berdasarkan antrean uji.'], $this->token()));
+            'reason' => 'Penetapan jadwal berdasarkan antrean uji.'], $this->token()));
     }
 
     private function agree(Order $order): void
@@ -135,8 +135,7 @@ class AffaWorkflowTest extends TestCase
     private function work(int $quantity = 50, bool $checkpoints = false): WorkOrder
     {
         $order = $this->order(true);
-        $slot = $this->schedule($order);
-        (new Scheduling($this->actors['production']))->decide($slot, true, 'Kapasitas uji sudah diperiksa.', $this->token());
+        $this->schedule($order);
         $this->agree($order);
         $this->pay($order);
         $this->sales()->confirm($order, $this->token());
@@ -342,26 +341,78 @@ class AffaWorkflowTest extends TestCase
         $this->get($printUrl)->assertForbidden();
     }
 
-    public function test_shared_schedule_rejects_collisions_and_expired_tentative_slots(): void
+    public function test_shared_schedule_rejects_collisions_and_sales_is_read_only(): void
     {
         $a = $this->order(true);
         $b = $this->order(true);
+
+        // Sales can view schedule (read-only) but cannot create slots.
+        $this->actingAs($this->actors['sales'])->get(route('schedule.index'))
+            ->assertOk()
+            ->assertSee('Pantau kepadatan antrean produksi sebelum menjanjikan tanggal selesai ke pelanggan.')
+            ->assertDontSee('ajukan-slot', false)
+            ->assertDontSee('Tetapkan jadwal');
+        $this->actingAs($this->actors['sales'])->post(route('schedule.store'), [
+            'operation_token' => $this->token(),
+            'schedule_resource_id' => ScheduleResource::first()->id,
+            'order_id' => $a->id,
+            'start_date' => today()->addDay()->toDateString(),
+            'end_date' => today()->addDays(3)->toDateString(),
+            'material_due_date' => today()->addDay()->toDateString(),
+            'reason' => 'Sales tidak boleh membuat jadwal',
+        ])->assertForbidden();
+
+        // Production creates a slot that is immediately confirmed without a tentative step.
         $slot = $this->schedule($a, start: 1, end: 3);
+        $this->assertSame('confirmed', $slot->status);
+        $this->assertNull($slot->expires_at);
         $this->rejected(fn () => $this->schedule($b, start: 3, end: 4));
         $this->assertDatabaseCount('schedule_slots', 1);
+
+        // Legacy tentative slot expired > 48h still cannot be confirmed.
+        $legacy = ScheduleSlot::create([
+            'schedule_resource_id' => ScheduleResource::first()->id,
+            'order_id' => $b->id,
+            'order_version' => $b->version,
+            'start_date' => today()->addDays(6),
+            'end_date' => today()->addDays(8),
+            'material_due_date' => today()->addDays(6),
+            'status' => 'tentative',
+            'expires_at' => now()->addHour(),
+            'reason' => 'Slot tentatif lama',
+            'created_by' => $this->actors['production']->id,
+        ]);
         $this->travel(49)->hours();
-        $this->rejected(fn () => (new Scheduling($this->actors['production']))->decide($slot, true, 'Slot diperiksa setelah kedaluwarsa.', $this->token()));
+        $this->rejected(fn () => (new Scheduling($this->actors['production']))->decide($legacy, true, 'Slot diperiksa setelah kedaluwarsa.', $this->token()));
     }
 
-    public function test_custom_requires_confirmed_schedule_and_locks_it_into_agreement(): void
+    public function test_custom_agreement_and_confirmation_work_without_pre_spk_schedule(): void
     {
         $order = $this->order(true);
-        $this->rejected(fn () => $this->agree($order));
-        $slot = $this->schedule($order);
-        (new Scheduling($this->actors['production']))->decide($slot, true, 'Waktu tersedia sudah dikonfirmasi.', $this->token());
         $this->agree($order);
-        $this->assertSame($slot->id, $order->current_agreement->snapshot['schedule']['id']);
-        $this->rejected(fn () => (new Scheduling($this->actors['production']))->decide($slot, false, 'Dibatalkan tanpa revisi pelanggan.', $this->token()));
+        $this->pay($order);
+        $this->sales()->confirm($order, $this->token());
+        $this->assertSame('confirmed', $order->fresh()->status);
+
+        // Issuing SPK directly creates a confirmed ScheduleSlot linked to work_order_id.
+        $need = $order->lines()->sole()->productionRequest;
+        $work = WorkOrder::findOrFail($this->production()->issue($need, [
+            'quantity' => 50,
+            'operator_id' => $this->actors['operator']->id,
+            'schedule_resource_id' => ScheduleResource::first()->id,
+            'start_date' => today(),
+            'due_date' => today()->addDays(2),
+            'material_due_date' => today(),
+            'priority' => 'normal',
+            'quality_standard' => 'Ukuran, cetak dan kekuatan diperiksa.',
+            'materials' => [['item_id' => $this->material->id, 'quantity' => 50]],
+            'stages' => ['QC final'],
+        ], $this->token()));
+
+        $slot = ScheduleSlot::where('work_order_id', $work->id)->sole();
+        $this->assertSame('confirmed', $slot->status);
+        $this->assertSame($order->id, $slot->order_id);
+        $this->rejected(fn () => (new Scheduling($this->actors['production']))->decide($slot, false, 'Dibatalkan tanpa tinjauan SPK.', $this->token()));
         $this->actingAs($this->actors['warehouse'])->get(route('schedule.index'))->assertOk()->assertSee($order->number)->assertDontSee('Rp200.000');
     }
 
@@ -541,7 +592,6 @@ class AffaWorkflowTest extends TestCase
     {
         $order = $this->order(true);
         $slot = $this->schedule($order);
-        (new Scheduling($this->actors['production']))->decide($slot, true, 'Slot untuk desain disetujui.', $this->token());
         $this->actingAs($this->actors['sales'])->post(route('orders.design', $order), ['version' => 1, 'design' => UploadedFile::fake()->image('design.png')])->assertSessionHasNoErrors();
         $path = $order->fresh()->draft_design_path;
         Storage::assertExists($path);
@@ -560,6 +610,7 @@ class AffaWorkflowTest extends TestCase
         $order = $this->order(true);
         $this->actingAs($this->actors['sales'])->post(route('orders.design', $order), ['version' => 1, 'design' => UploadedFile::fake()->image('draft.png')])->assertSessionHasNoErrors();
         $path = $order->fresh()->draft_design_path;
+        $this->sales()->cancel($order, 'Dibatalkan sebelum kesepakatan dicatat.', $this->token());
         $this->post(route('orders.action', [$order, 'agreement']), ['operation_token' => $this->token(),
             'channel' => 'Tatap muka', 'contact' => 'Pelanggan uji', 'agreed_at' => now()->toDateTimeString(),
             'proof' => UploadedFile::fake()->image('proof.png')])->assertSessionHasErrors('operation');

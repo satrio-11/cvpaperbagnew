@@ -60,7 +60,7 @@
                             <strong>{{ $slot->start_date->format('d/m') }} – {{ $slot->end_date->format('d/m/Y') }}</strong>
                             <span class="subtext">{{ $slot->resource->name }} · bahan {{ $slot->material_due_date->format('d/m') }}</span>
                         @else
-                            <span class="subtext">{{ $need->orderLine?->order?->requires_schedule ? 'Belum terkonfirmasi' : 'Tanpa slot khusus' }}</span>
+                            <span class="subtext">Ditetapkan saat SPK</span>
                         @endif
                     </td>
                     <td><strong>{{ $need->remaining }} pcs</strong></td>

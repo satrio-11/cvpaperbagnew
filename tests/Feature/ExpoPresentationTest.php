@@ -243,7 +243,7 @@ class ExpoPresentationTest extends TestCase
         ], $this->token());
         $order = Order::findOrFail($orderId);
 
-        $slotId = (new Scheduling($this->users['sales']))->propose([
+        $slotId = (new Scheduling($this->users['production']))->propose([
             'order_id' => $order->id,
             'schedule_resource_id' => ScheduleResource::first()->id,
             'start_date' => today()->toDateString(),
@@ -251,7 +251,7 @@ class ExpoPresentationTest extends TestCase
             'material_due_date' => today()->toDateString(),
             'reason' => 'Jadwal produksi Custom.',
         ], $this->token());
-        (new Scheduling($this->users['production']))->decide(ScheduleSlot::findOrFail($slotId), true, 'Jadwal disetujui.', $this->token());
+        $this->assertSame('confirmed', ScheduleSlot::findOrFail($slotId)->status);
 
         Storage::put('proofs/agree-expo.png', 'agreement-proof');
         Storage::put('designs/design-expo.png', 'design-file');

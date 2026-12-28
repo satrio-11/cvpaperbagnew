@@ -17,12 +17,56 @@
     $materialsWithInitialLeft = $work->materials->filter(fn ($m) => $m->initial_remaining > 0);
 @endphp
 
-{{-- BLOK 1: Kebutuhan Bahan SPK --}}
+{{-- BLOK 1: Keterangan & Aksi Bahan ke/dari Gudang --}}
+<section class="action-strip" id="aksi-bahan-gudang" aria-label="Aksi bahan ke dan dari Gudang">
+    <div>
+        <strong>Kebutuhan bahan awal otomatis diteruskan ke antrean Gudang saat SPK terbit.</strong>
+        <p class="subtext">Gunakan tombol tindakan sejajar untuk meminta tambahan bahan, mengonfirmasi terima STB, atau mengembalikan sisa bahan layak (SRB).</p>
+    </div>
+    <div class="action-strip-buttons">
+        @can('production.manage')
+            @if($work->status !== 'closed' && ! $work->isHeld())
+                <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">
+                    <x-icon name="plus"/>Ajukan Bahan Tambahan ke Gudang
+                </button>
+            @endif
+        @endcan
+
+        @if($firstPendingStb && auth()->user()->canAny(['production.manage', 'production.operate']) && $work->status !== 'closed')
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">
+                <x-icon name="check"/>Terima Bahan (STB)
+            </button>
+        @endif
+
+        @can('warehouse.execute')
+            @if($work->status !== 'closed' && ! $work->isHeld())
+                @if($materialsWithInitialLeft->isNotEmpty())
+                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-prepare-stb">
+                        <x-icon name="clipboard"/>Siapkan Bahan Awal (STB)
+                    </button>
+                @endif
+                @if($firstPreparedStb)
+                    <a class="btn btn-primary" href="{{ route('transfers.show', $firstPreparedStb) }}">
+                        <x-icon name="truck"/>Kirim STB {{ $firstPreparedStb->number }}
+                    </a>
+                @endif
+            @endif
+        @endcan
+
+        @if($canRequestSrb && $returnableMaterials->isNotEmpty())
+            <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-srb">
+                <x-icon name="box"/>Kembalikan Sisa Bahan (SRB)
+            </button>
+        @endif
+    </div>
+</section>
+
+{{-- BLOK 2: Tabel Lebar Penuh Kebutuhan Bahan SPK --}}
 <section class="panel" id="kebutuhan-bahan-spk">
     <div class="panel-header">
         <div>
-            <h2>Kebutuhan Bahan SPK</h2>
-            <p>Kebutuhan awal otomatis terkirim ke antrean Gudang saat SPK diterbitkan.</p>
+            <h2>Kebutuhan &amp; Status Penerimaan Bahan SPK</h2>
+            <p>Perbandingan kebutuhan awal, tambahan, pengeluaran Gudang, penerimaan fisik Produksi, dan kekurangan aktif.</p>
         </div>
         <span class="count-pill">{{ $work->materials->count() }} jenis bahan</span>
     </div>
@@ -83,50 +127,6 @@
             @endforeach
             </tbody>
         </table>
-    </div>
-</section>
-
-{{-- BLOK 2: Aksi Bahan ke/dari Gudang --}}
-<section class="action-strip" id="aksi-bahan-gudang" aria-label="Aksi bahan ke dan dari Gudang">
-    <div>
-        <strong>Aksi Bahan ke/dari Gudang</strong>
-        <p class="subtext">Gunakan tombol tindakan di samping untuk membuka formulir ringkas di dalam modal.</p>
-    </div>
-    <div class="action-strip-buttons">
-        @can('production.manage')
-            @if($work->status !== 'closed' && ! $work->isHeld())
-                <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">
-                    <x-icon name="plus"/>Ajukan Bahan Tambahan ke Gudang
-                </button>
-            @endif
-        @endcan
-
-        @if($firstPendingStb && auth()->user()->canAny(['production.manage', 'production.operate']) && $work->status !== 'closed')
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">
-                <x-icon name="check"/>Terima Bahan dari Gudang (STB)
-            </button>
-        @endif
-
-        @can('warehouse.execute')
-            @if($work->status !== 'closed' && ! $work->isHeld())
-                @if($materialsWithInitialLeft->isNotEmpty())
-                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-prepare-stb">
-                        <x-icon name="clipboard"/>Siapkan Bahan Awal (STB)
-                    </button>
-                @endif
-                @if($firstPreparedStb)
-                    <a class="btn btn-primary" href="{{ route('transfers.show', $firstPreparedStb) }}">
-                        <x-icon name="truck"/>Kirim STB {{ $firstPreparedStb->number }}
-                    </a>
-                @endif
-            @endif
-        @endcan
-
-        @if($canRequestSrb && $returnableMaterials->isNotEmpty())
-            <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-srb">
-                <x-icon name="box"/>Kembalikan Sisa Bahan ke Gudang (SRB)
-            </button>
-        @endif
     </div>
 </section>
 

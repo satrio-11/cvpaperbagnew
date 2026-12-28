@@ -167,7 +167,7 @@
         </div>
         <div class="next-action-buttons">
             @can('production.manage')
-                <button type="button" class="btn btn-primary" data-dialog-open="dialog-request-addition">Ajukan Bahan Pengganti (Transit)</button>
+                <button type="button" class="btn btn-primary" data-dialog-open="dialog-request-addition" data-preset-reason="transit">Ajukan Bahan Pengganti (Transit)</button>
             @endcan
             <a class="btn btn-outline" href="#penerimaan-bahan">Lihat Status Bahan</a>
         </div>
@@ -175,7 +175,7 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
             <div>
-                <strong>Bahan sudah dikirim Gudang ({{ $firstPendingStb->number }}) — perlu konfirmasi terima fisik sebelum produksi dimulai.</strong>
+                <strong>Bahan telah dikirim Gudang ({{ $firstPendingStb->number }}) — konfirmasi terima fisik sebelum produksi dimulai.</strong>
                 <p>Periksa tanda tangan petugas Gudang dan konfirmasi jumlah fisik yang tiba agar tahap pertama dapat dibuka.</p>
             </div>
         </div>
@@ -189,7 +189,7 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-yellow"><x-icon name="box"/></span>
             <div>
-                <strong>Menunggu Gudang menyiapkan bahan awal (otomatis masuk antrean Gudang saat SPK terbit).</strong>
+                <strong>Kebutuhan bahan awal sudah otomatis masuk ke antrean Gudang saat SPK terbit. Menunggu Gudang mengirim bahan (STB).</strong>
                 <p>Setelah Gudang mengeluarkan dokumen STB, konfirmasi terima fisik dilakukan di tab Bahan &amp; Gudang.</p>
             </div>
         </div>
@@ -301,7 +301,7 @@
 {{-- 4 Tab Logis Detail SPK --}}
 <nav class="work-tabs section-gap" data-work-tabs data-default-tab="{{ $defaultTab }}" aria-label="Kelompok panel kerja SPK">
     @can('production.view')
-        <button type="button" class="work-tab" data-tab-target="tab-stages">1. Tahap &amp; Progres</button>
+        <button type="button" class="work-tab" data-tab-target="tab-stages">1. Kerja &amp; Tahap</button>
     @endcan
     @if(auth()->user()->canAny(['transfers.view', 'production.manage']))
         <button type="button" class="work-tab" data-tab-target="tab-materials">2. Bahan &amp; Gudang</button>

@@ -27,7 +27,7 @@
     <x-token/><h2>Kebijakan pembayaran</h2>
     <div class="compact-form section-gap">
         <x-field label="DP minimum Custom (%)" name="deposit_percent" type="number" min="1" max="100" :value="$deposit" :required="true"/>
-        <x-field label="Batas negosiasi Custom (%)" name="discount_percent" type="number" min="0" max="50" :value="$discount" :required="true"/>
+        <x-field label="Batas negosiasi Custom (%)" name="discount_percent" type="number" min="0" max="50" :value="$discount" :required="true" hint="Menentukan batas bawah harga Custom. Harga di atas tarif standar tetap diperbolehkan."/>
         <div class="full-width"><x-field label="Alasan atau referensi kebijakan" name="reason" type="textarea" :required="true"/></div>
         <div><button class="btn btn-primary">Simpan kebijakan</button></div>
     </div>

@@ -18,7 +18,7 @@ class Access
         'transfers.view' => ['production', 'operator', 'warehouse', 'clerk'],
         'transfers.discrepancy' => ['production', 'warehouse'],
         'schedule.view' => ['sales', 'production', 'operator', 'warehouse', 'clerk', 'qc', 'leader', 'assistant'],
-        'schedule.request' => ['sales', 'production'],
+        'schedule.request' => ['production'],
         'workspace.search' => ['sales', 'production', 'operator', 'qc', 'warehouse', 'clerk'],
         'sales.view' => ['sales'],
         'catalog.view' => ['sales'],

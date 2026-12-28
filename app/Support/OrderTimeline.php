@@ -29,18 +29,18 @@ class OrderTimeline
                 : ($order->draft_design_path ? 'Draf desain v'.$order->version.' siap ditinjau' : 'Belum ada unggahan desain'))
             : 'Ready Stock standar v'.$order->version;
 
-        // 2. Slot Jadwal
+        // 2. Jadwal Produksi
         if (! $isCustom) {
             $step2State = 'na';
-            $step2Detail = 'Tidak memerlukan slot pra-SPK';
+            $step2Detail = 'Tidak memerlukan jadwal produksi';
             $step2Time = null;
         } else {
             $tentativeSlot = $slot ?? ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->active()->latest('id')->first();
-            $step2State = $slot ? 'done' : ($tentativeSlot ? 'active' : 'waiting');
+            $step2State = $slot ? 'done' : ($works->isNotEmpty() || $tentativeSlot ? 'active' : 'waiting');
             $step2Detail = $slot
                 ? $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y')
-                : ($tentativeSlot ? 'Slot tentatif menunggu konfirmasi' : 'Belum dijadwalkan');
-            $step2Time = $slot?->updated_at;
+                : ($works->isNotEmpty() ? 'Terjadwal di SPK' : ($tentativeSlot ? 'Menunggu penetapan' : ($order->confirmed_at ? 'Ditetapkan saat SPK' : 'Menunggu pengesahan')));
+            $step2Time = $slot?->updated_at ?? $works->min('created_at');
         }
 
         // 3. Kesepakatan & Pembayaran
@@ -125,7 +125,7 @@ class OrderTimeline
 
         return [
             ['key' => 'design', 'label' => '1. Draf & Desain', 'state' => $step1State, 'detail' => $step1Detail, 'time' => $order->created_at?->format('d/m H:i')],
-            ['key' => 'schedule', 'label' => '2. Slot Jadwal', 'state' => $step2State, 'detail' => $step2Detail, 'time' => $step2Time?->format('d/m H:i')],
+            ['key' => 'schedule', 'label' => '2. Jadwal Produksi', 'state' => $step2State, 'detail' => $step2Detail, 'time' => $step2Time?->format('d/m H:i')],
             ['key' => 'agreement', 'label' => '3. Sepakat & Bayar', 'state' => $step3State, 'detail' => $step3Detail, 'time' => $order->confirmed_at?->format('d/m H:i')],
             ['key' => 'work', 'label' => '4. SPK & Bahan (STB)', 'state' => $step4State, 'detail' => $step4Detail, 'time' => $step4Time?->format('d/m H:i')],
             ['key' => 'qc', 'label' => '5. Produksi & 3 QC', 'state' => $step5State, 'detail' => $step5Detail, 'time' => null],

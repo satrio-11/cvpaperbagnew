@@ -182,7 +182,7 @@ class ProductionWorkflowScenariosTest extends TestCase
         ], $this->token());
         $order = Order::findOrFail($orderId);
 
-        $slotId = (new Scheduling($this->users['sales']))->propose([
+        $slotId = (new Scheduling($this->users['production']))->propose([
             'order_id' => $order->id,
             'schedule_resource_id' => ScheduleResource::first()->id,
             'start_date' => today()->addDays($offsetDays)->toDateString(),
@@ -191,7 +191,7 @@ class ProductionWorkflowScenariosTest extends TestCase
             'reason' => 'Jadwal produksi Custom utama',
         ], $this->token());
         $slot = ScheduleSlot::findOrFail($slotId);
-        (new Scheduling($this->users['production']))->decide($slot, true, 'Kapasitas lini utama tersedia.', $this->token());
+        $this->assertSame('confirmed', $slot->status);
 
         $designFile = UploadedFile::fake()->image('desain-custom.jpg', 400, 900)->store('designs');
         Storage::put('proofs/agree.png', 'bukti-kesepakatan-rahasia');
@@ -299,8 +299,19 @@ class ProductionWorkflowScenariosTest extends TestCase
             'reason' => 'Slot restock pertama',
         ], $this->token());
         $slot = ScheduleSlot::findOrFail($slotId);
-        $this->assertTrue($slot->expires_at->gt(now()->addHours(47)));
-        $scheduling->decide($slot, true, 'Dikonfirmasi kepala produksi', $this->token());
+        $this->assertSame('confirmed', $slot->status);
+        $this->assertNull($slot->expires_at);
+
+        // Sales cannot POST schedule creation
+        $this->actingAs($this->users['sales'])->post(route('schedule.store'), [
+            'operation_token' => $this->token(),
+            'production_request_id' => $req2->id,
+            'schedule_resource_id' => $resource->id,
+            'start_date' => today()->addDay()->toDateString(),
+            'end_date' => today()->addDays(3)->toDateString(),
+            'material_due_date' => today()->toDateString(),
+            'reason' => 'Sales tidak boleh menetapkan slot',
+        ])->assertForbidden();
 
         // Second overlapping request on the same resource & dates must fail
         try {

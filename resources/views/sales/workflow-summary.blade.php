@@ -6,7 +6,7 @@
         </div>
         <div class="heading-actions">
             @if($order->type === 'custom')
-                @can('schedule.request')<a class="btn btn-outline btn-sm" href="{{ route('schedule.index',['order'=>$order->id]) }}">Lihat / ajukan jadwal produksi</a>@endcan
+                @can('schedule.view')<a class="btn btn-outline btn-sm" href="{{ route('schedule.index',['order'=>$order->id]) }}">Lihat jadwal produksi</a>@endcan
                 @can('sales.private')
                     <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="{{ route('documents.show',['agreement',$order->id]) }}">Lembar persetujuan v{{ $order->version }}</a>
                     <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['agreement',$order->id,'pdf'=>1]) }}">PDF persetujuan</a>
@@ -37,7 +37,7 @@
                 @php
                     $slot = App\Models\ScheduleSlot::where('order_id',$order->id)->where('order_version',$order->version)->where('status','confirmed')->first();
                 @endphp
-                <div><span>Jadwal produksi</span><strong>{{ $slot ? $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y') : 'Belum dikonfirmasi' }}</strong></div>
+                <div><span>Jadwal produksi</span><strong>{{ $slot ? $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y') : 'Ditetapkan saat SPK' }}</strong></div>
                 <div><span>Desain versi {{ $order->version }}</span><strong>{{ $order->current_agreement ? 'Bukti tercatat' : 'Menunggu persetujuan' }}</strong></div>
             @endif
             <div><span>Barang keluar</span><strong>{{ $order->lines->sum('delivered') }} / {{ $order->lines->sum('quantity') }} pcs</strong></div>

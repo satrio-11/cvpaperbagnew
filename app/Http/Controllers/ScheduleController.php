@@ -37,7 +37,11 @@ class ScheduleController extends Controller
         $slots = $schedule->with(['resource', 'order', 'productionRequest.item', 'workOrder.operator', 'workOrder.stages', 'rescheduler'])
             ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->orderBy('start_date')->paginate(15)->withQueryString();
-        $orders = $request->user()->can('schedule.request') ? Order::where('type', 'custom')->where('status', 'draft')->whereDoesntHave('agreements', fn ($q) => $q->whereColumn('version', 'orders.version'))->latest('id')->get() : collect();
+        $orders = $request->user()->can('production.manage')
+            ? Order::where('type', 'custom')->whereIn('status', ['draft', 'confirmed'])
+                ->whereNotIn('id', ScheduleSlot::whereNotNull('order_id')->whereNotNull('work_order_id')->select('order_id'))
+                ->latest('id')->get()
+            : collect();
         $restocks = $request->user()->can('production.manage') ? ProductionRequest::where('type', 'restock')->with('item')->get()->filter(fn ($r) => $r->remaining > 0) : collect();
         $resources = ScheduleResource::where('active', true)->get();
 
@@ -52,7 +56,7 @@ class ScheduleController extends Controller
             'material_due_date' => 'required|date|before_or_equal:start_date', 'reason' => 'required|string|min:5|max:2000']);
         (new Scheduling($request->user()))->propose($data, $data['operation_token']);
 
-        return redirect()->route('schedule.index')->with('success', 'Slot tentatif diajukan. Kepala Produksi perlu mengonfirmasi sebelum pelanggan menyepakati.');
+        return redirect()->route('schedule.index')->with('success', 'Jadwal produksi ditetapkan dan langsung berstatus Dikonfirmasi.');
     }
 
     public function decide(Request $request, ScheduleSlot $slot)

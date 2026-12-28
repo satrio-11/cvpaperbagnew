@@ -133,7 +133,7 @@ class FinalPolishWorkflowTest extends TestCase
                 'version' => 1,
             ])->assertRedirect();
 
-        $slotV1Id = (new Scheduling($this->users['sales']))->propose([
+        $slotV1Id = (new Scheduling($this->users['production']))->propose([
             'schedule_resource_id' => $this->resourceA->id,
             'order_id' => $custom->id,
             'start_date' => today()->addDay()->toDateString(),
@@ -142,7 +142,7 @@ class FinalPolishWorkflowTest extends TestCase
             'reason' => 'Slot versi 1 pesanan custom',
         ], $this->token());
         $slotV1 = ScheduleSlot::findOrFail($slotV1Id);
-        $scheduling->decide($slotV1, true, 'Setuju slot versi 1', $this->token());
+        $this->assertSame('confirmed', $slotV1->status);
 
         $sales->agreement($custom->fresh(), [
             'channel' => 'WhatsApp',
@@ -188,7 +188,7 @@ class FinalPolishWorkflowTest extends TestCase
         }
 
         // Complete v2 slot & agreement -> confirm order -> issue SPK -> Live Custom revision holds work & blocks acceptance until old SPK closed
-        $slotV2Id = (new Scheduling($this->users['sales']))->propose([
+        $slotV2Id = (new Scheduling($this->users['production']))->propose([
             'schedule_resource_id' => $this->resourceA->id,
             'order_id' => $custom->id,
             'start_date' => today()->addDay()->toDateString(),
@@ -196,7 +196,7 @@ class FinalPolishWorkflowTest extends TestCase
             'material_due_date' => today()->toDateString(),
             'reason' => 'Slot versi 2 pesanan custom',
         ], $this->token());
-        $scheduling->decide(ScheduleSlot::findOrFail($slotV2Id), true, 'Setuju slot versi 2', $this->token());
+        $this->assertSame('confirmed', ScheduleSlot::findOrFail($slotV2Id)->status);
         $sales->agreement($custom->fresh(), [
             'channel' => 'WhatsApp',
             'contact' => '08123456',
@@ -353,7 +353,7 @@ class FinalPolishWorkflowTest extends TestCase
         ], $this->token());
         $order = Order::findOrFail($orderId);
 
-        $slotId = (new Scheduling($this->users['sales']))->propose([
+        $slotId = (new Scheduling($this->users['production']))->propose([
             'schedule_resource_id' => $this->resourceA->id,
             'order_id' => $order->id,
             'start_date' => today()->toDateString(),
@@ -361,7 +361,7 @@ class FinalPolishWorkflowTest extends TestCase
             'material_due_date' => today()->toDateString(),
             'reason' => 'Slot timeline end-to-end',
         ], $this->token());
-        $scheduling->decide(ScheduleSlot::findOrFail($slotId), true, 'Slot disetujui', $this->token());
+        $this->assertSame('confirmed', ScheduleSlot::findOrFail($slotId)->status);
         $sales->agreement($order->fresh(), [
             'channel' => 'WhatsApp',
             'contact' => '08111',

@@ -79,7 +79,7 @@ class Sales extends Operation
                 'customer_name' => $customer->name, 'title' => $title, 'due_date' => $data['due_date'],
                 'total' => $bill, 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
                 'official_unit_price' => $official, 'produk_acuan_id' => $reference?->id,
-                'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id, 'requires_schedule' => $custom]);
+                'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id, 'requires_schedule' => false]);
             $order->lines()->createMany($lines);
             $this->audit('order', $order->id, 'Pesanan dibuat', ['total' => $order->total, 'ongkos_kirim' => $shipping['ongkos_kirim'], 'produk_acuan_id' => $reference?->id]);
 
@@ -94,7 +94,6 @@ class Sales extends Operation
             $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Kesepakatan hanya untuk draf Custom.');
             $this->ensure(! $order->current_agreement, 'Versi ini sudah disepakati. Buat revisi untuk perubahan.');
             $schedule = ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->first();
-            $this->ensure(! $order->requires_schedule || $schedule !== null, 'Minta Kepala Produksi mengonfirmasi jadwal sebelum pelanggan menyepakati desain dan tenggat.');
             $this->ensure(! empty($data['proof_path']), 'Unggah bukti kesepakatan yang menyertakan desain final atau lampirkan desainnya.');
             Agreement::create(['order_id' => $order->id, 'version' => $order->version,
                 'snapshot' => ['title' => $order->title, 'specification' => $order->specification, 'lines' => $order->lines->toArray(),
@@ -290,8 +289,6 @@ class Sales extends Operation
                 : 'Pembayaran yang diterima belum memenuhi syarat pengesahan.');
             if ($order->type === 'custom') {
                 $this->ensure((bool) $order->current_agreement, 'Kesepakatan versi desain terbaru belum dicatat.');
-                $this->ensure(! $order->requires_schedule || ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)
-                    ->where('status', 'confirmed')->whereKey($order->current_agreement->snapshot['schedule']['id'] ?? 0)->exists(), 'Jadwal dalam kesepakatan tidak lagi sah. Tinjau versi pesanan.');
                 foreach ($order->lines as $line) {
                     ProductionRequest::create(['number' => self::number('KEB'), 'type' => 'custom',
                         'order_line_id' => $line->id, 'item_id' => $line->item_id, 'quantity' => $line->quantity, 'due_date' => $order->due_date]);

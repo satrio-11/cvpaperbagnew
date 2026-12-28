@@ -89,17 +89,17 @@
                     <option value="high" @selected(old('priority') === 'high')>Tinggi</option>
                 </select>
             </x-field>
-            @if($need->type === 'restock' && ! $schedule && $resources->isNotEmpty())
-                <x-field label="Antrean kerja jadwal (Restock)" name="schedule_resource_id" :required="true">
+            @if(! $schedule && $resources->isNotEmpty())
+                <x-field label="Antrean kerja jadwal" name="schedule_resource_id" :required="true">
                     <select id="schedule_resource_id" name="schedule_resource_id" data-select-search="Cari antrean kerja" required>
                         @foreach($resources as $resource)
                             <option value="{{ $resource->id }}" @selected(old('schedule_resource_id', $resources->first()->id) == $resource->id)>{{ $resource->name }}</option>
                         @endforeach
                     </select>
                 </x-field>
-                <x-field label="Bahan harus siap (Restock)" name="material_due_date" type="date"
+                <x-field label="Bahan harus siap" name="material_due_date" type="date"
                     :value="old('material_due_date', today()->toDateString())"
-                    hint="SPK Restock baru otomatis masuk daftar jadwal bersama sesuai antrean yang dipilih."
+                    hint="Jadwal otomatis tercatat berstatus Dikonfirmasi pada antrean kerja yang dipilih dengan cek anti-bentrok."
                     :required="true"/>
             @endif
         </div>

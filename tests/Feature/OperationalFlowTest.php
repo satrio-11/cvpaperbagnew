@@ -128,7 +128,7 @@ class OperationalFlowTest extends TestCase
 
         $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom', 'produk_acuan_id' => $this->product->id]))
             ->assertOk()->assertSee('id="custom-handle"', false)->assertSee('Tali katun')->assertSee('Tali kertas pilin')->assertDontSee('Tali arsip')
-            ->assertSee('data-product-name="Paperbag Kraft"', false)->assertSee('Minimum Rp3.800 per pcs.');
+            ->assertSee('data-product-name="Paperbag Kraft"', false)->assertSee('Batas bawah sesuai kebijakan: Rp3.800/pcs.');
 
         $payload = ['type' => 'custom', 'customer_id' => $this->customer->id, 'delivery_method' => 'pickup',
             'due_date' => today()->addWeek()->toDateString(), 'produk_acuan_id' => $this->product->id,
@@ -174,9 +174,8 @@ class OperationalFlowTest extends TestCase
         }
         $resource = \App\Models\ScheduleResource::create(['name' => 'Antrean uji '.$order->id.' v'.$order->version, 'notes' => 'Resource terpisah untuk fixture regresi.']);
         $service = new \App\Services\Scheduling($this->users['production']);
-        $slot = \App\Models\ScheduleSlot::findOrFail($service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
-            'start_date' => today(), 'end_date' => today()->addDays(7), 'material_due_date' => today(), 'reason' => 'Jadwal simulasi regresi.'], $this->token()));
-        $service->decide($slot, true, 'Kapasitas fixture disetujui.', $this->token());
+        $service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
+            'start_date' => today(), 'end_date' => today()->addDays(7), 'material_due_date' => today(), 'reason' => 'Jadwal simulasi regresi.'], $this->token());
     }
 
     private function acceptTransfers(): void

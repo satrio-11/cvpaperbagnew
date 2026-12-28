@@ -59,12 +59,11 @@ class Production extends Operation
             $slot = ScheduleSlot::where('status', 'confirmed')
                 ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
                 ->when(! $order, fn ($q) => $q->where('production_request_id', $request->id))->lockForUpdate()->first();
-            $this->ensure(! $order?->requires_schedule || $slot !== null, 'Jadwal versi pesanan belum dikonfirmasi.');
             if ($slot) {
                 $this->ensure(Carbon::parse($data['start_date'])->isSameDay($slot->start_date) && Carbon::parse($data['due_date'])->isSameDay($slot->end_date), 'Tanggal SPK harus mengikuti slot yang disepakati.');
             }
             $explicitResource = ! empty($data['schedule_resource_id']) ? (int) $data['schedule_resource_id'] : null;
-            if (! $slot && $request->type === 'restock' && $explicitResource) {
+            if (! $slot && $explicitResource) {
                 ScheduleResource::where('active', true)->lockForUpdate()->findOrFail($explicitResource);
                 $conflict = ScheduleSlot::active()
                     ->where('schedule_resource_id', $explicitResource)
@@ -83,7 +82,7 @@ class Production extends Operation
             // One capacity reservation covers the complete source quantity, including partial SPKs.
             if ($slot && ! $slot->work_order_id) {
                 $slot->update(['work_order_id' => $work->id]);
-            } elseif (! $slot && $request->type === 'restock') {
+            } elseif (! $slot) {
                 $startDate = Carbon::parse($data['start_date'])->startOfDay();
                 $dueDate = Carbon::parse($data['due_date'])->startOfDay();
                 $targetResource = $explicitResource ?: ScheduleResource::where('active', true)->get()->first(function ($res) use ($startDate, $dueDate) {
@@ -95,9 +94,14 @@ class Production extends Operation
                         ->exists();
                 })?->id;
                 if ($targetResource) {
-                    ScheduleSlot::where('production_request_id', $request->id)->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
+                    ScheduleSlot::query()
+                        ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
+                        ->when(! $order, fn ($q) => $q->where('production_request_id', $request->id))
+                        ->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
                     ScheduleSlot::create([
                         'schedule_resource_id' => $targetResource,
+                        'order_id' => $order?->id,
+                        'order_version' => $order?->version,
                         'production_request_id' => $request->id,
                         'work_order_id' => $work->id,
                         'start_date' => $startDate,
@@ -106,7 +110,7 @@ class Production extends Operation
                         'status' => 'confirmed',
                         'created_by' => $this->actor->id,
                         'confirmed_by' => $this->actor->id,
-                        'reason' => 'Jadwal penerbitan SPK Restock',
+                        'reason' => $order ? 'Jadwal penerbitan SPK Custom' : 'Jadwal penerbitan SPK Restock',
                     ]);
                 }
             }

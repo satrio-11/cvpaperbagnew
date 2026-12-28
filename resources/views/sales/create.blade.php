@@ -59,7 +59,7 @@
         <div>
             <x-field label="Harga kesepakatan / pcs (Rp)" name="unit_price" type="number" :value="$customTariff"
                 min="{{ $customPriceMinimum }}" step="1" :required="true"
-                :hint="'Tarif acuan '.App\Support\Format::money($customTariff).' · Minimum '.App\Support\Format::money($customPriceMinimum).' per pcs.'"/>
+                :hint="'Batas bawah sesuai kebijakan: '.App\Support\Format::money($customPriceMinimum).'/pcs. Harga di atas tarif standar ('.App\Support\Format::money($customTariff).') diperbolehkan sesuai spesifikasi.'"/>
             <p data-custom-price-error class="field-error" aria-live="polite" hidden></p>
         </div>
     </div>
