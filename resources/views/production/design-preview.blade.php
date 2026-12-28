@@ -25,6 +25,30 @@
             </p>
         </div>
     </div>
+    @if(! empty($need) || ! empty($schedule))
+        <dl class="spk-meta-strip">
+            @if(! empty($need))
+                <div>
+                    <dt>Kebutuhan</dt>
+                    <dd>{{ $need->number }} · {{ ucfirst($need->type) }}</dd>
+                </div>
+                <div class="is-product">
+                    <dt>Produk</dt>
+                    <dd>{{ $need->item->name }}</dd>
+                </div>
+            @endif
+            @if(! empty($schedule))
+                <div>
+                    <dt>Slot jadwal · {{ $schedule->resource?->name ?? 'Antrean produksi' }}</dt>
+                    <dd class="tabular-nums">{{ $schedule->start_date->translatedFormat('d M Y') }} – {{ $schedule->end_date->translatedFormat('d M Y') }}</dd>
+                </div>
+                <div>
+                    <dt>Bahan siap</dt>
+                    <dd class="tabular-nums">{{ $schedule->material_due_date->translatedFormat('d M Y') }}</dd>
+                </div>
+            @endif
+        </dl>
+    @endif
     <div class="design-preview-grid {{ ($compact ?? false) ? 'is-compact' : '' }}">
         <div>
             <dl class="spec-grid">

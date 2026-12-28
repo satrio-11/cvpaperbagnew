@@ -41,6 +41,7 @@
         </div>
     </section>
 
+    @if($item->kind !== 'bom_template')
     <section class="form-panel">
         <div class="form-section-heading">
             <div>
@@ -68,5 +69,14 @@
             <button class="btn btn-primary" data-testid="bom-simpan">Simpan BOM</button>
         </div>
     </section>
+    @else
+    <section class="form-panel">
+        <p class="subtext">Template kategori dipakai otomatis sebagai estimasi awal ketika produk belum memiliki BOM khusus.</p>
+        <div class="form-actions">
+            <a class="btn btn-outline" href="{{ route('bom.index') }}">Batal</a>
+            <button class="btn btn-primary" data-testid="bom-simpan">Simpan BOM kategori</button>
+        </div>
+    </section>
+    @endif
 </form>
 @endsection

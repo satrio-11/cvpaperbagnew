@@ -192,6 +192,21 @@ class SalesController extends Controller
     public function show(Order $order)
     {
         Gate::authorize('order.read', $order);
+        if (auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private')) {
+            $order->load([
+                'referenceProduct',
+                'lines.item',
+                'lines.productionRequest.workOrders.stages.submissions',
+                'lines.productionRequest.workOrders.materials.transferLines.receipts',
+                'lines.productionRequest.workOrders.outputHandovers.receipts',
+                'agreements',
+                'revisions',
+            ]);
+            $need = $order->lines->map->productionRequest->filter()->first();
+            if ($need) {
+                return app(ProductionController::class)->renderNeed($need, $order);
+            }
+        }
         $order->load([
             'referenceProduct',
             'lines.item',

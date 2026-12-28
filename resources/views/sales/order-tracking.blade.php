@@ -1,11 +1,12 @@
-@php($timeline = App\Support\OrderTimeline::forOrder($order, auth()->user()))
-<section class="panel section-gap" id="pelacakan-pesanan" aria-label="Pelacakan pesanan">
-    <div class="panel-header">
-        <div>
-            <h2>Pelacakan pesanan</h2>
-        </div>
+@php
+    $timeline = App\Support\OrderTimeline::forOrder($order, auth()->user());
+    $isEmbedded = ! empty($embedded);
+@endphp
+<section class="{{ $isEmbedded ? 'order-tracking-embedded' : 'panel section-gap' }}" id="pelacakan-pesanan" aria-label="Pelacakan pesanan">
+    <div class="{{ $isEmbedded ? 'order-tracking-embedded-head' : 'panel-header' }}">
+        <h2>Pelacakan pesanan</h2>
     </div>
-    <div class="panel-body">
+    <div class="{{ $isEmbedded ? 'order-tracking-embedded-body' : 'panel-body' }}">
         <ol class="order-timeline-grid {{ $order->type === 'ready' ? 'is-five' : '' }}">
             @foreach($timeline as $step)
                 <li class="timeline-step is-{{ $step['state'] }}">

@@ -1,7 +1,20 @@
-<section class="panel workflow-summary section-gap" aria-label="Kesiapan pesanan">
-    <div class="panel-header">
-        <div>
-            <h2>Kesiapan pesanan</h2>
+@php
+    $showCustomDocs = $order->type === 'custom' && (auth()->user()->can('schedule.view') || auth()->user()->can('sales.private'));
+    $showPickupDocs = $order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0 && auth()->user()->can('sales.fulfillment');
+    $scheduleSlot = $order->type === 'custom'
+        ? App\Models\ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->first()
+        : null;
+@endphp
+@if($showCustomDocs || $showPickupDocs)
+<section class="panel workflow-doc-bar section-gap" aria-label="Dokumen pesanan">
+    <div class="workflow-doc-row">
+        <div class="workflow-doc-info">
+            <span class="workflow-doc-label">Dokumen &amp; jadwal</span>
+            @if($order->type === 'custom')
+                <span class="badge {{ $scheduleSlot ? 'badge-blue' : 'badge-gray' }}">
+                    {{ $scheduleSlot ? 'Jadwal '.$scheduleSlot->start_date->format('d/m').'–'.$scheduleSlot->end_date->format('d/m/Y') : 'Menunggu penjadwalan' }}
+                </span>
+            @endif
         </div>
         <div class="heading-actions">
             @if($order->type === 'custom')
@@ -21,25 +34,12 @@
                                 <x-token/><button class="btn btn-primary btn-sm" type="submit">Terbitkan otorisasi pengambilan</button>
                             </form>
                         @else
-                            <span class="subtext">Otorisasi pengambilan belum diterbitkan oleh Admin Penjualan.</span>
+                            <span class="subtext">Otorisasi pengambilan belum diterbitkan.</span>
                         @endcan
                     @endif
                 @endcan
             @endif
         </div>
     </div>
-    <div class="panel-body">
-        <div class="workflow-metrics">
-            @can('sales.private')<div><span>Pembayaran</span><strong>{{ $order->payment_label }}</strong></div>@endcan
-            @if($order->type === 'custom')
-                @php
-                    $slot = App\Models\ScheduleSlot::where('order_id',$order->id)->where('order_version',$order->version)->where('status','confirmed')->first();
-                @endphp
-                <div><span>Jadwal produksi</span><strong>{{ $slot ? $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y') : 'Menunggu penjadwalan' }}</strong></div>
-                <div><span>Desain versi {{ $order->version }}</span><strong>{{ $order->current_agreement ? 'Bukti tercatat' : 'Menunggu persetujuan' }}</strong></div>
-            @endif
-            <div><span>Barang keluar</span><strong>{{ $order->lines->sum('delivered') }} / {{ $order->lines->sum('quantity') }} pcs</strong></div>
-            <div><span>Penerimaan pelanggan</span><strong>{{ $order->shipments->whereNotNull('waktu_kirim')->whereNull('waktu_diterima')->count() }} belum tuntas</strong></div>
-        </div>
-    </div>
 </section>
+@endif

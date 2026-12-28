@@ -70,7 +70,11 @@
     <div class="heading-actions">
         @if($order)
             @can('order.read', $order)
-                <a class="btn btn-outline" href="{{ route('orders.show', $order) }}"><x-icon name="link"/>Pesanan {{ $order->number }}</a>
+                @if(auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private'))
+                    <a class="btn btn-outline" href="{{ route('production.need', $work->productionRequest) }}"><x-icon name="link"/>Kebutuhan {{ $work->productionRequest->number }}</a>
+                @else
+                    <a class="btn btn-outline" href="{{ route('orders.show', $order) }}"><x-icon name="link"/>Pesanan {{ $order->number }}</a>
+                @endif
             @endcan
         @endif
         @can('production.print')
@@ -153,7 +157,7 @@
         @if($order)
             @can('order.read', $order)
                 <div class="next-action-buttons">
-                    <a class="btn btn-primary" href="{{ route('orders.show', $order) }}">Tinjau Revisi Pesanan</a>
+                    <a class="btn btn-primary" href="{{ auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private') ? route('production.need', $work->productionRequest) : route('orders.show', $order) }}">Tinjau Revisi Pesanan</a>
                 </div>
             @endcan
         @endif

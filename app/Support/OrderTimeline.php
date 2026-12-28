@@ -3,11 +3,115 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Models\ProductionRequest;
 use App\Models\ScheduleSlot;
 use App\Models\User;
 
 class OrderTimeline
 {
+    public static function forProduction(ProductionRequest $need, ?ScheduleSlot $slot = null): array
+    {
+        $order = $need->orderLine?->order;
+        $works = $need->workOrders;
+        $targetTotal = (int) $need->quantity;
+        $plannedTotal = (int) $works->sum('quantity');
+        $finalPassed = (int) $works->sum('final_passed');
+        $received = (int) $works->sum('received');
+        $pendingQc = (int) $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->pending));
+        $rework = (int) $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->rework));
+        $anyStarted = $works->contains(fn ($w) => $w->stages->contains(fn ($s) => $s->started_at !== null));
+        $materialsReady = $works->isNotEmpty() && $works->every(fn ($w) => $w->hasInitialMaterials());
+        $orderReady = ! $order || $order->status === 'confirmed';
+
+        $slot ??= $order
+            ? ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->latest('id')->first()
+            : ScheduleSlot::where('production_request_id', $need->id)->where('status', 'confirmed')->latest('id')->first();
+
+        $s1 = [
+            'key' => 'need_received',
+            'label' => '1. Kebutuhan produksi diterima',
+            'state' => $orderReady ? 'done' : ($order?->status === 'revision' ? 'blocked' : 'waiting'),
+            'detail' => $orderReady
+                ? $need->number.' · '.Format::qty($targetTotal).' pcs'
+                : ($order?->status === 'revision' ? 'Menunggu tinjauan revisi' : 'Menunggu kesiapan pesanan'),
+            'time' => $need->created_at?->format('d/m H:i'),
+        ];
+
+        $s2 = [
+            'key' => 'schedule',
+            'label' => '2. Penjadwalan',
+            'state' => $slot ? 'done' : ($orderReady ? 'active' : 'waiting'),
+            'detail' => $slot
+                ? $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y')
+                : 'Menunggu penjadwalan',
+            'time' => $slot?->updated_at?->format('d/m H:i'),
+        ];
+
+        $s3 = [
+            'key' => 'spk',
+            'label' => '3. Penerbitan SPK',
+            'state' => $works->isNotEmpty() && $need->remaining === 0 ? 'done'
+                : ($works->isNotEmpty() || $slot ? 'active' : 'waiting'),
+            'detail' => $works->isEmpty()
+                ? ($slot ? 'Siap terbitkan SPK' : 'Menunggu penjadwalan')
+                : ($works->count().' SPK · '.Format::qty($plannedTotal).'/'.Format::qty($targetTotal).' pcs'),
+            'time' => $works->min('created_at')?->format('d/m H:i'),
+        ];
+
+        $s4 = [
+            'key' => 'materials',
+            'label' => '4. Persiapan bahan',
+            'state' => $works->isEmpty() ? 'waiting' : ($materialsReady ? 'done' : 'active'),
+            'detail' => $works->isEmpty()
+                ? 'Menunggu SPK'
+                : ($materialsReady ? 'Bahan siap & diterima Produksi' : 'Menunggu penyerahan bahan'),
+            'time' => null,
+        ];
+
+        $s5 = [
+            'key' => 'production',
+            'label' => '5. Produksi',
+            'state' => $finalPassed >= $targetTotal && $targetTotal > 0 ? 'done'
+                : ($anyStarted ? 'active' : ($materialsReady ? 'waiting' : 'waiting')),
+            'detail' => $works->isEmpty()
+                ? 'Belum mulai produksi'
+                : ($finalPassed > 0
+                    ? Format::qty($finalPassed).'/'.Format::qty($targetTotal).' pcs lolos final'
+                    : ($anyStarted ? 'Dalam produksi' : ($materialsReady ? 'Siap produksi' : 'Menunggu bahan'))),
+            'time' => null,
+        ];
+
+        $s6 = [
+            'key' => 'qc',
+            'label' => '6. Pemeriksaan QC',
+            'state' => $finalPassed >= $targetTotal && $targetTotal > 0 && $pendingQc === 0 && $rework === 0 ? 'done'
+                : ($rework > 0 ? 'blocked' : ($pendingQc > 0 ? 'active' : 'waiting')),
+            'detail' => match (true) {
+                $works->isEmpty() => 'Menunggu produksi',
+                $rework > 0 => Format::qty($rework).' pcs perlu perbaikan',
+                $pendingQc > 0 => Format::qty($pendingQc).' pcs antrean QC',
+                $finalPassed >= $targetTotal && $targetTotal > 0 => Format::qty($finalPassed).'/'.Format::qty($targetTotal).' pcs lolos final',
+                default => 'Belum ada antrean QC',
+            },
+            'time' => null,
+        ];
+
+        $s7 = [
+            'key' => 'handover',
+            'label' => '7. Serah hasil ke Gudang',
+            'state' => $received >= $targetTotal && $targetTotal > 0 ? 'done'
+                : ($finalPassed > $received ? 'active' : 'waiting'),
+            'detail' => $works->isEmpty()
+                ? 'Menunggu hasil QC akhir'
+                : ($received > 0 || $finalPassed > 0
+                    ? Format::qty($received).'/'.Format::qty($targetTotal).' pcs diterima Gudang'
+                    : 'Belum ada serah hasil'),
+            'time' => null,
+        ];
+
+        return [$s1, $s2, $s3, $s4, $s5, $s6, $s7];
+    }
+
     public static function forOrder(Order $order, User $viewer): array
     {
         $isCustom = $order->type === 'custom';
@@ -93,6 +197,16 @@ class OrderTimeline
 
         $slot = ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->latest('id')->first();
         $hasDraftDesign = (bool) $order->draft_design_path || $order->agreements->isNotEmpty();
+
+        // Dedicated 7-step production-only timeline for Kepala Produksi (zero payment/delivery steps)
+        if ($isCustom && $viewer->can('production.manage') && ! $viewer->can('sales.private')) {
+            $need = $order->lines->map->productionRequest->filter()->first();
+            if ($need) {
+                $need->loadMissing('workOrders.stages.submissions', 'workOrders.materials', 'orderLine.order');
+
+                return self::forProduction($need, $slot);
+            }
+        }
 
         // Simplified 7-stage non-jargon timeline for Admin Penjualan on Custom orders
         if ($isCustom && $viewer->can('sales.private') && ! $viewer->can('production.manage') && ! $viewer->can('warehouse.view')) {

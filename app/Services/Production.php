@@ -38,12 +38,17 @@ class Production extends Operation
                 $this->ensure(! isset($data['versi_desain']) || (int) $data['versi_desain'] === $agreement->version,
                     'Versi desain sudah berubah. Buka kembali rencana bahan untuk memeriksa spesifikasi terbaru.');
             }
-            $bomId = $request->type === 'restock' ? $request->item_id : ($data['bom_item_id'] ?? null);
-            $bom = $bomId ? Item::where('kind', 'product')->lockForUpdate()->findOrFail($bomId)->load('bom.material') : null;
-            if ($bom && $order) {
+            $bomId = ! empty($data['bom_item_id'])
+                ? (int) $data['bom_item_id']
+                : ($request->type === 'restock' ? $request->item_id : null);
+            $bom = $bomId ? Item::whereIn('kind', ['product', 'bom_template'])->lockForUpdate()->findOrFail($bomId)->load('bom.material') : null;
+            if ($bom && $bom->kind === 'product' && $order) {
                 $this->ensure($bom->active && $bom->bom->isNotEmpty(), 'Acuan ini tidak aktif atau belum memiliki BOM.');
                 $differences = MaterialRecommendation::differences($agreement->snapshot['specification'] ?? $order->specification, $bom->spesifikasi_bom);
                 $this->ensure(! $differences || ! empty($data['tinjau_acuan']), 'Tinjau perbedaan spesifikasi sebelum menggunakan BOM acuan.');
+            }
+            if ($bom && $bom->kind === 'bom_template') {
+                $this->ensure($bom->bom->isNotEmpty(), 'Template BOM kategori belum memiliki daftar bahan.');
             }
             if ($bom && ! empty($data['bom_revision'])) {
                 $this->ensure($data['bom_revision'] === MaterialRecommendation::fingerprint($bom),
@@ -132,16 +137,21 @@ class Production extends Operation
                         'rekomendasi' => $rate->quantityFor($work->quantity, $reserve), 'catatan' => $rate->catatan,
                     ] : ['satuan' => $item->unit]]);
             }
-            // Public issuance always uses the three-checkpoint plan. Explicit older
-            // plans remain available to existing internal callers and fixtures.
+            // Adapt required QC checkpoints dynamically to the actual product/specification
+            // (e.g. Box & handleless bags do NOT require fake "Finishing penali").
+            $spec = $order
+                ? ($agreement?->snapshot['specification'] ?? $order->specification ?? [])
+                : MaterialRecommendation::specification($request);
+            $stagePlan = Stage::planFor($request, $spec);
+            $requiredQc = $stagePlan['required_qc'];
             $checkpointPlan = ($data['qc_workflow'] ?? null) === 'three_checkpoints' || ! isset($data['stages'])
-                || ! array_diff(Stage::QC_CHECKPOINTS, $data['stages']);
-            $names = $data['stages'] ?? Stage::PRODUCTION_STAGES;
+                || ! array_diff($requiredQc, $data['stages']);
+            $names = $data['stages'] ?? $stagePlan['stages'];
             if ($checkpointPlan) {
                 $this->ensure(count($names) === count(array_unique($names))
                     && ! array_diff($names, Stage::PRODUCTION_STAGES)
-                    && ! array_diff(Stage::QC_CHECKPOINTS, $names),
-                    'QC pada finishing pelipat, finishing penali, dan sebelum packing wajib tersedia.');
+                    && ! array_diff($requiredQc, $names),
+                    'Tahap QC wajib tidak boleh dilewati: '.implode(', ', $requiredQc).'.');
                 $names = array_values(array_intersect(Stage::PRODUCTION_STAGES, $names));
             }
             $this->ensure(count($names) > 0, 'Minimal satu tahap dan QC final wajib tersedia.');

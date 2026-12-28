@@ -68,31 +68,71 @@ class ProductionController extends Controller
         return view('production.index', compact('works', 'needs', 'needSlots', 'revisions'));
     }
 
+    public function showNeed(ProductionRequest $need)
+    {
+        Gate::authorize('production.manage');
+        $need->load([
+            'item',
+            'workOrders.stages.submissions',
+            'workOrders.materials.transferLines.receipts',
+            'workOrders.outputHandovers.receipts',
+            'orderLine.order.agreements',
+            'orderLine.order.revisions',
+            'orderLine.order.referenceProduct',
+        ]);
+
+        return $this->renderNeed($need, $need->orderLine?->order);
+    }
+
+    public function renderNeed(ProductionRequest $need, ?\App\Models\Order $order = null)
+    {
+        $slot = ScheduleSlot::with('resource')->where('status', 'confirmed')
+            ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
+            ->when(! $order, fn ($q) => $q->where('production_request_id', $need->id))
+            ->latest('id')->first();
+        $specification = MaterialRecommendation::specification($need);
+        $workIds = $need->workOrders->pluck('id');
+        $events = AuditEvent::with('user')
+            ->where(function ($q) use ($need, $workIds) {
+                $q->where(fn ($sub) => $sub->where('subject_type', 'production_request')->where('subject_id', $need->id));
+                if ($workIds->isNotEmpty()) {
+                    $q->orWhere(fn ($sub) => $sub->where('subject_type', 'work')->whereIn('subject_id', $workIds));
+                }
+            })
+            ->latest()->get();
+
+        return view('production.need-show', compact('need', 'order', 'slot', 'specification', 'events'));
+    }
+
     public function create(Request $r, ProductionRequest $need)
     {
         Gate::authorize('production.manage');
         $need->load(['item.bom.material', 'workOrders', 'orderLine.order.agreements', 'orderLine.order.referenceProduct']);
         $filters = $r->validate(['bom_item_id' => 'nullable|integer', 'mode' => 'nullable|in:manual']);
         $bomProducts = $need->type === 'custom' ? MaterialRecommendation::candidates() : collect();
+        $categoryTemplates = MaterialRecommendation::categoryTemplates();
         $manual = ($filters['mode'] ?? null) === 'manual';
         $reference = old('bom_item_id', $filters['bom_item_id'] ?? null);
-        $bom = match (true) {
-            $need->type === 'restock' => $need->item,
-            $manual => null,
-            (bool) $reference => $bomProducts->firstWhere('id', $reference),
-            default => MaterialRecommendation::automatic($need, $bomProducts),
-        };
+        $resolved = MaterialRecommendation::resolve($need, $bomProducts, $reference, $manual);
+        $bom = $resolved['bom'];
+        $bomSource = $resolved['source'];
+        $bomSourceLabel = $resolved['source_label'];
+        $bomIsEstimate = $resolved['is_estimate'];
+        $differences = $resolved['differences'];
+        $ambiguousMaterial = $resolved['ambiguous_material'];
+        $applicableBomLines = $resolved['applicable_lines'];
         $specification = MaterialRecommendation::specification($need);
-        $differences = $need->type === 'custom' && $bom
-            ? MaterialRecommendation::differences($specification, $bom->spesifikasi_bom) : [];
+        $stagePlan = Stage::planFor($need, $specification);
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
-        $committed = MaterialRequirement::awaitingIssue()->selectRaw('item_id, SUM(quantity - issued) AS committed')
-            ->groupBy('item_id')->pluck('committed', 'item_id');
         $schedule = ScheduleSlot::with('resource')->where('status', 'confirmed')
             ->when($need->type === 'custom', fn ($q) => $q->where('order_id', $need->orderLine->order_id)->where('order_version', $need->orderLine->order->version))
             ->when($need->type !== 'custom', fn ($q) => $q->where('production_request_id', $need->id))->first();
 
-        return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed', 'schedule') + [
+        return view('production.create', compact(
+            'need', 'bom', 'bomProducts', 'categoryTemplates', 'bomSource', 'bomSourceLabel', 'bomIsEstimate',
+            'applicableBomLines', 'ambiguousMaterial', 'stagePlan', 'materials', 'manual', 'specification',
+            'differences', 'schedule'
+        ) + [
             'operators' => User::where('role', 'operator')->where('active', true)->get(),
             'resources' => ScheduleResource::where('active', true)->orderBy('id')->get(),
         ]);
@@ -105,14 +145,14 @@ class ProductionController extends Controller
             'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
-            'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
+            'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->whereIn('kind', ['product', 'bom_template'])],
             'bom_revision' => 'nullable|string|size:64',
             'versi_desain' => 'nullable|integer|min:1',
             'tinjau_acuan' => 'nullable|boolean',
             'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
-            'stages' => 'required|array|min:3|max:5', 'stages.*' => ['required', 'string', 'distinct', Rule::in(Stage::PRODUCTION_STAGES)]]);
+            'stages' => 'required|array|min:2|max:5', 'stages.*' => ['required', 'string', 'distinct', Rule::in(Stage::PRODUCTION_STAGES)]]);
         $d['qc_workflow'] = 'three_checkpoints';
         $id = (new Production($r->user()))->issue($need, $d, $d['operation_token']);
 

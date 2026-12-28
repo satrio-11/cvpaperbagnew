@@ -276,39 +276,41 @@ class MasterController extends Controller
     {
         Gate::authorize('production.manage');
         $term = $r->validate(['q' => 'nullable|string|max:100'])['q'] ?? null;
+        $categoryTemplates = Item::where('kind', 'bom_template')->withCount('bom')->orderBy('code')->get();
         $items = Item::where('kind', 'product')->withCount('bom')
             ->when($term, fn ($q) => $q->where(fn ($match) => $match->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
             ->orderBy('name')->paginate(12)->withQueryString();
 
-        return view('master.bom-index', compact('items'));
+        return view('master.bom-index', compact('items', 'categoryTemplates'));
     }
 
     public function bom(Item $item)
     {
         Gate::authorize('production.manage');
-        abort_unless($item->kind === 'product', 404);
+        abort_unless(in_array($item->kind, ['product', 'bom_template'], true), 404);
 
-        return view('master.bom', ['item' => $item->load('bom.material'), 'materials' => Item::where('kind', 'material')->get()]);
+        return view('master.bom', ['item' => $item->load('bom.material'), 'materials' => Item::where('kind', 'material')->orderBy('name')->get()]);
     }
 
     public function saveBom(Request $r, Item $item)
     {
         Gate::authorize('production.manage');
-        abort_unless($item->kind === 'product', 404);
+        abort_unless(in_array($item->kind, ['product', 'bom_template'], true), 404);
+        $isTemplate = $item->kind === 'bom_template';
         $d = $r->validate(['materials' => 'required|array|min:1|max:20', 'materials.*.material_id' => ['required', 'distinct', Rule::exists('items', 'id')->where('kind', 'material')],
             'materials.*.per_unit' => 'required|numeric|decimal:0,5|min:0.00001|max:10000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
             'materials.*.catatan' => 'nullable|string|max:2000',
             'cocokkan_spesifikasi' => 'nullable|boolean'
-        ] + ($r->boolean('cocokkan_spesifikasi') ? MaterialRecommendation::specificationRules('spesifikasi') : []));
-        DB::transaction(function () use ($item, $d, $r) {
+        ] + (! $isTemplate && $r->boolean('cocokkan_spesifikasi') ? MaterialRecommendation::specificationRules('spesifikasi') : []));
+        DB::transaction(function () use ($item, $d, $r, $isTemplate) {
             $item = Item::lockForUpdate()->findOrFail($item->id);
             $item->bom()->delete();
             $item->bom()->createMany(array_map(fn ($line) => array_replace($line, [
                 'cadangan_persen' => $line['cadangan_persen'] ?? 0,
             ]), $d['materials']));
-            $item->update(['bom_updated_at' => now(), 'spesifikasi_bom' => $d['spesifikasi'] ?? null]);
-            AuditEvent::create(['subject_type' => 'item', 'subject_id' => $item->id, 'action' => 'BOM standar diperbarui', 'data' => $d, 'user_id' => $r->user()->id]);
+            $item->update(['bom_updated_at' => now(), 'spesifikasi_bom' => $isTemplate ? null : ($d['spesifikasi'] ?? null)]);
+            AuditEvent::create(['subject_type' => 'item', 'subject_id' => $item->id, 'action' => $isTemplate ? 'BOM kategori diperbarui' : 'BOM standar diperbarui', 'data' => $d, 'user_id' => $r->user()->id]);
         });
 
         return back()->with('success', 'Kebutuhan bahan per unit tersimpan. SPK yang sudah diterbitkan tidak berubah.');

@@ -621,16 +621,22 @@ document.addEventListener('DOMContentLoaded', () => {
       reserve.disabled = !rate;
       quantity.step = step || '0.001';
       quantity.min = quantity.step;
-      const stock = Number(available || 0);
-      const missing = Math.max(0, Math.round((Number(quantity.value) - stock) * 1000) / 1000);
+      const stockEl = row.querySelector('[data-plan-stock]');
+      const missingEl = row.querySelector('[data-plan-missing]');
+      const status = row.querySelector('[data-plan-status]');
       row.querySelector('[data-plan-rate]').textContent = rate ? rateFormat.format(rate) + ' ' + unit : '—';
       row.querySelector('[data-plan-note]').textContent = note || '';
-      row.querySelector('[data-plan-stock]').textContent = unit ? amount.format(stock) + ' ' + unit : '—';
-      row.querySelector('[data-plan-missing]').textContent = unit ? amount.format(missing) + ' ' + unit : '—';
-      const tone = !unit ? 'gray' : stock <= 0 ? 'red' : missing ? 'yellow' : 'green';
-      const status = row.querySelector('[data-plan-status]');
-      status.className = 'badge badge-' + tone;
-      status.lastChild.textContent = { gray: '—', red: 'Habis', yellow: 'Kurang', green: 'Cukup' }[tone];
+      if (stockEl || missingEl || status) {
+        const stock = Number(available || 0);
+        const missing = Math.max(0, Math.round((Number(quantity.value) - stock) * 1000) / 1000);
+        if (stockEl) stockEl.textContent = unit ? amount.format(stock) + ' ' + unit : '—';
+        if (missingEl) missingEl.textContent = unit ? amount.format(missing) + ' ' + unit : '—';
+        if (status) {
+          const tone = !unit ? 'gray' : stock <= 0 ? 'red' : missing ? 'yellow' : 'green';
+          status.className = 'badge badge-' + tone;
+          status.lastChild.textContent = { gray: '—', red: 'Habis', yellow: 'Kurang', green: 'Cukup' }[tone];
+        }
+      }
     };
     const refreshAll = () => list.querySelectorAll('[data-line]').forEach(refresh);
     workPlan.addEventListener('input', event => {

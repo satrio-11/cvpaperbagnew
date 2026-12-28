@@ -1003,7 +1003,7 @@ class OperationalFlowTest extends TestCase
         $o = $this->confirmedCustom();
         $w = $this->work($o);
         $this->actingAs($this->users['production'])->get(route('orders.show', $o))->assertOk()
-            ->assertDontSee('Riwayat pembayaran')->assertDontSee('BANK-TEST')->assertDontSee('Alamat snapshot')->assertDontSee('Pelanggan Uji');
+            ->assertDontSee('Riwayat pembayaran')->assertDontSee('BANK-TEST')->assertDontSee('Alamat snapshot')->assertDontSee('Nota pesanan');
         $this->get(route('attachments.show', ['proof', Agreement::first()->id]))->assertForbidden();
         $this->actingAs($this->users['qc'])->get(route('orders.show', $o))->assertForbidden();
         $this->get(route('production.show', $w))->assertOk()->assertSee('Standar mutu')->assertDontSee('Bahan & realisasi');
@@ -1454,13 +1454,13 @@ class OperationalFlowTest extends TestCase
         $this->product->update(['spesifikasi_bom' => array_replace($order->specification, ['dimensions' => '30x12x32'])]);
         $this->product->bom()->create(['material_id' => $this->material->id,'per_unit' => 1.1]);
         $this->actingAs($this->users['production'])->get(route('production.create', $need))->assertOk()
-            ->assertSee('Belum ada BOM yang cocok secara pasti')->assertDontSee('value="55"', false);
+            ->assertSee('Belum ada BOM cocok. Pilih acuan atau isi manual.')->assertDontSee('value="55"', false);
         $this->get(route('production.create', [$need, 'bom_item_id' => $this->product->id]))
-            ->assertOk()->assertSee('Periksa spesifikasi acuan')->assertSee('value="55"', false);
+            ->assertOk()->assertSee('Acuan '.$this->product->name)->assertSee('value="55"', false);
         $this->product->update(['spesifikasi_bom' => $order->specification]);
         $duplicate = Item::create(['code' => 'BOM-2', 'name' => 'BOM kedua', 'kind' => 'product', 'spesifikasi_bom' => $order->specification]);
         $duplicate->bom()->create(['material_id' => $this->material->id, 'per_unit' => 2]);
-        $this->get(route('production.create', $need))->assertOk()->assertSee('Belum ada BOM yang cocok secara pasti');
+        $this->get(route('production.create', $need))->assertOk()->assertSee('Belum ada BOM cocok. Pilih acuan atau isi manual.');
     }
 
     public function test_five_replacements_complete_the_original_200_piece_spk_after_partial_material_handover(): void

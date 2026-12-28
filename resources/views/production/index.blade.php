@@ -45,8 +45,12 @@
                 <tr>
                     <td>
                         <div class="need-title-row">
-                            <strong>{{ $need->number }}</strong>
+                            <a class="document-link" href="{{ route('production.need', $need) }}"><strong>{{ $need->number }}</strong></a>
                             <x-badge :value="$need->type === 'custom' ? 'Custom' : 'Restock'" :tone="$need->type === 'custom' ? 'purple' : 'blue'"/>
+                            @php
+                                $needStatus = App\Support\ProductionStatus::forNeed($need, $slot);
+                            @endphp
+                            <x-badge :value="$needStatus['label']" :tone="$needStatus['tone']"/>
                         </div>
                         <span class="subtext">{{ \Illuminate\Support\Str::limit($need->item->name, 48) }}</span>
                     </td>

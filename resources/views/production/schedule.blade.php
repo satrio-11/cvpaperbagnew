@@ -101,8 +101,19 @@
                             <div class="table-actions">
                                 @if($slot->workOrder)
                                     @can('work.read',$slot->workOrder)<a class="btn btn-outline btn-sm" href="{{ route('production.show',$slot->workOrder) }}">Buka SPK</a>@endcan
+                                @elseif($slot->productionRequest && auth()->user()->can('production.manage'))
+                                    <a class="btn btn-outline btn-sm" href="{{ route('production.need', $slot->productionRequest) }}">Detail kebutuhan</a>
                                 @elseif($slot->order)
-                                    @can('order.read',$slot->order)<a class="btn btn-outline btn-sm" href="{{ route('orders.show',$slot->order) }}">Buka pesanan</a>@endcan
+                                    @can('order.read',$slot->order)
+                                        @php
+                                            $slotNeed = $slot->order->lines->map->productionRequest->filter()->first();
+                                        @endphp
+                                        @if(auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private') && $slotNeed)
+                                            <a class="btn btn-outline btn-sm" href="{{ route('production.need', $slotNeed) }}">Detail kebutuhan</a>
+                                        @else
+                                            <a class="btn btn-outline btn-sm" href="{{ route('orders.show',$slot->order) }}">Buka pesanan</a>
+                                        @endif
+                                    @endcan
                                 @endif
                                 @can('production.manage')
                                     @if(!$slot->work_order_id && $slot->status!=='cancelled')

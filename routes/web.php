@@ -74,6 +74,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/penjualan/katalog/pdf', [MasterController::class, 'catalogPdf'])->can('sales.manage')->name('catalog.pdf');
     Route::get('/penjualan/katalog/foto/{item}', [MasterController::class, 'productPhoto'])->name('catalog.photo');
     Route::get('/produksi', [ProductionController::class, 'index'])->name('production.index');
+    Route::get('/produksi/kebutuhan/{need}', [ProductionController::class, 'showNeed'])->name('production.need');
     Route::get('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'create'])->name('production.create');
     Route::post('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'store'])->can('production.manage')->name('production.store');
     Route::get('/produksi/spk/{work}', [ProductionController::class, 'show'])->name('production.show');

@@ -112,22 +112,11 @@ class WorkOrder extends Record
 
     public function getLabelAttribute(): string
     {
-        if ($this->status === 'closed') {
-            return 'Selesai';
-        }
-        if ($this->final_passed > $this->received) {
-            return 'Siap serah hasil';
-        }
-        if ($this->stages->sum(fn ($s) => $s->pending) > 0) {
-            return 'Menunggu QC';
-        }
-        if ($this->stages->sum(fn ($s) => $s->rework) > 0) {
-            return 'Perlu perbaikan';
-        }
-        if ($this->received >= $this->quantity) {
-            return 'Hasil diterima Gudang';
-        }
+        return \App\Support\ProductionStatus::forWorkOrder($this)['label'];
+    }
 
-        return ['materials' => 'Menunggu bahan', 'ready' => 'Siap dikerjakan', 'running' => 'Diproses'][$this->status] ?? $this->status;
+    public function getStatusToneAttribute(): string
+    {
+        return \App\Support\ProductionStatus::forWorkOrder($this)['tone'];
     }
 }

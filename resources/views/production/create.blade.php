@@ -5,45 +5,44 @@
 <div class="page-heading">
     <div>
         <h1>Terbitkan SPK</h1>
-        <p>{{ $need->number }} · {{ $need->item->name }} · {{ ucfirst($need->type) }}</p>
     </div>
     <x-badge :value="$need->remaining.' pcs belum direncanakan'" tone="blue"/>
 </div>
-
-@if($schedule)
-    <div class="inline-note section-gap">
-        <strong>Slot jadwal terkonfirmasi ({{ $schedule->resource?->name ?? 'Antrean produksi' }}):</strong>
-        {{ $schedule->start_date->format('d M Y') }} – {{ $schedule->end_date->format('d M Y') }} · Bahan siap {{ $schedule->material_due_date->format('d M Y') }}.
-        Tanggal SPK otomatis mengikuti slot ini.
-    </div>
-@endif
 
 @if($need->type === 'custom')
     @include('production.design-preview', [
         'agreement' => $need->orderLine->order->current_agreement,
         'order' => $need->orderLine->order,
         'specification' => $specification,
+        'need' => $need,
+        'schedule' => $schedule,
         'title' => 'Spesifikasi & pratinjau desain Custom',
     ])
-    @if($bomProducts->isNotEmpty())
+    @if($bomProducts->isNotEmpty() || $categoryTemplates->isNotEmpty())
         <section class="form-panel section-gap">
             <div class="form-section-heading">
                 <div>
-                    <h2>Acuan BOM produk</h2>
-                    @if($need->orderLine->order->referenceProduct)
-                        <p>Produk acuan awal Penjualan: {{ $need->orderLine->order->referenceProduct->name }}.</p>
-                    @else
-                        <p>Pilih produk referensi untuk menghitung kebutuhan bahan standar atau isi manual.</p>
-                    @endif
+                    <h2>Acuan BOM produk &amp; kategori</h2>
                 </div>
             </div>
             <form method="get" action="{{ route('production.create', $need) }}" class="bom-reference">
                 <x-field label="Acuan BOM" name="bom_item_id">
-                    <select id="bom_item_id" name="bom_item_id" data-select-search="Cari produk acuan">
-                        <option value="">Cari kecocokan otomatis</option>
-                        @foreach($bomProducts as $product)
-                            <option value="{{ $product->id }}" @selected($bom?->id === $product->id)>{{ $product->code }} · {{ $product->name }}</option>
-                        @endforeach
+                    <select id="bom_item_id" name="bom_item_id" data-select-search="Cari produk atau kategori">
+                        <option value="">Pencocokan otomatis</option>
+                        @if($categoryTemplates->isNotEmpty())
+                            <optgroup label="Standar BOM kategori">
+                                @foreach($categoryTemplates as $tpl)
+                                    <option value="{{ $tpl->id }}" @selected($bom?->id === $tpl->id)>{{ $tpl->name }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if($bomProducts->isNotEmpty())
+                            <optgroup label="BOM khusus produk">
+                                @foreach($bomProducts as $product)
+                                    <option value="{{ $product->id }}" @selected($bom?->id === $product->id)>{{ $product->code }} · {{ $product->name }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
                     </select>
                 </x-field>
                 <button class="btn btn-outline">Tampilkan acuan</button>
@@ -64,6 +63,28 @@
 
     <section class="form-panel">
         <div class="form-section-heading"><div><h2>Rencana kerja</h2></div></div>
+        @if($need->type !== 'custom')
+            <dl class="spk-meta-strip">
+                <div>
+                    <dt>Kebutuhan</dt>
+                    <dd>{{ $need->number }} · {{ ucfirst($need->type) }}</dd>
+                </div>
+                <div>
+                    <dt>Produk</dt>
+                    <dd>{{ $need->item->name }}</dd>
+                </div>
+                @if($schedule)
+                    <div>
+                        <dt>Slot jadwal · {{ $schedule->resource?->name ?? 'Antrean produksi' }}</dt>
+                        <dd class="tabular-nums">{{ $schedule->start_date->translatedFormat('d M Y') }} – {{ $schedule->end_date->translatedFormat('d M Y') }}</dd>
+                    </div>
+                    <div>
+                        <dt>Bahan siap</dt>
+                        <dd class="tabular-nums">{{ $schedule->material_due_date->translatedFormat('d M Y') }}</dd>
+                    </div>
+                @endif
+            </dl>
+        @endif
         <div class="form-grid">
             <x-field label="Target produksi (pcs)" name="quantity" type="number" :value="$need->remaining" min="1" :max="$need->remaining" :required="true"/>
             <x-field label="Operator penanggung jawab" name="operator_id" :required="true">
@@ -109,16 +130,26 @@
     <section class="form-panel" data-testid="bahan-rekomendasi">
         <div class="form-section-heading">
             <div>
-                <h2>Kebutuhan bahan</h2>
-                @if($bom?->bom->isNotEmpty())
-                    <p>Acuan {{ $bom->name }} · stok bebas dikurangi komitmen SPK aktif.</p>
+                <div class="need-title-row">
+                    <h2>Kebutuhan bahan</h2>
+                    @if(! empty($bomSourceLabel))
+                        <x-badge :value="$bomSourceLabel" :tone="$bomIsEstimate ? 'yellow' : 'green'"/>
+                    @endif
+                </div>
+                @if($bom && $applicableBomLines->isNotEmpty())
+                    <p>Acuan {{ $bom->name }}.@if($bomIsEstimate) Estimasi awal, tinjau sebelum terbit.@endif</p>
                 @elseif($manual)
-                    <p>Pilih bahan dari master Gudang.</p>
+                    <p>Pilih bahan yang diminta ke Gudang.</p>
                 @else
                     <p>Belum ada BOM cocok. Pilih acuan atau isi manual.</p>
                 @endif
             </div>
         </div>
+        @if(! empty($ambiguousMaterial))
+            <div class="inline-note section-gap">
+                <strong>Spesifikasi bahan perlu dipastikan:</strong> {{ $specification['material'] ?? '—' }}. Pastikan bahan aktual yang dipilih sesuai kesepakatan pelanggan sebelum menerbitkan SPK.
+            </div>
+        @endif
         @if($differences)
             <div class="inline-note">
                 <strong>Periksa spesifikasi acuan</strong>
@@ -127,8 +158,12 @@
                 @error('tinjau_acuan')<span class="field-error">{{ $message }}</span>@enderror
             </div>
         @endif
-        @php($rates = $bom?->bom->keyBy('material_id') ?? collect())
-        @php($defaults = $rates->map(fn ($line) => ['item_id' => $line->material_id, 'quantity' => $line->quantityFor((int) old('quantity', $need->remaining)), 'automatic' => true])->values()->all())
+        @php
+            $rates = $applicableBomLines->keyBy('material_id');
+            $defaults = $rates->map(function ($line) use ($need) {
+                return ['item_id' => $line->material_id, 'quantity' => $line->quantityFor((int) old('quantity', $need->remaining)), 'automatic' => true];
+            })->values()->all();
+        @endphp
         <div data-repeater class="section-gap">
             @if($rates->isNotEmpty())
                 <div class="heading-actions section-gap">
@@ -137,12 +172,11 @@
                 </div>
             @endif
             <div class="table-wrap material-plan-wrap">
-                <table class="material-plan" role="table" aria-label="Rencana bahan dan stok">
+                <table class="material-plan is-request-only" role="table" aria-label="Permintaan bahan SPK">
                     <thead role="rowgroup"><tr role="row">
                         <th role="columnheader">Bahan</th><th role="columnheader" class="text-right">Standar per pcs</th>
-                        <th role="columnheader">Cadangan</th><th role="columnheader">Kebutuhan</th>
-                        <th role="columnheader" class="text-right">Tersedia bebas</th><th role="columnheader" class="text-right">Kurang</th>
-                        <th role="columnheader">Status</th><th role="columnheader"><span class="visually-hidden">Aksi</span></th>
+                        <th role="columnheader">Cadangan (%)</th><th role="columnheader">Kebutuhan</th>
+                        <th role="columnheader"><span class="visually-hidden">Aksi</span></th>
                     </tr></thead>
                     <tbody role="rowgroup" data-lines>
                         @foreach(old('materials', $defaults ?: [[]]) as $i => $row)
@@ -160,16 +194,19 @@
         <div class="form-section-heading spk-stages-heading">
             <div>
                 <h2>Tahap produksi dan pemeriksaan</h2>
-                <p>3 titik QC wajib otomatis aktif.</p>
+                <p>{{ count($stagePlan['required_qc']) }} titik QC wajib otomatis aktif sesuai jenis produk.</p>
             </div>
         </div>
         <div class="spk-stages-grid">
-            @foreach(App\Models\Stage::PRODUCTION_STAGES as $name)
-                @php($mandatory = in_array($name, App\Models\Stage::QC_CHECKPOINTS, true))
+            @foreach($stagePlan['stages'] as $name)
+                @php
+                    $mandatory = in_array($name, $stagePlan['required_qc'], true);
+                    $stageDisplay = $stagePlan['labels'][$name] ?? $name;
+                @endphp
                 <label class="spk-stage-chip {{ $mandatory ? 'is-mandatory' : '' }}">
                     <input type="checkbox" name="stages[]" value="{{ $name }}"
-                        @checked($mandatory || in_array($name, old('stages', App\Models\Stage::PRODUCTION_STAGES))) @disabled($mandatory)>
-                    <span class="spk-stage-name">{{ $name }}</span>
+                        @checked($mandatory || in_array($name, old('stages', $stagePlan['stages']))) @disabled($mandatory)>
+                    <span class="spk-stage-name">{{ $stageDisplay }}</span>
                     <span class="badge {{ $mandatory ? 'badge-yellow' : 'badge-gray' }}">{{ $mandatory ? 'QC wajib' : 'Catat hasil' }}</span>
                 </label>
                 @if($mandatory)<input type="hidden" name="stages[]" value="{{ $name }}">@endif
