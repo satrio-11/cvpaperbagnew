@@ -45,8 +45,19 @@ async function checkCatalogPdf(role) {
   await go('/penjualan/katalog');
   await evaluate('document.querySelector(\'a[href="#katalog-pdf"]\').click()');
   if (!await evaluate('document.querySelector("[data-catalog-export]").open')) throw new Error('Catalog export options did not open');
-  const pick = await evaluate('(() => { const item=document.querySelector("#catalog-ids option"); return {id:item.value,code:item.textContent.trim().split(" · ")[0]}; })()');
-  for (const [scope,query] of [['all',''],['filtered','&q='+encodeURIComponent(pick.code)],['selected','&ids%5B%5D='+pick.id]]) {
+  const pick = await evaluate(`(() => {
+    const form = document.querySelector('.catalog-export-selection');
+    const [first, second] = form.querySelectorAll('input[type=checkbox]');
+    first.click();
+    const search = form.querySelector('#catalog-search');
+    search.value = second.parentElement.textContent.trim().split(' · ')[0];
+    search.dispatchEvent(new Event('input'));
+    second.click();
+    const ids = new FormData(form).getAll('ids[]');
+    if (ids.join() !== [first.value, second.value].join()) throw new Error('Catalog selection lost');
+    return {code:search.value, query:ids.map(id => '&ids%5B%5D='+id).join('')};
+  })()`);
+  for (const [scope,query] of [['all',''],['filtered','&q='+encodeURIComponent(pick.code)],['selected',pick.query]]) {
     const url = '/penjualan/katalog/pdf?scope='+scope+query;
     const file = await evaluate('(async () => { const response=await fetch('+JSON.stringify(url)+'); if (!response.ok) throw new Error("Catalog export: "+response.status); const bytes=await response.blob(); return {name:response.headers.get("Content-Disposition"), type:bytes.type, data:await new Promise(resolve=>{const reader=new FileReader(); reader.onload=()=>resolve(reader.result.split(",")[1]); reader.readAsDataURL(bytes);})}; })()');
     const bytes = Buffer.from(file.data,'base64');

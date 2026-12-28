@@ -43,11 +43,22 @@
             </div>
             <form method="get" action="{{ route('catalog.pdf') }}" class="catalog-export-selection">
                 <input type="hidden" name="scope" value="selected">
-                <label for="catalog-ids">Produk tertentu</label>
-                <select class="input" id="catalog-ids" name="ids[]" multiple size="5" required>
-                    @foreach($choices as $choice)<option value="{{ $choice->id }}">{{ $choice->code }} · {{ $choice->name }}</option>@endforeach
-                </select>
-                <button class="btn btn-primary"><x-icon name="download"/>Unduh pilihan</button>
+                <label for="catalog-search">Centang satu atau beberapa produk</label>
+                <input class="input" type="search" id="catalog-search" placeholder="Cari kode atau nama produk" aria-controls="catalog-ids">
+                <div id="catalog-ids" role="group" aria-label="Produk tertentu">
+                    @foreach($choices as $choice)
+                        <label class="catalog-choice">
+                            <input type="checkbox" name="ids[]" value="{{ $choice->id }}">
+                            <span>{{ $choice->code }} · {{ $choice->name }}</span>
+                        </label>
+                    @endforeach
+                    <p class="muted" hidden>Tidak ada produk yang cocok.</p>
+                </div>
+                <div class="heading-actions">
+                    <button type="submit" class="btn btn-primary"><x-icon name="download"/>Unduh pilihan</button>
+                    <output aria-live="polite">0 dipilih</output>
+                    <button type="reset" class="btn btn-outline">Hapus pilihan</button>
+                </div>
             </form>
         </div>
     </dialog>

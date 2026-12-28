@@ -1245,16 +1245,25 @@ class OperationalFlowTest extends TestCase
         }
         $inactive = Item::create(['kind' => 'product', 'code' => 'PDF-OFF', 'name' => 'Produk arsip PDF', 'active' => false]);
         $this->actingAs($this->users['sales'])->get(route('catalog'))->assertOk()
-            ->assertSee('Unduh katalog PDF')->assertDontSee($inactive->name)->assertDontSee('INTERNAL-ONLY');
+            ->assertSee('Unduh katalog PDF')->assertSee('type="checkbox" name="ids[]"', false)
+            ->assertDontSee($inactive->name)->assertDontSee('INTERNAL-ONLY');
         $this->get(route('catalog.photo', $this->product))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $renderedIds = [];
+        view()->composer('documents.catalog', function ($view) use (&$renderedIds) {
+            $renderedIds = $view->getData()['pages']->collapse()->pluck('item.id')->all();
+        });
         foreach ([
             [['scope' => 'all'], 2],
             [['scope' => 'filtered', 'q' => 'Kraft', 'filter' => 'available'], 1],
+            [['scope' => 'selected', 'ids' => [$this->product->id, Item::where('code', 'PDF-3')->firstOrFail()->id]], 1],
             [['scope' => 'selected', 'ids' => [$this->product->id, $inactive->id]], 1],
         ] as [$query, $pages]) {
             $response = $this->get(route('catalog.pdf', $query))->assertOk()->assertHeader('Content-Type', 'application/pdf')
                 ->assertHeader('Content-Disposition', 'attachment; filename="Katalog_Produk_Paperbag_Abadi_'.today()->toDateString().'.pdf"');
             $this->assertStringStartsWith('%PDF-', $response->getContent());
+            if ($query['scope'] === 'selected') {
+                $this->assertEqualsCanonicalizing(array_diff($query['ids'], [$inactive->id]), $renderedIds);
+            }
             $this->assertSame($pages, preg_match_all('/\/Type\s*\/Page\b/', $response->getContent()));
             $this->assertStringContainsString('/MediaBox [0.000 0.000 595.280 841.890]', $response->getContent());
             $this->assertTrue(str_contains($response->getContent(), '/Subtype /Image'), 'Foto produk harus tertanam di PDF.');

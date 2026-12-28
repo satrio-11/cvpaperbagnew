@@ -1,4 +1,24 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const catalog = document.querySelector('.catalog-export-selection');
+  if (catalog) {
+    const search = catalog.querySelector('#catalog-search');
+    const rows = [...catalog.querySelectorAll('.catalog-choice')];
+    function filterProducts() {
+      const query = search.value.trim().toLowerCase();
+      rows.forEach(row => row.hidden = !row.textContent.toLowerCase().includes(query));
+      catalog.querySelector('#catalog-ids p').hidden = rows.some(row => !row.hidden);
+    }
+    function updateSelection() {
+      const count = catalog.querySelectorAll('input:checked').length;
+      catalog.querySelector('output').value = count + ' dipilih' + (count > 250 ? ' (maksimal 250)' : '');
+      catalog.querySelector('[type="submit"]').disabled = count === 0 || count > 250;
+    }
+    search.addEventListener('input', filterProducts);
+    catalog.addEventListener('change', updateSelection);
+    catalog.addEventListener('reset', () => queueMicrotask(() => { filterProducts(); updateSelection(); }));
+    filterProducts();
+    updateSelection();
+  }
   const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
   const sidebar = document.getElementById('workspace-sidebar');
   function setSidebarOpen(open) {
