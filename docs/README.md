@@ -28,14 +28,14 @@ Berkas dalam direktori **riwayat** mencatat versi, keputusan, dan hasil pengujia
 
 ## Branch tim
 
-| Bagian | Branch lokal | Nama yang masih terdaftar di GitHub |
-|---|---|---|
-| Penjualan | `penjualan-satrio` | `satrio` |
-| Produksi | `produksi-dody` | `dody` |
-| Gudang | `gudang-afa` | `affa` |
-| Integrasi tim | `main` | `main` |
+| Bagian | Branch |
+|---|---|
+| Penjualan | `satrio` |
+| Produksi | `dody` |
+| Gudang | `affa` |
+| Integrasi tim | `main` |
 
-Penjualan, Produksi, dan Gudang dikembangkan sebagai satu sistem. Nama branch menunjukkan pembagian pekerjaan. Branch lokal Produksi dan Gudang berawal dari `origin/dody` dan `origin/affa`. Branch Penjualan meneruskan pekerjaan integrasi lokal dari `satrio`. Publikasi nama baru menunggu persetujuan.
+Penjualan, Produksi, dan Gudang dikembangkan sebagai satu sistem. Nama branch menunjukkan pembagian pekerjaan.
 
 ## Folder artifacts
 

@@ -54,10 +54,9 @@ Riwayat satrio dan origin/main digabung setelah disetujui. Salinan sumber peruba
 
 Dari worktree **artifacts/satrio-verified**, jalankan **powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AutomatedTests.ps1 -Port 8068**. Buka **http://127.0.0.1:8068**. Jalankan **node scripts/browser-satrio.mjs** dari terminal lain pada worktree yang sama.
 
-Nama branch sekarang `penjualan-satrio`. [Pembagian branch tim](README.md#branch-tim).
+Nama branch sekarang `satrio`. [Pembagian branch tim](README.md#branch-tim).
 
 ## Hal yang masih perlu ditindaklanjuti
 
 - Verifikasi MySQL dan perangkat fisik belum dijalankan.
 - Saldo aktual 20 lembar dari laporan awal perlu dicocokkan dengan kartu stok instalasi pengguna. Angka dalam tabel hasil berasal dari fixture SQLite.
-- Push ke GitHub menunggu izin.
