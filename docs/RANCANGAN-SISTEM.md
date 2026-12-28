@@ -194,7 +194,7 @@ Laporan mempunyai sumber transaksi dan parameter periode. Tidak ada proses berou
 Balancing: pengajuan, standar/spesifikasi, keputusan pemeriksa dan tindakan rework masuk melalui batas 3.3; hasil lolos/gagal/rework/rusak dan final keluar melalui batas yang sama dengan Level 2. Store berulang diberi kode sama dan tanda duplikat. Gunakan garis horizontal/vertikal/siku-siku dengan persilangan minimal.
 ## Revisi kebutuhan dan batas kewenangan
 
-Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan TXT](HASIL-SISTEM-ISCP.txt). Kebutuhan pada bagian selanjutnya merinci aturan per modul.
+Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan TXT](riwayat/HASIL-SISTEM-ISCP.txt). Kebutuhan pada bagian selanjutnya merinci aturan per modul.
 
 | KF lama | Perlakuan | Kemampuan sistem hasil finalisasi |
 |---|---|---|
@@ -257,13 +257,3 @@ erDiagram
 ```
 
 Riwayat harga menyimpan ketetapan baru dan usulan lama dalam tabel yang sama. `source_proposal_id` dapat menghubungkan ketetapan dengan usulan lama. `orders.official_unit_price` menyimpan tarif acuan Custom untuk penawaran baru. `payments.decision_note` menyimpan catatan verifikasi Asisten. Diagram detail menampilkan kolom dan relasi fisik per tabel.
-
-## Pembaruan implementasi branch affa — 26 Desember 2026
-
-Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname, 109 referensi produk dan pengambilan foto lokal opt-in. Pada demo terpisah tersedia 51 foto produk; 58 URL lain adalah placeholder sumber. Harga dan saldo demo tetap simulasi.
-
-Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
-
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
-
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md). Cara menjalankan dan skenario terbaru ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

@@ -20,7 +20,7 @@ Sumber publik: [Produk Kami](https://taskainmurah.com/produk-kami/), halaman 1 s
 | Produk dimasukkan ke DB ISCP | 109 referensi pada demo.sqlite; 0 pada DB perusahaan |
 | Foto diunduh/dipasang | 51 pada demo; placeholder tidak diimpor sebagai foto asli |
 
-Berkas: [JSON beserta metadata dan halaman sumber](data/taskainmurah-catalog.snapshot.json), [CSV untuk review/mapping](data/taskainmurah-catalog.snapshot.csv). Skrip pembaruan: [Export-AffaCatalog.ps1](../scripts/Export-AffaCatalog.ps1).
+Berkas: [JSON beserta metadata dan halaman sumber](katalog/taskainmurah-catalog.snapshot.json), [CSV untuk review/mapping](katalog/taskainmurah-catalog.snapshot.csv). Skrip pembaruan: [Export-AffaCatalog.ps1](../scripts/Export-AffaCatalog.ps1).
 
 Contoh terverifikasi di halaman detail: [Tb 1 Batik](https://taskainmurah.com/product/tb-1-batik/) dengan harga referensi Rp950 dan [Tb 3L/G1](https://taskainmurah.com/product/tb-3l-g1/) Rp1.450. [Tas Kertas A1](https://taskainmurah.com/product/tas-kertas-a1/) tidak menampilkan harga pada listing dan detail yang diperiksa. Harga publik belum menjadi harga resmi perusahaan di ISCP.
 
@@ -47,7 +47,7 @@ Ada satu kandidat nama sama: `https://taskainmurah.com/product/tb-1-g1/` dan `ht
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Export-AffaCatalog.ps1
 ```
 
-Perintah hanya melakukan GET terhadap enam halaman katalog dan menulis dua file snapshot di `docs/data`. Tidak menyentuh database atau mengunduh foto. Periksa diff sebelum commit. Parser memeriksa total dan jumlah tiap halaman serta menolak URL ganda; bila struktur HTML/pagination berubah, hentikan dan sesuaikan skrip. Batas enam halaman sesuai snapshot saat ini, bukan crawler untuk semua bentuk situs. Total yang berubah membuat ekspor gagal sebelum penulisan snapshot; jangan menganggap file lama sebagai hasil baru.
+Perintah hanya melakukan GET terhadap enam halaman katalog dan menulis dua file snapshot di `docs/katalog`. Tidak menyentuh database atau mengunduh foto. Periksa diff sebelum commit. Parser memeriksa total dan jumlah tiap halaman serta menolak URL ganda; bila struktur HTML/pagination berubah, hentikan dan sesuaikan skrip. Batas enam halaman sesuai snapshot saat ini, bukan crawler untuk semua bentuk situs. Total yang berubah membuat ekspor gagal sebelum penulisan snapshot; jangan menganggap file lama sebagai hasil baru.
 
 ## Aturan importer dan pengembangan berikutnya
 

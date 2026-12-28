@@ -249,7 +249,7 @@ class AffaWorkflowTest extends TestCase
         $this->artisan('catalog:import')->assertExitCode(0);
         $this->assertDatabaseCount('items', 2);
         $importer = new CatalogImport;
-        $data = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
+        $data = $importer->read(base_path('docs/katalog/taskainmurah-catalog.snapshot.json'));
         $counts = $importer->apply($data, $this->actors['admin']);
         $this->assertSame(109, $counts['created']);
         $item = Item::where('catalog_source_id', 'taskainmurah:183')->sole();
@@ -272,7 +272,7 @@ class AffaWorkflowTest extends TestCase
         $this->actingAs($this->actors['sales'])->get(route('catalog.import'))->assertForbidden();
         $this->actingAs($this->actors['admin'])->get(route('catalog.import'))->assertOk()->assertSee('109');
         $importer = new CatalogImport;
-        $importer->apply($importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json')), $this->actors['admin']);
+        $importer->apply($importer->read(base_path('docs/katalog/taskainmurah-catalog.snapshot.json')), $this->actors['admin']);
         $item = Item::where('catalog_source_id', 'taskainmurah:183')->sole();
         $item->update(['price' => 950]);
         $this->rejected(fn () => $this->order(false, $item));
@@ -478,7 +478,7 @@ class AffaWorkflowTest extends TestCase
     public function test_catalog_photos_are_local_and_untrusted_image_hosts_are_rejected(): void
     {
         $importer = new CatalogImport;
-        $importer->apply($importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json')), $this->actors['admin']);
+        $importer->apply($importer->read(base_path('docs/katalog/taskainmurah-catalog.snapshot.json')), $this->actors['admin']);
         $image = UploadedFile::fake()->image('source.jpg');
         Http::fake(['taskainmurah.com/*' => Http::response(file_get_contents($image->getRealPath()), 200)]);
         $this->artisan('catalog:photos', ['--limit' => 1])->assertExitCode(0);

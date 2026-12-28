@@ -1,6 +1,6 @@
 # Analisis pengembangan ISCP setelah diskusi dosen
 
-Dokumen ini merekam audit awal sebelum perubahan kode. Implementasi berikutnya sudah tersedia; lihat [hasil pengembangan dan pengujian baru](AFFA-HASIL-PENGEMBANGAN.md) serta [panduan menjalankan](AFFA-PANDUAN-JALANKAN.md). Tabel gap di bawah adalah baseline untuk menilai perubahan, bukan status terakhir seluruh fitur.
+Dokumen ini merekam audit awal sebelum perubahan kode. Implementasi berikutnya sudah tersedia; lihat [hasil pengembangan dan pengujian baru](AFFA-HASIL-PENGEMBANGAN.md) serta [panduan menjalankan](../AFFA-PANDUAN-JALANKAN.md). Tabel gap di bawah adalah baseline untuk menilai perubahan, bukan status terakhir seluruh fitur.
 
 Tanggal: 26 Desember 2026. Lingkup pekerjaan ini: membaca transkripsi, membandingkan dokumentasi dengan source, mengambil snapshot katalog publik, menyusun prompt implementasi berikutnya, dan menyimpan hasil pada branch `affa`. Fitur website dan database belum diubah pada pekerjaan analisis ini.
 
@@ -46,7 +46,7 @@ Pertahankan biru tua/putih, bahasa Indonesia, fokus keyboard, label input, angka
 
 Kategori publik bisa lebih dari satu per produk. Contohnya [Tb 3L/G1](https://taskainmurah.com/product/tb-3l-g1/) termasuk Custom dan Ready Stock; satu identitas sumber tidak boleh diimpor dua kali. Harga dan kategori publik tetap perlu verifikasi untuk operasi perusahaan. Label `instock` tidak memberikan jumlah barang. Dimensi, material, BOM, unit internal dan SKU resmi belum diambil/ditetapkan dari listing. Foto belum diunduh atau dipasang ke aplikasi.
 
-Detail, mapping, data kosong dan cara memperbarui snapshot ada di [AFFA-CATALOG-IMPORT.md](AFFA-CATALOG-IMPORT.md).
+Detail, mapping, data kosong dan cara memperbarui snapshot ada di [AFFA-CATALOG-IMPORT.md](../AFFA-CATALOG-IMPORT.md).
 
 ## Baseline, dokumentasi dan keterbatasan bukti
 

@@ -2,7 +2,7 @@
 
 Koreksi proses terbaru: gunakan [QC pada tiga titik pemeriksaan](QC-TIGA-TITIK.md) untuk SPK baru. Contoh SPK lama di bawah tetap mengikuti rencana ketika diterbitkan.
 
-Pengembangan branch affa menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan affa](AFFA-PANDUAN-JALANKAN.md) untuk alur terbaru dan [hasil pengujian baru](AFFA-HASIL-PENGEMBANGAN.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
+Pengembangan branch affa menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan affa](AFFA-PANDUAN-JALANKAN.md) untuk alur terbaru dan [hasil pengujian baru](riwayat/AFFA-HASIL-PENGEMBANGAN.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
 
 ## Kebutuhan server
 
@@ -47,6 +47,13 @@ Pimpinan dan Asisten Pimpinan membuka dashboard dan laporan Penjualan, Produksi,
 
 Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:seed --class=AccessDemoSeeder --force` dengan `.env` yang mengarah ke database demo tersebut. Perintah ini menambah akun Asisten Pimpinan dan Admin Sistem bila emailnya belum terdaftar.
 
+## Tampilan ruang kerja
+
+- Di desktop, buka **Ukuran tulisan** di bawah menu. Di ponsel, buka navigasi terlebih dahulu. Di halaman masuk, kontrol ada di bawah formulir.
+- Tombol **A− / A+** mengatur tulisan antara 16 dan 22 px. Ukuran awalnya 18 px. Browser yang sama menyimpan pilihan saat berpindah halaman.
+- Ringkasan menampilkan angka utama, grafik, pekerjaan yang memerlukan perhatian, dan aktivitas. Katalog memprioritaskan foto serta nama lengkap produk.
+- Jadwal memakai tabel pada layar lebar dan kartu berlabel saat kolom mulai sempit. Dokumen PDF tetap memakai ukuran cetak A4.
+
 ## Demo melalui LAN
 
 1. Satu laptop menjadi server; semua data SQLite dan lampiran tetap pada laptop itu.
@@ -77,7 +84,7 @@ Data draf dapat dipakai untuk latihan; transaksi baru dari UI menggunakan logika
 
 Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, memilih **Mulai tahap**, lalu mengisi jumlah dan catatan saat memilih **Kirim hasil ke QC**. Staf QC membuka **Pemeriksaan QC** untuk mencatat jumlah lolos dan gagal. Jika antrean kosong, bagian **Menunggu hasil dari Operator** menampilkan SPK yang sudah dapat menghasilkan pengajuan. Setelah ada unit yang lolos, Operator bisa mengerjakan unit tersebut di tahap berikutnya. Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan memilih sumber hasil perbaikan.
 
-Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
+Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](riwayat/HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
 
 **A, Ready Stock.** Pilih produk katalog, misalnya Tas Kertas Kraft Motif Batik TB 1, lalu isi jumlah 100 pcs. Penjualan memasukkan dana yang diterima sesuai total tagihan dan memilih **Catat pembayaran & sahkan**. Jika dana sudah tercatat dan statusnya **Siap disahkan**, pilih **Sahkan pesanan**. Sebanyak 100 pcs masuk ke alokasi. Petugas Gudang membuka **Barang keluar → Penyerahan pesanan pelanggan**, mencari nomor pesanan, dan mengonfirmasi penyerahan fisik. Stok fisik berkurang saat penyerahan. Bila stok baru cukup sebagian, Penjualan bisa menyesuaikan jumlah sesuai kesepakatan atau mencatat pilihan menunggu restock.
 
@@ -87,7 +94,7 @@ Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpina
 
 **D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Pembayaran → Menunggu konfirmasi** sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
 
-Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil uji](HASIL-UJI.md) untuk hasil aktual.
+Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil uji](riwayat/HASIL-UJI.md) untuk hasil aktual.
 
 ## Demo rekomendasi pembelian bahan
 

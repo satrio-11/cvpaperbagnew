@@ -30,7 +30,7 @@ class CatalogDemoSeeder extends Seeder
             $pricing = new Pricing(User::where('email', 'assistant@paperbag.test')->where('role', 'assistant')->firstOrFail());
             $warehouse = new Warehouse(User::where('email', 'warehouse@paperbag.test')->where('role', 'warehouse')->firstOrFail());
             $importer = new CatalogImport;
-            $snapshot = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
+            $snapshot = $importer->read(base_path('docs/katalog/taskainmurah-catalog.snapshot.json'));
             $importer->apply($snapshot, $admin);
             $names = require __DIR__.'/data/taskainmurah-products.php';
             $disk = Storage::disk('local');

@@ -20,18 +20,11 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 - Asisten Pimpinan mencatat ketetapan harga dan kebijakan, menyetujui pengadaan satu tahap, serta memantau pembayaran. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola pengguna dan identitas.
 - Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
 
-Dokumentasi:
+## Dokumentasi
 
-- [Hasil pengujian terbaru](docs/HASIL-UJI-TERBARU.md)
-- Rekomendasi bahan SPK, regresi Laravel, dan pengujian antarmodul · [Hasil pengujian](docs/HASIL-PENGUJIAN.md) · [Proyek Katalon](docs/README-KATALON.md) · [Cara menjalankan pengujian](docs/PANDUAN-JALANKAN-TESTING.md)
-
-- [Hasil sistem dan seluruh alur operasional (TXT)](docs/HASIL-SISTEM-ISCP.txt)
-- Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
-- [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md)
-- [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
-- [ERD seluruh kolom](docs/ERD-detail.mmd) · [Schema aktual JSON](docs/schema-aktual.json)
-- [Audit, asumsi dan batas implementasi](docs/AUDIT-DAN-ASUMSI.md)
-- [Hasil pengujian aktual](docs/HASIL-UJI.md)
+- [Indeks dokumentasi](docs/README.md)
+- [Panduan demo](docs/PANDUAN-DEMO.md) dan [cara menjalankan pengujian](docs/PANDUAN-JALANKAN-TESTING.md)
+- [Perubahan dan hasil uji Satrio](docs/PERUBAHAN-SATRIO.md)
 
 ```powershell
 php artisan test --compact

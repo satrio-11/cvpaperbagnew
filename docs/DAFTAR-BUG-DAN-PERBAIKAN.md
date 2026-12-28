@@ -30,4 +30,4 @@ Verifikasi setelah **Project → Refresh** mencatat 7 Passed dan 1 Error. Uji ul
 | Infrastruktur | PHP CLI belum memuat GD dan belum memiliki trust bundle untuk unduhan. | Launcher memuat GD lokal bila DLL tersedia; unduhan memakai CA tepercaya tanpa mematikan HTTPS. |
 | Kualitas sumber | 58 dari 109 URL gambar ternyata placeholder WooCommerce. | Ditandai image_kind=source_placeholder dan dilewati; 51 foto nyata sumber tersimpan lokal. |
 
-Laporan rinci dan keterbatasan yang belum selesai: [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md).
+Laporan rinci dan keterbatasan yang belum selesai: [AFFA-HASIL-PENGEMBANGAN.md](riwayat/AFFA-HASIL-PENGEMBANGAN.md).

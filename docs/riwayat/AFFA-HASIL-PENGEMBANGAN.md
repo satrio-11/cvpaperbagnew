@@ -1,6 +1,6 @@
 # Hasil pengembangan branch affa
 
-26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AFFA-AUDIT.md). Branch basis tetap `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; tidak ada penggabungan ke main atau branch teman. Panduan menjalankan ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md).
+26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AFFA-AUDIT.md). Branch basis tetap `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; tidak ada penggabungan ke main atau branch teman. Panduan menjalankan ada di [AFFA-PANDUAN-JALANKAN.md](../AFFA-PANDUAN-JALANKAN.md).
 
 ## Perubahan yang sudah berfungsi
 
@@ -29,7 +29,7 @@ Foto berada di storage privat yang diabaikan Git; clone baru perlu menjalankan p
 
 ## Pengujian historis
 
-Hasil versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md). Tabel ini mencatat pemeriksaan saat pengembangan Affa.
+Hasil versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md). Tabel ini mencatat pemeriksaan saat pengembangan Affa.
 
 | Metode | Hasil saat pengembangan |
 |---|---|

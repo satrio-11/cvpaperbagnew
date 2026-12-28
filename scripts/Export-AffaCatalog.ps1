@@ -1,5 +1,5 @@
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\docs\data')
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\docs\katalog')
 )
 
 $ErrorActionPreference = 'Stop'

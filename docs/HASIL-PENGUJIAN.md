@@ -1,6 +1,6 @@
-# Hasil pengujian BOM dan integrasi ISCP
+# Hasil pengujian ISCP
 
-Hasil pengujian penyerahan barang terbaru dicatat di [HASIL-UJI.md](HASIL-UJI.md). Angka berikut merupakan riwayat pengujian BOM dan integrasi.
+Hasil terbaru untuk revisi satrio ada di [Perubahan Satrio](PERUBAHAN-SATRIO.md#temuan-teknis-dan-hasil-aktual). Catatan uji penyerahan sebelumnya ada di [riwayat pengujian](riwayat/HASIL-UJI.md). Angka di halaman ini berasal dari versi terdahulu.
 
 ## Hasil aktual
 
@@ -24,11 +24,11 @@ Executable Studio ditemukan melalui Start Menu dan proses Windows di `%USERPROFI
 
 | Putaran | Cakupan | Hasil aktual | Bukti lokal |
 |---|---|---|---|
-| TS01 awal | Login gagal, login berhasil, logout, dan akses sembilan peran | 1 Passed | [JUnit TS01](../katalon/Reports/20261221_192648/TS01_Autentikasi_dan_Hak_Akses/20261221_192649/JUnit_Report.xml) |
-| Koleksi pertama | 14 suite, 16 kasus unik, 20 eksekusi termasuk pengulangan pada suite regresi | 13 Passed, 3 Failed, 4 Error, 0 Incomplete, 0 Skipped | [Laporan koleksi](../katalon/Reports/20261221_193538/Koleksi_ISCP_Lokal/20261221_193538/index.html) |
-| Uji ulang sebelum refresh | 8 eksekusi. Studio masih memakai hasil kompilasi keyword sebelum perbaikan | 2 Passed, 2 Failed, 4 Error | [JUnit sebelum refresh](../katalon/Reports/20261221_195504/TS00_Verifikasi_Katalon_11_8/20261221_195504/JUnit_Report.xml) |
-| Uji ulang setelah refresh | 7 kasus dari eksekusi yang bermasalah dan 1 regresi penutupan SPK Restock | **7 Passed**, 1 Error pada logout sebelum tahap produksi Restock kedua | [JUnit uji ulang pertama](../katalon/Reports/20261221_200845/TS00_Verifikasi_Katalon_11_8/20261221_200845/JUnit_Report.xml) |
-| Uji ulang logout dan Restock | Akses sembilan peran, mutasi dan penutupan SPK, serta Restock berikutnya pada fixture yang sama | **3 Passed**, 0 Failed, 0 Error | [JUnit uji ulang akhir](../katalon/Reports/20261221_235627/TS00_Verifikasi_Restock_11_8/20261221_235627/JUnit_Report.xml) |
+| TS01 awal | Login gagal, login berhasil, logout, dan akses sembilan peran | 1 Passed | JUnit TS01 (`katalon/Reports/20261221_192648/TS01_Autentikasi_dan_Hak_Akses/20261221_192649/JUnit_Report.xml`) |
+| Koleksi pertama | 14 suite, 16 kasus unik, 20 eksekusi termasuk pengulangan pada suite regresi | 13 Passed, 3 Failed, 4 Error, 0 Incomplete, 0 Skipped | Laporan koleksi (`katalon/Reports/20261221_193538/Koleksi_ISCP_Lokal/20261221_193538/index.html`) |
+| Uji ulang sebelum refresh | 8 eksekusi. Studio masih memakai hasil kompilasi keyword sebelum perbaikan | 2 Passed, 2 Failed, 4 Error | JUnit sebelum refresh (`katalon/Reports/20261221_195504/TS00_Verifikasi_Katalon_11_8/20261221_195504/JUnit_Report.xml`) |
+| Uji ulang setelah refresh | 7 kasus dari eksekusi yang bermasalah dan 1 regresi penutupan SPK Restock | **7 Passed**, 1 Error pada logout sebelum tahap produksi Restock kedua | JUnit uji ulang pertama (`katalon/Reports/20261221_200845/TS00_Verifikasi_Katalon_11_8/20261221_200845/JUnit_Report.xml`) |
+| Uji ulang logout dan Restock | Akses sembilan peran, mutasi dan penutupan SPK, serta Restock berikutnya pada fixture yang sama | **3 Passed**, 0 Failed, 0 Error | JUnit uji ulang akhir (`katalon/Reports/20261221_235627/TS00_Verifikasi_Restock_11_8/20261221_235627/JUnit_Report.xml`) |
 
 **Hasil gabungan** 16 dari 16 kasus unik memiliki hasil Passed. Angka ini menggabungkan koleksi pertama dan uji ulang setelah refresh. Laporan koleksi pertama tetap menunjukkan kegagalan awal. Suite uji ulang dibuat sementara untuk mendiagnosis hasil tanpa mengubah koleksi utama.
 
@@ -56,4 +56,17 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [AFFA-HASIL-PENGEMBANGAN.md](AFFA-HASIL-PENGEMBANGAN.md). Cara menjalankan dan skenario terbaru ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [AFFA-HASIL-PENGEMBANGAN.md](riwayat/AFFA-HASIL-PENGEMBANGAN.md). Cara menjalankan dan skenario terbaru ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+
+## Tampilan ruang kerja dan katalog pada 27 Desember 2026
+
+27 Desember 2026. Pemeriksaan mencakup tampilan ruang kerja, pengaturan ukuran tulisan, dan katalog demo.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Laravel | 79 tes dan 1.251 asersi lulus |
+| Blade | 81 tampilan lulus kompilasi dan lint |
+| Tampilan utama | Halaman masuk, ringkasan, jadwal, katalog, dan pembuatan pesanan diperiksa di Edge pada desktop dan ponsel. Pengaturan huruf bekerja dari bawah formulir masuk dan dari panel navigasi, termasuk pada lebar 320 piksel. |
+| Data demo lokal | 109 produk aktif, 9 pesanan, dan 4 jadwal terbaca dari database demo. |
+
+[Langkah menjalankan pengujian](PANDUAN-JALANKAN-TESTING.md).

@@ -36,13 +36,13 @@ Pastikan SHA lokal sama dengan hasil `ls-remote`. Jika remote `affa` diperbarui 
 | `AFFA-CATATAN-DOSEN.md` | Ringkasan transkripsi dan pemisahan arahan dosen dari usulan tim. |
 | `AFFA-SOP-AND-ASSUMPTIONS.md` | Aturan yang teramati dan pertanyaan perusahaan. |
 | `AFFA-CATALOG-IMPORT.md` | Kualitas data, mapping dan batas snapshot. |
-| `data/taskainmurah-catalog.snapshot.json` / `.csv` | 109 referensi produk nyata; belum diimpor sebagai master operasional. |
+| `../katalog/taskainmurah-catalog.snapshot.json` / `.csv` | 109 referensi produk nyata; belum diimpor sebagai master operasional. |
 | `../scripts/Export-AffaCatalog.ps1` | Mengambil ulang listing publik; tidak menyentuh database. |
 | `PROMPT_CODEX_ISCP_AFFA.txt` | Prompt lengkap untuk menjalankan pengembangan berikutnya, termasuk migrasi, fitur, UI, tes, dokumentasi dan push hanya affa. |
 
 ## Pemeriksaan pada pekerjaan analisis
 
-Tabel berikut merupakan riwayat sebelum implementasi. Versi Affa mencatat 76 tes dan 1.190 asersi, 72 Blade, pemeriksaan browser, lima uji konkurensi SQLite, serta migrasi, rollback, dan pemulihan. Catatan historis tersedia di [laporan implementasi](AFFA-HASIL-PENGEMBANGAN.md). Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
+Tabel berikut merupakan riwayat sebelum implementasi. Versi Affa mencatat 76 tes dan 1.190 asersi, 72 Blade, pemeriksaan browser, lima uji konkurensi SQLite, serta migrasi, rollback, dan pemulihan. Catatan historis tersedia di [laporan implementasi](AFFA-HASIL-PENGEMBANGAN.md). Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md).
 
 | Pemeriksaan | Status / batas |
 |---|---|

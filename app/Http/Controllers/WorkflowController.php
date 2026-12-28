@@ -20,7 +20,7 @@ class WorkflowController extends Controller
     public function catalog(CatalogImport $importer)
     {
         Gate::authorize('products.manage');
-        $snapshot = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
+        $snapshot = $importer->read(base_path('docs/katalog/taskainmurah-catalog.snapshot.json'));
 
         return view('master.catalog-import', compact('snapshot'));
     }
@@ -29,7 +29,7 @@ class WorkflowController extends Controller
     {
         Gate::authorize('products.manage');
         $request->validate(['confirm' => 'accepted']);
-        $counts = $importer->apply($importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json')), $request->user());
+        $counts = $importer->apply($importer->read(base_path('docs/katalog/taskainmurah-catalog.snapshot.json')), $request->user());
 
         return back()->with('success', $counts['created'].' produk baru, '.$counts['updated'].' referensi diperbarui. Stok dan harga resmi tidak berubah.');
     }

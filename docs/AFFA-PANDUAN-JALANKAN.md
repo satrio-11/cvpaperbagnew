@@ -73,7 +73,7 @@ node scripts/browser-shipping.mjs
 
 Jika Chrome tersedia, set `CHROME_PATH` ke Chrome. Client menolak server tanpa penanda `ISCP_AUTOMATED_TEST`. Jangan menjalankan skrip transaksi terhadap URL demo/kerja. Untuk pemeriksaan tambahan `npm.cmd run test:affa`, siapkan snapshot katalog pada **DB fixture dan storage fixture yang sama** melalui importer/foto terlebih dahulu; gunakan fixture baru untuk pengulangan karena skenario mencatat harga dan opname.
 
-Skrip menyimpan artefak lokal di `artifacts/`. Hasil versi sekarang dirangkum di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
+Skrip menyimpan artefak lokal di `artifacts/`. Hasil versi sekarang dirangkum di [ringkasan pengujian](HASIL-PENGUJIAN.md).
 
 ## Menyiapkan LAN kelompok
 
