@@ -1,8 +1,8 @@
 @extends('documents.layout')
 @php($authorization = $kind === 'pickup' ? $document->printedPickupAuthorization : null)
-@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'output'=>'Serah hasil produksi'][$kind])
+@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'return'=>'Pengembalian sisa bahan (SRB)', 'output'=>'Serah hasil produksi'][$kind])
 @section('document-number', match($kind) {
-    'transfer', 'output' => $document->number,
+    'transfer', 'return', 'output' => $document->number,
     'pickup' => $authorization?->data['number'] ?? 'Arsip pesanan '.$document->number,
     default => 'SPD-'.$document->number.'-V'.$document->version,
 })
@@ -12,12 +12,28 @@
 @elseif($kind === 'transfer')
 <p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->label }}</p>
 <p>Disiapkan: {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Keluar: {{ $document->issuer?->name ?? 'Belum keluar' }} · {{ $document->issued_at?->format('d/m/Y H:i') ?? '—' }}</p>
-<table><thead><tr><th>Bahan</th><th>Satuan</th><th>Disiapkan</th><th>Keluar</th><th>Diterima</th><th>Sisa/transit</th></tr></thead><tbody>
-@foreach($document->lines as $line)<tr><td>{{ $line->requirement->item->name }}</td><td>{{ $line->requirement->item->unit }}</td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($document->issued_at ? $line->quantity : 0) }}</td><td>{{ App\Support\Format::qty($line->accepted) }}</td><td>{{ App\Support\Format::qty($document->issued_at ? $line->remaining : 0) }}</td></tr>@endforeach
+<table><thead><tr><th>Bahan</th><th>Satuan</th><th>Disiapkan</th><th>Keluar</th><th>Diterima</th><th>Selisih transit</th><th>Sisa transit</th></tr></thead><tbody>
+@foreach($document->lines as $line)<tr><td>{{ $line->requirement->item->name }}</td><td>{{ $line->requirement->item->unit }}</td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($document->issued_at ? $line->quantity : 0) }}</td><td>{{ App\Support\Format::qty($line->accepted) }}</td><td>{{ App\Support\Format::qty($line->discrepancy_quantity) }}</td><td>{{ App\Support\Format::qty($document->issued_at ? $line->remaining : 0) }}</td></tr>@endforeach
 </tbody></table>
-@foreach($document->lines as $line)@foreach($line->receipts as $receipt)<p>Diterima {{ $receipt->receiver->name }} · {{ $receipt->created_at->format('d/m/Y H:i') }} · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->notes }}</p>@endforeach @endforeach
+@foreach($document->lines as $line)
+    @foreach($line->receipts as $receipt)<p>Diterima {{ $receipt->receiver->name }} · {{ $receipt->created_at->format('d/m/Y H:i') }} · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->notes }}</p>@endforeach
+    @if((float) $line->discrepancy_quantity > 0)
+        <p><strong>Selisih transit diselesaikan:</strong> {{ $line->resolver?->name ?? '—' }} · {{ $line->discrepancy_resolved_at?->format('d/m/Y H:i') ?? '—' }} · {{ App\Support\Format::qty($line->discrepancy_quantity) }} {{ $line->requirement->item->unit }} ({{ $line->discrepancy_label }}) · {{ $line->discrepancy_reason }}</p>
+    @endif
+@endforeach
 <p>{{ $document->notes }}</p>
 <div class="signatures"><div>Penyerah Gudang<strong>{{ $document->issuer?->name ?? '________________' }}</strong></div><div>Penerima Produksi<strong>________________</strong></div></div>
+@elseif($kind === 'return')
+<p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }} · {{ $document->label }}</p>
+<p>Diajukan: {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}</p>
+<table><thead><tr><th>Bahan</th><th>Satuan</th><th>Diajukan kembali</th><th>Diterima Gudang</th><th>Menunggu terima</th></tr></thead><tbody>
+@foreach($document->lines as $line)<tr><td>{{ $line->requirement->item->name }}</td><td>{{ $line->requirement->item->unit }}</td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($line->received) }}</td><td>{{ App\Support\Format::qty($line->remaining) }}</td></tr>@endforeach
+</tbody></table>
+@foreach($document->lines as $line)
+    @foreach($line->receipts as $receipt)<p>Diterima Gudang {{ $receipt->receiver->name }} · {{ $receipt->created_at->format('d/m/Y H:i') }} · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->notes }}</p>@endforeach
+@endforeach
+<p>{{ $document->notes }}</p>
+<div class="signatures"><div>Penyerah Produksi<strong>{{ $document->creator->name }}</strong></div><div>Penerima Gudang<strong>________________</strong></div></div>
 @else
 <p><strong>Pesanan {{ $document->number }}</strong> · {{ $document->customer_name }} · Versi {{ $document->version }}</p>
 <p>{{ $document->address }}</p>

@@ -4,6 +4,16 @@ namespace App\Models;
 
 class MaterialTransferLine extends Record
 {
+    public const DISPOSITIONS = [
+        'waste' => 'Rusak / hilang transit (beban waste SPK)',
+        'shortage' => 'Selisih kurang transit (kurang kirim / hilang di jalan)',
+    ];
+
+    protected function casts(): array
+    {
+        return ['discrepancy_resolved_at' => 'datetime'];
+    }
+
     public function transfer()
     {
         return $this->belongsTo(MaterialTransfer::class, 'material_transfer_id');
@@ -24,13 +34,23 @@ class MaterialTransferLine extends Record
         return $this->hasMany(MaterialTransferReceipt::class);
     }
 
+    public function resolver()
+    {
+        return $this->belongsTo(User::class, 'discrepancy_resolved_by');
+    }
+
     public function getAcceptedAttribute(): float
     {
         return round((float) $this->receipts->sum('quantity'), 3);
     }
 
+    public function getDiscrepancyLabelAttribute(): ?string
+    {
+        return self::DISPOSITIONS[$this->discrepancy_disposition] ?? null;
+    }
+
     public function getRemainingAttribute(): float
     {
-        return max(0, round($this->quantity - $this->accepted, 3));
+        return max(0.0, round((float) $this->quantity - $this->accepted - (float) $this->discrepancy_quantity, 3));
     }
 }

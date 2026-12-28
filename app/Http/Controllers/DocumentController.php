@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\PurchaseOrder;
 use App\Models\Shipment;
 use App\Models\WorkOrder;
+use App\Models\MaterialReturn;
 use App\Models\MaterialTransfer;
 use App\Models\OutputHandover;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class DocumentController extends Controller
             'pickup' => $this->pickup($id),
             'agreement' => $this->agreement($id),
             'transfer' => $this->transfer($id),
+            'return' => $this->materialReturn($id),
             'output' => $this->output($id),
             default => abort(404),
         };
@@ -38,7 +40,7 @@ class DocumentController extends Controller
                 $designImage = 'data:'.$mime.';base64,'.base64_encode($disk->get($path));
             }
         }
-        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'output']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
+        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'return', 'output']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
         if ($request->boolean('pdf')) {
             $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
             $pdf->setPaper('A4');
@@ -76,10 +78,19 @@ class DocumentController extends Controller
     private function transfer(int $id)
     {
         Gate::authorize('transfers.view');
-        $transfer = MaterialTransfer::with(['workOrder', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver'])->findOrFail($id);
+        $transfer = MaterialTransfer::with(['workOrder', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver', 'lines.resolver'])->findOrFail($id);
         Gate::authorize('work.read', $transfer->workOrder);
 
         return $transfer;
+    }
+
+    private function materialReturn(int $id)
+    {
+        Gate::authorize('transfers.view');
+        $materialReturn = MaterialReturn::with(['workOrder.productionRequest.item', 'creator', 'canceller', 'lines.requirement.item', 'lines.receipts.receiver'])->findOrFail($id);
+        Gate::authorize('work.read', $materialReturn->workOrder);
+
+        return $materialReturn;
     }
 
     private function output(int $id)

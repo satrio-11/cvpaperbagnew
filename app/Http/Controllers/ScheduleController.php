@@ -31,7 +31,7 @@ class ScheduleController extends Controller
             ->when($filters['from'] ?? null, fn ($q, $s) => $q->whereDate('end_date', '>=', $s))
             ->when($filters['to'] ?? null, fn ($q, $s) => $q->whereDate('start_date', '<=', $s));
         $statusCounts = (clone $schedule)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
-        $slots = $schedule->with(['resource', 'order', 'productionRequest.item', 'workOrder.operator'])
+        $slots = $schedule->with(['resource', 'order', 'productionRequest.item', 'workOrder.operator', 'workOrder.stages', 'rescheduler'])
             ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->orderBy('start_date')->paginate(15)->withQueryString();
         $orders = $request->user()->can('schedule.request') ? Order::where('type', 'custom')->where('status', 'draft')->whereDoesntHave('agreements', fn ($q) => $q->whereColumn('version', 'orders.version'))->latest('id')->get() : collect();
@@ -58,6 +58,21 @@ class ScheduleController extends Controller
         (new Scheduling($request->user()))->decide($slot, $data['decision'] === 'confirm', $data['reason'], $data['operation_token']);
 
         return back()->with('success', 'Keputusan jadwal tercatat.');
+    }
+
+    public function reschedule(Request $request, ScheduleSlot $slot)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'schedule_resource_id' => 'required|integer|exists:schedule_resources,id',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'material_due_date' => 'required|date|before_or_equal:start_date',
+            'reason' => 'required|string|min:5|max:2000',
+        ]);
+        (new Scheduling($request->user()))->reschedule($slot, $data, $data['operation_token']);
+
+        return back()->with('success', 'Jadwal berhasil diperbarui dan dicatat pada audit log.');
     }
 
     public function output(Request $request, WorkOrder $work)

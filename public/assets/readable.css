@@ -750,3 +750,49 @@ td { font-size: .88rem; }
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.flow-meter {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.flow-meter-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    font-size: .85rem;
+    color: var(--muted);
+}
+
+.flow-meter-stats strong {
+    color: var(--ink);
+}
+
+.stage-card[data-qc-required="true"] {
+    border-left: 4px solid #1d4ed8;
+}
+
+.stage-card[data-qc-required="false"] {
+    border-left: 4px solid #94a3b8;
+}
+
+.tag-qc-checkpoint {
+    background: #e0ecff;
+    color: #1e40af;
+    font-weight: 700;
+}
+
+.tag-non-qc {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.inline-note.is-warning {
+    border-left: 4px solid #b45309;
+    background: #fffbeb;
+    color: #78350f;
+}

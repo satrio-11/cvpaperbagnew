@@ -53,6 +53,9 @@
                         <td role="cell">
                             <span class="schedule-cell-label" aria-hidden="true">Mulai → selesai</span>
                             {{ $slot->start_date->format('d M Y') }}<br>{{ $slot->end_date->format('d M Y') }}
+                            @if($slot->reschedule_count > 0)
+                                <span class="subtext">Diubah {{ $slot->reschedule_count }}× · {{ $slot->rescheduler?->name ?? 'Kepala Produksi' }}</span>
+                            @endif
                             @if($slot->status==='confirmed' && $slot->end_date->lt(today()) && $slot->workOrder?->status!=='closed')
                                 <span class="subtext text-red">Lewat rencana selesai; periksa realisasi</span>
                             @endif
@@ -85,6 +88,47 @@
                                             </div>
                                         </form>
                                     </details>
+                                @endif
+                                @if($slot->status !== 'cancelled' && (! $slot->workOrder || $slot->workOrder->status !== 'closed'))
+                                    @php
+                                        $resDialogId = 'reschedule-dialog-'.$slot->id;
+                                        $earliest = $slot->earliestProgressDate();
+                                        $latest = $slot->latestProgressDate();
+                                        $isRunningSlot = $slot->workOrder && ($slot->workOrder->status === 'running' || $earliest !== null);
+                                    @endphp
+                                    <button type="button" class="btn btn-outline btn-sm" data-dialog-open="{{ $resDialogId }}">Reschedule slot</button>
+                                    <x-dialog :id="$resDialogId" title="Reschedule jadwal · {{ $slot->workOrder?->number ?? $slot->order?->number ?? $slot->productionRequest?->number }}">
+                                        <form method="post" action="{{ route('schedule.reschedule', $slot) }}" class="form-stack">
+                                            <x-token/>
+                                            <input type="hidden" name="_dialog" value="{{ $resDialogId }}">
+                                            @if($isRunningSlot)
+                                                <div class="inline-note is-warning">
+                                                    <strong>Peringatan dampak SPK berjalan ({{ $slot->workOrder->number }}):</strong>
+                                                    @if($earliest || $latest)
+                                                        Progres/batch telah tercatat{{ $earliest ? ' sejak '.$earliest->format('d/m/Y') : '' }}{{ $latest ? ' hingga '.$latest->format('d/m/Y') : '' }}. Pemotongan tanggal melewati progres tercatat dilarang oleh server.
+                                                    @else
+                                                        SPK sudah aktif berjalan. Tinjau kesiapan bahan dan kapasitas antrean sebelum mengubah jadwal.
+                                                    @endif
+                                                </div>
+                                            @endif
+                                            <x-field label="Antrean kerja eksklusif" name="schedule_resource_id" :dialog="$resDialogId" :required="true">
+                                                <select name="schedule_resource_id" id="resched-res-{{ $slot->id }}" data-select-search="Cari antrean kerja" required>
+                                                    @foreach($resources as $resource)
+                                                        <option value="{{ $resource->id }}" @selected(old('_dialog') === $resDialogId ? old('schedule_resource_id') == $resource->id : $slot->schedule_resource_id == $resource->id)>{{ $resource->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </x-field>
+                                            <div class="form-grid">
+                                                <x-field label="Tanggal mulai baru" name="start_date" type="date" :value="$slot->start_date->toDateString()" :dialog="$resDialogId" :required="true"/>
+                                                <x-field label="Tanggal selesai baru" name="end_date" type="date" :value="$slot->end_date->toDateString()" :dialog="$resDialogId" :required="true"/>
+                                                <x-field label="Bahan harus siap" name="material_due_date" type="date" :value="$slot->material_due_date->toDateString()" :dialog="$resDialogId" :required="true"/>
+                                            </div>
+                                            <x-field label="Alasan perubahan jadwal" name="reason" type="textarea" minlength="5" :dialog="$resDialogId" :required="true"/>
+                                            <x-dialog-actions>
+                                                <button class="btn btn-primary">Simpan jadwal baru</button>
+                                            </x-dialog-actions>
+                                        </form>
+                                    </x-dialog>
                                 @endif
                             @endcan
                         </td>

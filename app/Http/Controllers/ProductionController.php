@@ -14,6 +14,7 @@ use App\Models\QcInspection;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
+use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
 use App\Services\Production;
 use App\Support\MaterialPurchasePlan;
@@ -92,13 +93,17 @@ class ProductionController extends Controller
             ->when($need->type !== 'custom', fn ($q) => $q->where('production_request_id', $need->id))->first();
 
         return view('production.create', compact('need', 'bom', 'bomProducts', 'materials', 'manual', 'specification', 'differences', 'committed', 'schedule') + [
-            'operators' => User::where('role', 'operator')->where('active', true)->get()]);
+            'operators' => User::where('role', 'operator')->where('active', true)->get(),
+            'resources' => ScheduleResource::where('active', true)->orderBy('id')->get(),
+        ]);
     }
 
     public function store(Request $r, ProductionRequest $need)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000',
             'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
+            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'material_due_date' => 'nullable|date|before_or_equal:start_date',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
             'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
             'bom_revision' => 'nullable|string|size:64',
@@ -119,7 +124,9 @@ class ProductionController extends Controller
         Gate::authorize('work.read', $work);
         $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
             'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections',
-            'stages.submissions.reworks', 'scheduleSlot.resource', 'outputHandovers.receipts', 'materialTransfers.lines.receipts']);
+            'stages.submissions.reworks', 'scheduleSlot.resource', 'scheduleSlot.rescheduler', 'outputHandovers.receipts',
+            'materialTransfers.lines.receipts', 'materialTransfers.lines.resolver', 'materialReturns.lines.requirement.item',
+            'materialReturns.lines.receipts.receiver', 'materialReturns.creator', 'materialReturns.canceller']);
         if (auth()->user()->can('warehouse.execute')) {
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }

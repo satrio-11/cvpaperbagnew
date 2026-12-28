@@ -113,6 +113,12 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 4. Gudang membuka **Barang keluar**, mengisi jumlah fisik, dan mencetak surat jalan sebelum mengonfirmasi pengeluaran. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Setelah pelanggan menerima, Admin Penjualan memilih **Konfirmasi penerimaan** pada surat jalan bersangkutan dan mengunggah bukti akhir.
 5. Uji pengiriman parsial dengan dua surat jalan. Pesanan menjadi **Selesai** setelah seluruh jumlah keluar dan kedua penerimaan dicatat. Ongkir tetap satu kali pada tagihan. Jika metode, alamat, atau ongkir berubah sebelum barang pertama keluar, gunakan **Revisi pengiriman** dan catat persetujuan serta alasannya.
 
+## Demo penyelesaian transit STB, SRB, dan Reschedule jadwal
+
+1. **Selisih transit STB:** Setelah Gudang mengeluarkan STB (misal 20 lembar) dan Operator baru menerima 18 lembar, buka detail STB sebagai **Kepala Produksi** atau **Kepala Gudang**, pilih **Catat selisih / hilang transit**, pilih kategori (`waste` atau `shortage`), isi alasan serta unggah bukti opsional. Stok Gudang tidak bertambah otomatis, status transit tertutup, dan SPK siap dilanjutkan atau ditambah bahan penggantinya (`reason = transit`).
+2. **Pengembalian sisa bahan dua pihak (SRB):** Pada tab **Bahan & STB/Retur** di detail SPK yang sudah berjalan, **Operator** atau **Kepala Produksi** mengajukan dokumen **SRB** (stok Gudang belum berubah). **Gudang** membuka menu **Pengembalian bahan** atau **Barang masuk**, lalu mengonfirmasi jumlah fisik yang layak simpan (`partial`/`full`). Stok baru bertambah dan tercatat pada rekonsiliasi.
+3. **Reschedule jadwal terkontrol:** Buka **Jadwal produksi**, pilih **Reschedule slot** sebagai **Kepala Produksi**. Ubah antrean, tanggal mulai/selesai, dan tanggal bahan siap dengan alasan wajib. Sistem menolak jadwal bentrok atau pemotongan tanggal melewati progres SPK yang sudah tercatat.
+
 ## Backup dan pemulihan
 
 Untuk MySQL, ekspor database dari phpMyAdmin atau `mysqldump --single-transaction` dan cadangkan folder lampiran privat secara terpisah pada waktu yang sama. Pulihkan ke database dan folder lampiran terpisah, jalankan migrasi di salinan, lalu periksa jumlah dokumen, saldo, izin, dan sampel lampiran sebelum mengarahkan aplikasi ke salinan tersebut.

@@ -18,8 +18,8 @@ Database demo lokal sudah dicadangkan sebelum migrasi. Pada instalasi lain, laku
 
 ## Pemeriksaan
 
-- Hasil akhir: **79 pengujian PHPUnit dan 1.242 assertion lulus**, serta kompilasi 78 Blade view lulus.
-- PHPUnit menguji kelengkapan dan urutan ketiga titik, hasil potong/cetak tanpa pemeriksaan QC, batas jumlah antar tahap, rework pada ketiga titik, serta stok yang baru berubah setelah penerimaan Gudang.
+- Hasil finalisasi terbaru (28 Desember 2026): **89 pengujian PHPUnit dan 1.529 asersi lulus** pada SQLite (`9/9` skenario kritis / `202` asersi + `19` migrasi juga lulus pada MySQL), serta kompilasi **85 Blade view** lulus tanpa error.
+- PHPUnit menguji kelengkapan dan urutan ketiga titik, hasil potong/cetak tanpa pemeriksaan QC, batas jumlah antar tahap, rework pada ketiga titik, penyelesaian selisih transit STB, pengembalian sisa bahan dua pihak (SRB), Reschedule slot, serta stok yang baru berubah setelah penerimaan Gudang.
 - Pada pengujian awal, browser memeriksa Ready Stock, Custom dengan dua tahap tanpa QC dan tiga pemeriksaan QC, Restock, serta pembayaran, pembatalan, dan refund. Form SPK, penanda tahap, dan petunjuk antrean juga diperiksa di desktop dan ponsel.
 - Periksa ketiga titik secara manual sesuai [matriks pengujian](pengujian/MATRIKS-MANUAL.md).
 

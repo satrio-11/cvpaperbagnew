@@ -54,7 +54,7 @@ class WorkOrder extends Record
     public function hasInitialMaterials(): bool
     {
         return $this->materials->every(fn ($material) => $this->requires_material_receipt
-            ? $material->accepted_initial >= $material->initial : $material->initial_remaining <= 0);
+            ? $material->resolved_transit_initial >= $material->initial : $material->initial_remaining <= 0);
     }
 
     public function stageCapacity(Stage $stage): int
@@ -80,13 +80,18 @@ class WorkOrder extends Record
             }
 
             return ! $this->requires_material_receipt || MaterialTransferLine::where('material_addition_id', $addition->id)
-                ->with('receipts')->get()->sum('accepted') >= $addition->issued;
+                ->with('receipts')->get()->sum(fn ($line) => $line->accepted + (float) $line->discrepancy_quantity) >= $addition->issued;
         });
     }
 
     public function materialTransfers()
     {
         return $this->hasMany(MaterialTransfer::class);
+    }
+
+    public function materialReturns()
+    {
+        return $this->hasMany(MaterialReturn::class)->latest('id');
     }
 
     public function scheduleSlot()

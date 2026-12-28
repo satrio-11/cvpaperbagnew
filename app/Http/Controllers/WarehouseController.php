@@ -6,6 +6,7 @@ use App\Models\AuditEvent;
 use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialReturn;
 use App\Models\Order;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
@@ -87,11 +88,14 @@ class WarehouseController extends Controller
         $outputs = collect();
         $orders = collect();
         $returns = collect();
+        $materialReturns = collect();
         $purchasePlans = collect();
         if ($group === 'in') {
             $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
                 ->filter(fn ($material) => $material->unreconciled > 0);
+            $materialReturns = MaterialReturn::with(['workOrder', 'creator', 'lines.requirement.item', 'lines.receipts'])
+                ->whereNull('cancelled_at')->latest('id')->get()->filter(fn ($r) => $r->remaining > 0);
         } elseif ($group === 'out') {
             $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
@@ -104,7 +108,7 @@ class WarehouseController extends Controller
             $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         }
 
-        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'purchasePlans'));
+        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchasePlans'));
     }
 
     public function issueAddition(Request $r, MaterialAddition $addition)

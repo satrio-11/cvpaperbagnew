@@ -9,7 +9,7 @@
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
 @endcannot
 @can('schedule.view')<a class="nav-link {{ request()->routeIs('schedule.*') ? 'active' : '' }}" href="{{ route('schedule.index') }}"><x-icon name="calendar"/>Jadwal produksi</a>@endcan
-@can('transfers.view')<a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a>@endcan
+@can('transfers.view')<a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a><a class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}"><x-icon name="box"/>Pengembalian bahan</a>@endcan
 @can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
 
 @can('sales.view')

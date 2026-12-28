@@ -34,6 +34,15 @@ class MaterialTransfer extends Record
         if ($this->cancelled_at) {
             return 'Dibatalkan';
         }
-        return ! $this->issued_at ? 'Disiapkan' : ($this->lines->every(fn ($l) => $l->remaining <= 0) ? 'Diterima Produksi' : 'Menunggu penerimaan Produksi');
+        if (! $this->issued_at) {
+            return 'Disiapkan';
+        }
+        if ($this->lines->every(fn ($l) => $l->remaining <= 0)) {
+            return $this->lines->contains(fn ($l) => (float) $l->discrepancy_quantity > 0)
+                ? 'Selesai dengan selisih transit'
+                : 'Diterima Produksi';
+        }
+
+        return 'Menunggu penerimaan Produksi';
     }
 }

@@ -69,7 +69,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | Domain | Status disimpan | Label turunan |
 |---|---|---|
 | Pesanan | draft, confirmed, revision, completed, cancelled | Kesepakatan, uang neto, alokasi, Dikirim, Diterima sebagian dan Selesai. |
-| Surat jalan | Waktu kirim dan waktu penerimaan | Diserahkan untuk ambil sendiri. Dikirim selama menunggu penerimaan. Diterima setelah dikonfirmasi Gudang. |
+| Surat jalan | Waktu kirim dan waktu penerimaan | Diserahkan untuk ambil sendiri. Dikirim selama menunggu penerimaan. Diterima setelah dikonfirmasi Admin Penjualan untuk antar/ekspedisi, atau saat penyerahan ambil sendiri oleh Gudang. |
 | Pembayaran | pending, verified, rejected; receipt/refund | Belum/sebagian/lunas berdasarkan verified neto. |
 | SPK | materials, ready, running, closed | Bahan, antrean QC, rework, lolos final, hasil diterima. |
 | QC | Jumlah diajukan, diperiksa, lolos, gagal, rusak/usulan | Menunggu/sebagian/tuntas dari sisa; rework adalah pengajuan baru dengan parent asal. |
@@ -141,8 +141,8 @@ Proses: **1.0 Pengelolaan Penjualan**, **2.0 Pengelolaan Gudang dan Pengadaan**,
 | D3 Pembayaran | payments, termasuk referensi, bukti privat, pencatat, pengonfirmasi, waktu, catatan keputusan, dan status historis. |
 | D4 Persediaan/alokasi/mutasi | items saldo, reservations, stock_movements |
 | D5 Pengadaan/penerimaan | purchase_orders, purchase_lines, purchase_receipts |
-| D6 Kebutuhan/SPK | production_requests, work_orders, material_requirements, stages |
-| D7 QC | qc_submissions, qc_inspections |
+| D6 Kebutuhan/SPK | production_requests, work_orders, schedule_resources, schedule_slots, material_requirements, material_additions, material_transfers, material_transfer_lines, material_transfer_receipts, material_returns, material_return_lines, material_return_receipts, stages, production_daily_logs, production_log_allocations |
+| D7 QC & Serah hasil | qc_submissions, qc_inspections, output_handovers, output_receipts |
 | D8 Penyerahan pelanggan | shipments, shipment_lines |
 | D9 Audit/idempotensi | audit_events, operations |
 
@@ -265,3 +265,10 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
 Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+
+## Pembaruan finalisasi sistem — 28 Desember 2026
+
+- **Penyelesaian selisih transit STB:** Menambahkan alur `resolveDiscrepancy` oleh Kepala Produksi atau Kepala Gudang (`waste` atau `shortage` transit) beserta alasan wajib, bukti opsional, jejak audit, cetakan STB HTML/`?pdf=1`, tanpa menambah stok Gudang secara otomatis.
+- **Pengembalian sisa material dua pihak (SRB):** Menambahkan `material_returns`, `material_return_lines`, dan `material_return_receipts`. Produksi/Operator mengajukan SRB sesuai sisa saldo SPK, sedangkan mutasi stok masuk Gudang (`stock_movements`) baru tercipta saat Gudang mengonfirmasi penerimaan fisik; mendukung cetak A4 & `?pdf=1`.
+- **Slot jadwal Restock & Reschedule terkontrol:** SPK Restock baru konsisten terdaftar ke `schedule_slots`, dan Kepala Produksi dapat mengubah jadwal (`Reschedule`) dengan alasan wajib, pemeriksaan bentrok antrean eksklusif, larangan memotong tanggal melewati progres/batch berjalan, dan pencatatan `audit_events`.
+- **Verifikasi aktual:** **89 tes PHPUnit (1.529 asersi)** pada SQLite, **9/9 tes kritis (202 asersi) + 19 migrasi pada MySQL**, kompilasi **85 view Blade**, **40 tabel bisnis/otorisasi** (`schema-aktual.json` & `ERD-detail.mmd`), pemeriksaan browser headless lintas peran (`1366×768`, `1920×1080`, `390×844`), dan uji smoke LAN 9 akun (`http://192.168.1.6:8000`) lulus seluruhnya.

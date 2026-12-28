@@ -15,6 +15,7 @@ use App\Models\WorkOrder;
 use App\Models\ProductionDailyLog;
 use App\Models\ProductionLogAllocation;
 use App\Models\OutputHandover;
+use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
 use Carbon\Carbon;
 use App\Support\MaterialRecommendation;
@@ -62,6 +63,19 @@ class Production extends Operation
             if ($slot) {
                 $this->ensure(Carbon::parse($data['start_date'])->isSameDay($slot->start_date) && Carbon::parse($data['due_date'])->isSameDay($slot->end_date), 'Tanggal SPK harus mengikuti slot yang disepakati.');
             }
+            $explicitResource = ! empty($data['schedule_resource_id']) ? (int) $data['schedule_resource_id'] : null;
+            if (! $slot && $request->type === 'restock' && $explicitResource) {
+                ScheduleResource::where('active', true)->lockForUpdate()->findOrFail($explicitResource);
+                $conflict = ScheduleSlot::active()
+                    ->where('schedule_resource_id', $explicitResource)
+                    ->whereDoesntHave('workOrder', fn ($w) => $w->where('status', 'closed'))
+                    ->whereDate('start_date', '<=', Carbon::parse($data['due_date'])->toDateString())
+                    ->whereDate('end_date', '>=', Carbon::parse($data['start_date'])->toDateString())
+                    ->exists();
+                $this->ensure(! $conflict, 'Jadwal bentrok dengan Custom atau Restock lain pada antrean ini.');
+            }
+            $materialDue = Carbon::parse($data['material_due_date'] ?? $data['start_date'])->startOfDay();
+            $this->ensure($materialDue->lte(Carbon::parse($data['start_date'])->startOfDay()), 'Tanggal bahan siap tidak boleh melewati tanggal mulai SPK.');
             $work = WorkOrder::create(['number' => self::number('SPK'), 'production_request_id' => $request->id,
                 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
                 'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
@@ -69,6 +83,32 @@ class Production extends Operation
             // One capacity reservation covers the complete source quantity, including partial SPKs.
             if ($slot && ! $slot->work_order_id) {
                 $slot->update(['work_order_id' => $work->id]);
+            } elseif (! $slot && $request->type === 'restock') {
+                $startDate = Carbon::parse($data['start_date'])->startOfDay();
+                $dueDate = Carbon::parse($data['due_date'])->startOfDay();
+                $targetResource = $explicitResource ?: ScheduleResource::where('active', true)->get()->first(function ($res) use ($startDate, $dueDate) {
+                    return ! ScheduleSlot::active()
+                        ->where('schedule_resource_id', $res->id)
+                        ->whereDoesntHave('workOrder', fn ($w) => $w->where('status', 'closed'))
+                        ->whereDate('start_date', '<=', $dueDate)
+                        ->whereDate('end_date', '>=', $startDate)
+                        ->exists();
+                })?->id;
+                if ($targetResource) {
+                    ScheduleSlot::where('production_request_id', $request->id)->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
+                    ScheduleSlot::create([
+                        'schedule_resource_id' => $targetResource,
+                        'production_request_id' => $request->id,
+                        'work_order_id' => $work->id,
+                        'start_date' => $startDate,
+                        'end_date' => $dueDate,
+                        'material_due_date' => $materialDue,
+                        'status' => 'confirmed',
+                        'created_by' => $this->actor->id,
+                        'confirmed_by' => $this->actor->id,
+                        'reason' => 'Jadwal penerbitan SPK Restock',
+                    ]);
+                }
             }
             foreach ($itemIds as $itemId) {
                 $item = $items[$itemId];
@@ -337,7 +377,9 @@ class Production extends Operation
             $material = $material->fresh();
             $this->operator($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
-            $this->ensure($consumed >= 0 && $waste >= 0 && round($consumed + $waste + $material->returned, 3) <= $material->issued, 'Realisasi melebihi bahan yang diserahkan.');
+            $this->ensure($consumed >= 0 && $waste >= $material->transit_waste
+                && round($consumed + $waste + $material->transit_loss + $material->returned, 3) <= $material->issued,
+                'Realisasi melebihi bahan yang diserahkan atau mengurangi selisih transit tercatat.');
             $material->update(['consumed' => $consumed, 'waste' => $waste]);
             $this->audit('work', $work->id, 'Realisasi pemakaian bahan dicatat', ['material_id' => $material->id, 'consumed' => $consumed, 'waste' => $waste]);
 
@@ -354,6 +396,7 @@ class Production extends Operation
             $this->ensure($work->received >= $work->quantity || $allowShortage || $work->isHeld(),
                 'Target hasil belum tercapai. Selesaikan pengganti atau catat penutupan dengan kekurangan.');
             $this->ensure($work->materialAdditions->every(fn ($addition) => $addition->remaining <= 0), 'Tuntaskan atau batalkan sisa permintaan bahan tambahan.');
+            $this->ensure($work->materialReturns()->with('lines')->whereNull('cancelled_at')->get()->every(fn ($ret) => $ret->remaining <= 0), 'Tuntaskan atau batalkan pengembalian sisa bahan (SRB) yang masih menunggu Gudang.');
             $this->ensure($work->stages->every(fn ($s) => $s->pending === 0 && $s->rework === 0 && $s->submissions->sum('scrap_proposed') === 0), 'Antrean QC, perbaikan, atau keputusan rusak belum selesai.');
             $unreconciled = $work->materials->first(fn ($m) => $m->unreconciled != 0);
             if ($unreconciled) {

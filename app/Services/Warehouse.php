@@ -232,7 +232,9 @@ class Warehouse extends Operation
             if ($work->requires_material_receipt) {
                 $this->ensure($work->isHeld() || $work->stages()->whereNotNull('started_at')->exists(), 'Sisa bahan baru dikembalikan setelah pekerjaan dimulai. Jika pekerjaan batal/revisi sebelum mulai, tahan SPK dan rekonsiliasi terlebih dahulu.');
                 $accepted = $requirement->transferLines()->with('receipts')->get()->sum('accepted');
-                $this->ensure($quantity <= round($accepted - $requirement->consumed - $requirement->waste - $requirement->returned, 3), 'Sisa belum tercatat diterima Produksi. Rekonsiliasi barang transit terlebih dahulu.');
+                $this->ensure($quantity <= round($accepted - $requirement->consumed - $requirement->production_waste - $requirement->returned - $requirement->open_return_pending, 3), 'Sisa belum tercatat diterima Produksi atau sudah diajukan pada dokumen SRB aktif.');
+            } else {
+                $this->ensure($quantity <= round($remaining - $requirement->open_return_pending, 3), 'Jumlah pengembalian melebihi sisa bahan atau sudah diajukan pada dokumen SRB aktif.');
             }
             $this->ensure($quantity > 0 && $quantity <= $remaining, 'Pengembalian melebihi sisa bahan yang belum direkonsiliasi.');
             Ledger::move($this->actor, $requirement->item, $quantity, 'Bahan kembali', $work->number, $token, $notes);

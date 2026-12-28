@@ -280,6 +280,11 @@ class SalesController extends Controller
             $order = Order::findOrFail($id);
             Gate::authorize('order.design', $order);
             $path = $order->draft_design_path;
+        } elseif ($kind === 'discrepancy') {
+            Gate::authorize('transfers.view');
+            $line = \App\Models\MaterialTransferLine::with('transfer.workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $line->transfer->workOrder);
+            $path = $line->discrepancy_proof_path;
         } else {
             $agreement = Agreement::findOrFail($id);
             if ($kind === 'proof') {
@@ -294,7 +299,7 @@ class SalesController extends Controller
         }
         abort_unless($path && Storage::exists($path), 404);
 
-        if (in_array($kind, ['design', 'draft-design'], true) && $request->boolean('preview')) {
+        if (in_array($kind, ['design', 'draft-design', 'discrepancy'], true) && $request->boolean('preview')) {
             $mime = Storage::mimeType($path);
             abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true), 404);
 

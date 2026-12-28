@@ -5,11 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Agreement;
 use App\Models\AuditEvent;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialReturn;
+use App\Models\MaterialReturnLine;
 use App\Models\MaterialTransfer;
 use App\Models\MaterialTransferLine;
 use App\Models\Order;
+use App\Models\WorkOrder;
 use App\Services\CatalogImport;
 use App\Services\MaterialHandover;
+use App\Services\MaterialReturnService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -49,9 +53,90 @@ class WorkflowController extends Controller
     {
         Gate::authorize('transfers.view');
         Gate::authorize('work.read', $transfer->workOrder);
-        $transfer->load(['workOrder.operator', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver']);
+        $transfer->load(['workOrder.operator', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver', 'lines.resolver']);
 
         return view('warehouse.transfer-show', compact('transfer'));
+    }
+
+    public function resolveDiscrepancy(Request $request, MaterialTransferLine $line)
+    {
+        Gate::authorize('transfers.discrepancy');
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'disposition' => 'required|in:waste,shortage',
+            'reason' => 'required|string|min:5|max:2000',
+            'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $proofFile = $request->file('proof');
+        $path = $proofFile?->store('discrepancy-proofs', 'local');
+        try {
+            $id = (new MaterialHandover($request->user()))->resolveDiscrepancy($line, $data + ['proof_path' => $path], $data['operation_token']);
+        } catch (\Throwable $e) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+
+        return redirect()->route('transfers.show', $id)->with('success', 'Selisih transit STB berhasil diselesaikan tanpa mengubah saldo stok Gudang.');
+    }
+
+    public function returns(Request $request)
+    {
+        Gate::authorize('transfers.view');
+        $returns = MaterialReturn::with(['workOrder.operator', 'creator', 'lines.requirement.item', 'lines.receipts'])
+            ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
+            ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereColumn('received', '<', 'quantity')))
+            ->latest('id')->paginate(12)->withQueryString();
+
+        return view('warehouse.returns', compact('returns'));
+    }
+
+    public function returnShow(MaterialReturn $materialReturn)
+    {
+        Gate::authorize('transfers.view');
+        Gate::authorize('work.read', $materialReturn->workOrder);
+        $materialReturn->load(['workOrder.operator', 'creator', 'canceller', 'lines.requirement.item', 'lines.receipts.receiver']);
+
+        return view('warehouse.return-show', compact('materialReturn'));
+    }
+
+    public function requestReturn(Request $request, WorkOrder $work)
+    {
+        abort_unless($request->user()->canAny(['production.manage', 'production.operate']), 403);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'notes' => 'required|string|min:5|max:2000',
+            'lines' => 'required|array|min:1|max:20',
+            'lines.*.material_requirement_id' => 'required|integer|exists:material_requirements,id',
+            'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+        ]);
+        $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token']);
+
+        return redirect()->route('returns.show', $id)->with('success', 'Dokumen pengembalian sisa bahan (SRB) dibuat. Stok Gudang bertambah setelah konfirmasi fisik Gudang.');
+    }
+
+    public function receiveReturn(Request $request, MaterialReturnLine $line)
+    {
+        Gate::authorize('warehouse.execute');
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'required|string|min:5|max:2000',
+        ]);
+        $id = (new MaterialReturnService($request->user()))->receiveReturn($line, (float) $data['quantity'], $data['notes'], $data['operation_token']);
+
+        return redirect()->route('returns.show', $id)->with('success', 'Penerimaan fisik sisa bahan (SRB) dikonfirmasi. Saldo Gudang diperbarui.');
+    }
+
+    public function cancelReturn(Request $request, MaterialReturn $materialReturn)
+    {
+        abort_unless($request->user()->canAny(['production.manage', 'production.operate']), 403);
+        $data = $request->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
+        $id = (new MaterialReturnService($request->user()))->cancelReturn($materialReturn, $data['reason'], $data['operation_token']);
+
+        return redirect()->route('returns.show', $id)->with('success', 'Pengajuan pengembalian sisa bahan (SRB) dibatalkan.');
     }
 
     public function prepare(Request $request, MaterialRequirement $material)

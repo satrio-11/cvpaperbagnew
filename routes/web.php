@@ -36,6 +36,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/jadwal-produksi', [ScheduleController::class, 'store'])->can('schedule.request')->name('schedule.store');
     Route::post('/jadwal-produksi/antrean', [ScheduleController::class, 'resource'])->can('production.manage')->name('schedule.resource');
     Route::post('/jadwal-produksi/{slot}/keputusan', [ScheduleController::class, 'decide'])->can('production.manage')->name('schedule.decide');
+    Route::post('/jadwal-produksi/{slot}/reschedule', [ScheduleController::class, 'reschedule'])->can('production.manage')->name('schedule.reschedule');
     Route::post('/produksi/serah-hasil/{work}', [ScheduleController::class, 'output'])->name('production.output');
     Route::get('/katalog/impor', [WorkflowController::class, 'catalog'])->can('products.manage')->name('catalog.import');
     Route::post('/katalog/impor', [WorkflowController::class, 'import'])->can('products.manage')->name('catalog.import.apply');
@@ -46,6 +47,12 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/serah-terima-bahan/{transfer}/keluar', [WorkflowController::class, 'dispatch'])->can('warehouse.execute')->name('transfers.dispatch');
     Route::post('/serah-terima-bahan/{transfer}/batalkan', [WorkflowController::class, 'cancel'])->can('warehouse.execute')->name('transfers.cancel');
     Route::post('/serah-terima-bahan/baris/{line}/terima', [WorkflowController::class, 'receive'])->name('transfers.receive');
+    Route::post('/serah-terima-bahan/baris/{line}/selisih', [WorkflowController::class, 'resolveDiscrepancy'])->can('transfers.discrepancy')->name('transfers.discrepancy');
+    Route::get('/pengembalian-bahan', [WorkflowController::class, 'returns'])->can('transfers.view')->name('returns.index');
+    Route::get('/pengembalian-bahan/{materialReturn}', [WorkflowController::class, 'returnShow'])->can('transfers.view')->name('returns.show');
+    Route::post('/pengembalian-bahan/ajukan/{work}', [WorkflowController::class, 'requestReturn'])->name('returns.request');
+    Route::post('/pengembalian-bahan/baris/{line}/terima', [WorkflowController::class, 'receiveReturn'])->can('warehouse.execute')->name('returns.receive');
+    Route::post('/pengembalian-bahan/{materialReturn}/batalkan', [WorkflowController::class, 'cancelReturn'])->name('returns.cancel');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/search', [DashboardController::class, 'search'])->name('search');
     Route::get('/referensi/{number}', [ReferenceController::class, 'show'])->name('references.show');

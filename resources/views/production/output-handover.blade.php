@@ -11,6 +11,19 @@
         </div>
         <span class="count-pill">{{ $work->final_passed }} / {{ $work->quantity }} lolos final · {{ $work->received }} diterima</span>
     </div>
+    <div class="panel-body">
+        <div class="flow-meter" aria-label="Indikator progres serah hasil STH">
+            <div class="flow-meter-stats">
+                <span>Target SPK: <strong>{{ $work->quantity }} pcs</strong></span>
+                <span>Lolos QC final: <strong>{{ $work->final_passed }} pcs</strong></span>
+                <span>Diajukan STH: <strong>{{ $submittedTotal }} pcs</strong></span>
+                <span>Diterima Gudang: <strong>{{ $work->received }} pcs</strong></span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill {{ $work->received >= $work->quantity ? 'complete' : '' }}" style="width:{{ $work->quantity > 0 ? min(100, $work->received / $work->quantity * 100) : 0 }}%"></div>
+            </div>
+        </div>
+    </div>
     <div class="table-wrap">
         <table class="work-table">
             <thead>

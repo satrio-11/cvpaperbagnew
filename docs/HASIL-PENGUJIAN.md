@@ -35,9 +35,9 @@ Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname
 
 Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
 
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
+Pengujian dasar tim (26 Desember 2026) mencapai 76 tes Laravel / 1.190 asersi pada SQLite dan 72 Blade; hasil finalisasi terbaru 28 Desember 2026 tercantum pada tabel **Pembaruan pengujian finalisasi — 28 Desember 2026** di bawah (**89 tes / 1.529 asersi** SQLite, **9 tes kritis / 202 asersi + 19 migrasi** MySQL, **85 view Blade**, browser 3 resolusi, serta smoke LAN 9 peran).
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema (40 tabel) dihasilkan dari skema ter-migrasi terbaru; Draw.io terpisah tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
 
 ## Arsip regresi Laravel dan browser
 
@@ -71,5 +71,16 @@ Bukti browser tersimpan dalam folder `artifacts/` pada mesin pengujian.
 | TIM-04 | Persiapan, keluar, penerimaan 18/20, izin operator dan retry | Lulus; penerimaan tidak mengurangi stok lagi | AffaWorkflowTest, concurrency-check |
 | TIM-05 | Log harian, alokasi pengajuan QC, serah hasil parsial | Lulus; 20+30 = 50, stok bertambah saat penerimaan | AffaWorkflowTest, browser-e2e |
 | TIM-06 | PDF dan akses sembilan peran | Lulus MIME/header PDF, akses dan halaman baru | AffaWorkflowTest, browser-affa |
-| TIM-07 | Migrasi lama, rollback dan backup restore SQLite | Lulus, data dan saldo tetap; tanpa bukti historis palsu | verify-affa-migration |
-| TIM-08 | MySQL / LAN fisik | BELUM DIJALANKAN | Batas cakupan pada [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md) |
+| TIM-07 | Migrasi lama, rollback dan backup restore SQLite | Lulus, data dan saldo tetap; tanpa bukti historis palsu | `scripts/verify-affa-migration.php` |
+| TIM-08 | MySQL dan uji smoke LAN multi-akun | Lulus pada MySQL uji (19 migrasi + 9 tes kritis / 202 asersi) & smoke LAN 9 akun `http://192.168.1.6:8000` HTTP 200 | `artifacts/phpunit-mysql.xml`, `artifacts/lan-smoke.php` |
+
+## Pembaruan pengujian finalisasi — 28 Desember 2026
+
+| Pemeriksaan | Hasil aktual |
+|---|---|
+| PHPUnit penuh (SQLite in-memory) | **89 tes, 1.529 asersi lulus** (`FinalizationIterationTest`, `ProductionWorkflowScenariosTest`, `AffaWorkflowTest`, `OperationalFlowTest`, `ExampleTest`) — durasi 78,99 detik. |
+| Verifikasi MySQL (`cvpaperbagnew_verify`) | Seluruh **19 migrasi** (termasuk perbaikan nama indeks `prod_log_alloc_log_qc_uniq` pada `000080`) dan **9 tes kritis (202 asersi)** untuk alur produksi, BOM, QC 3 titik, STB selisih transit, SRB dua pihak, dan Reschedule slot lulus 100%. |
+| Blade View & JS Linter | **85 view Blade** dikompilasi (`php scripts/lint-views.php`: 0 gagal); `node --check public/assets/app.js` lulus. |
+| Skema aktual (`scripts/schema-docs.php`) | **40 tabel bisnis/otorisasi** disinkronkan ke [schema-aktual.json](schema-aktual.json) dan [ERD-detail.mmd](ERD-detail.mmd). |
+| Headless Browser Chromium E2E & Responsif | `browser-e2e.mjs` (alur A/B/C/D), `browser-qc-checkpoints.mjs`, `browser-workspace.mjs` (**183** pemeriksaan halaman lintas `guest` + 9 akun pada `1366×768`, `1920×1080`, `390×844`), dan `verify-production-ui.mjs` (**30** pemeriksaan halaman Produksi/SPK/BOM/STB/SRB/Jadwal/QC pada `1366×768`, `1920×1080`, `390×844`, `overflow: false`, `tabsOk: true`) lulus tanpa error konsol maupun jaringan 5xx. |
+| Uji smoke LAN multi-akun | `9` dari `9` akun peran (`sales`, `production`, `operator`, `qc`, `warehouse`, `clerk`, `assistant`, `leader`, `admin`) terautentikasi dan mengakses halaman kerja pada `http://192.168.1.6:8000` dengan HTTP `200`, serta isolasi `qc` ke `/penjualan/pembayaran` mengembalikan HTTP `403`. |

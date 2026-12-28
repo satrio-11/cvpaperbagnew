@@ -11,7 +11,7 @@ Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta.
 
 Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
-Regresi Laravel lulus 59 tes dan 1.034 asersi. Chrome menguji empat alur end-to-end dan memeriksa 144 tampilan pada tiga ukuran layar. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
+Regresi awal sebelumnya lulus 59 tes dan 1.034 asersi. Setelah pembaruan finalisasi 28 Desember 2026, suite penuh lulus **89 tes PHPUnit (1.529 asersi)** pada SQLite, **9 tes kritis + 19 migrasi lulus pada MySQL**, **85 view Blade** terkompilasi tanpa error, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844`, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
 
 ## Rekomendasi kebutuhan bahan ketika menerbitkan SPK
 
@@ -154,4 +154,12 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema terbaru (40 tabel bisnis/otorisasi) dihasilkan dari skema migrasi aktual (`ERD-detail.mmd` dan `schema-aktual.json`). Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+
+## Pembaruan finalisasi — 28 Desember 2026
+
+- **Penyelesaian selisih transit bahan (STB):** Menambahkan tindakan terkendali untuk mencatat sisa hilang/rusak transit (`waste` atau `shortage` transit) oleh Kepala Produksi atau Kepala Gudang dengan alasan wajib, bukti opsional, dan cetakan A4/`?pdf=1` tanpa menambah stok Gudang secara otomatis.
+- **Pengembalian sisa bahan dua pihak (SRB):** Menambahkan alur dokumen pengajuan `SRB` (`material_returns`, `material_return_lines`, `material_return_receipts`) beserta cetak A4/`?pdf=1`; saldo stok Gudang baru bertambah saat Gudang mencatat penerimaan fisik.
+- **Slot jadwal Restock & Reschedule terkontrol:** Penerbitan SPK Restock baru ikut dicatat ke `schedule_slots`. Kepala Produksi dapat menjalankan Reschedule dengan alasan wajib, pemeriksaan bentrok antrean eksklusif, proteksi progres SPK berjalan, serta audit penuh.
+- **Detail SPK 6 tab kerja & pratinjau Custom terarah:** Halaman SPK memisahkan Ringkasan & Desain (`object-contain`), Bahan & STB/Retur (indikator progres fisik STB & SRB), Tahap & Log Harian (penanda tegas Non-QC vs 3 titik QC wajib), QC & Rework, Serah Hasil STH, serta Penyelesaian & Audit.
+- **Hasil verifikasi terbaru:** 89 tes PHPUnit (1.529 asersi) pada SQLite, 9/9 tes kritis (202 asersi) + seluruh 19 migrasi pada MySQL (`prod_log_alloc_log_qc_uniq` memperbaiki batas panjang identifier MySQL pada migrasi `000080`), 85 view Blade, verifikasi browser headless lintas peran (`1366×768`, `1920×1080`, `390×844`), dan uji smoke LAN 9 akun lulus seluruhnya.

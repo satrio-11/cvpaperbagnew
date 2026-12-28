@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialTransfer;
 use App\Models\MaterialTransferLine;
@@ -66,6 +67,55 @@ class MaterialHandover extends Operation
             }
             $this->audit('work', $work->id, 'Bahan diterima Produksi', ['transfer_id' => $line->transfer->id,
                 'line_id' => $line->id, 'quantity' => $quantity, 'notes' => $notes]);
+
+            return $line->transfer->id;
+        });
+    }
+
+    public function resolveDiscrepancy(MaterialTransferLine $line, array $data, string $token): int
+    {
+        return $this->run('transfers.discrepancy', $token, 'transfer.discrepancy.'.$line->id, function () use ($line, $data) {
+            $line = $line->fresh(['transfer', 'requirement.item', 'receipts']);
+            $work = WorkOrder::lockForUpdate()->findOrFail($line->transfer->work_order_id);
+            Gate::forUser($this->actor)->authorize('work.read', $work);
+            $requirement = MaterialRequirement::lockForUpdate()->findOrFail($line->material_requirement_id);
+            $this->ensure($work->status !== 'closed' && $line->transfer->issued_at !== null && ! $line->transfer->cancelled_at, 'Dokumen belum keluar, dibatalkan, atau SPK ditutup.');
+
+            $qty = round((float) ($data['quantity'] ?? 0), 3);
+            $this->ensure($qty > 0 && $qty == (float) ($data['quantity'] ?? 0) && $qty <= $line->remaining, 'Jumlah selisih melebihi sisa transit dokumen ini.');
+            $disposition = (string) ($data['disposition'] ?? '');
+            $this->ensure(in_array($disposition, ['waste', 'shortage'], true), 'Pilih kategori penyelesaian selisih transit yang valid.');
+            $reason = trim((string) ($data['reason'] ?? ''));
+            $this->ensure(mb_strlen($reason) >= 5, 'Alasan penyelesaian selisih transit wajib minimal 5 karakter.');
+
+            $combinedReason = $line->discrepancy_reason ? $line->discrepancy_reason."\n".$reason : $reason;
+            $line->update([
+                'discrepancy_quantity' => round((float) $line->discrepancy_quantity + $qty, 3),
+                'discrepancy_disposition' => $disposition,
+                'discrepancy_reason' => $combinedReason,
+                'discrepancy_proof_path' => $data['proof_path'] ?? $line->discrepancy_proof_path,
+                'discrepancy_resolved_by' => $this->actor->id,
+                'discrepancy_resolved_at' => now(),
+            ]);
+
+            if ($disposition === 'waste') {
+                $requirement->update(['waste' => round((float) $requirement->waste + $qty, 3)]);
+            } else {
+                $requirement->update(['transit_loss' => round((float) $requirement->transit_loss + $qty, 3)]);
+            }
+
+            if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
+                $work->update(['status' => 'ready']);
+            }
+
+            $this->audit('work', $work->id, 'Selisih transit STB diselesaikan', [
+                'transfer_id' => $line->transfer->id,
+                'line_id' => $line->id,
+                'quantity' => $qty,
+                'disposition' => $disposition,
+                'reason' => $reason,
+                'has_proof' => (bool) ($data['proof_path'] ?? $line->discrepancy_proof_path),
+            ]);
 
             return $line->transfer->id;
         });

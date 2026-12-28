@@ -17,7 +17,8 @@
 | Serah hasil · A-07 | Produksi menerbitkan STH dari jumlah lolos QC final yang belum diajukan. Gudang menerima parsial/penuh terhadap dokumen; stok baru bertambah saat penerimaan, Custom dialokasikan ke pesanan asal. Pengeluaran/penerimaan ulang dengan token yang sama tidak menggandakan event atau stok. |
 | Dokumen · A-08 | Route cetak existing dan dokumen baru mendukung PDF server lokal melalui `?pdf=1`. Otorisasi pengambilan, persetujuan desain, transfer bahan dan serah hasil mempunyai tampilan A4. Pickup memakai judul bukti serah terima. Akses endpoint/file tetap dibatasi peran/objek. |
 | Tampilan · A-10 | Ringkasan kesiapan pesanan memisahkan pembayaran, desain, jadwal, barang keluar dan penerimaan. Sidebar memuat jadwal/transfer/impor sesuai izin. Katalog mengutamakan foto lokal, nama produk dan status verifikasi dengan bahasa sehari-hari. Panel bahan/log/hasil pada SPK dikelompokkan agar ringkasan pekerjaan tetap mudah dicapai. Banner demo membedakan data latihan. |
-| Data dan migrasi | Tiga migrasi additive `000070`, `000080` dan `000090`. Snapshot schema/ERD diperbarui dari SQLite demo yang benar-benar dimigrasikan, mencakup 37 tabel bisnis/otorisasi. Histori lama tidak diberi penerima, tanggal atau bukti palsu. |
+| Data dan migrasi | Migrasi additive hingga `2026_12_28_000010` (`000070`, `000080` dengan perbaikan nama indeks MySQL `prod_log_alloc_log_qc_uniq`, `000090`, `2026_12_27_000001–000003`, dan `2026_12_28_000010`). Snapshot schema/ERD (`schema-aktual.json` & `ERD-detail.mmd`) diperbarui otomatis menjadi **40 tabel bisnis/otorisasi**. |
+| Finalisasi Produksi & Mutu (28 Des 2026) | Menambahkan penyelesaian selisih transit STB (`resolveDiscrepancy` tanpa mutasi stok otomatis + A4/`?pdf=1`), pengembalian sisa bahan dua pihak `SRB` (`material_returns` & `material_return_lines` & `material_return_receipts`, stok bertambah hanya saat konfirmasi Gudang + `?pdf=1`), slot Restock otomatis & `Reschedule` terkontrol dengan penguncian bentrok dan batas progres berjalan, serta 6 tab kerja Detail SPK, pembedaan visual Non-QC vs 3 titik QC wajib, dan indikator progres fisik STB/STH. |
 
 ## Pengambilan katalog dan mode demo
 
@@ -50,13 +51,11 @@ Percobaan awal tes sempat gagal karena APP_KEY belum dibuat dan GD CLI belum akt
 
 ## Batas dan pekerjaan yang masih perlu dilanjutkan
 
-- Jadwal saat ini manual per antrean eksklusif dan tanggal, bukan optimasi mesin/shift, kalender hari libur, Gantt interaktif atau perhitungan kapasitas otomatis. Durasi tentatif 48 jam adalah keputusan versi awal yang perlu disesuaikan SOP.
-- Jadwal Restock dapat dimasukkan ke antrean yang sama, tetapi Restock lama/tanpa slot masih bisa diterbitkan menurut alur kompatibilitas baseline. Batas resource untuk pengerjaan aktual, pembagian batch dan interupsi pekerjaan perlu SOP perusahaan.
-- Penerimaan bahan mencatat sisa/transit dan menahan produksi; penyelesaian kehilangan/kerusakan transit belum mempunyai wizard keputusan dan ledger khusus. Jangan menambah stok otomatis atau mengaku selisih sudah selesai.
-- SPK historis mempertahankan alur lama dengan penanda `requires_material_receipt=false` dan peringatan di UI. Tidak ada backfill penerimaan palsu. Aktivasi kontrol baru pada pekerjaan aktif lama memerlukan verifikasi fisik dan rencana migrasi tersendiri.
-- Identifikasi komponen bahan sejak penawaran belum menjadi formulir terstruktur baru; BOM/perencanaan final existing sebelum SPK tetap digunakan. Dokumen pengembalian sisa dua pihak dan dokumen penerimaan supplier terpisah belum dilengkapi pada versi ini.
-- Surat jalan existing dihasilkan pada pencatatan pengeluaran; persiapan SJ terpisah sebelum pengeluaran dan penerimaan sebagian per baris dalam satu SJ masih perlu dikembangkan. Pengiriman parsial melalui beberapa SJ sudah diuji.
-- Format tanda tangan/bukti perusahaan, kapasitas, BOM, satuan/ukuran, harga resmi dan saldo fisik masih perlu konfirmasi. Tidak ada deteksi tanda tangan otomatis atau asumsi bahwa klik petugas merupakan persetujuan pelanggan.
-- **MySQL dan LAN fisik beberapa laptop belum diuji ulang.** Diagram Draw.io teman dipertahankan; ERD/schema baru tersedia sebagai acuan sinkronisasi diagram, bukan klaim semua halaman Draw.io sudah disunting.
+- Jadwal saat ini manual per antrean eksklusif dan tanggal, bukan optimasi mesin/shift, kalender hari libur, Gantt interaktif atau perhitungan kapasitas otomatis. Penerbitan SPK Restock baru sudah otomatis tercatat pada `schedule_slots`, dan fitur **Reschedule Slot** khusus Kepala Produksi sudah tersedia dengan proteksi bentrok antrean eksklusif serta larangan memotong tanggal melewati progres SPK berjalan.
+- Penyelesaian selisih transit STB (`resolveDiscrepancy`) oleh Kepala Produksi/Kepala Gudang beserta dokumen pengembalian sisa bahan dua pihak (`SRB` + cetak `?pdf=1`) telah diimplementasikan dan terintegrasi ke tabel Penyelesaian Produksi.
+- SPK historis mempertahankan penanda kompatibilitas `requires_material_receipt=false` tanpa fabrikasi bukti historis palsu.
+- Surat jalan existing dihasilkan pada pencatatan pengeluaran; konfirmasi penerimaan dicatat Admin Penjualan untuk antar/ekspedisi dan Petugas Gudang untuk ambil sendiri.
+- Format tanda tangan/bukti perusahaan, kapasitas, BOM, satuan/ukuran, harga resmi dan saldo fisik demo tetap perlu validasi data perusahaan nyata sebelum operasional penuh. Tidak ada deteksi tanda tangan otomatis atau fitur AI fiktif.
+- **Migrasi & uji kritis MySQL serta uji smoke akses 9 akun melalui LAN (`http://192.168.1.6:8000`) sudah dijalankan dan lulus** (lihat detail pada [HASIL-PENGUJIAN.md](HASIL-PENGUJIAN.md)). Diagram Draw.io terpisah dipertahankan sementara ERD/schema teks diperbarui otomatis.
 
 Dokumen audit/prompt awal tetap menjadi backlog. Jangan menganggap seluruh 19 bagian prompt telah selesai hanya karena versi implementasi ini dapat dijalankan.

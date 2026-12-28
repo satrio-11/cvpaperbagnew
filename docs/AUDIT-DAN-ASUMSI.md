@@ -138,12 +138,12 @@ Dokumen menyediakan halaman cetak berformat A4 dengan fasilitas browser **Simpan
 
 SQLite ditujukan untuk demo/LAN kecil. Uji dua proses tercatat; hasilnya bukan bukti kesiapan beban produksi. MySQL tersedia pada konfigurasi Laravel tetapi belum diuji pada lingkungan ini dan memerlukan peninjauan locking serta migrasi sebelum penggunaan nyata.
 
-## Pembaruan implementasi tim — 26 Desember 2026
+## Pembaruan implementasi tim & finalisasi — 26–28 Desember 2026
 
 Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname, 109 referensi produk dan pengambilan foto lokal opt-in. Pada demo terpisah tersedia 51 foto produk; 58 URL lain adalah placeholder sumber. Harga dan saldo demo tetap simulasi.
 
-Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
+Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. SPK Restock baru turut masuk antrean jadwal dan mendukung **Reschedule terkontrol**. Transfer bahan membedakan persiapan, pengeluaran, penerimaan akun Produksi, dan penyelesaian selisih transit STB tanpa memutasi stok Gudang. Pengembalian sisa bahan memakai alur dua pihak (`SRB` + `?pdf=1`) dengan mutasi stok hanya saat Gudang mengonfirmasi fisik. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen STH dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali.
 
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
+Pengujian finalisasi terbaru: **89 tes Laravel (1.529 asersi)** pada SQLite, **9/9 tes kritis (202 asersi) + seluruh 19 migrasi pada MySQL**, **85 view Blade** terkompilasi, **40 tabel bisnis/otorisasi**, browser Chromium lintas peran pada tiga ukuran layar (`1366×768`, `1920×1080`, `390×844`), dan uji smoke 9 akun pada LAN (`http://192.168.1.6:8000`) lulus seluruhnya.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan otomatis (`schema-aktual.json` & `ERD-detail.mmd`); Draw.io terpisah tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

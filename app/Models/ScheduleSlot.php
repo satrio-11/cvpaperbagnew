@@ -6,7 +6,43 @@ class ScheduleSlot extends Record
 {
     protected function casts(): array
     {
-        return ['start_date' => 'date', 'end_date' => 'date', 'material_due_date' => 'date', 'expires_at' => 'datetime'];
+        return ['start_date' => 'date', 'end_date' => 'date', 'material_due_date' => 'date', 'expires_at' => 'datetime', 'rescheduled_at' => 'datetime'];
+    }
+
+    public function rescheduler()
+    {
+        return $this->belongsTo(User::class, 'rescheduled_by');
+    }
+
+    public function earliestProgressDate(): ?\Carbon\Carbon
+    {
+        $work = $this->workOrder;
+        if (! $work) {
+            return null;
+        }
+        $dates = array_filter([
+            $work->stages()->whereNotNull('started_at')->min('started_at'),
+            ProductionDailyLog::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))->min('work_date'),
+            QcSubmission::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))->min('created_at'),
+        ]);
+
+        return $dates ? \Carbon\Carbon::parse(min($dates))->startOfDay() : null;
+    }
+
+    public function latestProgressDate(): ?\Carbon\Carbon
+    {
+        $work = $this->workOrder;
+        if (! $work) {
+            return null;
+        }
+        $dates = array_filter([
+            $work->stages()->whereNotNull('started_at')->max('started_at'),
+            ProductionDailyLog::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))->max('work_date'),
+            QcSubmission::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))->max('created_at'),
+            OutputHandover::where('work_order_id', $work->id)->max('created_at'),
+        ]);
+
+        return $dates ? \Carbon\Carbon::parse(max($dates))->startOfDay() : null;
     }
 
     public function resource()

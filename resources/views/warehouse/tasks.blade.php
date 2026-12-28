@@ -79,7 +79,12 @@
 @forelse($outputs as $w)<tr><td><a class="document-link" href="{{ route('production.show',$w) }}">{{ $w->number }}</a><span class="subtext">{{ $w->productionRequest->item->name }}</span></td><td>{{ ucfirst($w->productionRequest->type) }}</td><td>{{ $w->final_passed }} pcs</td><td>{{ $w->received }} pcs</td><td><a class="btn btn-primary btn-sm" href="{{ route('production.show',$w) }}">Terima hasil <x-icon name="arrow"/></a></td></tr>
 @empty<tr><td colspan="5"><x-empty title="Tidak ada hasil menunggu penerimaan" description="Hasil yang lolos QC final akan muncul di sini." icon="check"/></td></tr>
 @endforelse</tbody></table></div></section>
-<section class="panel"><div class="panel-header"><h2>Penerimaan kembali sisa bahan SPK</h2></div><div class="table-wrap">
+<section class="panel section-gap"><div class="panel-header"><div><h2>Pengembalian sisa bahan (SRB) dari Produksi</h2><p>Stok Gudang baru bertambah setelah petugas mencatat konfirmasi fisik pada dokumen SRB.</p></div><span class="count-pill">{{ $materialReturns->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>Dokumen SRB / SPK</th><th>Pengaju</th><th>Bahan &amp; sisa diajukan</th><th></th></tr></thead><tbody>
+@forelse($materialReturns as $srb)
+<tr><td><a class="document-link" href="{{ route('returns.show',$srb) }}">{{ $srb->number }}</a><span class="subtext">{{ $srb->workOrder->number }}</span></td><td>{{ $srb->creator->name }}</td><td>@foreach($srb->lines->where('remaining','>',0) as $srbLine)<span class="subtext">{{ $srbLine->requirement->item->name }} · {{ App\Support\Format::qty($srbLine->remaining) }} {{ $srbLine->requirement->item->unit }}</span>@endforeach</td><td><a class="btn btn-primary btn-sm" href="{{ route('returns.show',$srb) }}">Konfirmasi terima</a></td></tr>
+@empty<tr><td colspan="4"><x-empty title="Tidak ada SRB menunggu konfirmasi" description="Dokumen SRB dari Produksi/Operator akan muncul di sini."/></td></tr>
+@endforelse</tbody></table></div></section>
+<section class="panel"><div class="panel-header"><h2>Penerimaan kembali sisa bahan SPK (rekonsiliasi)</h2></div><div class="table-wrap">
 <table><thead><tr><th>SPK</th><th>Bahan</th><th>Selisih pencatatan</th><th></th></tr></thead><tbody>
 @forelse($returns as $material)
 <tr><td>{{ $material->workOrder->number }}</td><td>{{ $material->item->name }}</td><td>{{ App\Support\Format::qty($material->unreconciled) }} {{ $material->item->unit }}</td><td><a class="btn-link" href="{{ route('production.show',$material->workOrder) }}#realisasi-bahan">Buka penyelesaian SPK</a></td></tr>
