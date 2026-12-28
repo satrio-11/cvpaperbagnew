@@ -89,6 +89,16 @@ class WorkOrder extends Record
         return $this->hasMany(MaterialTransfer::class);
     }
 
+    public function scheduleSlot()
+    {
+        return $this->hasOne(ScheduleSlot::class);
+    }
+
+    public function outputHandovers()
+    {
+        return $this->hasMany(OutputHandover::class)->latest('id');
+    }
+
     public function getFinalPassedAttribute(): int
     {
         return $this->stages->firstWhere('is_final', true)?->passed ?? 0;

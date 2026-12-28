@@ -5,20 +5,22 @@
 <div class="page-heading">
     <div>
         <h1>Pemeriksaan mutu</h1>
-        <p>QC pada setoran finishing pelipat, setoran finishing penali, dan sebelum packing. Periksa juga pengajuan ulang hasil perbaikan.</p>
+        <p>QC wajib pada setoran finishing pelipat, setoran finishing penali, dan sebelum packing. Periksa juga pengajuan ulang hasil perbaikan.</p>
     </div>
-    <div class="heading-actions"><span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
-        <a class="btn btn-outline" href="{{ route('quality.index',['history'=>1]) }}">Riwayat pemeriksaan</a>
+    <div class="heading-actions">
+        <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
+        <a class="btn btn-outline" href="{{ route('quality.index', ['history' => 1]) }}">Riwayat pemeriksaan</a>
     </div>
 </div>
 <div class="work-list">
     @forelse($queue as $submission)
         @php($stage = $submission->stage)
         @php($work = $stage->workOrder)
+        @php($order = $work->productionRequest->orderLine?->order)
         <section class="form-panel">
             <div class="work-card-top">
                 <div>
-                    <a class="document-link" href="{{ route('production.show',$work) }}#tahap-{{ $stage->id }}">{{ $work->number }}</a>
+                    <a class="document-link" href="{{ route('production.show', $work) }}#tahap-{{ $stage->id }}">{{ $work->number }}</a>
                     <h3 class="section-gap">{{ $stage->name }} · {{ $work->productionRequest->item->name }}</h3>
                     <p class="subtext">{{ $submission->parent_id ? 'QC ulang perbaikan #'.$submission->parent_id : 'Pengajuan awal' }} · {{ $work->operator->name }} · {{ $submission->created_at->format('d/m/Y H:i') }}</p>
                 </div>
@@ -28,6 +30,19 @@
                 <strong>Standar mutu</strong><br>{{ $work->quality_standard }}<br>
                 <strong>Catatan Operator</strong><br>{{ $submission->notes }}
             </div>
+            @if($work->productionRequest->type === 'custom' && ($work->agreement || $order?->draft_design_path))
+                <details class="accordion section-gap">
+                    <summary>Lihat spesifikasi &amp; pratinjau desain Custom</summary>
+                    <div class="accordion-content">
+                        @include('production.design-preview', [
+                            'agreement' => $work->agreement,
+                            'order' => $order,
+                            'compact' => true,
+                            'title' => 'Acuan desain Custom',
+                        ])
+                    </div>
+                </details>
+            @endif
             <div class="section-gap">@include('production.quality-form', ['fromQueue' => true])</div>
         </section>
     @empty
@@ -45,12 +60,12 @@
             <p>SPK siap dikerjakan dengan tahap yang masih bisa dikirim ke QC.</p>
         </div></div>
         <div class="table-wrap">
-            <table>
+            <table class="work-table">
                 <thead><tr><th>SPK</th><th>Tahap</th><th>Operator</th><th>Status</th></tr></thead>
                 <tbody>
                     @foreach($waiting as $stage)
                         <tr>
-                            <td><a class="document-link" href="{{ route('production.show',$stage->workOrder) }}#tahap-{{ $stage->id }}">{{ $stage->workOrder->number }}</a></td>
+                            <td><a class="document-link" href="{{ route('production.show', $stage->workOrder) }}#tahap-{{ $stage->id }}">{{ $stage->workOrder->number }}</a></td>
                             <td>{{ $stage->name }}</td>
                             <td>{{ $stage->workOrder->operator->name }}</td>
                             <td>{{ $stage->started_at ? 'Hasil belum dikirim' : 'Tahap belum dimulai' }}</td>

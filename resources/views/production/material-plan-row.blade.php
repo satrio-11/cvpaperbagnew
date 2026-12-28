@@ -9,7 +9,7 @@
 <tr role="row" data-line @if(isset($row['automatic'])) data-use-standard @endif>
     <td role="cell" class="material-select">
         <x-field label="Bahan baku" name="materials[{{ $i }}][item_id]" :required="true">
-            <select name="materials[{{ $i }}][item_id]" id="materials[{{ $i }}][item_id]" required data-plan-item>
+            <select name="materials[{{ $i }}][item_id]" id="materials[{{ $i }}][item_id]" required data-plan-item data-select-search="Cari bahan baku">
                 <option value="">Pilih bahan</option>
                 @foreach($materials as $material)
                     @php($line = $rates->get($material->id))

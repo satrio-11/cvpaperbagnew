@@ -52,6 +52,13 @@ class AppServiceProvider extends ServiceProvider
             || ($user->can('production.view') && WorkOrder::where('agreement_id', $agreement->id)
                 ->when($user->role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->exists()));
 
+        Gate::define('order.design', fn (User $user, Order $order) => $user->can('sales.private')
+            || ($order->type === 'custom' && (
+                ($user->can('production.manage') && $user->can('order.read', $order))
+                || ($user->can('production.view') && WorkOrder::whereHas('productionRequest.orderLine', fn ($q) => $q->where('order_id', $order->id))
+                    ->when($user->role === 'operator', fn ($q) => $q->where('operator_id', $user->id))->exists())
+            )));
+
         Gate::define('purchase.read', fn (User $user, PurchaseOrder $purchase) => $user->can('purchase.view')
             && ($user->can('purchase.financial') || in_array($purchase->status, PurchaseOrder::RELEASED, true)));
 

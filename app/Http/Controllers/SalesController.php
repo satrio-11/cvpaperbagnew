@@ -276,6 +276,10 @@ class SalesController extends Controller
         if ($kind === 'payment') {
             abort_unless(Gate::any(['payments.view', 'payments.verify']), 403);
             $path = Payment::findOrFail($id)->proof_path;
+        } elseif ($kind === 'draft-design') {
+            $order = Order::findOrFail($id);
+            Gate::authorize('order.design', $order);
+            $path = $order->draft_design_path;
         } else {
             $agreement = Agreement::findOrFail($id);
             if ($kind === 'proof') {
@@ -290,7 +294,7 @@ class SalesController extends Controller
         }
         abort_unless($path && Storage::exists($path), 404);
 
-        if ($kind === 'design' && $request->boolean('preview')) {
+        if (in_array($kind, ['design', 'draft-design'], true) && $request->boolean('preview')) {
             $mime = Storage::mimeType($path);
             abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true), 404);
 

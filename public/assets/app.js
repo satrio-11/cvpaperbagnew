@@ -408,4 +408,27 @@ document.addEventListener('DOMContentLoaded', () => {
     preview();
   }
   document.querySelectorAll('[data-print]').forEach(el=>el.addEventListener('click',()=>window.print()));
+  const workTabs = document.querySelector('[data-work-tabs]');
+  if (workTabs) {
+    const buttons = Array.from(workTabs.querySelectorAll('[data-tab-target]'));
+    const groups = Array.from(document.querySelectorAll('[data-work-group]'));
+    const activateTab = target => {
+      buttons.forEach(btn => btn.classList.toggle('is-active', btn.dataset.tabTarget === target));
+      groups.forEach(group => {
+        group.hidden = target !== 'all' && group.dataset.workGroup !== target;
+      });
+    };
+    buttons.forEach(btn => btn.addEventListener('click', () => activateTab(btn.dataset.tabTarget)));
+    const revealHash = () => {
+      if (!location.hash) return;
+      const node = document.querySelector(location.hash);
+      const group = node?.closest('[data-work-group]');
+      if (group?.hidden) {
+        activateTab(group.dataset.workGroup);
+        node.scrollIntoView();
+      }
+    };
+    window.addEventListener('hashchange', revealHash);
+    revealHash();
+  }
 });

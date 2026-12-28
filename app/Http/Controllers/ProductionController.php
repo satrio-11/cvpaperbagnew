@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\OrderRevision;
+use App\Models\ProductionDailyLog;
 use App\Models\ProductionRequest;
 use App\Models\QcSubmission;
 use App\Models\QcInspection;
@@ -26,18 +27,44 @@ class ProductionController extends Controller
     public function index(Request $r)
     {
         Gate::authorize('production.view');
-        $works = WorkOrder::with(['productionRequest.item', 'operator', 'stages.submissions', 'materials.item'])
+        $filters = $r->validate([
+            'q' => 'nullable|string|max:100',
+            'status' => 'nullable|in:open,materials,ready,running,qc,rework,scrap,handover,closed',
+        ]);
+        $search = $filters['q'] ?? null;
+        $status = $filters['status'] ?? null;
+        $works = WorkOrder::with(['productionRequest.item', 'productionRequest.orderLine.order', 'operator', 'stages.submissions', 'materials.item', 'scheduleSlot.resource', 'outputHandovers.receipts'])
             ->when($r->user()->role === 'operator', fn ($q) => $q->where('operator_id', $r->user()->id))
-            ->when($r->filled('q'), fn ($q) => $q->where('number', 'like', '%'.$r->q.'%'))
-            ->when($r->status === 'open', fn ($q) => $q->where('status', '!=', 'closed'))
-            ->when($r->status === 'closed', fn ($q) => $q->where('status', 'closed'))
-            ->latest()->paginate(8)->withQueryString();
+            ->when($search, function ($q) use ($search) {
+                $like = '%'.$search.'%';
+                $q->where(fn ($query) => $query->where('number', 'like', $like)
+                    ->orWhereHas('productionRequest.item', fn ($item) => $item->where('name', 'like', $like)->orWhere('code', 'like', $like))
+                    ->orWhereHas('productionRequest.orderLine.order', fn ($order) => $order->where('number', 'like', $like)));
+            })
+            ->when($status === 'open', fn ($q) => $q->where('status', '!=', 'closed'))
+            ->when(in_array($status, ['materials', 'ready', 'running', 'closed'], true), fn ($q) => $q->where('status', $status))
+            ->when($status === 'qc', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages', fn ($s) => $s->where('requires_qc', true)->whereHas('submissions', fn ($sub) => $sub->whereColumn('quantity', '>', 'reviewed'))))
+            ->when($status === 'rework', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))
+            ->when($status === 'scrap', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)))
+            ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)'))
+            ->latest()->paginate(10)->withQueryString();
         $needs = $r->user()->can('production.manage')
             ? ProductionRequest::with(['item', 'workOrders', 'orderLine.order'])->get()->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
             : collect();
+        $needSlots = $needs->isNotEmpty()
+            ? ScheduleSlot::with('resource')->where('status', 'confirmed')
+                ->where(function ($q) use ($needs) {
+                    $requestIds = $needs->pluck('id');
+                    $orderIds = $needs->map(fn ($n) => $n->orderLine?->order_id)->filter()->unique();
+                    $q->whereIn('production_request_id', $requestIds);
+                    if ($orderIds->isNotEmpty()) {
+                        $q->orWhereIn('order_id', $orderIds);
+                    }
+                })->get()
+            : collect();
         $revisions = $r->user()->can('production.manage') ? OrderRevision::with('order')->where('status', 'pending')->get() : collect();
 
-        return view('production.index', compact('works', 'needs', 'revisions'));
+        return view('production.index', compact('works', 'needs', 'needSlots', 'revisions'));
     }
 
     public function create(Request $r, ProductionRequest $need)
@@ -60,7 +87,7 @@ class ProductionController extends Controller
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
         $committed = MaterialRequirement::awaitingIssue()->selectRaw('item_id, SUM(quantity - issued) AS committed')
             ->groupBy('item_id')->pluck('committed', 'item_id');
-        $schedule = ScheduleSlot::where('status', 'confirmed')
+        $schedule = ScheduleSlot::with('resource')->where('status', 'confirmed')
             ->when($need->type === 'custom', fn ($q) => $q->where('order_id', $need->orderLine->order_id)->where('order_version', $need->orderLine->order->version))
             ->when($need->type !== 'custom', fn ($q) => $q->where('production_request_id', $need->id))->first();
 
@@ -91,17 +118,20 @@ class ProductionController extends Controller
     {
         Gate::authorize('work.read', $work);
         $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
-            'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections', 'stages.submissions.reworks']);
+            'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections',
+            'stages.submissions.reworks', 'scheduleSlot.resource', 'outputHandovers.receipts', 'materialTransfers.lines.receipts']);
         if (auth()->user()->can('warehouse.execute')) {
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }
         $events = AuditEvent::with('user')->where('subject_type', 'work')->where('subject_id', $work->id)->latest()->get();
         $purchasePlans = auth()->user()->canAny(['production.manage', 'warehouse.execute'])
             ? MaterialPurchasePlan::forItems($work->materials->pluck('item')) : collect();
+        $dailyLogs = ProductionDailyLog::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))
+            ->with(['stage', 'operator', 'allocations'])->latest('id')->get();
 
         $materials = auth()->user()->can('production.manage') ? Item::where('kind', 'material')->orderBy('name')->get() : collect();
 
-        return view('production.show', compact('work', 'events', 'purchasePlans', 'materials'));
+        return view('production.show', compact('work', 'events', 'purchasePlans', 'materials', 'dailyLogs'));
     }
 
     public function requestMaterial(Request $r, WorkOrder $work)
@@ -165,8 +195,8 @@ class ProductionController extends Controller
 
             return view('production.quality-history', compact('inspections'));
         }
-        $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.operator'])
-            ->whereHas('stage', fn ($q) => $q->where('requires_qc', true))
+        $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.productionRequest.orderLine.order', 'stage.workOrder.agreement', 'stage.workOrder.operator'])
+            ->whereHas('stage', fn ($q) => $q->where('requires_qc', true)->whereHas('workOrder', fn ($w) => $w->where('status', '!=', 'closed')))
             ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 
         $waiting = [];

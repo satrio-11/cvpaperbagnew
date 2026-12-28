@@ -305,6 +305,7 @@ class Production extends Operation
         return $this->run('quality.manage', $token, 'qc.scrap-propose.'.$submission->id, function () use ($submission, $quantity, $reason) {
             $work = $this->lockSubmissionWork($submission);
             $submission = $submission->fresh();
+            $this->ensure($submission->stage->requires_qc, 'Usulan rusak permanen hanya berlaku untuk titik pemeriksaan QC.');
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $available = $submission->availableForRework();
             $this->ensure($quantity > 0 && $quantity <= $available, 'Jumlah usulan melebihi sisa unit gagal.');
