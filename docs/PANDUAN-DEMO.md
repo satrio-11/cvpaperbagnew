@@ -2,7 +2,7 @@
 
 Koreksi proses terbaru: gunakan [QC pada tiga titik pemeriksaan](QC-TIGA-TITIK.md) untuk SPK baru. Contoh SPK lama di bawah tetap mengikuti rencana ketika diterbitkan.
 
-Pengembangan branch affa menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan affa](AFFA-PANDUAN-JALANKAN.md) untuk alur terbaru dan [hasil pengujian baru](AFFA-HASIL-PENGEMBANGAN.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
+Pengembangan integrasi tim menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan menjalankan tim](PANDUAN-JALANKAN-TIM.md) untuk alur terbaru dan [hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
 
 ## Kebutuhan server
 

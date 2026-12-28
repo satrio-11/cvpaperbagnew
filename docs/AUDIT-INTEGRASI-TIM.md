@@ -1,8 +1,8 @@
 # Analisis pengembangan ISCP setelah diskusi dosen
 
-Dokumen ini merekam audit awal sebelum perubahan kode. Implementasi berikutnya sudah tersedia; lihat [hasil pengembangan dan pengujian baru](AFFA-HASIL-PENGEMBANGAN.md) serta [panduan menjalankan](AFFA-PANDUAN-JALANKAN.md). Tabel gap di bawah adalah baseline untuk menilai perubahan, bukan status terakhir seluruh fitur.
+Dokumen ini merekam audit awal sebelum perubahan kode. Implementasi berikutnya sudah tersedia; lihat [hasil pengembangan dan pengujian tim](HASIL-PENGEMBANGAN-TIM.md) serta [panduan menjalankan](PANDUAN-JALANKAN-TIM.md). Tabel gap di bawah adalah baseline untuk menilai perubahan, bukan status terakhir seluruh fitur.
 
-Tanggal: 26 Desember 2026. Lingkup pekerjaan ini: membaca transkripsi, membandingkan dokumentasi dengan source, mengambil snapshot katalog publik, menyusun prompt implementasi berikutnya, dan menyimpan hasil pada branch `affa`. Fitur website dan database belum diubah pada pekerjaan analisis ini.
+Tanggal: 26 Desember 2026. Lingkup pekerjaan ini: membaca transkripsi, membandingkan dokumentasi dengan source, mengambil snapshot katalog publik, menyusun prompt implementasi berikutnya, dan menyimpan hasil sebagai bahan pengembangan tim. Fitur website dan database belum diubah pada pekerjaan analisis ini.
 
 ## Kesimpulan dan prioritas
 
@@ -46,12 +46,12 @@ Pertahankan biru tua/putih, bahasa Indonesia, fokus keyboard, label input, angka
 
 Kategori publik bisa lebih dari satu per produk. Contohnya [Tb 3L/G1](https://taskainmurah.com/product/tb-3l-g1/) termasuk Custom dan Ready Stock; satu identitas sumber tidak boleh diimpor dua kali. Harga dan kategori publik tetap perlu verifikasi untuk operasi perusahaan. Label `instock` tidak memberikan jumlah barang. Dimensi, material, BOM, unit internal dan SKU resmi belum diambil/ditetapkan dari listing. Foto belum diunduh atau dipasang ke aplikasi.
 
-Detail, mapping, data kosong dan cara memperbarui snapshot ada di [AFFA-CATALOG-IMPORT.md](AFFA-CATALOG-IMPORT.md).
+Detail, mapping, data kosong dan cara memperbarui snapshot ada di [IMPOR-KATALOG.md](IMPOR-KATALOG.md).
 
 ## Baseline, dokumentasi dan keterbatasan bukti
 
 - Lokal awal: `main` pada `4afbac710afbd2a85e67386b6442a7d569a1036c`, working tree bersih.
-- Setelah fetch: `origin/main` pada `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`. Diff aktual menambah `docs/ISCP_PERT12_FINAL_2026-12-22.drawio`, meskipun judul commit menyebut autentikasi. Branch `affa` dibuat dari SHA ini. Tidak ada merge atau modifikasi branch teman.
+- Setelah fetch: `origin/main` pada `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`. Diff aktual menambah `docs/ISCP_PERT12_FINAL_2026-12-22.drawio`, meskipun judul commit menyebut autentikasi. Basis awal pengembangan tim dibuat dari SHA ini tanpa mengubah pekerjaan anggota lain.
 - Draw.io terbaru memiliki 11 halaman: konteks, DFD level 1, level 2 empat modul, level 3 QC, ERD terpadu dan ERD tiga modul. Klaim lama bahwa file Draw.io tidak tersedia sudah tidak sesuai checkout terbaru. Validitas isi diagram perlu dicocokkan saat schema baru benar-benar diterapkan.
 - `schema-aktual.json` dan `ERD-detail.mmd` adalah snapshot terdokumentasi; tidak ada koneksi DB aktual pada audit ini. Jangan menyebutnya pemeriksaan schema runtime terbaru.
 - Dokumen lama menyebut 59 tes/1.034 asersi, 64 Blade, Chrome dan Katalon. Itu laporan historis, bukan tes yang diulang pada sesi ini. `vendor/autoload.php` belum tersedia; `.env`/DB runtime tidak disiapkan untuk analisis ini. PHP CLI tersedia, tetapi regresi Laravel, browser, PDF runtime, MySQL/SQLite dan LAN belum dijalankan ulang.
@@ -60,11 +60,11 @@ Detail, mapping, data kosong dan cara memperbarui snapshot ada di [AFFA-CATALOG-
 
 ## Urutan pengembangan berikutnya
 
-1. Audit ulang checkout `affa`, pasang dependensi yang diperlukan, siapkan DB uji dan backup bila menyentuh data; rekam baseline tes.
+1. Audit ulang checkout integrasi, pasang dependensi yang diperlukan, siapkan DB uji dan backup bila menyentuh data; rekam baseline tes.
 2. Staging katalog, pemisahan demo/operasional, bukti pickup dan kesepakatan desain.
 3. Rencana jadwal sebelum SPK dan material per tanggal; validasi bentrok/kapasitas bersama Kepala Produksi.
 4. Transfer dua pihak, dokumen supplier, log harian/QC dan serah hasil/sisa bahan.
 5. Sederhanakan UI mengikuti alur, lengkapi dokumen, uji terintegrasi dan demo LAN.
-6. Sinkronkan schema/ERD/DFD/laporan terhadap hasil implementasi nyata; commit dan push hanya `affa`.
+6. Sinkronkan schema/ERD/DFD/laporan terhadap hasil implementasi nyata; commit dan push ke branch kerja yang disepakati.
 
-Prompt siap digunakan: [PROMPT_CODEX_ISCP_AFFA.txt](PROMPT_CODEX_ISCP_AFFA.txt). Aturan yang belum dikonfirmasi: [AFFA-SOP-AND-ASSUMPTIONS.md](AFFA-SOP-AND-ASSUMPTIONS.md). Panduan review branch: [AFFA-BRANCH-REVIEW.md](AFFA-BRANCH-REVIEW.md).
+Prompt siap digunakan: [PROMPT-PENGEMBANGAN-TIM.txt](PROMPT-PENGEMBANGAN-TIM.txt). Aturan yang belum dikonfirmasi: [SOP-DAN-ASUMSI.md](SOP-DAN-ASUMSI.md). Panduan review branch: [RIWAYAT-INTEGRASI-BRANCH.md](RIWAYAT-INTEGRASI-BRANCH.md).

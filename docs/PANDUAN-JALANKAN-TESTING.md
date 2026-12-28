@@ -1,6 +1,6 @@
 # Menjalankan pengujian ISCP
 
-Untuk branch affa, ikuti [pengujian dan fixture terbaru](AFFA-PANDUAN-JALANKAN.md#pengujian-yang-aman). Skrip browser sudah mengikuti bukti penerimaan, jadwal Custom, transfer bahan dan serah hasil. [Hasil baru](AFFA-HASIL-PENGEMBANGAN.md) mencatat 76 tes / 1.190 asersi; angka historis di dokumen lain tidak menggantikan hasil ini.
+Untuk pengembangan integrasi tim, ikuti [pengujian dan fixture terbaru](PANDUAN-JALANKAN-TIM.md#pengujian-yang-aman). Skrip browser sudah mengikuti bukti penerimaan, jadwal Custom, transfer bahan dan serah hasil. [Hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md) mencatat 76 tes / 1.190 asersi; angka historis di dokumen lain tidak menggantikan hasil ini.
 
 Jalankan dari terminal PowerShell pada folder proyek. Gunakan PHP Laragon dengan ekstensi SQLite, Composer, Node.js, dan Chrome. Untuk suite Katalon, buka proyek melalui aplikasi Windows yang telah aktif.
 

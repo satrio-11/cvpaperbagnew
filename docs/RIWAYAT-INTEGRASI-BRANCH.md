@@ -1,13 +1,13 @@
-# Review branch affa dan pengembangan tim
+# Review riwayat branch dan pengembangan tim
 
 ## Identitas dan lingkup
 
 - Repository: [satrio-11/cvpaperbagnew](https://github.com/satrio-11/cvpaperbagnew).
-- Branch hasil: `affa`, sudah tersedia di [origin/affa](https://github.com/satrio-11/cvpaperbagnew/tree/affa) dan menjadi upstream lokal.
+- Branch integrasi tim: `affa` (riwayat pengembangan awal di [origin/affa](https://github.com/satrio-11/cvpaperbagnew/tree/affa)) yang kini telah digabung ke `main`.
 - Lokal awal: `main`, `4afbac710afbd2a85e67386b6442a7d569a1036c`, bersih.
-- Basis `affa`: `origin/main` yang sudah di-fetch, SHA `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`.
+- Basis awal pengembangan: `origin/main` yang sudah di-fetch, SHA `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`.
 - Perbedaan remote terbaru yang sudah disertakan sebagai basis: satu file `docs/ISCP_PERT12_FINAL_2026-12-22.drawio`. Tidak ada perubahan source aplikasi antara kedua SHA tersebut.
-- Lingkup sekarang mencakup implementasi katalog/verifikasi, jadwal bersama, dokumen dan penerimaan fisik dua pihak, log harian/QC, tampilan, tiga migrasi additive dan pengujian. [Hasil aktual serta batasnya](AFFA-HASIL-PENGEMBANGAN.md). Diagram Draw.io teman tetap dipertahankan; ERD/schema diperbarui dari database demo terpisah.
+- Lingkup sekarang mencakup implementasi katalog/verifikasi, jadwal bersama, dokumen dan penerimaan fisik dua pihak, log harian/QC, tampilan, tiga migrasi additive dan pengujian. [Hasil aktual serta batasnya](HASIL-PENGEMBANGAN-TIM.md). Diagram Draw.io tim tetap dipertahankan; ERD/schema diperbarui dari database demo terpisah.
 - Commit hasil dan status push harus diperiksa dari Git, bukan dari teks rencana ini. SHA commit yang memuat dokumen ini tidak dapat dicantumkan di dalam dirinya sendiri. Laporan akhir pekerjaan menyampaikan hasil push dan verifikasi remote.
 
 Branch mengisolasi source. Branch tidak mengisolasi database atau storage; pengembangan berikutnya memerlukan database dev/test sendiri dan port sendiri bila dua checkout dijalankan bersamaan.
@@ -32,17 +32,17 @@ Pastikan SHA lokal sama dengan hasil `ls-remote`. Jika remote `affa` diperbarui 
 
 | Berkas | Kegunaan |
 |---|---|
-| `AFFA-AUDIT.md` | Gap nyata source, prioritas, saran UI dan kriteria penerimaan. |
-| `AFFA-CATATAN-DOSEN.md` | Ringkasan transkripsi dan pemisahan arahan dosen dari usulan tim. |
-| `AFFA-SOP-AND-ASSUMPTIONS.md` | Aturan yang teramati dan pertanyaan perusahaan. |
-| `AFFA-CATALOG-IMPORT.md` | Kualitas data, mapping dan batas snapshot. |
+| `AUDIT-INTEGRASI-TIM.md` | Gap nyata source, prioritas, saran UI dan kriteria penerimaan. |
+| `CATATAN-DOSEN.md` | Ringkasan transkripsi dan pemisahan arahan dosen dari usulan tim. |
+| `SOP-DAN-ASUMSI.md` | Aturan yang teramati dan pertanyaan perusahaan. |
+| `IMPOR-KATALOG.md` | Kualitas data, mapping dan batas snapshot. |
 | `data/taskainmurah-catalog.snapshot.json` / `.csv` | 109 referensi produk nyata; belum diimpor sebagai master operasional. |
 | `../scripts/Export-AffaCatalog.ps1` | Mengambil ulang listing publik; tidak menyentuh database. |
-| `PROMPT_CODEX_ISCP_AFFA.txt` | Prompt lengkap untuk menjalankan pengembangan berikutnya, termasuk migrasi, fitur, UI, tes, dokumentasi dan push hanya affa. |
+| `PROMPT-PENGEMBANGAN-TIM.txt` | Prompt lengkap untuk menjalankan pengembangan bersama tim, termasuk migrasi, fitur, UI, tes, dan dokumentasi. |
 
 ## Pemeriksaan pada pekerjaan analisis
 
-Tabel berikut merupakan riwayat sebelum implementasi. Versi Affa mencatat 76 tes dan 1.190 asersi, 72 Blade, pemeriksaan browser, lima uji konkurensi SQLite, serta migrasi, rollback, dan pemulihan. Catatan historis tersedia di [laporan implementasi](AFFA-HASIL-PENGEMBANGAN.md). Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
+Tabel berikut merupakan riwayat sebelum implementasi. Versi integrasi tim mencatat 76 tes dan 1.190 asersi, 72 Blade, pemeriksaan browser, lima uji konkurensi SQLite, serta migrasi, rollback, dan pemulihan. Catatan historis tersedia di [laporan implementasi](HASIL-PENGEMBANGAN-TIM.md). Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
 
 | Pemeriksaan | Status / batas |
 |---|---|
@@ -76,7 +76,7 @@ git diff --stat origin/nama-branch-teman...origin/affa
 git diff origin/nama-branch-teman origin/affa -- app resources database routes tests
 ```
 
-Diff tiga titik memperlihatkan perubahan satu sisi sejak common ancestor; dua arah diperlukan untuk menilai kontribusi masing-masing. Diff dua titik membandingkan isi akhir. Gunakan SHA basis tetap di atas bila `main` sudah bergerak. Implementasi affa sekarang dapat dibandingkan; penilaian terhadap branch teman tetap menunggu nama branch, kode dan bukti pengujiannya.
+Diff tiga titik memperlihatkan perubahan satu sisi sejak common ancestor; dua arah diperlukan untuk menilai kontribusi masing-masing. Diff dua titik membandingkan isi akhir. Gunakan SHA basis tetap di atas bila `main` sudah bergerak. Implementasi integrasi tim sekarang dapat dibandingkan; penilaian terhadap branch anggota tim tetap menggunakan bukti kode dan pengujian masing-masing.
 
 | Aspek penilaian | Bukti yang diminta sebelum memilih/menggabungkan |
 |---|---|

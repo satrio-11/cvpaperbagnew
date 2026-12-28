@@ -1,6 +1,6 @@
-# Hasil pengembangan branch affa
+# Hasil pengembangan integrasi tim
 
-26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AFFA-AUDIT.md). Branch basis tetap `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; tidak ada penggabungan ke main atau branch teman. Panduan menjalankan ada di [AFFA-PANDUAN-JALANKAN.md](AFFA-PANDUAN-JALANKAN.md).
+26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AUDIT-INTEGRASI-TIM.md). Branch basis awal `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; panduan menjalankan ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md).
 
 ## Perubahan yang sudah berfungsi
 
@@ -29,7 +29,7 @@ Foto berada di storage privat yang diabaikan Git; clone baru perlu menjalankan p
 
 ## Pengujian historis
 
-Hasil versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md). Tabel ini mencatat pemeriksaan saat pengembangan Affa.
+Hasil versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md). Tabel ini mencatat pemeriksaan saat pengembangan integrasi tim.
 
 | Metode | Hasil saat pengembangan |
 |---|---|
@@ -37,7 +37,7 @@ Hasil versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md). Ta
 | Regresi dan fitur baru | 76 tes dan 1.190 asersi lulus pada SQLite di memori. Termasuk 17 tes baru dan penyesuaian skenario penerimaan bahan, jadwal, serah hasil, dan bukti pelanggan. |
 | Browser terintegrasi | Ready Stock, Custom 500 pcs dengan lima tahap dan rework, pengadaan parsial, pengembalian bahan, pelunasan, penerimaan, Restock, dan refund lulus melalui UI. |
 | Integritas setelah E2E | 14 pemeriksaan saldo, alokasi, hasil final unik, pembayaran, retur, refund, dan sisa kewajiban supplier lulus. |
-| Browser fitur Affa | 25 pemeriksaan termasuk katalog asli, impor ulang, foto lokal, BPB PDF, pickup 25+15, log harian, dan 18 tampilan pada 1366×768, 1920×1080, serta 390×844. |
+| Browser fitur terintegrasi | 25 pemeriksaan termasuk katalog asli, impor ulang, foto lokal, BPB PDF, pickup 25+15, log harian, dan 18 tampilan pada 1366×768, 1920×1080, serta 390×844. |
 | Tinjauan visual | Delapan pemeriksaan katalog, pesanan, jadwal, dan transfer pada laptop serta ponsel. Gambar sesuai bingkai dan tabel lebar bisa digulir di dalam panel. |
 | Ekspedisi | Dua surat jalan diterima dengan bukti sebelum pesanan selesai. Form desktop, ponsel, dan dialog diperiksa. |
 | Konkurensi SQLite | Lima skenario dua proses lulus, meliputi alokasi stok, rekomendasi PO, penerbitan SPK, slot resource, dan penerimaan bahan. |

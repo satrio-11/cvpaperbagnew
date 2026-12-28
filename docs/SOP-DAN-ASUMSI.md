@@ -1,6 +1,6 @@
-# Aturan, usulan dan pertanyaan SOP affa
+# Aturan, usulan, dan pertanyaan SOP tim
 
-Tanggal 26 Desember 2026. Dasar arahan dosen: [ringkasan transkripsi](AFFA-CATATAN-DOSEN.md). Baseline kode: [analisis](AFFA-AUDIT.md).
+Tanggal 26 Desember 2026. Dasar arahan dosen: [ringkasan transkripsi](CATATAN-DOSEN.md). Baseline kode: [analisis](AUDIT-INTEGRASI-TIM.md).
 
 ## Teramati pada sumber
 
