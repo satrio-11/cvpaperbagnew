@@ -35,6 +35,9 @@
             @if(!empty($qualityStandard))
                 <div class="inline-note section-gap"><strong>Standar mutu SPK:</strong> {{ $qualityStandard }}</div>
             @endif
+            @if($order)
+                @include('sales.design-references-list', ['order' => $order])
+            @endif
         </div>
         <div class="design-preview-box">
             @if($previewUrl && $isImage)

@@ -345,7 +345,7 @@
                 <x-dialog-actions><button class="btn btn-primary">Terbitkan dokumen SRB</button></x-dialog-actions>
             </form>
             <x-evidence-panel
-                title="Pratinjau &amp; contoh SRB"
+                title="Pratinjau & contoh SRB"
                 :liveSigId="'preview-sig-srb-out-'.$work->id"
                 sampleKind="srb"
                 :previous="[['label' => 'Alur persetujuan SRB', 'empty' => 'Tanda tangan pengaju akan tampil di dokumen cetak SRB dan menjadi acuan petugas Gudang sebelum konfirmasi fisik.']]"

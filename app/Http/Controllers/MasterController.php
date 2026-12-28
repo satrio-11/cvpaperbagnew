@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\CatalogPdf;
+use App\Support\CatalogReferenceSpec;
 use App\Support\MaterialRecommendation;
 use App\Support\Settings;
 use Illuminate\Database\Eloquent\Builder;
@@ -126,11 +127,28 @@ class MasterController extends Controller
             $rules += ['phone' => 'nullable|string|max:40', 'address' => 'nullable|string|max:2000', 'notes' => 'nullable|string|max:2000'];
         }
         if (in_array($kind, ['items', 'products'])) {
-            $rules += ['code' => ['required', 'string', 'max:40', Rule::unique('items')->ignore($id)],
-                'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : ($kind === 'products' ? 'required|in:pcs' : 'required|in:pcs,lembar,buah,kg,gram,meter,liter'),
-                'material' => 'nullable|string|max:150', 'dimensions' => 'nullable|string|max:100',
-                'color' => 'required|in:kraft,cream,navy,white', 'location' => 'required|string|max:150',
-                'supplier_id' => 'nullable|exists:suppliers,id'];
+            if ($kind === 'products') {
+                if (! $row->exists) {
+                    $rules += ['code' => 'nullable|string|max:40'];
+                }
+                $rules += [
+                    'unit' => 'nullable|in:pcs',
+                    'material' => 'nullable|string|max:150',
+                    'length_cm' => 'nullable|numeric|gt:0|max:500',
+                    'width_cm' => 'nullable|numeric|gt:0|max:500',
+                    'height_cm' => 'nullable|numeric|gt:0|max:500',
+                    'dimensions' => 'nullable|string|max:100',
+                    'color' => 'required|in:kraft,cream,navy,white',
+                    'location' => 'nullable|string|max:150',
+                    'supplier_id' => 'nullable|exists:suppliers,id',
+                ];
+            } else {
+                $rules += ['code' => ['required', 'string', 'max:40', Rule::unique('items')->ignore($id)],
+                    'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : 'required|in:pcs,lembar,buah,kg,gram,meter,liter',
+                    'material' => 'nullable|string|max:150', 'dimensions' => 'nullable|string|max:100',
+                    'color' => 'required|in:kraft,cream,navy,white', 'location' => 'nullable|string|max:150',
+                    'supplier_id' => 'nullable|exists:suppliers,id'];
+            }
         }
         if ($kind === 'items') {
             $rules += ['minimum' => 'required|numeric|decimal:0,3|min:0|max:10000000',
@@ -155,6 +173,25 @@ class MasterController extends Controller
         }
         if (in_array($kind, ['items', 'products'])) {
             $data['kind'] = $kind === 'items' ? 'material' : 'product';
+            $data['location'] = trim((string) ($data['location'] ?? '')) ?: ($row->location ?: 'Gudang utama');
+        }
+        if ($kind === 'products') {
+            $data['unit'] = $row->exists ? $row->unit : 'pcs';
+            if (array_key_exists('length_cm', $data) || array_key_exists('width_cm', $data) || array_key_exists('height_cm', $data)) {
+                $l = $data['length_cm'] ?? null;
+                $w = $data['width_cm'] ?? null;
+                $h = $data['height_cm'] ?? null;
+                if ($l && $w && $h) {
+                    $data['dimensions'] = CatalogReferenceSpec::formatDimensions($l, $w, $h);
+                } elseif ($l || $w || $h) {
+                    $parts = array_filter([$l, $w, $h], fn ($v) => $v !== null && $v !== '');
+                    $data['dimensions'] = implode(' × ', array_map(fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'), $parts)).' cm';
+                }
+            }
+            unset($data['length_cm'], $data['width_cm'], $data['height_cm']);
+            if ($row->exists) {
+                unset($data['code']);
+            }
         }
         $photo = $data['photo'] ?? null;
         unset($data['photo']);
@@ -165,6 +202,9 @@ class MasterController extends Controller
         try {
             $oldPhoto = DB::transaction(function () use ($row, $data, $kind, $r, $newPhoto) {
                 $record = $row->exists ? $row->newQuery()->lockForUpdate()->findOrFail($row->id) : $row;
+                if ($kind === 'products' && ! $record->exists) {
+                    $data['code'] = $this->nextProductCode();
+                }
                 $previous = $newPhoto ? $record->photo_path : null;
                 $changes = $newPhoto ? $data + ['photo_path' => $newPhoto] : $data;
                 $record->fill($changes)->save();
@@ -186,6 +226,29 @@ class MasterController extends Controller
         return redirect($r->input('return') === 'catalog' && Gate::allows('catalog.view')
             ? route('catalog')
             : route('master.index', $kind))->with('success', $label.' tersimpan.');
+    }
+
+    private function nextProductCode(): string
+    {
+        $max = 0;
+        $codes = Item::query()
+            ->where('code', 'like', 'PRD-%')
+            ->lockForUpdate()
+            ->pluck('code');
+
+        foreach ($codes as $code) {
+            if (preg_match('/^PRD-(\d+)$/', $code, $m)) {
+                $max = max($max, (int) $m[1]);
+            }
+        }
+
+        $seq = $max + 1;
+        do {
+            $candidate = sprintf('PRD-%06d', $seq);
+            $seq++;
+        } while (Item::where('code', $candidate)->exists());
+
+        return $candidate;
     }
 
     public function settings()

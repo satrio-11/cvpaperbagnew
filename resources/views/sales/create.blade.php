@@ -5,7 +5,7 @@
 <a href="{{ route('orders.index') }}" class="back-link"><x-icon name="arrow"/>Kembali ke pesanan</a><div class="page-heading"><div><h1>Buat pesanan baru</h1><p>Satu pesanan untuk pembayaran, produksi, dan pemenuhan barang.</p></div></div>
 @if($customers->isEmpty())<div class="alert alert-info">Tambahkan pelanggan terlebih dahulu. <a class="btn-link" href="{{ route('master.create','customers') }}">Tambah pelanggan <x-icon name="arrow"/></a></div>
 @endif
-<form method="post" action="{{ route('orders.store') }}" data-order-form data-deposit-percent="{{ App\Support\Settings::get('deposit_percent',50) }}"
+<form method="post" action="{{ route('orders.store') }}" enctype="multipart/form-data" data-order-form data-deposit-percent="{{ App\Support\Settings::get('deposit_percent',50) }}"
     data-restored-order="{{ session()->hasOldInput() ? '1' : '0' }}"><x-token/>
 <div class="form-layout"><div class="form-stack"><section class="form-panel"><div class="form-section-heading"><span class="section-number">01</span><div><h2>Pelanggan & penyerahan</h2><p>Identitas dan alamat disimpan bersama transaksi ini.</p></div></div><div class="type-selector"><label><input type="radio" name="type" value="ready" 
 @checked(old('type',request('type','ready'))==='ready')><x-icon name="box"/>Ready Stock</label><label><input type="radio" name="type" value="custom" 
@@ -13,9 +13,29 @@
 @foreach($customers as $customer)<option value="{{ $customer->id }}" data-address="{{ $customer->address }}" 
 @selected(old('customer_id')==$customer->id)>{{ $customer->name }}</option>
 @endforeach</select><a class="btn-link" href="{{ route('master.create','customers') }}">Tambah pelanggan</a></x-field>
-<x-field label="Nama pesanan" name="title" maxlength="150" hint="Terisi dari produk atau pelanggan. Nama dapat disesuaikan."/>
-<x-field label="Target selesai" name="due_date" type="date" :value="now()->addDays(7)->toDateString()" :required="true" min="{{ today()->toDateString() }}"/>
-@include('sales.shipping-fields')
+<x-field label="Nama pesanan" name="title" maxlength="150" hint="Terisi otomatis, dapat diubah."/>
+@php
+    $dateInputId = 'due_date';
+    $dateDefaultCustom = now()->addDays(7)->toDateString();
+    $dateDefaultDelivery = now()->addDay()->toDateString();
+    $dateUserEdited = old('due_date') !== null || session()->hasOldInput() ? '1' : '0';
+    $dateValue = old('due_date');
+    $dateInvalid = $errors->has('due_date');
+    $dateError = $errors->first('due_date');
+    $orderDateField = view('sales.order-date-field', [
+        'inputId' => $dateInputId,
+        'fixedType' => null,
+        'label' => 'Rencana pengambilan (opsional)',
+        'isRequired' => false,
+        'value' => $dateValue,
+        'defaultCustom' => $dateDefaultCustom,
+        'defaultDelivery' => $dateDefaultDelivery,
+        'userEdited' => $dateUserEdited,
+        'hint' => 'Opsional.',
+        'error' => $dateInvalid ? $dateError : null,
+    ])->render();
+@endphp
+@include('sales.shipping-fields', ['orderDateField' => $orderDateField])
 </div></section>
 <section class="form-panel" data-order-type="ready">
     <div class="form-section-heading">
@@ -34,36 +54,118 @@
 </section>
 <section class="form-panel" data-order-type="custom">
     <div class="form-section-heading"><span class="section-number">02</span><div><h2>Spesifikasi Custom</h2><p>Desain final dan bukti kesepakatan dicatat setelah draf disimpan.</p></div></div>
-    <div class="form-grid">
+    @php
+        $selectedMaterial = old('specification.material');
+        $selectedGrammage = old('specification.grammage');
+        $selectedPrintType = old('specification.print_type');
+        $selectedPrintColor = old('specification.print_color');
+        $selectedFinishing = old('specification.finishing');
+        $allGrammages = collect($materialGrammages)->flatten()->unique()->sort()->values();
+        $activeGrammages = is_string($selectedMaterial) && isset($materialGrammages[$selectedMaterial])
+            ? $materialGrammages[$selectedMaterial]
+            : $allGrammages->all();
+    @endphp
+    <div class="form-grid" data-custom-spec-grid data-material-grammages="{{ json_encode($materialGrammages) }}">
         @include('sales.custom-reference')
-        <x-field label="Bahan" name="specification[material]" maxlength="150" autocomplete="off" :required="true"/>
-        <x-field label="Gramatur (gsm)" name="specification[grammage]" type="number" min="50" max="600" autocomplete="off" :required="true"/>
-        <x-field label="Ukuran P × L × T (cm)" name="specification[dimensions]" maxlength="100" autocomplete="off" :required="true"/>
-        <x-field label="Cetakan & warna" name="specification[print]" maxlength="200" autocomplete="off" :required="true"/>
-        <x-field label="Jenis tali" name="specification[handle]" input-id="custom-handle" :required="true">
-            @php($selectedHandle = old('specification.handle'))
-            <select id="custom-handle" name="specification[handle]" required data-select-search="Cari jenis tali"
-                @error('specification.handle') aria-invalid="true" aria-describedby="custom-handle-error" @enderror>
-                <option value="">Pilih jenis tali</option>
-                @foreach($handleOptions as $handle)
-                    <option value="{{ $handle }}" @selected($selectedHandle === $handle)>{{ $handle }}</option>
+        <x-field label="Bahan" name="specification[material]" input-id="spec-material" :required="true">
+            <select id="spec-material" name="specification[material]" required data-spec-material
+                @error('specification.material') aria-invalid="true" aria-describedby="spec-material-error" @enderror>
+                <option value="">Pilih bahan</option>
+                @foreach($materialGrammages as $materialName => $gsms)
+                    <option value="{{ $materialName }}"
+                        data-uses-handle="{{ str_contains(mb_strtolower($materialName), 'box') ? '0' : '1' }}"
+                        @selected($selectedMaterial === $materialName)>{{ $materialName }}</option>
                 @endforeach
-                @if(is_string($selectedHandle) && $selectedHandle !== '' && ! $handleOptions->containsStrict($selectedHandle))
-                    <option value="{{ $selectedHandle }}" selected>{{ $selectedHandle }}</option>
+                @if(is_string($selectedMaterial) && $selectedMaterial !== '' && ! array_key_exists($selectedMaterial, $materialGrammages))
+                    <option value="{{ $selectedMaterial }}" selected>{{ $selectedMaterial }}</option>
                 @endif
             </select>
-            @if($handleOptions->isEmpty())<small>Jenis tali belum tersedia. Lengkapi master bahan atau standar produk.</small>@endif
         </x-field>
-        <x-field label="Finishing" name="specification[finishing]" maxlength="200" autocomplete="off" :required="true"/>
+        <x-field label="Gramatur (gsm)" name="specification[grammage]" input-id="spec-grammage" :required="true">
+            <select id="spec-grammage" name="specification[grammage]" required data-spec-grammage
+                @error('specification.grammage') aria-invalid="true" aria-describedby="spec-grammage-error" @enderror>
+                <option value="">Pilih gramatur</option>
+                @foreach($activeGrammages as $gsm)
+                    <option value="{{ $gsm }}" @selected((string) $selectedGrammage === (string) $gsm)>{{ $gsm }} gsm</option>
+                @endforeach
+                @if($selectedGrammage !== null && $selectedGrammage !== '' && ! in_array((int) $selectedGrammage, array_map('intval', $activeGrammages), true))
+                    <option value="{{ $selectedGrammage }}" selected>{{ $selectedGrammage }} gsm</option>
+                @endif
+            </select>
+        </x-field>
+        <div class="full-width custom-dim-group">
+            <span class="custom-group-label">Ukuran (cm) <span class="required">*</span></span>
+            <div class="custom-dim-grid">
+                <x-field label="Panjang (cm)" name="specification[length_cm]" input-id="spec-length-cm" type="number" min="0.1" max="500" step="0.1" placeholder="25" autocomplete="off" :required="true"/>
+                <x-field label="Lebar (cm)" name="specification[width_cm]" input-id="spec-width-cm" type="number" min="0.1" max="500" step="0.1" placeholder="12" autocomplete="off" :required="true"/>
+                <x-field label="Tinggi (cm)" name="specification[height_cm]" input-id="spec-height-cm" type="number" min="0.1" max="500" step="0.1" placeholder="32" autocomplete="off" :required="true"/>
+            </div>
+        </div>
+        <x-field label="Jenis cetakan" name="specification[print_type]" input-id="spec-print-type" :required="true">
+            <select id="spec-print-type" name="specification[print_type]" required
+                @error('specification.print_type') aria-invalid="true" aria-describedby="spec-print-type-error" @enderror>
+                <option value="">Pilih jenis cetakan</option>
+                @foreach(\App\Support\CatalogReferenceSpec::DEFAULT_PRINT_TYPES as $printType)
+                    <option value="{{ $printType }}" @selected($selectedPrintType === $printType)>{{ $printType }}</option>
+                @endforeach
+                @if(is_string($selectedPrintType) && $selectedPrintType !== '' && ! in_array($selectedPrintType, \App\Support\CatalogReferenceSpec::DEFAULT_PRINT_TYPES, true))
+                    <option value="{{ $selectedPrintType }}" selected>{{ $selectedPrintType }}</option>
+                @endif
+            </select>
+        </x-field>
+        <x-field label="Warna cetak" name="specification[print_color]" input-id="spec-print-color">
+            <select id="spec-print-color" name="specification[print_color]">
+                <option value="">Pilih warna cetak (opsional)</option>
+                @foreach(\App\Support\CatalogReferenceSpec::DEFAULT_PRINT_COLORS as $printColor)
+                    <option value="{{ $printColor }}" @selected($selectedPrintColor === $printColor)>{{ $printColor }}</option>
+                @endforeach
+                @if(is_string($selectedPrintColor) && $selectedPrintColor !== '' && ! in_array($selectedPrintColor, \App\Support\CatalogReferenceSpec::DEFAULT_PRINT_COLORS, true))
+                    <option value="{{ $selectedPrintColor }}" selected>{{ $selectedPrintColor }}</option>
+                @endif
+            </select>
+        </x-field>
+        <div data-custom-handle-field>
+            <x-field label="Jenis tali" name="specification[handle]" input-id="custom-handle" :required="true">
+                @php($selectedHandle = old('specification.handle'))
+                <select id="custom-handle" name="specification[handle]" required
+                    @error('specification.handle') aria-invalid="true" aria-describedby="custom-handle-error" @enderror>
+                    <option value="">Pilih jenis tali</option>
+                    @foreach($handleOptions as $handle)
+                        <option value="{{ $handle }}" @selected($selectedHandle === $handle)>{{ $handle }}</option>
+                    @endforeach
+                    @if(is_string($selectedHandle) && $selectedHandle !== '' && ! $handleOptions->containsStrict($selectedHandle))
+                        <option value="{{ $selectedHandle }}" selected>{{ $selectedHandle }}</option>
+                    @endif
+                </select>
+                @if($handleOptions->isEmpty())<small>Jenis tali belum tersedia. Lengkapi master bahan atau standar produk.</small>@endif
+            </x-field>
+        </div>
+        <div class="field custom-no-handle-note" data-no-handle-note hidden>
+            <label>Jenis tali</label>
+            <div class="inline-note">Kategori produk ini tidak menggunakan tali (otomatis: Tanpa tali).</div>
+        </div>
+        <x-field label="Finishing" name="specification[finishing]" input-id="spec-finishing" :required="true">
+            <select id="spec-finishing" name="specification[finishing]" required
+                @error('specification.finishing') aria-invalid="true" aria-describedby="spec-finishing-error" @enderror>
+                <option value="">Pilih finishing</option>
+                @foreach($finishings as $finishing)
+                    <option value="{{ $finishing }}" @selected($selectedFinishing === $finishing)>{{ $finishing }}</option>
+                @endforeach
+                @if(is_string($selectedFinishing) && $selectedFinishing !== '' && ! in_array($selectedFinishing, $finishings, true))
+                    <option value="{{ $selectedFinishing }}" selected>{{ $selectedFinishing }}</option>
+                @endif
+            </select>
+        </x-field>
         <x-field label="Jumlah (pcs)" name="quantity" type="number" value="500" min="1" max="1000000" :required="true"/>
         <div>
             <x-field label="Harga kesepakatan / pcs (Rp)" name="unit_price" type="number" :value="$customTariff"
                 min="{{ $customPriceMinimum }}" step="1" :required="true"
-                :hint="'Batas bawah sesuai kebijakan: '.App\Support\Format::money($customPriceMinimum).'/pcs. Harga di atas tarif standar ('.App\Support\Format::money($customTariff).') diperbolehkan sesuai spesifikasi.'"/>
+                :hint="'Batas bawah sesuai kebijakan: '.App\Support\Format::money($customPriceMinimum).'/pcs.'"/>
             <p data-custom-price-error class="field-error" aria-live="polite" hidden></p>
         </div>
     </div>
 </section>
+@include('sales.custom-design-references')
 <section class="form-panel"><x-field label="Catatan pesanan" name="notes" type="textarea" placeholder="Instruksi atau catatan tambahan (opsional)"/></section></div>
 <aside class="form-panel summary-card"><h2>Ringkasan tagihan</h2>
 <div class="summary-row"><span>Jumlah produk</span><strong data-total-qty>0 pcs</strong></div>

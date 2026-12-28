@@ -26,6 +26,7 @@ class Access
         'payments.view' => ['assistant'],
         'payments.verify' => ['sales'],
         'sales.fulfillment' => ['sales', 'warehouse', 'clerk'],
+        'sales.ship' => ['clerk'],
         'production.view' => ['production', 'operator', 'qc'],
         'production.print' => ['production', 'operator'],
         'production.manage' => ['production'], 'production.operate' => ['operator'],

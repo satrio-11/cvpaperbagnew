@@ -570,22 +570,20 @@ class AffaWorkflowTest extends TestCase
         $this->post(route('master.save', 'products'), [
             'return' => 'catalog',
             'name' => 'Paperbag Baru Penjualan',
-            'code' => 'PB-SLS-NEW',
             'unit' => 'pcs',
             'color' => 'kraft',
-            'location' => 'Rak utama',
             'active' => 1,
         ])->assertRedirect(route('catalog'));
-        $created = Item::where('code', 'PB-SLS-NEW')->sole();
+        $created = Item::where('name', 'Paperbag Baru Penjualan')->sole();
+        $this->assertMatchesRegularExpression('/^PRD-\d{6}$/', $created->code);
         $this->actingAs($this->actors['sales'])->post(route('master.save', ['products', $created->id]), [
             'return' => 'catalog',
             'name' => 'Paperbag Baru Penjualan Edit',
-            'code' => 'PB-SLS-NEW',
             'color' => 'cream',
-            'location' => 'Rak utama',
             'active' => 1,
         ])->assertRedirect(route('catalog'));
         $this->assertSame('Paperbag Baru Penjualan Edit', $created->fresh()->name);
+        $this->assertSame($created->code, $created->fresh()->code);
     }
 
     public function test_draft_design_is_versioned_and_not_silently_reused_after_revision(): void

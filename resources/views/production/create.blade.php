@@ -99,7 +99,7 @@
                 </x-field>
                 <x-field label="Bahan harus siap" name="material_due_date" type="date"
                     :value="old('material_due_date', today()->toDateString())"
-                    hint="Jadwal otomatis tercatat berstatus Dikonfirmasi pada antrean kerja yang dipilih dengan cek anti-bentrok."
+                    hint="Otomatis masuk antrean jadwal."
                     :required="true"/>
             @endif
         </div>
@@ -111,11 +111,11 @@
             <div>
                 <h2>Kebutuhan bahan</h2>
                 @if($bom?->bom->isNotEmpty())
-                    <p>Acuan {{ $bom->name }}. Jumlah dihitung dari target, pemakaian per pcs, dan cadangan. Stok tersedia sudah dikurangi komitmen SPK aktif yang belum diserahkan.</p>
+                    <p>Acuan {{ $bom->name }} · stok bebas dikurangi komitmen SPK aktif.</p>
                 @elseif($manual)
-                    <p>Pilih bahan dari master Gudang dan masukkan total kebutuhan.</p>
+                    <p>Pilih bahan dari master Gudang.</p>
                 @else
-                    <p>Belum ada BOM yang cocok secara pasti. Pilih acuan untuk ditinjau atau isi kebutuhan dengan perhitungan manual.</p>
+                    <p>Belum ada BOM cocok. Pilih acuan atau isi manual.</p>
                 @endif
             </div>
         </div>
@@ -157,21 +157,34 @@
     </section>
 
     <section class="form-panel">
-        <div class="form-section-heading"><div><h2>Tahap produksi dan pemeriksaan</h2><p>QC wajib saat setoran barang dari finishing pelipat, setoran barang dari finishing penali, dan sebelum packing. Potong dan cetak cukup mencatat hasil produksi.</p></div></div>
-        @foreach(App\Models\Stage::PRODUCTION_STAGES as $name)
-            @php($mandatory = in_array($name, App\Models\Stage::QC_CHECKPOINTS, true))
-            <label class="checkbox"><input type="checkbox" name="stages[]" value="{{ $name }}"
-                @checked($mandatory || in_array($name, old('stages', App\Models\Stage::PRODUCTION_STAGES))) @disabled($mandatory)>{{ $name }}{{ $mandatory ? ' — QC wajib' : ' — pencatatan hasil' }}</label>
-            @if($mandatory)<input type="hidden" name="stages[]" value="{{ $name }}">@endif
-        @endforeach
+        <div class="form-section-heading spk-stages-heading">
+            <div>
+                <h2>Tahap produksi dan pemeriksaan</h2>
+                <p>3 titik QC wajib otomatis aktif.</p>
+            </div>
+        </div>
+        <div class="spk-stages-grid">
+            @foreach(App\Models\Stage::PRODUCTION_STAGES as $name)
+                @php($mandatory = in_array($name, App\Models\Stage::QC_CHECKPOINTS, true))
+                <label class="spk-stage-chip {{ $mandatory ? 'is-mandatory' : '' }}">
+                    <input type="checkbox" name="stages[]" value="{{ $name }}"
+                        @checked($mandatory || in_array($name, old('stages', App\Models\Stage::PRODUCTION_STAGES))) @disabled($mandatory)>
+                    <span class="spk-stage-name">{{ $name }}</span>
+                    <span class="badge {{ $mandatory ? 'badge-yellow' : 'badge-gray' }}">{{ $mandatory ? 'QC wajib' : 'Catat hasil' }}</span>
+                </label>
+                @if($mandatory)<input type="hidden" name="stages[]" value="{{ $name }}">@endif
+            @endforeach
+        </div>
     </section>
 
-    <section class="form-panel">
-        @if($need->orderLine)
-            <p>Desain versi {{ $need->orderLine->order->version }} · Pesanan {{ $need->orderLine->order->number }}</p>
-        @endif
-        <p class="muted">Gudang menerima daftar bahan setelah SPK terbit. Stok fisik bergerak ketika Gudang mencatat pengeluaran STB.</p>
-        <div class="form-actions">
+    <section class="form-panel spk-submit-bar">
+        <div class="spk-submit-meta">
+            @if($need->orderLine)
+                <strong>Desain v{{ $need->orderLine->order->version }} · {{ $need->orderLine->order->number }}</strong>
+            @endif
+            <span class="subtext">Stok bahan berkurang saat diserahkan Gudang.</span>
+        </div>
+        <div class="spk-submit-actions">
             <a class="btn btn-outline" href="{{ route('production.index') }}">Batal</a>
             <button class="btn btn-primary" data-testid="spk-terbitkan" @disabled($need->remaining < 1)>Terbitkan SPK <x-icon name="arrow"/></button>
         </div>

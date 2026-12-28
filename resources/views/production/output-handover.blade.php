@@ -89,7 +89,7 @@
                 <x-dialog-actions><button class="btn btn-primary">Terbitkan dokumen STH</button></x-dialog-actions>
             </form>
             <x-evidence-panel
-                title="Pratinjau &amp; contoh STH"
+                title="Pratinjau & contoh STH"
                 :liveSigId="'preview-sig-sth-out-'.$work->id"
                 sampleKind="sth"
                 :previous="[['label' => 'Alur serah hasil STH', 'empty' => 'Tanda tangan penyerah Produksi akan tampil bagi petugas Gudang saat mencatat penerimaan hasil jadi.']]"

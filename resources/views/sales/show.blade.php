@@ -17,8 +17,7 @@
     </div>
     @can('sales.private')
         <div class="heading-actions">
-            <a class="btn btn-outline" href="{{ route('documents.show',['quotation',$order->id]) }}" target="_blank"><x-icon name="file"/>Penawaran</a>
-            @if($order->confirmed_at)<a class="btn btn-primary" href="{{ route('documents.show',['invoice',$order->id]) }}" target="_blank"><x-icon name="print"/>Nota</a>@endif
+            <a class="btn btn-outline" href="{{ route('documents.show', [$order->confirmed_at ? 'invoice' : 'quotation', $order->id]) }}" target="_blank"><x-icon name="print"/>Nota pesanan</a>
         </div>
     @endcan
 </div>
@@ -43,20 +42,18 @@
                 <p>
                     @if($order->status === 'draft')
                         @if($order->type==='custom')
-                            DP minimum {{ App\Support\Format::money($order->confirmation_amount) }} ({{ $order->deposit_percent }}%). Sahkan pesanan setelah kesepakatan v{{ $order->version }} dan DP terpenuhi.
+                            DP minimum {{ App\Support\Format::money($order->confirmation_amount) }} ({{ $order->deposit_percent }}%) · Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}
                         @elseif($order->can_confirm)
-                            Pembayaran sudah lunas dan stok cukup. Sahkan agar pesanan muncul di Barang keluar Gudang.
+                            Lunas dan stok mencukupi.
                         @elseif($order->label === 'Menunggu stok')
-                            Stok belum mencukupi kebutuhan penuh. Sesuaikan jumlah atau catat pilihan menunggu restock.
-                        @elseif($order->label === 'Menunggu konfirmasi pembayaran')
-                            Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Periksa dan konfirmasi bukti pembayaran pada Riwayat pembayaran.
+                            Stok belum mencukupi kebutuhan penuh.
                         @else
-                            Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Setelah dana diterima, gunakan Catat pembayaran &amp; sahkan.
+                            Sisa tagihan: <strong>{{ App\Support\Format::money($order->outstanding) }}</strong>
                         @endif
+                    @elseif($order->outstanding > 0)
+                        Sisa tagihan: <strong>{{ App\Support\Format::money($order->outstanding) }}</strong>
                     @elseif($order->type === 'ready' && $order->status === 'confirmed')
-                        Pesanan tercantum di Barang keluar Gudang untuk penyerahan fisik.
-                    @else
-                        Pantau progres lintas divisi pada stepper pelacakan pesanan di bawah.
+                        Menunggu proses barang keluar oleh Petugas Gudang.
                     @endif
                 </p>
             </div>
@@ -71,27 +68,24 @@
                 @include('sales.payment-form', ['kind'=>'receipt'])
             @endif
             @if($order->type === 'custom' && $order->status === 'draft' && !$order->current_agreement)
-                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-draft-design">Unggah desain draf</button>
-                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="kesepakatan-pelanggan">Catat kesepakatan v{{ $order->version }}</button>
+                <button type="button" class="btn btn-primary" data-dialog-open="kesepakatan-pelanggan">Catat kesepakatan</button>
             @endif
-            @if(in_array($order->status,['draft','confirmed'],true) && $order->shipments->isEmpty())
-                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-revise-shipping">Revisi pengiriman</button>
+            @if($order->type === 'custom' && in_array($order->status, ['draft', 'confirmed']))
+                <button type="button" class="btn btn-outline" data-dialog-open="dialog-revise-custom">Revisi pesanan</button>
+            @else
+                @include('sales.revise-order-dialog')
             @endif
-            @include('sales.stock-options')
-            @if($order->type==='custom' && in_array($order->status,['draft','confirmed']))
-                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-revise-custom">Revisi desain &amp; spesifikasi</button>
-            @endif
-            @if($order->paid > 0)
+            @if($order->overpaid > 0 || ($order->status === 'cancelled' && $order->paid > 0))
                 @include('sales.payment-form', ['kind'=>'refund'])
             @endif
             @if(in_array($order->status,['draft','confirmed']) && $order->shipments->isEmpty())
-                <button type="button" class="btn btn-danger btn-sm" data-dialog-open="batalkan-pesanan" aria-haspopup="dialog">Batalkan pesanan</button>
+                <button type="button" class="btn btn-danger" data-dialog-open="batalkan-pesanan" aria-haspopup="dialog">Batalkan pesanan</button>
             @endif
         </div>
     </section>
 @endcan
 
-@can('warehouse.execute')
+@can('warehouse.view')
     @if($order->status === 'confirmed')
         <section class="next-action-bar {{ $order->outstanding === 0 && $order->available_to_ship > 0 ? 'is-complete' : 'is-waiting' }} section-gap" id="pengiriman">
             <div class="next-action-copy">
@@ -99,33 +93,31 @@
                 <div>
                     <strong>
                         @if($order->outstanding === 0 && $order->available_to_ship > 0)
-                            {{ $order->delivery_method === 'pickup' ? 'Siap diserahkan di Gudang' : 'Siap dikirim & terbitkan Surat Jalan' }} ({{ $order->available_to_ship }} pcs tersedia)
+                            Siap dikeluarkan ({{ $order->available_to_ship }} pcs tersedia)
                         @elseif($order->outstanding > 0)
-                            Pelunasan belum selesai. Koordinasikan dengan Penjualan sebelum pengeluaran.
+                            Menunggu pelunasan
                         @else
                             {{ $order->label }}
                         @endif
                     </strong>
                     <p>
-                        @if($order->outstanding === 0 && $order->available_to_ship > 0)
-                            Periksa jumlah fisik, isi data penerima, cetak Surat Jalan, dan bubuhkan tanda tangan petugas Gudang melalui modal penyerahan.
-                        @elseif($order->outstanding > 0)
-                            Koordinasikan pelunasan dengan Penjualan sebelum barang dikeluarkan.
-                        @elseif($order->shipments->contains(fn ($s) => $s->awaiting_receipt))
-                            Penjualan akan mencatat konfirmasi penerimaan pelanggan.
+                        @if(auth()->user()->can('sales.ship'))
+                            @if($order->outstanding === 0 && $order->available_to_ship > 0)
+                                {{ $order->delivery_method === 'pickup' ? 'Lampirkan bukti pengambilan lalu konfirmasi barang keluar.' : 'Cetak surat jalan lalu konfirmasi barang keluar.' }}
+                            @endif
                         @else
-                            Menunggu alokasi barang jadi atau konfirmasi pengiriman.
+                            Tampilan pemantauan saja. Pencatatan barang keluar dilakukan oleh Petugas Gudang.
                         @endif
                     </p>
                 </div>
             </div>
-            @if($order->outstanding === 0 && $order->available_to_ship > 0)
-                <div class="next-action-buttons">
-                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-warehouse-ship">
-                        {{ $order->delivery_method === 'pickup' ? 'Konfirmasi Penyerahan Gudang' : 'Catat Pengiriman & Surat Jalan' }}
-                    </button>
-                </div>
-            @endif
+            @can('sales.ship')
+                @if($order->outstanding === 0 && $order->available_to_ship > 0)
+                    <div class="next-action-buttons">
+                        <button type="button" class="btn btn-primary" data-dialog-open="dialog-warehouse-ship">Catat barang keluar</button>
+                    </div>
+                @endif
+            @endcan
         </section>
     @endif
 @endcan
@@ -134,43 +126,64 @@
 @include('sales.order-tracking')
 
 @php
-    $orderDueAlert = App\Support\DeadlineAlert::forDate($order->due_date, in_array($order->status, ['completed', 'cancelled'], true));
+    $restockEst = $order->waiting_stock ? $order->restockEstimate() : null;
+    $orderDueAlert = $order->waiting_stock ? null : App\Support\DeadlineAlert::forDate($order->due_date, in_array($order->status, ['completed', 'cancelled'], true), $order->type === 'custom' ? 'Tenggat' : 'Rencana');
 @endphp
 
 <div class="detail-layout order-detail section-gap">
     {{-- Kartu Ringkasan Pesanan + Alamat Pengiriman --}}
-    <section class="form-panel">
-        <dl class="detail-overview">
+    <section class="form-panel order-overview-card">
+        <dl class="order-overview-grid">
             @can('sales.fulfillment')<div><dt>Pelanggan</dt><dd>{{ $order->customer_name }}</dd></div>@endcan
-            <div><dt>Target selesai</dt><dd>{{ $order->due_date->translatedFormat('d M Y') }}@if($orderDueAlert) <x-badge :value="$orderDueAlert['text']" :tone="$orderDueAlert['tone']"/>@endif</dd></div>
+            <div>
+                <dt>{{ $restockEst ? 'Estimasi tersedia' : $order->date_label }}</dt>
+                <dd>
+                    @if($restockEst)
+                        Est. {{ $restockEst['date']->translatedFormat('d M Y') }}
+                        <span class="subtext">{{ $restockEst['label'] }}</span>
+                    @elseif($order->waiting_stock && ! $order->due_date)
+                        <span class="muted">Menunggu jadwal produksi</span>
+                    @elseif($order->due_date)
+                        {{ $order->due_date->translatedFormat('d M Y') }}@if($orderDueAlert) <x-badge :value="$orderDueAlert['text']" :tone="$orderDueAlert['tone']"/>@endif
+                    @else
+                        <span class="muted">Belum ditentukan</span>
+                    @endif
+                </dd>
+            </div>
             <div><dt>Jumlah dipesan</dt><dd>{{ $order->lines->sum('quantity') }} pcs</dd></div>
             <div><dt>Diserahkan</dt><dd>{{ $order->lines->sum('delivered') }} pcs</dd></div>
             @can('sales.private')<div><dt>Pembayaran</dt><dd>{{ $order->payment_label }}</dd></div>@endcan
         </dl>
         @can('sales.fulfillment')
-            <div class="inline-note section-gap"><strong>{{ $order->delivery_label }}</strong> · {{ $order->address ?: 'Alamat ambil di pabrik' }}</div>
+            <div class="order-delivery-chip">
+                <x-icon :name="$order->delivery_method === 'pickup' ? 'bag' : 'truck'"/>
+                <span>
+                    <strong>{{ $order->delivery_label }}</strong> ·
+                    {{ $order->delivery_method === 'pickup' ? 'Ambil di pabrik' : ($order->address ?: 'Alamat belum dicatat') }}
+                </span>
+            </div>
         @endcan
         @if($order->notes && auth()->user()->can('sales.private'))
-            <p class="subtext section-gap">Catatan pesanan: {{ $order->notes }}</p>
+            <p class="subtext order-note-line"><strong>Catatan pesanan:</strong> {{ $order->notes }}</p>
         @endif
     </section>
 
     {{-- Tabel Rincian Pesanan Lebar Penuh --}}
-    <section class="panel">
+    <section class="panel order-items-card">
         <div class="panel-header">
             <h2>Rincian pesanan</h2>
             <span class="tag">{{ strtoupper($order->type==='custom' ? 'CUSTOM' : 'READY STOCK') }}</span>
         </div>
         <div class="table-wrap">
-            <table>
+            <table class="order-items-table">
                 <thead>
                     <tr>
                         <th>Produk</th>
-                        <th>Jumlah</th>
-                        <th>Alokasi tersisa</th>
+                        <th class="text-right">Jumlah</th>
+                        <th class="text-right">Alokasi tersisa</th>
                         @can('sales.private')
-                            <th>Harga / pcs</th>
-                            <th>Subtotal</th>
+                            <th class="text-right">Harga / pcs</th>
+                            <th class="text-right">Subtotal</th>
                         @endcan
                     </tr>
                 </thead>
@@ -178,11 +191,11 @@
                 @foreach($order->lines as $line)
                     <tr>
                         <td><strong>{{ $line->name }}</strong><span class="subtext">{{ $line->item->code }}</span></td>
-                        <td>{{ $line->quantity }} pcs</td>
-                        <td>{{ App\Support\Format::qty($line->reservation?->quantity ?? 0) }} pcs</td>
+                        <td class="text-right tabular-nums">{{ $line->quantity }} pcs</td>
+                        <td class="text-right tabular-nums">{{ App\Support\Format::qty($line->reservation?->quantity ?? 0) }} pcs</td>
                         @can('sales.private')
-                            <td>{{ App\Support\Format::money($line->unit_price) }}</td>
-                            <td><strong>{{ App\Support\Format::money($line->quantity * $line->unit_price) }}</strong></td>
+                            <td class="text-right tabular-nums">{{ App\Support\Format::money($line->unit_price) }}</td>
+                            <td class="text-right tabular-nums"><strong>{{ App\Support\Format::money($line->quantity * $line->unit_price) }}</strong></td>
                         @endcan
                     </tr>
                 @endforeach
@@ -190,18 +203,55 @@
             </table>
         </div>
         @can('sales.private')
-            <div class="panel-body">
-                @if($order->referenceProduct)
-                    <div class="summary-row"><span>Produk katalog acuan</span><strong>{{ $order->referenceProduct->name }}</strong></div>
+            @php
+                $hasTotalsMeta = $order->referenceProduct || $order->shipping_payment_label || ($order->overpaid > 0 && $order->status !== 'cancelled');
+            @endphp
+            <div class="order-totals-footer">
+                @if($hasTotalsMeta)
+                    <div class="order-totals-meta">
+                        @if($order->referenceProduct)
+                            <span class="subtext"><strong>Produk acuan:</strong> {{ $order->referenceProduct->name }}</span>
+                        @endif
+                        @if($order->shipping_payment_label)
+                            <span class="subtext">{{ $order->shipping_payment_label }}</span>
+                        @endif
+                        @if($order->overpaid > 0 && $order->status !== 'cancelled')
+                            <span class="inline-note">Kelebihan pembayaran {{ App\Support\Format::money($order->overpaid) }}.</span>
+                        @endif
+                    </div>
                 @endif
-                <div class="summary-row"><span>Subtotal produk</span><strong>{{ App\Support\Format::money($order->subtotal_produk) }}</strong></div>
-                <div class="summary-row"><span>Ongkos kirim</span><strong>{{ App\Support\Format::money($order->ongkos_kirim) }}</strong></div>
-                @if($order->shipping_payment_label)<p class="subtext">{{ $order->shipping_payment_label }}</p>@endif
-                <div class="summary-row total"><span>Total tagihan</span><strong>{{ App\Support\Format::money($order->total) }}</strong></div>
-                @if($order->type === 'custom')<div class="summary-row"><span>DP minimum dari subtotal produk</span><strong>{{ App\Support\Format::money($order->confirmation_amount) }}</strong></div>@endif
-                <div class="summary-row"><span>Pembayaran bersih</span><strong>{{ App\Support\Format::money($order->paid) }}</strong></div>
-                @if($order->status !== 'cancelled')<div class="summary-row"><span>Sisa tagihan</span><strong>{{ App\Support\Format::money($order->outstanding) }}</strong></div>@endif
-                @if($order->overpaid > 0 && $order->status !== 'cancelled')<p class="inline-note">Kelebihan pembayaran {{ App\Support\Format::money($order->overpaid) }}.</p>@endif
+                <dl class="order-totals-strip">
+                    <div>
+                        <dt>Subtotal produk</dt>
+                        <dd>{{ App\Support\Format::money($order->subtotal_produk) }}</dd>
+                    </div>
+                    @if($order->delivery_method !== 'pickup' || $order->ongkos_kirim > 0)
+                        <div>
+                            <dt>Ongkos kirim</dt>
+                            <dd>{{ App\Support\Format::money($order->ongkos_kirim) }}</dd>
+                        </div>
+                    @endif
+                    @if($order->type === 'custom')
+                        <div>
+                            <dt>DP minimum ({{ $order->deposit_percent }}%)</dt>
+                            <dd>{{ App\Support\Format::money($order->confirmation_amount) }}</dd>
+                        </div>
+                    @endif
+                    <div class="is-grand">
+                        <dt>Total tagihan</dt>
+                        <dd>{{ App\Support\Format::money($order->total) }}</dd>
+                    </div>
+                    <div>
+                        <dt>Pembayaran bersih</dt>
+                        <dd>{{ App\Support\Format::money($order->paid) }}</dd>
+                    </div>
+                    @if($order->status !== 'cancelled')
+                        <div class="is-balance {{ $order->outstanding === 0 ? 'is-paid' : '' }}">
+                            <dt>Sisa tagihan</dt>
+                            <dd>{{ $order->outstanding === 0 ? 'Lunas' : App\Support\Format::money($order->outstanding) }}</dd>
+                        </div>
+                    @endif
+                </dl>
             </div>
         @endcan
     </section>
@@ -222,6 +272,7 @@
                         <div><dt>{{ $label }}</dt><dd>{{ $order->specification[$k] ?? '—' }}</dd></div>
                     @endforeach
                 </dl>
+                @include('sales.design-references-list', ['order' => $order])
                 @foreach($order->agreements->sortByDesc('version') as $agreement)
                     <div class="inline-note section-gap">
                         Versi {{ $agreement->version }} disepakati pada {{ $agreement->agreed_at->format('d/m/Y H:i') }}.
@@ -270,44 +321,91 @@
             <div class="panel-header"><h2>Riwayat pembayaran</h2></div>
             <div class="panel-body">
                 @forelse($order->payments as $payment)
-                    <div class="payment-history-row">
-                        <div class="work-card-top">
-                            <div>
-                                <strong>{{ $payment->kind==='refund' ? '− ' : '+ ' }}{{ App\Support\Format::money($payment->amount) }}</strong>
-                                <p class="subtext">{{ $payment->method==='cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p>
-                                <p class="subtext">Pencatat: {{ $payment->creator->name }}</p>
+                    @php
+                        $sameActor = $payment->verifier && $payment->verifier->id === $payment->creator->id;
+                        $sameTime = $sameActor && $payment->verified_at?->format('d/m/Y H:i') === $payment->created_at->format('d/m/Y H:i');
+                    @endphp
+                    <details class="payment-history-item" @if($payment->status === 'pending') open @endif>
+                        <summary class="payment-history-summary">
+                            <div class="payment-history-main">
+                                <strong class="{{ $payment->kind === 'refund' ? 'is-refund' : '' }}">{{ $payment->kind === 'refund' ? '− ' : '+ ' }}{{ App\Support\Format::money($payment->amount) }}</strong>
+                                <span class="payment-history-brief">{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->created_at->translatedFormat('d M Y') }}</span>
                             </div>
-                            <x-badge :value="$payment->status_label"/>
-                        </div>
-                        <p class="subtext">{{ $payment->notes }}</p>
-                        <div class="heading-actions section-gap">
-                            @if($payment->proof_path)<a class="btn-link" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Bukti pembayaran</a>@endif
-                            @if($payment->status==='pending')
-                                @can('payments.verify')
-                                    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="verify-payment-{{ $payment->id }}">Tinjau bukti sementara</button>
-                                    <x-dialog :id="'verify-payment-'.$payment->id" title="Tinjau bukti pembayaran sementara">
-                                        <form class="form-stack" method="post" action="{{ route('payments.verify',$payment) }}">
-                                            <x-token/>
-                                            <input type="hidden" name="_dialog" value="verify-payment-{{ $payment->id }}">
-                                            <x-field label="Catatan keputusan (wajib untuk penolakan)" name="note" type="textarea" :input-id="'note-order-'.$payment->id" :dialog="'verify-payment-'.$payment->id"/>
-                                            <x-dialog-actions>
-                                                <button class="btn btn-danger btn-sm" name="decision" value="reject">Tolak bukti</button>
-                                                <button class="btn btn-primary btn-sm" name="decision" value="accept">{{ $payment->kind === 'refund' ? 'Konfirmasi refund aktual' : 'Konfirmasi dana diterima' }}</button>
-                                            </x-dialog-actions>
-                                        </form>
-                                    </x-dialog>
+                            <div class="payment-history-side">
+                                <x-badge :value="$payment->status_label"/>
+                                <span class="payment-history-toggle" aria-hidden="true">
+                                    <span class="when-closed">Detail</span>
+                                    <span class="when-open">Tutup</span>
+                                    <x-icon name="down"/>
+                                </span>
+                            </div>
+                        </summary>
+                        <div class="payment-history-detail">
+                            <dl class="payment-history-meta">
+                                <div>
+                                    <dt>Metode</dt>
+                                    <dd>{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer bank' }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Referensi</dt>
+                                    <dd class="tabular-nums">{{ $payment->reference }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Waktu</dt>
+                                    <dd class="tabular-nums">{{ $payment->created_at->format('d/m/Y H:i') }}</dd>
+                                </div>
+                                @if($payment->status !== 'pending' && $payment->verifier && $sameActor && $sameTime)
+                                    <div>
+                                        <dt>{{ $payment->status === 'rejected' ? 'Dicatat & ditolak oleh' : 'Dicatat & dikonfirmasi' }}</dt>
+                                        <dd>{{ $payment->creator->name }}</dd>
+                                    </div>
                                 @else
-                                    <span class="subtext">Menunggu konfirmasi Admin Penjualan.</span>
-                                @endcan
+                                    <div>
+                                        <dt>Dicatat oleh</dt>
+                                        <dd>{{ $payment->creator->name }}</dd>
+                                    </div>
+                                    @if($payment->status !== 'pending' && $payment->verifier)
+                                        <div>
+                                            <dt>{{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Dikonfirmasi oleh' }}</dt>
+                                            <dd>{{ $payment->verifier->name }} · {{ $payment->verified_at?->format('d/m/Y H:i') }}</dd>
+                                        </div>
+                                    @endif
+                                @endif
+                            </dl>
+                            @if($payment->notes)
+                                <p class="payment-history-note"><strong>Catatan:</strong> {{ $payment->notes }}</p>
                             @endif
+                            @if($payment->decision_note)
+                                <p class="inline-note">{{ $payment->decision_note }}</p>
+                            @endif
+                            <div class="payment-history-actions">
+                                @if($payment->proof_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['payment',$payment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti</a>
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Unduh</a>
+                                @endif
+                                @if($payment->status==='pending')
+                                    @can('payments.verify')
+                                        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="verify-payment-{{ $payment->id }}">Tinjau bukti sementara</button>
+                                        <x-dialog :id="'verify-payment-'.$payment->id" title="Tinjau bukti pembayaran sementara">
+                                            <form class="form-stack" method="post" action="{{ route('payments.verify',$payment) }}">
+                                                <x-token/>
+                                                <input type="hidden" name="_dialog" value="verify-payment-{{ $payment->id }}">
+                                                <x-field label="Catatan keputusan (wajib untuk penolakan)" name="note" type="textarea" :input-id="'note-order-'.$payment->id" :dialog="'verify-payment-'.$payment->id"/>
+                                                <x-dialog-actions>
+                                                    <button class="btn btn-danger btn-sm" name="decision" value="reject">Tolak bukti</button>
+                                                    <button class="btn btn-primary btn-sm" name="decision" value="accept">{{ $payment->kind === 'refund' ? 'Konfirmasi refund aktual' : 'Konfirmasi dana diterima' }}</button>
+                                                </x-dialog-actions>
+                                            </form>
+                                        </x-dialog>
+                                    @else
+                                        <span class="subtext">Menunggu konfirmasi Admin Penjualan.</span>
+                                    @endcan
+                                @endif
+                            </div>
                         </div>
-                        @if($payment->status!=='pending' && $payment->verifier)
-                            <p class="subtext">{{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Dikonfirmasi oleh' }} {{ $payment->verifier->name }} · {{ $payment->verified_at?->format('d/m/Y H:i') }}</p>
-                            @if($payment->decision_note)<p class="inline-note section-gap">{{ $payment->decision_note }}</p>@endif
-                        @endif
-                    </div>
+                    </details>
                 @empty
-                    <p class="muted"><small>Belum ada pembayaran. Catat penerimaan nyata melalui tombol Catat pembayaran di atas.</small></p>
+                    <p class="muted"><small>Belum ada pembayaran tercatat.</small></p>
                 @endforelse
             </div>
         </section>
@@ -319,63 +417,113 @@
             <div class="panel-header"><h2>Penyerahan &amp; retur</h2></div>
             <div class="panel-body">
                 @forelse($order->shipments as $shipment)
-                    <div class="inline-note" style="margin-bottom:15px">
-                        <div class="work-card-top">
-                            <div>
-                                <strong>{{ $shipment->number }}</strong>
-                                <p>{{ ($shipment->waktu_kirim ?? $shipment->created_at)->format('d/m/Y H:i') }} · Penerima tujuan {{ $shipment->recipient }}</p>
-                                @if($shipment->nama_ekspedisi || $shipment->reference)<p>{{ $shipment->nama_ekspedisi }} {{ $shipment->reference }}</p>@endif
-                                @if($shipment->nama_kurir)<p>Kurir perusahaan: {{ $shipment->nama_kurir }}</p>@endif
-                                @if($shipment->waktu_diterima)<p>Diterima {{ $shipment->diterima_oleh }} · {{ $shipment->waktu_diterima->format($shipment->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}</p>@endif
+                    @php
+                        $shippedQty = (int) $shipment->lines->sum('quantity');
+                        $shipDate = ($shipment->waktu_kirim ?? $shipment->created_at)->translatedFormat('d M Y');
+                        $methodShort = $order->delivery_method === 'pickup' ? 'Diambil' : ($order->delivery_method === 'delivery' ? 'Diantar' : $order->delivery_label);
+                        $canConfirmReceipt = auth()->user()->can($order->delivery_method === 'pickup' ? 'sales.ship' : 'sales.manage') && $shipment->awaiting_receipt;
+                    @endphp
+                    <details class="payment-history-item">
+                        <summary class="payment-history-summary">
+                            <div class="payment-history-main">
+                                <strong>{{ App\Support\Format::qty($shippedQty) }} pcs</strong>
+                                <span class="payment-history-brief">{{ $methodShort }} · {{ $shipDate }}</span>
                             </div>
-                            <div class="heading-actions">
+                            <div class="payment-history-side">
                                 <x-badge :value="$shipment->label"/>
-                                <a class="btn-link" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>Surat jalan</a>
+                                <span class="payment-history-toggle" aria-hidden="true">
+                                    <span class="when-closed">Detail</span>
+                                    <span class="when-open">Tutup</span>
+                                    <x-icon name="down"/>
+                                </span>
                             </div>
-                        </div>
-                        @if($shipment->bukti_keluar_path || $shipment->ttd_gudang_path)
-                            <div class="heading-actions">
-                                @if($shipment->ttd_gudang_path)<a class="btn-link" href="{{ route('attachments.show',['shipment-dispatch-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener"><x-icon name="link"/>Tanda tangan Gudang</a>@endif
-                                @if($shipment->bukti_keluar_path)<a class="btn-link" href="{{ route('warehouse.ship.proof',$shipment) }}"><x-icon name="download"/>Unduh bukti serah terima Gudang</a>@endif
-                            </div>
-                        @endif
-                        @can($order->delivery_method === 'pickup' ? 'warehouse.execute' : 'sales.manage')
-                            @if($shipment->awaiting_receipt)
-                                <button type="button" class="btn btn-primary btn-sm section-gap" data-dialog-open="terima-{{ $shipment->id }}" aria-haspopup="dialog">Konfirmasi penerimaan</button>
-                                @include('sales.receipt-dialog')
-                            @elseif($shipment->sumber_konfirmasi)
-                                <p>{{ App\Models\Shipment::CONFIRMATION_SOURCES[$shipment->sumber_konfirmasi] }} @if($shipment->catatan_penerimaan) · {{ $shipment->catatan_penerimaan }} @endif</p>
-                                @if($shipment->ttd_penerima_path || $shipment->bukti_penerimaan_path)
-                                    <div class="heading-actions">
-                                        @if($shipment->ttd_penerima_path)<a class="btn-link" href="{{ route('attachments.show',['shipment-receipt-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener"><x-icon name="link"/>Tanda tangan penerima</a>@endif
-                                        @if($shipment->bukti_penerimaan_path)<a class="btn-link" href="{{ route('shipments.proof',$shipment) }}"><x-icon name="download"/>{{ $order->delivery_method === 'delivery' ? 'Unduh surat jalan bertanda tangan' : 'Unduh bukti penerimaan' }}</a>@endif
+                        </summary>
+                        <div class="payment-history-detail">
+                            <dl class="payment-history-meta">
+                                <div>
+                                    <dt>No. dokumen</dt>
+                                    <dd class="tabular-nums">{{ $shipment->number }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Waktu keluar</dt>
+                                    <dd class="tabular-nums">{{ ($shipment->waktu_kirim ?? $shipment->created_at)->format('d/m/Y H:i') }}</dd>
+                                </div>
+                                <div>
+                                    <dt>Penerima</dt>
+                                    <dd>{{ $shipment->recipient }}</dd>
+                                </div>
+                                @if($shipment->nama_kurir)
+                                    <div>
+                                        <dt>Kurir</dt>
+                                        <dd>{{ $shipment->nama_kurir }}</dd>
                                     </div>
                                 @endif
+                                @if($shipment->nama_ekspedisi || $shipment->reference)
+                                    <div>
+                                        <dt>Ekspedisi / referensi</dt>
+                                        <dd>{{ trim($shipment->nama_ekspedisi.' '.$shipment->reference) }}</dd>
+                                    </div>
+                                @endif
+                                @if($shipment->waktu_diterima)
+                                    <div>
+                                        <dt>Diterima</dt>
+                                        <dd>{{ $shipment->diterima_oleh }} · {{ $shipment->waktu_diterima->format($shipment->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}</dd>
+                                    </div>
+                                @endif
+                            </dl>
+                            @if($shipment->sumber_konfirmasi && ! $shipment->awaiting_receipt)
+                                <p class="payment-history-note">{{ App\Models\Shipment::CONFIRMATION_SOURCES[$shipment->sumber_konfirmasi] }}@if($shipment->catatan_penerimaan) · {{ $shipment->catatan_penerimaan }}@endif</p>
                             @endif
-                        @endcan
-                        @foreach($shipment->lines as $sl)
-                            <div class="heading-actions" style="margin-top:6px">
-                                <span>{{ $sl->orderLine->name }}: {{ $sl->quantity }} pcs · Retur {{ $sl->returned }} pcs</span>
-                                @can('warehouse.execute')
-                                    @if(! $shipment->awaiting_receipt && $sl->returned < $sl->quantity)
-                                        <button type="button" class="btn btn-outline btn-sm" data-dialog-open="retur-dialog-{{ $sl->id }}">Catat retur &amp; pemeriksaan</button>
-                                        <x-dialog :id="'retur-dialog-'.$sl->id" :title="'Retur & Pemeriksaan · '.$sl->orderLine->name">
-                                            <form class="form-stack" method="post" action="{{ route('warehouse.customer-return',$sl) }}" data-confirm="Konfirmasi penerimaan fisik dan pemeriksaan retur ini?">
-                                                <x-token/>
-                                                <input type="hidden" name="_dialog" value="retur-dialog-{{ $sl->id }}">
-                                                <div class="form-grid">
-                                                    <x-field label="Jumlah retur" name="quantity" type="number" min="1" :max="$sl->quantity - $sl->returned" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
-                                                    <x-field label="Lolos pemeriksaan" name="accepted" type="number" min="0" value="0" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
-                                                </div>
-                                                <x-field label="Alasan &amp; hasil pemeriksaan" name="reason" type="textarea" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
-                                                <x-dialog-actions><button class="btn btn-primary">Simpan retur</button></x-dialog-actions>
-                                            </form>
-                                        </x-dialog>
-                                    @endif
-                                @endcan
+                            <div class="shipment-lines-list">
+                                @foreach($shipment->lines as $sl)
+                                    <div class="shipment-line-row">
+                                        <span>{{ $sl->orderLine->name }}: <strong>{{ $sl->quantity }} pcs</strong>@if($sl->returned > 0) · Retur {{ $sl->returned }} pcs @endif</span>
+                                        @can('warehouse.execute')
+                                            @if(! $shipment->awaiting_receipt && $sl->returned < $sl->quantity)
+                                                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="retur-dialog-{{ $sl->id }}">Catat retur &amp; pemeriksaan</button>
+                                                <x-dialog :id="'retur-dialog-'.$sl->id" :title="'Retur & Pemeriksaan · '.$sl->orderLine->name">
+                                                    <form class="form-stack" method="post" action="{{ route('warehouse.customer-return',$sl) }}" data-confirm="Konfirmasi penerimaan fisik dan pemeriksaan retur ini?">
+                                                        <x-token/>
+                                                        <input type="hidden" name="_dialog" value="retur-dialog-{{ $sl->id }}">
+                                                        <div class="form-grid">
+                                                            <x-field label="Jumlah retur" name="quantity" type="number" min="1" :max="$sl->quantity - $sl->returned" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
+                                                            <x-field label="Lolos pemeriksaan" name="accepted" type="number" min="0" value="0" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
+                                                        </div>
+                                                        <x-field label="Alasan &amp; hasil pemeriksaan" name="reason" type="textarea" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
+                                                        <x-dialog-actions><button class="btn btn-primary">Simpan retur</button></x-dialog-actions>
+                                                    </form>
+                                                </x-dialog>
+                                            @endif
+                                        @endcan
+                                    </div>
+                                @endforeach
                             </div>
-                        @endforeach
-                    </div>
+                            <div class="payment-history-actions">
+                                @if($shipment->bukti_keluar_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti serah terima</a>
+                                @endif
+                                @if($shipment->bukti_penerimaan_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">{{ $order->delivery_method === 'delivery' ? 'Lihat surat jalan bertanda tangan' : 'Lihat bukti penerimaan' }}</a>
+                                @endif
+                                @if($shipment->ttd_gudang_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Tanda tangan Gudang</a>
+                                @endif
+                                @if($shipment->ttd_penerima_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Tanda tangan penerima</a>
+                                @endif
+                                <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Cetak bukti' : 'Surat jalan' }}</a>
+                            </div>
+                        </div>
+                    </details>
+                    @if($canConfirmReceipt)
+                        <div class="shipment-quick-bar">
+                            <button type="button" class="btn btn-primary btn-sm" data-dialog-open="terima-{{ $shipment->id }}" aria-haspopup="dialog">Konfirmasi penerimaan</button>
+                            @if($shipment->bukti_keluar_path)
+                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti</a>
+                            @endif
+                        </div>
+                        @include('sales.receipt-dialog')
+                    @endif
                 @empty
                     <p class="muted"><small>Belum ada pengeluaran barang untuk pesanan ini.</small></p>
                 @endforelse
@@ -393,105 +541,243 @@
 </div>
 
 {{-- Modals untuk Pengiriman Gudang & Tindakan Penjualan --}}
-@can('warehouse.execute')
+@can('sales.ship')
     @if($order->status==='confirmed' && $order->outstanding===0 && $order->available_to_ship>0)
-        <x-dialog id="dialog-warehouse-ship" :title="$order->delivery_method === 'pickup' ? 'Konfirmasi Penyerahan di Gudang' : 'Catat Pengiriman & Surat Jalan'" class="dialog-wide">
-            <div class="evidence-split">
-                <form class="evidence-main form-stack" method="post" enctype="multipart/form-data" action="{{ route('warehouse.ship',$order) }}" data-confirm="Konfirmasi barang sudah keluar secara fisik dari Gudang?">
-                    <x-token/>
-                    <input type="hidden" name="_dialog" value="dialog-warehouse-ship">
-                    <div class="form-grid">
-                        @foreach($order->lines as $i=>$line)
-                            <input type="hidden" name="lines[{{ $i }}][line_id]" value="{{ $line->id }}">
-                            <x-field :label="$line->name.' (pcs)'" name="lines[{{ $i }}][quantity]" type="number" min="0" :max="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :value="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" dialog="dialog-warehouse-ship" :required="true"/>
-                        @endforeach
-                        <x-field label="Nama penerima" name="recipient" dialog="dialog-warehouse-ship" :required="true"/>
-                        @if($order->delivery_method === 'delivery')
-                            <x-field label="Nama kurir perusahaan (opsional)" name="nama_kurir" maxlength="150" dialog="dialog-warehouse-ship"/>
-                        @endif
-                        @if($order->delivery_method === 'expedition')
-                            <x-field label="Nama ekspedisi (opsional)" name="nama_ekspedisi" dialog="dialog-warehouse-ship"/>
-                            <x-field label="Nomor resi (opsional)" name="reference" dialog="dialog-warehouse-ship"/>
-                        @elseif($order->delivery_method === 'delivery')
-                            <x-field label="Referensi serah terima (opsional)" name="reference" dialog="dialog-warehouse-ship"/>
-                        @endif
-                    </div>
-                    <x-field label="Catatan penyerahan" name="notes" type="textarea" dialog="dialog-warehouse-ship"/>
-                    @if($order->delivery_method !== 'expedition')
-                        <x-field label="Bukti serah terima Gudang (opsional)" name="bukti_keluar" inputId="sj-out-proof-{{ $order->id }}" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+        @php($dispatchSampleEnabled = App\Support\SampleDeliveryProof::enabled())
+        @php($dispatchSampleUrl = $dispatchSampleEnabled ? route('warehouse.ship.sample-proof', $order) : null)
+        <x-dialog id="dialog-warehouse-ship" title="Catat barang keluar" class="dialog-payment">
+            <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('warehouse.ship',$order) }}"
+                data-proof-form="dispatch" @if($dispatchSampleUrl) data-sample-url="{{ $dispatchSampleUrl }}" @endif data-order-number="{{ $order->number }}"
+                data-confirm="Konfirmasi barang sudah keluar secara fisik dari Gudang?">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-warehouse-ship">
+                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+
+                <div class="form-grid payment-fields-grid">
+                    @foreach($order->lines as $i=>$line)
+                        <input type="hidden" name="lines[{{ $i }}][line_id]" value="{{ $line->id }}">
+                        <x-field :label="$line->name.' (pcs)'" name="lines[{{ $i }}][quantity]" type="number" min="0" :max="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" :value="min($line->quantity-$line->delivered,$line->reservation?->quantity ?? 0)" dialog="dialog-warehouse-ship" :required="true"/>
+                    @endforeach
+                    <x-field label="Nama penerima" name="recipient" input-id="ship-recipient" :value="$order->customer_name" dialog="dialog-warehouse-ship" :required="true"/>
+                    @if($order->delivery_method === 'delivery')
+                        <x-field label="Nama kurir" name="nama_kurir" input-id="ship-courier" maxlength="150" dialog="dialog-warehouse-ship" :required="true" placeholder="Nama kurir pengantar"/>
                     @endif
-                    <x-signature-pad name="signature_data" :inputId="'sig-sj-out-'.$order->id" label="Tanda tangan petugas Gudang" :previewTarget="'preview-sig-sj-out-'.$order->id"/>
-                    <x-dialog-actions>
-                        <button class="btn btn-outline" type="submit" formaction="{{ route('warehouse.ship.preview',$order) }}" formtarget="_blank" data-print-preview>Cetak surat jalan</button>
-                        <button class="btn btn-primary" type="submit">Konfirmasi barang keluar</button>
-                    </x-dialog-actions>
-                </form>
-                <x-evidence-panel
-                    title="Pratinjau &amp; contoh Surat Jalan"
-                    :liveUploadFor="$order->delivery_method !== 'expedition' ? 'sj-out-proof-'.$order->id : null"
-                    :liveSigId="'preview-sig-sj-out-'.$order->id"
-                    sampleKind="surat-jalan"
-                    :previous="[['label' => 'Alur dokumen Surat Jalan', 'empty' => 'Tanda tangan petugas Gudang akan langsung terlihat oleh Admin Penjualan saat mengonfirmasi penerimaan pelanggan.']]"
-                />
-            </div>
+                </div>
+
+                @if($order->delivery_method !== 'expedition')
+                    <div class="field payment-proof-field">
+                        <label for="sj-out-proof-{{ $order->id }}">{{ $order->delivery_method === 'delivery' ? 'Bukti serah ke kurir (opsional)' : 'Bukti pengambilan (opsional)' }}</label>
+                        <input type="file" id="sj-out-proof-{{ $order->id }}" name="bukti_keluar" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="visually-hidden" data-proof-input>
+                        <div class="payment-proof-actions">
+                            <label for="sj-out-proof-{{ $order->id }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas (JPG/PNG/PDF)</label>
+                            @if($dispatchSampleEnabled)
+                                <button type="button" class="btn btn-soft" data-use-sample-btn>
+                                    <x-icon name="clipboard"/>Gunakan contoh bukti
+                                </button>
+                            @endif
+                        </div>
+                        <div class="payment-proof-preview" data-proof-preview hidden>
+                            <div class="payment-proof-thumb">
+                                <img alt="Pratinjau bukti serah terima" data-proof-img hidden>
+                                <span class="payment-proof-pdf-tag" data-proof-pdf hidden>PDF</span>
+                            </div>
+                            <div class="payment-proof-meta">
+                                <strong data-proof-name></strong>
+                                <span class="badge badge-yellow" data-proof-sample-badge hidden>Contoh bukti</span>
+                                <div class="payment-proof-card-actions">
+                                    <a class="btn-link" href="#" target="_blank" rel="noopener" data-proof-view>Lihat</a>
+                                    <button type="button" class="btn-link" data-proof-replace>Ganti</button>
+                                    <button type="button" class="btn-link text-red" data-proof-remove>Hapus</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                <x-field label="Catatan (opsional)" name="notes" type="textarea" rows="2" dialog="dialog-warehouse-ship"/>
+
+                <div class="form-actions dialog-actions">
+                    <button type="button" class="btn btn-outline" data-dialog-close>Batal</button>
+                    @if($order->delivery_method !== 'pickup')
+                        <button class="btn btn-outline" type="submit" formaction="{{ route('warehouse.ship.preview',$order) }}" formtarget="_blank" data-print-preview><x-icon name="print"/>Cetak surat jalan</button>
+                    @endif
+                    <button class="btn btn-primary" type="submit">Catat barang keluar</button>
+                </div>
+            </form>
         </x-dialog>
     @endif
 @endcan
 
 @can('sales.manage')
     @if($order->type==='custom' && $order->status==='draft' && !$order->current_agreement)
-        <x-dialog id="dialog-draft-design" title="Siapkan gambar untuk lembar persetujuan">
-            <form class="form-stack" method="post" enctype="multipart/form-data" action="{{ route('orders.design',$order) }}">
+        @php($agreementSampleDialogId = 'sample-kesepakatan-'.$order->id)
+        <x-dialog id="dialog-draft-design" title="Siapkan gambar desain" class="dialog-payment">
+            <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('orders.design',$order) }}">
                 @csrf
                 <input type="hidden" name="_dialog" value="dialog-draft-design">
                 <input type="hidden" name="version" value="{{ $order->version }}">
-                <x-field label="Desain untuk disetujui" name="design" type="file" accept=".jpg,.jpeg,.png,.pdf" hint="Gambar JPG/PNG muncul pada lembar persetujuan; PDF menjadi lampiran terpisah. Maks. 10 MB." dialog="dialog-draft-design" :required="true"/>
+                <div class="field payment-proof-field" data-file-picker>
+                    <label for="draft-design-{{ $order->id }}">Berkas desain <span class="required">*</span></label>
+                    <input type="file" id="draft-design-{{ $order->id }}" name="design" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="visually-hidden" required data-picker-input>
+                    <div class="payment-proof-actions">
+                        <label for="draft-design-{{ $order->id }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas (JPG/PNG/PDF)</label>
+                    </div>
+                    <small class="subtext">Maks. 10 MB (JPG/PNG/PDF).</small>
+                    <div class="payment-proof-preview" data-picker-preview hidden>
+                        <div class="payment-proof-thumb">
+                            <img alt="Pratinjau desain" data-picker-img hidden>
+                            <span class="payment-proof-pdf-tag" data-picker-pdf hidden>PDF</span>
+                        </div>
+                        <div class="payment-proof-meta">
+                            <strong data-picker-name></strong>
+                            <div class="payment-proof-card-actions">
+                                <a class="btn-link" href="#" target="_blank" rel="noopener" data-picker-view>Lihat</a>
+                                <button type="button" class="btn-link" data-picker-replace>Ganti</button>
+                                <button type="button" class="btn-link text-red" data-picker-remove>Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if(old('_dialog') === 'dialog-draft-design')
+                        @error('design')<span class="field-error">{{ $message }}</span>@enderror
+                    @endif
+                </div>
                 <x-dialog-actions><button class="btn btn-primary">Simpan desain draf</button></x-dialog-actions>
             </form>
         </x-dialog>
 
-        <x-dialog id="kesepakatan-pelanggan" :title="'Kesepakatan pelanggan v'.$order->version" class="dialog-wide">
-            <div class="evidence-split">
-                <form class="evidence-main form-stack" method="post" enctype="multipart/form-data" action="{{ route('orders.action',[$order,'agreement']) }}">
-                    <x-token/>
-                    <input type="hidden" name="_dialog" value="kesepakatan-pelanggan">
-                    <div class="form-grid">
-                        <x-field label="Kanal kesepakatan" name="channel" dialog="kesepakatan-pelanggan"><select name="channel"><option>WhatsApp</option><option>Email</option><option>Tatap muka</option></select></x-field>
-                        <x-field label="Nama pihak yang menyepakati" name="contact" :value="$order->customer_name" dialog="kesepakatan-pelanggan" :required="true"/>
-                        <x-field label="Waktu persetujuan" name="agreed_at" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" dialog="kesepakatan-pelanggan" :required="true"/>
-                        <x-field label="Bukti kesepakatan lengkap" name="proof" inputId="agreement-proof-{{ $order->id }}" type="file" accept=".jpg,.jpeg,.png,.pdf" dialog="kesepakatan-pelanggan" :required="true" hint="Jika hanya mengunggah satu berkas, Produksi menggunakan berkas ini sebagai acuan desain. Maks. 5 MB."/>
+        @php($agreementSampleEnabled = App\Support\SampleAgreementProof::enabled())
+        @php($agreementSampleUrl = $agreementSampleEnabled ? route('orders.sample-agreement-proof', $order) : null)
+        @php($initialDesignRefs = $order->designReferences())
+        @php($hasInitialDesignRef = ! empty($initialDesignRefs['files']))
+        @php($specSummary = $order->specification ?? [])
+        <x-dialog id="kesepakatan-pelanggan" :title="'Catat kesepakatan · v'.$order->version" class="dialog-agreement">
+            <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('orders.action',[$order,'agreement']) }}"
+                data-proof-form="agreement" @if($agreementSampleUrl) data-sample-url="{{ $agreementSampleUrl }}" @endif data-order-number="{{ $order->number }}">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="kesepakatan-pelanggan">
+                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+
+                <div class="agreement-spec-strip">
+                    <div>
+                        <span>Jumlah &amp; harga</span>
+                        <strong>{{ App\Support\Format::qty($order->lines->sum('quantity')) }} pcs · {{ App\Support\Format::money((int) ($order->lines->first()?->unit_price ?? 0)) }}/pcs</strong>
                     </div>
-                    <x-field label="Desain terpisah (opsional)" name="design" type="file" accept=".jpg,.jpeg,.png,.pdf" dialog="kesepakatan-pelanggan" hint="Gunakan ini bila Produksi perlu berkas desain tersendiri. Maks. 10 MB."/>
-                    <x-dialog-actions><button class="btn btn-primary">Simpan kesepakatan v{{ $order->version }}</button></x-dialog-actions>
-                </form>
-                <x-evidence-panel
-                    title="Pratinjau &amp; contoh kesepakatan"
-                    :liveUploadFor="'agreement-proof-'.$order->id"
-                    sampleKind="kesepakatan"
-                />
+                    <div>
+                        <span>Total tagihan</span>
+                        <strong>{{ App\Support\Format::money($order->total) }}</strong>
+                    </div>
+                    <div>
+                        <span>Target selesai</span>
+                        <strong>{{ $order->due_date?->translatedFormat('d M Y') ?? 'Belum ditentukan' }}</strong>
+                    </div>
+                    @if(! empty($specSummary))
+                        <div class="is-full">
+                            <span>Spesifikasi</span>
+                            <strong>{{ implode(' · ', array_filter([$specSummary['material'] ?? null, ! empty($specSummary['grammage']) ? $specSummary['grammage'].' gsm' : null, $specSummary['dimensions'] ?? null, $specSummary['print'] ?? null, $specSummary['handle'] ?? null, $specSummary['finishing'] ?? null])) }}</strong>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="agreement-meta-grid">
+                    <x-field label="Kanal" name="channel" dialog="kesepakatan-pelanggan">
+                        <select name="channel" id="agreement-channel-{{ $order->id }}">
+                            <option value="WhatsApp" @selected(old('channel') === 'WhatsApp')>WhatsApp</option>
+                            <option value="Email" @selected(old('channel') === 'Email')>Email</option>
+                            <option value="Tatap muka" @selected(old('channel') === 'Tatap muka')>Tatap muka</option>
+                        </select>
+                    </x-field>
+                    <x-field label="Pihak yang menyepakati" name="contact" input-id="agreement-contact-{{ $order->id }}" :value="$order->customer_name" dialog="kesepakatan-pelanggan" :required="true"/>
+                    <x-field label="Waktu persetujuan" name="agreed_at" input-id="agreement-time-{{ $order->id }}" type="datetime-local" :value="now()->format('Y-m-d\TH:i')" dialog="kesepakatan-pelanggan" :required="true"/>
+                </div>
+
+                <div class="field payment-proof-field">
+                    <label for="agreement-proof-{{ $order->id }}">Bukti kesepakatan <span class="required">*</span></label>
+                    <input type="file" id="agreement-proof-{{ $order->id }}" name="proof" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="visually-hidden" data-proof-input>
+                    <div class="payment-proof-actions">
+                        <label for="agreement-proof-{{ $order->id }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas (JPG/PNG/PDF)</label>
+                        @if($agreementSampleEnabled)
+                            <button type="button" class="btn btn-soft" data-use-sample-btn>
+                                <x-icon name="clipboard"/>Gunakan contoh bukti
+                            </button>
+                        @else
+                            <button type="button" class="btn btn-soft" data-dialog-open="{{ $agreementSampleDialogId }}">
+                                <x-icon name="clipboard"/>Lihat contoh
+                            </button>
+                        @endif
+                    </div>
+                    <small class="subtext">Maks. 5 MB (JPG/PNG/PDF).</small>
+                    <div class="payment-proof-preview" data-proof-preview hidden>
+                        <div class="payment-proof-thumb">
+                            <img alt="Pratinjau bukti kesepakatan" data-proof-img hidden>
+                            <span class="payment-proof-pdf-tag" data-proof-pdf hidden>PDF</span>
+                        </div>
+                        <div class="payment-proof-meta">
+                            <strong data-proof-name></strong>
+                            <span class="badge badge-yellow" data-proof-sample-badge hidden>Contoh bukti</span>
+                            <div class="payment-proof-card-actions">
+                                <a class="btn-link" href="#" target="_blank" rel="noopener" data-proof-view>Lihat</a>
+                                <button type="button" class="btn-link" data-proof-replace>Ganti</button>
+                                <button type="button" class="btn-link text-red" data-proof-remove>Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if(old('_dialog') === 'kesepakatan-pelanggan')
+                        @error('proof')<span class="field-error">{{ $message }}</span>@enderror
+                    @endif
+                </div>
+
+                @if($hasInitialDesignRef)
+                    <label class="checkbox">
+                        <input type="checkbox" name="use_design_reference" value="1" @checked(old('use_design_reference'))>
+                        Gunakan referensi desain awal sebagai desain akhir (tanpa unggah ulang).
+                    </label>
+                @endif
+
+                <div class="field payment-proof-field" data-file-picker>
+                    <label for="agreement-design-{{ $order->id }}">Desain terpisah (opsional)</label>
+                    <input type="file" id="agreement-design-{{ $order->id }}" name="design" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="visually-hidden" data-picker-input>
+                    <div class="agreement-design-row">
+                        <label for="agreement-design-{{ $order->id }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas desain</label>
+                        <small class="subtext">Opsional · maks. 10 MB (JPG/PNG/PDF).</small>
+                    </div>
+                    <div class="payment-proof-preview" data-picker-preview hidden>
+                        <div class="payment-proof-thumb">
+                            <img alt="Pratinjau desain terpisah" data-picker-img hidden>
+                            <span class="payment-proof-pdf-tag" data-picker-pdf hidden>PDF</span>
+                        </div>
+                        <div class="payment-proof-meta">
+                            <strong data-picker-name></strong>
+                            <div class="payment-proof-card-actions">
+                                <a class="btn-link" href="#" target="_blank" rel="noopener" data-picker-view>Lihat</a>
+                                <button type="button" class="btn-link" data-picker-replace>Ganti</button>
+                                <button type="button" class="btn-link text-red" data-picker-remove>Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if(old('_dialog') === 'kesepakatan-pelanggan')
+                        @error('design')<span class="field-error">{{ $message }}</span>@enderror
+                    @endif
+                </div>
+
+                <x-dialog-actions><button class="btn btn-primary">Simpan kesepakatan</button></x-dialog-actions>
+            </form>
+        </x-dialog>
+
+        <x-dialog :id="$agreementSampleDialogId" title="Contoh lembar kesepakatan" class="dialog-wide" :allowNested="true">
+            <div class="sample-evidence-body">
+                <p class="subtext">Pastikan ukuran, bahan, gramatur, tali, finishing, dan desain sesuai sebelum disetujui pelanggan.</p>
+                <div class="sample-evidence-frame">
+                    <img src="{{ asset('assets/samples/contoh-kesepakatan.svg') }}" alt="Contoh lembar kesepakatan desain dan spesifikasi Custom">
+                </div>
+                <div class="dialog-actions sample-evidence-actions">
+                    <button type="button" class="btn btn-outline" data-dialog-close>Tutup</button>
+                </div>
             </div>
         </x-dialog>
     @endif
 
-    @if(in_array($order->status,['draft','confirmed'],true) && $order->shipments->isEmpty())
-        <x-dialog id="dialog-revise-shipping" title="Revisi pengiriman">
-            <form class="form-stack" method="post" action="{{ route('orders.action',[$order,'revise-shipping']) }}" data-shipping-revision data-subtotal="{{ $order->subtotal_produk }}">
-                <x-token/>
-                <input type="hidden" name="_dialog" value="dialog-revise-shipping">
-                @include('sales.shipping-fields',['shippingOrder'=>$order])
-                <div class="summary-row"><span>Tagihan setelah revisi</span><strong data-revised-total>{{ App\Support\Format::money($order->total) }}</strong></div>
-                <x-field label="Alasan dan referensi kesepakatan pelanggan" name="reason" input-id="shipping-revision-reason" type="textarea" dialog="dialog-revise-shipping" :required="true"/>
-                <label class="checkbox"><input type="checkbox" name="disetujui_pelanggan" value="1" required> Pelanggan sudah menyetujui metode, alamat, dan ongkos.</label>
-                <x-dialog-actions><button class="btn btn-primary">Simpan revisi pengiriman</button></x-dialog-actions>
-            </form>
-        </x-dialog>
-    @endif
-
     @if($order->type==='custom' && in_array($order->status,['draft','confirmed']))
-        @php
-            $customTariff = App\Support\OrderPricing::tariff();
-        @endphp
-        <x-dialog id="dialog-revise-custom" title="Revisi desain, spesifikasi &amp; kesepakatan" class="dialog-wide">
+        <x-dialog id="dialog-revise-custom" title="Revisi desain, spesifikasi & kesepakatan" class="dialog-wide">
             <form class="form-stack" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}">
                 <x-token/>
                 <input type="hidden" name="_dialog" value="dialog-revise-custom">
@@ -501,11 +787,11 @@
                     @endforeach
                     <x-field label="Jumlah baru (pcs)" name="quantity" type="number" min="1" :value="$order->lines->sum('quantity')" dialog="dialog-revise-custom" :required="true"/>
                     <x-field label="Harga / pcs (Rp)" name="unit_price" type="number" min="1" step="1" :value="$order->lines->first()->unit_price" dialog="dialog-revise-custom" :required="true"
-                        :hint="'Batas bawah jika diubah: '.App\Support\Format::money(App\Support\OrderPricing::minimum($customTariff)).'/pcs. Harga di atas tarif standar diperbolehkan sesuai spesifikasi.'"/>
-                    <x-field label="Target baru" name="due_date" type="date" :value="$order->due_date->toDateString()" dialog="dialog-revise-custom" :required="true"/>
+                        :hint="'Min. '.App\Support\Format::money(App\Support\OrderPricing::minimum(App\Support\OrderPricing::tariff())).'/pcs.'"/>
+                    <x-field label="Target baru" name="due_date" type="date" :value="$order->due_date?->toDateString()" dialog="dialog-revise-custom" :required="true"/>
                 </div>
                 <x-field label="Ringkasan perubahan" name="reason" type="textarea" dialog="dialog-revise-custom" :required="true"/>
-                <p class="inline-note">Versi baru memerlukan kesepakatan ulang. Jika pesanan sudah berjalan, Kepala Produksi menilai dampak pekerjaan dan bahan sebelum revisi diterima.</p>
+                <p class="inline-note">Perubahan membuat versi baru dan memerlukan kesepakatan ulang.</p>
                 <x-dialog-actions><button class="btn btn-primary">Simpan versi baru</button></x-dialog-actions>
             </form>
         </x-dialog>

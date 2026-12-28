@@ -1,6 +1,6 @@
 @can('sales.manage')
 @if($order->type==='ready' && $order->status==='draft')
-    <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-stock-options">Ubah jumlah / tunggu restock</button>
+    <button type="button" class="btn btn-outline" data-dialog-open="dialog-stock-options">Ubah jumlah / tunggu restock</button>
     <x-dialog id="dialog-stock-options" title="Penyesuaian Ready Stock · {{ $order->number }}">
         <div class="form-stack">
             <p class="inline-note">Pembayaran yang sudah diterima tetap tercatat. Jika jumlah dikurangi, selesaikan kelebihan uang melalui refund.</p>

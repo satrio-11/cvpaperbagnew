@@ -44,7 +44,7 @@
             <span>Pembayaran bersih: {{ App\Support\Format::money($payment->order->paid) }}@if($payment->order->status !== 'cancelled') · Sisa {{ App\Support\Format::money($payment->order->outstanding) }}@endif</span>
         </div>
         @if($payment->notes)<p class="subtext section-gap">{{ $payment->notes }}</p>@endif
-        @if($payment->proof_path)<a class="btn-link section-gap" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Unduh bukti pembayaran</a>@endif
+        @if($payment->proof_path)<div class="heading-actions section-gap"><a class="btn-link" href="{{ route('attachments.show',['payment',$payment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti</a><a class="btn-link" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Unduh bukti</a></div>@endif
         @if($payment->verifier)
             <p class="inline-note section-gap">
                 {{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Dikonfirmasi oleh' }} {{ $payment->verifier->name }}

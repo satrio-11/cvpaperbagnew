@@ -173,6 +173,257 @@ document.addEventListener('DOMContentLoaded', () => {
     pad.closest('form')?.addEventListener('reset', () => queueMicrotask(clearPad));
   });
 
+  document.querySelectorAll('[data-payment-form]').forEach(form => {
+    const fileInput = form.querySelector('[data-payment-proof-input]');
+    const sampleBtn = form.querySelector('[data-use-sample-proof-btn]');
+    const useSampleInput = form.querySelector('[data-use-sample-proof]');
+    const amountInput = form.querySelector('[data-payment-amount]');
+    const methodSelect = form.querySelector('[data-payment-method]');
+    const previewWrap = form.querySelector('[data-payment-proof-preview]');
+    const previewImg = form.querySelector('[data-payment-proof-img]');
+    const previewPdf = form.querySelector('[data-payment-proof-pdf]');
+    const previewName = form.querySelector('[data-payment-proof-name]');
+    const sampleBadge = form.querySelector('[data-payment-proof-sample-badge]');
+    const viewLink = form.querySelector('[data-payment-proof-view]');
+    const replaceBtn = form.querySelector('[data-payment-proof-replace]');
+    const removeBtn = form.querySelector('[data-payment-proof-remove]');
+    const proofHint = form.querySelector('[data-payment-proof-hint]');
+    const sampleBaseUrl = form.dataset.sampleProofUrl || '';
+    const orderNumber = (form.dataset.orderNumber || '').replace(/[^A-Za-z0-9-]/g, '');
+    const isReceipt = form.dataset.paymentForm === 'receipt';
+    let objectUrl = null;
+    let clientErrorEl = null;
+
+    const showProofError = msg => {
+      if (!clientErrorEl) {
+        clientErrorEl = document.createElement('span');
+        clientErrorEl.className = 'field-error';
+        clientErrorEl.setAttribute('role', 'alert');
+        previewWrap?.after(clientErrorEl);
+      }
+      clientErrorEl.textContent = msg;
+      clientErrorEl.hidden = !msg;
+    };
+
+    const clearPreview = () => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+      if (fileInput) fileInput.value = '';
+      if (useSampleInput) useSampleInput.value = '0';
+      if (previewWrap) previewWrap.hidden = true;
+      if (previewImg) { previewImg.hidden = true; previewImg.removeAttribute('src'); }
+      if (previewPdf) previewPdf.hidden = true;
+      if (sampleBadge) sampleBadge.hidden = true;
+      if (viewLink) viewLink.href = '#';
+      if (previewName) previewName.textContent = '';
+    };
+
+    const renderFilePreview = (url, name, isPdf, isSample) => {
+      if (!previewWrap) return;
+      showProofError('');
+      previewWrap.hidden = false;
+      if (previewName) previewName.textContent = name;
+      if (sampleBadge) sampleBadge.hidden = !isSample;
+      if (viewLink) viewLink.href = url;
+      if (isPdf) {
+        if (previewImg) { previewImg.hidden = true; previewImg.removeAttribute('src'); }
+        if (previewPdf) previewPdf.hidden = false;
+      } else {
+        if (previewPdf) previewPdf.hidden = true;
+        if (previewImg) { previewImg.src = url; previewImg.hidden = false; }
+      }
+    };
+
+    const updateMethodHint = () => {
+      if (!proofHint || !isReceipt) return;
+      proofHint.textContent = 'Maks. 5 MB (JPG/PNG/PDF).';
+    };
+
+    const attachSampleProof = async () => {
+      if (!sampleBaseUrl) return;
+      const amount = Math.max(1, Number(amountInput?.value || 1));
+      const method = methodSelect?.value === 'cash' ? 'cash' : 'transfer';
+      const url = sampleBaseUrl + '?amount=' + encodeURIComponent(String(amount)) + '&method=' + encodeURIComponent(method) + '&t=' + Date.now();
+      const filename = 'contoh-bukti-' + (method === 'cash' ? 'tunai' : 'transfer') + '-' + orderNumber + '.png';
+      sampleBtn.disabled = true;
+      try {
+        const res = await fetch(url, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('Gagal memuat contoh bukti.');
+        const blob = await res.blob();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(blob);
+        if (fileInput && typeof DataTransfer !== 'undefined') {
+          const dt = new DataTransfer();
+          dt.items.add(new File([blob], filename, { type: 'image/png' }));
+          fileInput.files = dt.files;
+        }
+        if (useSampleInput) useSampleInput.value = '1';
+        renderFilePreview(objectUrl, filename, false, true);
+      } catch {
+        showProofError('Contoh bukti gagal dimuat. Coba ulangi atau unggah berkas.');
+      } finally {
+        sampleBtn.disabled = false;
+      }
+    };
+
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) {
+        clearPreview();
+        return;
+      }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(file);
+      if (useSampleInput) useSampleInput.value = '0';
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      renderFilePreview(objectUrl, file.name, isPdf, false);
+    });
+
+    sampleBtn?.addEventListener('click', attachSampleProof);
+    replaceBtn?.addEventListener('click', () => fileInput?.click());
+    removeBtn?.addEventListener('click', () => { clearPreview(); showProofError(''); });
+    methodSelect?.addEventListener('change', () => {
+      updateMethodHint();
+      if (useSampleInput?.value === '1') attachSampleProof();
+    });
+    amountInput?.addEventListener('change', () => {
+      if (useSampleInput?.value === '1') attachSampleProof();
+    });
+    form.addEventListener('submit', e => {
+      if (isReceipt && !fileInput?.files?.length && useSampleInput?.value !== '1') {
+        e.preventDefault();
+        showProofError('Bukti pembayaran wajib dilampirkan.');
+      }
+    });
+    updateMethodHint();
+  });
+
+  document.querySelectorAll('[data-file-picker]').forEach(picker => {
+    const input = picker.querySelector('[data-picker-input]');
+    const preview = picker.querySelector('[data-picker-preview]');
+    const img = picker.querySelector('[data-picker-img]');
+    const pdf = picker.querySelector('[data-picker-pdf]');
+    const nameEl = picker.querySelector('[data-picker-name]');
+    const viewLink = picker.querySelector('[data-picker-view]');
+    const replaceBtn = picker.querySelector('[data-picker-replace]');
+    const removeBtn = picker.querySelector('[data-picker-remove]');
+    if (!input || !preview) return;
+    let objectUrl = null;
+    const clear = () => {
+      if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+      input.value = '';
+      preview.hidden = true;
+      if (img) { img.hidden = true; img.removeAttribute('src'); }
+      if (pdf) pdf.hidden = true;
+      if (viewLink) viewLink.setAttribute('href', '#');
+    };
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) { clear(); return; }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(file);
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (nameEl) nameEl.textContent = file.name;
+      if (img) { img.hidden = isPdf; if (!isPdf) img.src = objectUrl; else img.removeAttribute('src'); }
+      if (pdf) pdf.hidden = !isPdf;
+      if (viewLink) viewLink.href = objectUrl;
+      preview.hidden = false;
+    });
+    replaceBtn?.addEventListener('click', () => input.click());
+    removeBtn?.addEventListener('click', clear);
+  });
+
+  document.querySelectorAll('[data-proof-form]').forEach(form => {
+    const fileInput = form.querySelector('[data-proof-input]');
+    const sampleBtn = form.querySelector('[data-use-sample-btn]');
+    const useSampleInput = form.querySelector('[data-use-sample-proof]');
+    const previewWrap = form.querySelector('[data-proof-preview]');
+    const previewImg = form.querySelector('[data-proof-img]');
+    const previewPdf = form.querySelector('[data-proof-pdf]');
+    const previewName = form.querySelector('[data-proof-name]');
+    const sampleBadge = form.querySelector('[data-proof-sample-badge]');
+    const viewLink = form.querySelector('[data-proof-view]');
+    const replaceBtn = form.querySelector('[data-proof-replace]');
+    const removeBtn = form.querySelector('[data-proof-remove]');
+    const sampleBaseUrl = form.dataset.sampleUrl || '';
+    const mode = form.dataset.proofForm;
+    const docNo = (form.dataset.orderNumber || '').replace(/[^A-Za-z0-9-]/g, '');
+    let objectUrl = null;
+
+    const clearPreview = () => {
+      if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+      if (fileInput) fileInput.value = '';
+      if (useSampleInput) useSampleInput.value = '0';
+      if (previewWrap) previewWrap.hidden = true;
+      if (previewImg) { previewImg.hidden = true; previewImg.removeAttribute('src'); }
+      if (previewPdf) previewPdf.hidden = true;
+      if (sampleBadge) sampleBadge.hidden = true;
+      if (viewLink) viewLink.href = '#';
+      if (previewName) previewName.textContent = '';
+    };
+
+    const renderPreview = (url, name, isPdf, isSample) => {
+      if (!previewWrap) return;
+      previewWrap.hidden = false;
+      if (previewName) previewName.textContent = name;
+      if (sampleBadge) sampleBadge.hidden = !isSample;
+      if (viewLink) viewLink.href = url;
+      if (isPdf) {
+        if (previewImg) { previewImg.hidden = true; previewImg.removeAttribute('src'); }
+        if (previewPdf) previewPdf.hidden = false;
+      } else {
+        if (previewPdf) previewPdf.hidden = true;
+        if (previewImg) { previewImg.src = url; previewImg.hidden = false; }
+      }
+    };
+
+    const attachSample = async () => {
+      if (!sampleBaseUrl) return;
+      const params = new URLSearchParams({ t: String(Date.now()) });
+      if (mode === 'dispatch') {
+        params.set('recipient', form.querySelector('[name=recipient]')?.value || '');
+        const courier = form.querySelector('[name=nama_kurir]')?.value || '';
+        if (courier) params.set('courier', courier);
+      } else {
+        params.set('receiver', form.querySelector('[name=diterima_oleh]')?.value || '');
+      }
+      const prefix = mode === 'dispatch' ? 'contoh-serah-terima-' : (mode === 'agreement' ? 'contoh-kesepakatan-' : 'contoh-penerimaan-');
+      const filename = prefix + docNo + '.png';
+      sampleBtn.disabled = true;
+      try {
+        const res = await fetch(sampleBaseUrl + '?' + params.toString(), { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('Gagal memuat contoh bukti.');
+        const blob = await res.blob();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(blob);
+        if (fileInput && typeof DataTransfer !== 'undefined') {
+          const dt = new DataTransfer();
+          dt.items.add(new File([blob], filename, { type: 'image/png' }));
+          fileInput.files = dt.files;
+        }
+        if (useSampleInput) useSampleInput.value = '1';
+        renderPreview(objectUrl, filename, false, true);
+      } finally {
+        sampleBtn.disabled = false;
+      }
+    };
+
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) { clearPreview(); return; }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(file);
+      if (useSampleInput) useSampleInput.value = '0';
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      renderPreview(objectUrl, file.name, isPdf, false);
+    });
+    sampleBtn?.addEventListener('click', attachSample);
+    replaceBtn?.addEventListener('click', () => fileInput?.click());
+    removeBtn?.addEventListener('click', clearPreview);
+  });
+
   document.querySelectorAll('[data-live-upload-for]').forEach(box => {
     const targetId = box.dataset.liveUploadFor;
     const input = document.getElementById(targetId) || box.closest('.evidence-split')?.querySelector('[name="' + targetId + '"]');
@@ -211,10 +462,50 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.querySelectorAll('[data-quick-role], #demo-role').forEach(select => {
-    select.addEventListener('change', e => {
-      if (!e.target.value) return;
-      document.querySelector('[name=email]').value = e.target.value + '@paperbag.test';
-      document.querySelector('[name=password]').value = 'PaperbagDemo!2026';
+    const status = document.getElementById('quick-role-status');
+    const emailInput = document.querySelector('[name=email]');
+    const passwordInput = document.querySelector('[name=password]');
+    const allowedRoles = new Set(
+      [...select.options]
+        .filter(option => option.value && !option.disabled && !option.hidden)
+        .map(option => option.value)
+    );
+    const getValidOption = () => {
+      const option = select.selectedOptions[0];
+      return option && option.value && !option.disabled && !option.hidden && allowedRoles.has(option.value)
+        ? option
+        : null;
+    };
+    const showStatus = (message, isError = false) => {
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle('field-error', isError);
+      status.hidden = !message;
+    };
+    const syncState = () => {
+      const option = getValidOption();
+      select.dataset.empty = option ? 'false' : 'true';
+      if (!option) select.selectedIndex = 0;
+      return option;
+    };
+    syncState();
+    select.addEventListener('change', () => {
+      const option = syncState();
+      if (!option) {
+        showStatus('Pilih peran yang tersedia terlebih dahulu.', true);
+        return;
+      }
+      if (emailInput) emailInput.value = option.value + '@paperbag.test';
+      if (passwordInput) passwordInput.value = 'PaperbagDemo!2026';
+      showStatus('Akun ' + option.textContent.trim() + ' siap digunakan. Klik Masuk ke aplikasi.');
+    });
+    select.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const option = getValidOption();
+      if (!option) {
+        e.preventDefault();
+        showStatus('Pilih peran yang tersedia terlebih dahulu.', true);
+      }
     });
   });
   document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', e => {
@@ -411,54 +702,296 @@ document.addEventListener('DOMContentLoaded', () => {
   const currency = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
   const orderForm = document.querySelector('[data-order-form]');
   let suggestedOrderTitle = '';
+  let syncHandleVisibility = () => {};
   if (orderForm) {
     const reference = orderForm.querySelector('[data-catalog-reference]');
-    const copy = orderForm.querySelector('[data-copy-specification]');
-    const refHint = orderForm.querySelector('[data-reference-hint]');
-    const specification = () => JSON.parse(reference.selectedOptions[0]?.dataset.specification || '{}');
-    const appliedValues = new Map();
-    const specificationFields = [...orderForm.querySelectorAll('[name^="specification["]')];
-    const updateReferenceHint = (values) => {
-      const hasAny = Object.values(values).some(Boolean);
-      copy.hidden = !hasAny;
-      if (!refHint) return;
-      const source = reference.selectedOptions[0]?.dataset.specSource || '';
-      if (!hasAny || !source) {
-        refHint.hidden = true;
-        refHint.textContent = '';
+    const specGrid = orderForm.querySelector('[data-custom-spec-grid]');
+    const materialSelect = orderForm.querySelector('[data-spec-material]');
+    const grammageSelect = orderForm.querySelector('[data-spec-grammage]');
+    const handleWrap = orderForm.querySelector('[data-custom-handle-field]');
+    const noHandleNote = orderForm.querySelector('[data-no-handle-note]');
+    const handleSelect = orderForm.querySelector('#custom-handle');
+    const syncGrammageOptions = () => {
+      if (!materialSelect || !grammageSelect || !specGrid) return;
+      let map = {};
+      try { map = JSON.parse(specGrid.dataset.materialGrammages || '{}'); } catch {}
+      const mat = materialSelect.value;
+      const gsms = Array.isArray(map[mat])
+        ? map[mat]
+        : [...new Set(Object.values(map).flat())].sort((a, b) => a - b);
+      const current = grammageSelect.value;
+      grammageSelect.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = mat ? 'Pilih gramatur' : 'Pilih bahan dahulu';
+      grammageSelect.append(placeholder);
+      for (const gsm of gsms) {
+        const opt = document.createElement('option');
+        opt.value = String(gsm);
+        opt.textContent = gsm + ' gsm';
+        if (String(gsm) === current) opt.selected = true;
+        grammageSelect.append(opt);
+      }
+      if (!mat) {
+        grammageSelect.value = '';
+      }
+    };
+    if (materialSelect && grammageSelect) {
+      materialSelect.addEventListener('change', () => {
+        syncGrammageOptions();
+        syncHandleVisibility();
+      });
+      syncGrammageOptions();
+    }
+    syncHandleVisibility = () => {
+      if (!handleWrap || !handleSelect) return;
+      const refNoHandle = reference?.selectedOptions[0]?.dataset.usesHandle === '0';
+      const matNoHandle = materialSelect?.selectedOptions[0]?.dataset.usesHandle === '0';
+      const usesHandle = !(refNoHandle || matNoHandle);
+      const customActive = (orderForm.querySelector('[name=type]:checked')?.value || 'ready') === 'custom';
+      handleWrap.hidden = !usesHandle;
+      if (noHandleNote) noHandleNote.hidden = usesHandle;
+      if (!customActive) {
+        handleSelect.disabled = true;
+        handleSelect.required = false;
         return;
       }
-      refHint.hidden = false;
-      refHint.textContent = source === 'master'
-        ? 'Spesifikasi awal dimuat dari standar produk. Ubah kolom mana saja sesuai permintaan pelanggan.'
-        : (source === 'partial'
-          ? 'Sebagian spesifikasi berasal dari data produk dan dilengkapi template kategori. Silakan sesuaikan bila perlu.'
-          : 'Spesifikasi awal diisi otomatis dari template kategori (belum ada standar BOM tersimpan). Anda bebas mengubah semua kolom.');
-    };
-    const applyReference = (overwrite = false) => {
-      const values = specification();
-      for (const field of specificationFields) {
-        const key = field.name.slice('specification['.length, -1);
-        const value = String(values[key] ?? '').trim();
-        const wasFilled = appliedValues.has(field) && field.value === appliedValues.get(field);
-        if (field.value && !wasFilled && !(overwrite && (value || !reference.value))) {
-          appliedValues.delete(field);
-          continue;
-        }
-        const option = field.tagName === 'SELECT' && value
-          ? [...field.options].find(choice => choice.value.toLocaleLowerCase('id-ID') === value.toLocaleLowerCase('id-ID')) : null;
-        const nextValue = field.tagName === 'SELECT' ? option?.value ?? '' : value;
-        field.value = nextValue;
-        appliedValues.set(field, nextValue);
+      if (usesHandle) {
+        handleSelect.disabled = false;
+        handleSelect.required = true;
+      } else {
+        handleSelect.disabled = true;
+        handleSelect.required = false;
       }
-      updateReferenceHint(values);
     };
-    reference.addEventListener('change', () => applyReference(Boolean(reference.value)));
-    copy.addEventListener('click', () => applyReference(true));
-    if (orderForm.dataset.restoredOrder === '1') {
-      updateReferenceHint(specification());
-    } else {
-      applyReference(false);
+    if (reference) {
+      const specification = () => JSON.parse(reference.selectedOptions[0]?.dataset.specification || '{}');
+      const appliedValues = new Map();
+      const specificationFields = [...orderForm.querySelectorAll('[name^="specification["]')];
+      const applyReference = (overwrite = false) => {
+        const values = specification();
+        for (const field of specificationFields) {
+          const key = field.name.slice('specification['.length, -1);
+          const value = String(values[key] ?? '').trim();
+          const wasFilled = appliedValues.has(field) && field.value === appliedValues.get(field);
+          if (field.value && !wasFilled && !(overwrite && (value || !reference.value))) {
+            appliedValues.delete(field);
+            continue;
+          }
+          let nextValue = value;
+          if (field.tagName === 'SELECT') {
+            if (field === grammageSelect) syncGrammageOptions();
+            const option = value
+              ? [...field.options].find(choice => choice.value.toLocaleLowerCase('id-ID') === value.toLocaleLowerCase('id-ID'))
+              : null;
+            if (option) {
+              nextValue = option.value;
+            } else if (value) {
+              const dynamic = document.createElement('option');
+              dynamic.value = value;
+              dynamic.textContent = field === grammageSelect ? value + ' gsm' : value;
+              dynamic.dataset.fromReference = '1';
+              field.append(dynamic);
+              nextValue = value;
+            } else {
+              nextValue = '';
+            }
+          }
+          field.value = nextValue;
+          appliedValues.set(field, nextValue);
+          if (field === materialSelect) syncGrammageOptions();
+        }
+        syncHandleVisibility();
+      };
+      reference.addEventListener('change', () => applyReference(Boolean(reference.value)));
+      if (orderForm.dataset.restoredOrder === '1') {
+        syncHandleVisibility();
+      } else {
+        applyReference(false);
+      }
+    }
+    orderForm.addEventListener('change', e => {
+      if (e.target.name === 'type') syncHandleVisibility();
+    });
+
+    // Unified Design Reference uploader (multi-file JPG/PNG/PDF + Expo samples)
+    const refUploader = orderForm.querySelector('[data-design-ref-uploader]');
+    if (refUploader) {
+      const fileInput = refUploader.querySelector('[data-design-ref-input]');
+      const replaceInput = refUploader.querySelector('[data-design-ref-replace-input]');
+      const sampleInputsWrap = refUploader.querySelector('[data-design-ref-sample-inputs]');
+      const listEl = refUploader.querySelector('[data-design-ref-list]');
+      const sampleDialog = document.getElementById('dialog-design-samples');
+      const MAX_FILES = 6;
+      const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+      const uploadedFiles = []; // { file: File, url: string | null }
+      const selectedSamples = []; // { key: string, label: string, url: string, filename: string }
+      let replaceTarget = null; // { kind: 'upload'|'sample', index: number }
+
+      const syncFileInput = () => {
+        if (!fileInput || typeof DataTransfer === 'undefined') return;
+        const dt = new DataTransfer();
+        uploadedFiles.forEach(entry => dt.items.add(entry.file));
+        fileInput.files = dt.files;
+      };
+
+      const syncSampleInputs = () => {
+        if (!sampleInputsWrap) return;
+        sampleInputsWrap.replaceChildren();
+        selectedSamples.forEach(sample => {
+          const hidden = document.createElement('input');
+          hidden.type = 'hidden';
+          hidden.name = 'sample_references[]';
+          hidden.value = sample.key;
+          hidden.disabled = (orderForm.querySelector('[name=type]:checked')?.value || 'ready') !== 'custom';
+          sampleInputsWrap.append(hidden);
+        });
+      };
+
+      const makeCard = ({ thumbUrl, isPdf, name, badge, onReplace, onRemove }) => {
+        const card = document.createElement('figure');
+        card.className = 'design-ref-card';
+        const thumb = document.createElement(thumbUrl ? 'a' : 'div');
+        thumb.className = 'design-ref-thumb' + (isPdf ? ' is-pdf' : '');
+        if (thumbUrl) {
+          thumb.href = thumbUrl;
+          thumb.target = '_blank';
+          thumb.rel = 'noopener';
+        }
+        if (isPdf) {
+          const tag = document.createElement('span');
+          tag.textContent = 'PDF';
+          thumb.append(tag);
+        } else if (thumbUrl) {
+          const img = document.createElement('img');
+          img.src = thumbUrl;
+          img.alt = name;
+          thumb.append(img);
+        }
+        const cap = document.createElement('figcaption');
+        const label = document.createElement('span');
+        label.className = 'design-ref-name';
+        label.textContent = name;
+        label.title = name;
+        cap.append(label);
+        if (badge) {
+          const b = document.createElement('span');
+          b.className = 'badge badge-yellow';
+          b.textContent = badge;
+          cap.append(b);
+        }
+        const links = document.createElement('div');
+        links.className = 'design-ref-card-links';
+        const btnReplace = document.createElement('button');
+        btnReplace.type = 'button';
+        btnReplace.className = 'btn-link';
+        btnReplace.textContent = 'Ganti';
+        btnReplace.addEventListener('click', onReplace);
+        const btnRemove = document.createElement('button');
+        btnRemove.type = 'button';
+        btnRemove.className = 'btn-link text-red';
+        btnRemove.textContent = 'Hapus';
+        btnRemove.addEventListener('click', onRemove);
+        links.append(btnReplace, btnRemove);
+        cap.append(links);
+        card.append(thumb, cap);
+        return card;
+      };
+
+      const renderRefs = () => {
+        syncFileInput();
+        syncSampleInputs();
+        listEl.replaceChildren();
+        uploadedFiles.forEach((entry, index) => {
+          listEl.append(makeCard({
+            thumbUrl: entry.url,
+            isPdf: entry.file.type === 'application/pdf' || /\.pdf$/i.test(entry.file.name),
+            name: entry.file.name,
+            badge: null,
+            onReplace: () => {
+              replaceTarget = { kind: 'upload', index };
+              replaceInput.value = '';
+              replaceInput.click();
+            },
+            onRemove: () => {
+              if (entry.url) URL.revokeObjectURL(entry.url);
+              uploadedFiles.splice(index, 1);
+              renderRefs();
+            },
+          }));
+        });
+        selectedSamples.forEach((sample, index) => {
+          listEl.append(makeCard({
+            thumbUrl: sample.url,
+            isPdf: false,
+            name: sample.label,
+            badge: 'Contoh referensi',
+            onReplace: () => {
+              replaceTarget = { kind: 'sample', index };
+              sampleDialog?.showModal();
+            },
+            onRemove: () => {
+              selectedSamples.splice(index, 1);
+              renderRefs();
+            },
+          }));
+        });
+        listEl.hidden = uploadedFiles.length === 0 && selectedSamples.length === 0;
+      };
+
+      const isAllowedFile = file => ALLOWED_MIMES.has(file.type) || /\.(jpe?g|png|pdf)$/i.test(file.name);
+
+      fileInput?.addEventListener('change', () => {
+        const incoming = [...(fileInput.files || [])].filter(isAllowedFile);
+        for (const file of incoming) {
+          if (uploadedFiles.length + selectedSamples.length >= MAX_FILES) break;
+          const url = URL.createObjectURL(file);
+          uploadedFiles.push({ file, url });
+        }
+        renderRefs();
+      });
+
+      replaceInput?.addEventListener('change', () => {
+        const file = replaceInput.files?.[0];
+        if (!file || !isAllowedFile(file) || !replaceTarget) return;
+        const url = URL.createObjectURL(file);
+        if (replaceTarget.kind === 'upload') {
+          const old = uploadedFiles[replaceTarget.index];
+          if (old?.url) URL.revokeObjectURL(old.url);
+          uploadedFiles[replaceTarget.index] = { file, url };
+        } else {
+          selectedSamples.splice(replaceTarget.index, 1);
+          uploadedFiles.push({ file, url });
+        }
+        replaceTarget = null;
+        renderRefs();
+      });
+
+      sampleDialog?.querySelectorAll('[data-pick-design-sample]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = {
+            key: btn.dataset.pickDesignSample,
+            label: btn.dataset.sampleLabel,
+            url: btn.dataset.sampleUrl,
+            filename: btn.dataset.sampleFilename,
+          };
+          if (replaceTarget?.kind === 'sample') {
+            const exists = selectedSamples.findIndex((s, i) => s.key === item.key && i !== replaceTarget.index);
+            if (exists === -1) selectedSamples[replaceTarget.index] = item;
+            replaceTarget = null;
+          } else if (!selectedSamples.some(s => s.key === item.key)) {
+            if (uploadedFiles.length + selectedSamples.length < MAX_FILES) {
+              selectedSamples.push(item);
+            }
+          }
+          renderRefs();
+          sampleDialog.close();
+        });
+      });
+
+      orderForm.addEventListener('change', e => {
+        if (e.target.name === 'type') syncSampleInputs();
+      });
     }
 
     const picker = document.querySelector('[data-product-picker]');
@@ -496,28 +1029,78 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     picker.addEventListener('close', () => productTrigger?.focus());
   }
+  function syncOrderDateField(form, fixedType = null) {
+    const wrap = form.querySelector('[data-order-date-field]');
+    if (!wrap) return;
+    const input = wrap.querySelector('[name="due_date"]');
+    const labelEl = wrap.querySelector('[data-date-label]');
+    const reqEl = wrap.querySelector('[data-date-required]');
+    const hintEl = wrap.querySelector('[data-date-hint]');
+    if (!input) return;
+
+    const type = fixedType || wrap.dataset.fixedType || form.querySelector('[name=type]:checked')?.value || 'ready';
+    const method = form.querySelector('[name=delivery_method]')?.value || 'pickup';
+    const mode = type === 'custom' ? 'custom' : (method === 'delivery' ? 'delivery' : 'pickup');
+    const prevMode = input.dataset.lastMode || '';
+
+    if (!input.dataset.dateListenerBound) {
+      input.dataset.dateListenerBound = '1';
+      input.addEventListener('input', () => { wrap.dataset.userEdited = '1'; });
+      input.addEventListener('change', () => { wrap.dataset.userEdited = '1'; });
+    }
+
+    const meta = {
+      custom: {
+        label: 'Target selesai',
+        required: true,
+        hint: 'Estimasi H+7 · jadwal oleh Produksi.',
+        defaultVal: wrap.dataset.defaultCustom || '',
+      },
+      delivery: {
+        label: 'Rencana pengiriman',
+        required: true,
+        hint: 'Default H+1, dapat diubah.',
+        defaultVal: wrap.dataset.defaultDelivery || '',
+      },
+      pickup: {
+        label: 'Rencana pengambilan (opsional)',
+        required: false,
+        hint: 'Opsional.',
+        defaultVal: '',
+      },
+    }[mode];
+
+    if (labelEl) labelEl.textContent = meta.label;
+    if (reqEl) reqEl.hidden = !meta.required;
+    input.required = meta.required;
+    if (hintEl) hintEl.textContent = meta.hint;
+
+    if (prevMode !== mode) {
+      const userEdited = wrap.dataset.userEdited === '1';
+      if (mode === 'pickup') {
+        if (!userEdited) input.value = '';
+      } else if (!input.value || !userEdited) {
+        input.value = meta.defaultVal;
+        wrap.dataset.userEdited = '0';
+      }
+      input.dataset.lastMode = mode;
+    }
+  }
   function updateShipping(form, subtotal) {
     const shipping = form.querySelector('[data-shipping-fields]');
     const policy = JSON.parse(shipping.dataset.policy);
     const method = shipping.querySelector('[name=delivery_method]').value;
-    const directChoice = shipping.querySelector('[name=bayar_ekspedisi_langsung]');
-    const direct = method === 'expedition' && directChoice?.value === '1';
     const address = shipping.querySelector('[name=address]');
     const fee = shipping.querySelector('[name=ongkos_kirim]');
-    const free = method !== 'pickup' && policy.gratis_ongkir && subtotal >= policy.minimum_belanja_gratis;
-    const charged = method !== 'pickup' && !direct && !free;
+    const free = method === 'delivery' && policy.gratis_ongkir && subtotal >= policy.minimum_belanja_gratis;
+    const charged = method === 'delivery' && !free;
     shipping.querySelector('[data-shipping-address]').hidden = address.disabled = method === 'pickup';
-    address.required = method !== 'pickup';
+    address.required = method === 'delivery';
     shipping.querySelector('[data-shipping-charge]').hidden = fee.disabled = !charged;
     fee.required = charged;
-    fee.min = method === 'delivery' && charged ? policy.minimum_antar : 0;
-    if (directChoice) {
-      shipping.querySelector('[data-expedition-payment]').hidden = directChoice.disabled = method !== 'expedition';
-    }
-    shipping.querySelector('[data-shipping-hint]').textContent = direct ? 'Ongkir dibayar langsung ke ekspedisi.'
-      : free ? 'Pesanan memenuhi kebijakan gratis ongkir.'
-        : method === 'delivery' ? 'Minimum antar perusahaan ' + currency(policy.minimum_antar) + '. Ongkir dibayar saat pelunasan.'
-          : method === 'expedition' ? 'Gunakan ongkir yang disepakati. Dibayar saat pelunasan.' : '';
+    fee.min = charged ? policy.minimum_antar : 0;
+    shipping.querySelector('[data-shipping-hint]').textContent = free ? 'Pesanan memenuhi kebijakan gratis ongkir.'
+      : method === 'delivery' ? 'Minimum antar perusahaan ' + currency(policy.minimum_antar) + '. Ongkir dibayar saat pelunasan.' : '';
     return charged ? Number(fee.value || 0) : 0;
   }
   function calculate() {
@@ -526,7 +1109,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const title = orderForm.elements.title;
     const customer = orderForm.elements.customer_id.selectedOptions[0];
     const product = type === 'custom'
-      ? orderForm.querySelector('[data-catalog-reference]').selectedOptions[0]?.dataset.productName
+      ? orderForm.querySelector('[data-catalog-reference]')?.selectedOptions[0]?.dataset.productName
       : [...orderForm.querySelectorAll('[data-ready-product]')].map(select => select.selectedOptions[0]).find(option => option?.value)?.textContent.trim();
     const suggestion = (product || (customer?.value ? 'Pesanan ' + (type === 'custom' ? 'Custom' : 'Ready Stock') + ' - ' + customer.textContent.trim() : '')).slice(0, 150);
     if (suggestion !== suggestedOrderTitle && (!title.value.trim() || title.value === suggestedOrderTitle)) title.value = suggestion;
@@ -535,6 +1118,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const active = section.dataset.orderType === type; section.hidden = !active;
       section.querySelectorAll('input,select,textarea').forEach(input => input.disabled = !active);
     });
+    syncHandleVisibility();
     let total = 0, qty = 0;
     const price = orderForm.elements.unit_price;
     let displayAmounts = true;
@@ -564,6 +1148,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
     const fee = updateShipping(orderForm, total);
+    syncOrderDateField(orderForm, type);
     const bill = total + fee;
     const priceFeedback = orderForm.querySelector('[data-custom-price-error]');
     let priceError = '';
@@ -601,6 +1186,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const preview = () => {
       const subtotal = Number(revision.dataset.subtotal);
       const fee = updateShipping(revision, subtotal);
+      syncOrderDateField(revision);
       revision.querySelector('[data-revised-total]').textContent = currency(subtotal + fee);
     };
     revision.addEventListener('input', preview);

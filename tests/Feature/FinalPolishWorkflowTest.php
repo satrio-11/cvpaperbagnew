@@ -451,9 +451,9 @@ class FinalPolishWorkflowTest extends TestCase
         $this->assertTrue(InterdivisionNotification::where('user_id', $this->users['warehouse']->id)
             ->where('event_key', 'srb_requested')->exists());
 
-        // Warehouse ships order -> notifies sales
+        // Petugas Gudang (clerk) ships order -> notifies sales; Kepala Gudang is blocked
         $orderLine = $order->fresh()->lines->sole();
-        $warehouse->ship($order->fresh(), [
+        (new Warehouse($this->users['clerk']))->ship($order->fresh(), [
             'recipient' => 'Budi Santoso',
             'reference' => 'SJ-TIMELINE-01',
             'lines' => [['line_id' => $orderLine->id, 'quantity' => 40]],
@@ -477,18 +477,20 @@ class FinalPolishWorkflowTest extends TestCase
             ->assertRedirect();
         $this->assertSame(0, InterdivisionNotification::where('user_id', $this->users['warehouse']->id)->whereNull('read_at')->count());
 
-        // Verify Order Timeline appears on orders.show for sales & production (production sees masked payment details)
+        // Verify Order Timeline appears on orders.show for sales (7 non-jargon stages) & production (full 8 stages, masked payment)
         $this->actingAs($this->users['sales'])
             ->get(route('orders.show', $order))
             ->assertOk()
-            ->assertSee('Pelacakan Pesanan End-to-End')
-            ->assertSee('40/40 pcs lolos final')
-            ->assertSee('40/40 pcs diterima Gudang');
+            ->assertSee('Pelacakan pesanan')
+            ->assertSee('40/40 pcs siap di Gudang')
+            ->assertDontSee('STB');
 
         $this->actingAs($this->users['production'])
             ->get(route('orders.show', $order))
             ->assertOk()
-            ->assertSee('Pelacakan Pesanan End-to-End')
+            ->assertSee('Pelacakan pesanan')
+            ->assertSee('40/40 pcs lolos final')
+            ->assertSee('40/40 pcs diterima Gudang')
             ->assertDontSee('Rp180.000');
     }
 

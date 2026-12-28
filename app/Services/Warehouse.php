@@ -290,6 +290,22 @@ class Warehouse extends Operation
                 }
             }
             $this->audit('work', $work->id, 'Hasil QC final diterima Gudang', ['quantity' => $quantity, 'notes' => $notes]);
+            if ($request->type === 'custom' && $request->orderLine?->order) {
+                $custOrder = $request->orderLine->order->load('payments');
+                $nextNote = $custOrder->outstanding > 0
+                    ? 'Menunggu pelunasan ('.Format::money($custOrder->outstanding).') sebelum pengeluaran.'
+                    : 'Sudah lunas dan siap dikeluarkan Gudang.';
+                NotificationHub::notifyRoles(
+                    ['sales'],
+                    'custom_output_received',
+                    'Hasil produksi Custom diterima Gudang',
+                    $custOrder->number.' · '.$quantity.' pcs diterima Gudang. '.$nextNote,
+                    route('orders.show', $custOrder),
+                    'order',
+                    $custOrder->id,
+                    $this->actor
+                );
+            }
 
             return $work->id;
         });
@@ -297,7 +313,8 @@ class Warehouse extends Operation
 
     public function previewShipment(Order $order, array $data, string $token): Shipment
     {
-        Gate::forUser($this->actor)->authorize('warehouse.execute');
+        Gate::forUser($this->actor)->authorize('sales.ship');
+
         return $this->prepareShipment($order->load(['lines.reservation', 'payments']), $data, $token);
     }
 
@@ -335,7 +352,7 @@ class Warehouse extends Operation
 
     public function ship(Order $order, array $data, string $token): int
     {
-        return $this->run('warehouse.execute', $token, 'order.ship.'.$order->id, function () use ($order, $data, $token) {
+        return $this->run('sales.ship', $token, 'order.ship.'.$order->id, function () use ($order, $data, $token) {
             $order = Order::with(['lines.reservation', 'payments'])->lockForUpdate()->findOrFail($order->id);
             $shipment = $this->prepareShipment($order, $data, $token);
             $pickup = $order->delivery_method === 'pickup';

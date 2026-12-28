@@ -5,7 +5,6 @@
 <div class="page-heading">
     <div>
         <h1>Produksi &amp; pekerjaan</h1>
-        <p>Rencanakan kebutuhan, pantau penerimaan bahan, kendalikan QC 3 titik wajib, dan terbitkan STH ke Gudang.</p>
     </div>
     <div class="heading-actions">
         @can('schedule.view')
@@ -22,7 +21,6 @@
     <div class="panel-header">
         <div>
             <h2>Kebutuhan belum direncanakan</h2>
-            <p>SPK = Surat Perintah Kerja. Terbitkan dari pesanan Custom yang sah atau permintaan Restock Gudang.</p>
         </div>
         <span class="count-pill">{{ $needs->count() }}</span>
     </div>
@@ -30,12 +28,9 @@
         <table class="work-table">
             <thead>
                 <tr>
-                    <th>Sumber kebutuhan</th>
-                    <th>Produk</th>
-                    <th>Jenis</th>
-                    <th>Jadwal slot</th>
-                    <th>Sisa rencana</th>
+                    <th>Kebutuhan</th>
                     <th>Target</th>
+                    <th class="text-right">Jumlah</th>
                     <th class="text-right">Tindakan</th>
                 </tr>
             </thead>
@@ -45,33 +40,25 @@
                     $slot = $need->type === 'custom'
                         ? $needSlots->first(fn ($s) => $s->order_id === $need->orderLine?->order_id && (int) $s->order_version === (int) $need->orderLine?->order?->version)
                         : $needSlots->firstWhere('production_request_id', $need->id);
+                    $needAlert = $need->due_date ? App\Support\DeadlineAlert::forDate(\Carbon\Carbon::parse($need->due_date), false) : null;
                 @endphp
                 <tr>
                     <td>
-                        <strong>{{ $need->number }}</strong>
-                        @if($need->orderLine)
-                            <a class="subtext document-link" href="{{ route('orders.show', $need->orderLine->order_id) }}">{{ $need->orderLine->order->number }}</a>
-                        @endif
+                        <div class="need-title-row">
+                            <strong>{{ $need->number }}</strong>
+                            <x-badge :value="$need->type === 'custom' ? 'Custom' : 'Restock'" :tone="$need->type === 'custom' ? 'purple' : 'blue'"/>
+                        </div>
+                        <span class="subtext">{{ \Illuminate\Support\Str::limit($need->item->name, 48) }}</span>
                     </td>
-                    <td>{{ $need->item->name }}</td>
-                    <td><x-badge :value="$need->type === 'custom' ? 'Custom' : 'Restock'" :tone="$need->type === 'custom' ? 'purple' : 'blue'"/></td>
                     <td>
-                        @if($slot)
-                            <strong>{{ $slot->start_date->format('d/m') }} – {{ $slot->end_date->format('d/m/Y') }}</strong>
-                            <span class="subtext">{{ $slot->resource->name }} · bahan {{ $slot->material_due_date->format('d/m') }}</span>
-                        @else
-                            <span class="subtext">Ditetapkan saat SPK</span>
-                        @endif
+                        <strong>{{ $slot ? $slot->end_date->format('d/m/Y') : ($need->due_date ? \Carbon\Carbon::parse($need->due_date)->format('d/m/Y') : '—') }}</strong>
+                        @if($needAlert)<span class="subtext"><x-badge :value="$needAlert['text']" :tone="$needAlert['tone']"/></span>@endif
                     </td>
-                    <td><strong>{{ $need->remaining }} pcs</strong></td>
-                    @php
-                        $needAlert = App\Support\DeadlineAlert::forDate(\Carbon\Carbon::parse($need->due_date), false);
-                    @endphp
-                    <td>{{ \Carbon\Carbon::parse($need->due_date)->format('d/m/Y') }}@if($needAlert)<span class="subtext"><x-badge :value="$needAlert['text']" :tone="$needAlert['tone']"/></span>@endif</td>
-                    <td class="text-right"><a class="btn btn-primary btn-sm" href="{{ route('production.create', $need) }}"><x-icon name="plus"/>Terbitkan SPK</a></td>
+                    <td class="text-right tabular-nums"><strong>{{ App\Support\Format::qty($need->remaining) }} pcs</strong></td>
+                    <td class="text-right"><a class="btn btn-primary btn-sm" style="white-space:nowrap" href="{{ route('production.create', $need) }}"><x-icon name="plus"/>Terbitkan SPK</a></td>
                 </tr>
             @empty
-                <tr><td colspan="7"><x-empty title="Semua kebutuhan sudah direncanakan" description="Pesanan Custom yang sah dan Restock dari Gudang muncul otomatis di sini." icon="check"/></td></tr>
+                <tr><td colspan="4"><x-empty title="Semua kebutuhan sudah direncanakan" description="Pesanan Custom yang sah dan Restock dari Gudang muncul otomatis di sini." icon="check"/></td></tr>
             @endforelse
             </tbody>
         </table>
@@ -79,11 +66,10 @@
 </section>
 @endcan
 
-<section class="panel" id="spk">
+<section class="panel section-gap" id="spk">
     <div class="panel-header">
         <div>
             <h2>Daftar SPK</h2>
-            <p>Tabel kerja operasional produksi, status QC, rework aktif, dan serah hasil STH.</p>
         </div>
     </div>
     <x-filter-bar :action="route('production.index')" :reset="request()->anyFilled(['q', 'status']) ? route('production.index') : null" :count="$works->total().' SPK'" label="Filter SPK">
@@ -127,13 +113,7 @@
                         @if($work->priority === 'high')
                             <x-badge value="Prioritas tinggi" tone="red"/>
                         @endif
-                        <div class="work-table-title">{{ $work->productionRequest->item->name }}</div>
-                        <span class="subtext">
-                            {{ ucfirst($work->productionRequest->type) }}
-                            @if($work->productionRequest->orderLine?->order)
-                                · {{ $work->productionRequest->orderLine->order->number }}
-                            @endif
-                        </span>
+                        <div class="work-table-title">{{ \Illuminate\Support\Str::limit($work->productionRequest->item->name, 42) }}</div>
                     </td>
                     <td>
                         <x-badge :value="$work->label" :tone="match(true) {
@@ -143,9 +123,6 @@
                             $work->final_passed > $work->received => 'green',
                             default => 'blue',
                         }"/>
-                        @if($pendingQc > 0)<span class="subtext">{{ $pendingQc }} pcs antrean QC</span>@endif
-                        @if($reworkActive > 0)<span class="subtext">{{ $reworkActive }} pcs rework aktif</span>@endif
-                        @if($scrapProposed > 0)<span class="subtext text-red">{{ $scrapProposed }} pcs usulan rusak</span>@endif
                     </td>
                     <td>
                         @php
@@ -154,19 +131,15 @@
                         @endphp
                         <strong>{{ $work->operator->name }}</strong>
                         <span class="subtext">{{ $work->start_date->format('d/m') }} – {{ $work->due_date->format('d/m/Y') }}</span>
-                        @if($work->scheduleSlot?->resource)
-                            <span class="subtext">{{ $work->scheduleSlot->resource->name }}</span>
-                        @endif
                         @if($workDueAlert)<span class="subtext"><x-badge :value="$workDueAlert['text']" :tone="$workDueAlert['tone']"/></span>@endif
                         @if($matDueAlert)<span class="subtext"><x-badge :value="$matDueAlert['text']" :tone="$matDueAlert['tone']"/></span>@endif
                     </td>
                     <td>
-                        <strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs lolos final</strong>
-                        <span class="subtext">{{ $work->received }} pcs diterima Gudang @if($work->outputHandovers->isNotEmpty())· {{ $work->outputHandovers->count() }} dok. STH @endif</span>
+                        <strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs</strong>
                         <div class="progress-track table-progress"><div class="progress-fill {{ $work->received >= $work->quantity ? 'complete' : '' }}" style="width:{{ min(100, $work->quantity > 0 ? $work->received / $work->quantity * 100 : 0) }}%"></div></div>
                     </td>
                     <td class="text-right">
-                        <a class="btn btn-outline btn-sm" href="{{ $showUrl }}">Buka pekerjaan <x-icon name="arrow"/></a>
+                        <a class="btn btn-outline btn-sm" style="white-space:nowrap" href="{{ $showUrl }}">Buka <x-icon name="arrow"/></a>
                     </td>
                 </tr>
             @empty

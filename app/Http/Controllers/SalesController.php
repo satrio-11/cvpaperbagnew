@@ -10,8 +10,14 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Shipment;
 use App\Services\Sales;
+use App\Support\CatalogReferenceSpec;
+use App\Support\DesignReferenceSamples;
+use App\Support\Format;
 use App\Support\MaterialRecommendation;
 use App\Support\OrderPricing;
+use App\Support\SampleAgreementProof;
+use App\Support\SampleDeliveryProof;
+use App\Support\SamplePaymentProof;
 use App\Support\ShippingTerms;
 use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
@@ -32,22 +38,46 @@ class SalesController extends Controller
             ->when(in_array($r->type, ['ready', 'custom']), fn ($q) => $q->where('type', $r->type))
             ->when(in_array($r->status, ['draft', 'confirmed', 'completed', 'cancelled']), fn ($q) => $q->where('status', $r->status))
             ->when($r->penerimaan === 'menunggu', fn ($q) => $q->where('status', 'confirmed')->whereHas('pendingReceipts'))
-            ->orderBy(match ($r->sort) {
-                'due' => 'due_date',default => 'id'
-            }, $r->sort === 'oldest' || $r->sort === 'due' ? 'asc' : 'desc')->paginate(10)->withQueryString();
+            ->when($r->sort === 'due',
+                fn ($q) => $q->orderByRaw('due_date IS NULL ASC, due_date ASC'),
+                fn ($q) => $q->orderBy('id', $r->sort === 'oldest' ? 'asc' : 'desc')
+            )->paginate(10)->withQueryString();
 
         return view('sales.index', compact('orders'));
+    }
+
+    public function sampleReceiptProof(Request $request, Shipment $shipment)
+    {
+        Gate::authorize('sales.manage');
+        abort_unless(SampleDeliveryProof::enabled(), 403);
+
+        $shipment->load(['order', 'lines.orderLine', 'creator']);
+        $receiver = trim((string) $request->query('receiver', $shipment->recipient)) ?: $shipment->recipient;
+        $png = SampleDeliveryProof::forShipmentReceipt($shipment, $receiver);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleDeliveryProof::filename('receipt', $shipment->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function confirmReceipt(Request $request, Shipment $shipment)
     {
         $companyDelivery = $shipment->order->delivery_method === 'delivery';
         $pickup = $shipment->order->delivery_method === 'pickup';
-        Gate::authorize($pickup ? 'warehouse.execute' : 'sales.manage');
+        Gate::authorize($pickup ? 'sales.ship' : 'sales.manage');
+        $requiresProof = ! $pickup && ($companyDelivery || $shipment->requires_receipt);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleDeliveryProof::enabled()) {
+            throw ValidationException::withMessages(['bukti_penerimaan' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
         $data = $request->validate(['operation_token' => 'required|uuid', 'diterima_oleh' => 'required|string|max:150',
             'tanggal_diterima' => 'required|date_format:Y-m-d|before_or_equal:today|after_or_equal:'.($shipment->waktu_kirim?->toDateString() ?? '1900-01-01'),
             'sumber_konfirmasi' => ['nullable', Rule::in(array_keys(Shipment::confirmationSources($shipment->order->delivery_method)))],
-            'bukti_penerimaan' => (! $pickup && ($companyDelivery || $shipment->requires_receipt) ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'bukti_penerimaan' => ($requiresProof && ! $useSample ? 'required' : 'nullable').'|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
             'catatan_penerimaan' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000'], [
                 'tanggal_diterima.after_or_equal' => 'Tanggal penerimaan tidak boleh sebelum tanggal kirim.',
@@ -55,9 +85,16 @@ class SalesController extends Controller
                 'bukti_penerimaan.mimes' => 'Unggah bukti JPG, PNG, atau PDF.',
             ]);
         $file = $request->file('bukti_penerimaan');
-        $path = $file?->store('customer-receipts', 'local');
-        if ($file && ! $path) {
-            throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
+        $path = null;
+        if ($file) {
+            $path = $file->store('customer-receipts', 'local');
+            if (! $path) {
+                throw ValidationException::withMessages(['bukti_penerimaan' => 'Bukti belum tersimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $shipment->load(['order', 'lines.orderLine', 'creator']);
+            $path = 'customer-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($path, SampleDeliveryProof::forShipmentReceipt($shipment, $data['diterima_oleh']));
         }
         $signaturePath = null;
         try {
@@ -99,7 +136,7 @@ class SalesController extends Controller
         Gate::authorize('sales.manage');
 
         $referenceProducts = Item::where('kind', 'product')->where('active', true)->orderBy('name')->get();
-        $handleOptions = $referenceProducts->map(fn (Item $product) => $product->spesifikasi_bom['handle'] ?? null)
+        $handleOptions = $referenceProducts->toBase()->map(fn (Item $product) => $product->spesifikasi_bom['handle'] ?? null)
             ->merge(\App\Support\CatalogReferenceSpec::DEFAULT_HANDLES)
             ->merge(Item::where('kind', 'material')->where('active', true)->where('name', 'like', 'Tali %')->pluck('name'))
             ->filter(fn ($handle) => is_string($handle) && trim($handle) !== '')
@@ -112,22 +149,38 @@ class SalesController extends Controller
                     ->orWhere(fn ($imported) => $imported->whereNotNull('stock_verified_at')->whereNotNull('price_verified_at')))
                 ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->get(),
             'referenceProducts' => $referenceProducts, 'handleOptions' => $handleOptions,
+            'materialGrammages' => \App\Support\CatalogReferenceSpec::MATERIAL_GRAMMAGES,
+            'finishings' => \App\Support\CatalogReferenceSpec::DEFAULT_FINISHINGS,
             'customTariff' => $customTariff, 'customPriceMinimum' => OrderPricing::minimum($customTariff),
-            'shippingPolicy' => ShippingTerms::policy()]);
+            'shippingPolicy' => ShippingTerms::policy(),
+            'designSamplesEnabled' => DesignReferenceSamples::enabled(),
+            'designSamples' => DesignReferenceSamples::enabled() ? DesignReferenceSamples::all() : []]);
     }
 
     public function store(Request $r)
     {
         Gate::authorize('sales.manage');
+        $needsDueDate = $r->input('type') === 'custom' || $r->input('delivery_method') === 'delivery';
         $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:customers,id',
-            'title' => 'nullable|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
+            'title' => 'nullable|string|max:150', 'due_date' => ($needsDueDate ? 'required' : 'nullable').'|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
             + $this->shippingRules();
-        $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1',
-            'produk_acuan_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')->where('active', true)],
-        ] + MaterialRecommendation::specificationRules('specification')
+        $rules += $r->type === 'custom' ? $this->customOrderRules($r)
             : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
         $data = $r->validate($rules);
-        $id = (new Sales($r->user()))->create($data, $data['operation_token']);
+
+        $storedPaths = [];
+        try {
+            if ($data['type'] === 'custom') {
+                $data['specification'] = $this->normalizeCustomSpecification($data['specification']);
+                [$data['design_reference_files'], $storedPaths] = $this->storeDesignReferences($r, $data);
+            }
+            $id = (new Sales($r->user()))->create($data, $data['operation_token']);
+        } catch (\Throwable $e) {
+            foreach ($storedPaths as $path) {
+                Storage::delete($path);
+            }
+            throw $e;
+        }
 
         $message = $data['type'] === 'ready'
             ? 'Draf tersimpan. Setelah dana diterima dan stok cukup, pilih Catat pembayaran & sahkan untuk meneruskan pesanan ke Barang keluar.'
@@ -196,13 +249,58 @@ class SalesController extends Controller
                 $service->reviseShipping($order, $d, $token);
 
                 return back()->with('success', 'Revisi pengiriman dan saldo tagihan telah diperbarui.');
+            case 'revise-order':
+                $rules = ['reason' => 'required|string|min:5|max:2000', 'notes' => 'nullable|string|max:3000', 'wait_stock' => 'nullable|boolean'];
+                if ($order->type === 'ready' && $order->status === 'draft') {
+                    $rules += ['lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
+                }
+                if (in_array($order->status, ['draft', 'confirmed'], true) && $order->shipments->isEmpty()) {
+                    $targetMethod = $r->input('delivery_method', $order->delivery_method);
+                    $needsDueDate = $order->type === 'custom' || $targetMethod === 'delivery';
+                    $rules += $this->shippingRules() + [
+                        'due_date' => ($needsDueDate ? 'required' : 'nullable').'|date|after_or_equal:today',
+                        'disetujui_pelanggan' => 'accepted',
+                    ];
+                }
+                $d = $r->validate($rules);
+                $service->reviseOrder($order, $d, $token);
+
+                return back()->with('success', 'Revisi pesanan tersimpan.');
             case 'agreement':
-                $d = $r->validate(['channel' => 'required|in:WhatsApp,Email,Tatap muka', 'contact' => 'required|string|max:150',
-                    'agreed_at' => 'required|date|before_or_equal:now', 'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
-                    'design' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240']);
+                $useSample = $r->boolean('use_sample_proof');
+                if ($useSample && ! SampleAgreementProof::enabled()) {
+                    throw ValidationException::withMessages(['proof' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+                }
+                $d = $r->validate([
+                    'channel' => 'required|in:WhatsApp,Email,Tatap muka',
+                    'contact' => 'required|string|max:150',
+                    'agreed_at' => 'required|date|before_or_equal:now',
+                    'proof' => ($useSample ? 'nullable' : 'required').'|file|mimes:jpg,jpeg,png,pdf|max:5120',
+                    'use_sample_proof' => 'nullable|boolean',
+                    'use_design_reference' => 'nullable|boolean',
+                    'design' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:10240',
+                ]);
                 try {
-                    $d['proof_path'] = $r->file('proof')->store('agreements');
-                    $d['design_path'] = $r->file('design')?->store('designs') ?? $order->draft_design_path ?? $d['proof_path'];
+                    if ($r->file('proof')) {
+                        $d['proof_path'] = $r->file('proof')->store('agreements');
+                    } elseif ($useSample) {
+                        $order->load(['lines', 'payments']);
+                        $d['proof_path'] = 'agreements/'.\Illuminate\Support\Str::uuid().'.png';
+                        Storage::put($d['proof_path'], SampleAgreementProof::generatePng($order));
+                    }
+
+                    $refDesignPath = null;
+                    if ($r->boolean('use_design_reference') && ! $r->file('design')) {
+                        $firstRef = $order->designReferences()['files'][0] ?? null;
+                        if ($firstRef && Storage::exists($firstRef['path'])) {
+                            $ext = pathinfo($firstRef['path'], PATHINFO_EXTENSION) ?: 'png';
+                            $copyPath = 'designs/'.\Illuminate\Support\Str::uuid().'.'.$ext;
+                            Storage::copy($firstRef['path'], $copyPath);
+                            $refDesignPath = $copyPath;
+                        }
+                    }
+
+                    $d['design_path'] = $r->file('design')?->store('designs') ?? $refDesignPath ?? $order->draft_design_path ?? $d['proof_path'];
                     if (! $d['proof_path'] || ! $d['design_path']) {
                         throw ValidationException::withMessages(['proof' => 'Bukti atau desain belum tersimpan. Unggah kembali.']);
                     }
@@ -214,7 +312,15 @@ class SalesController extends Controller
                             Storage::delete($path);
                         }
                     }
-                } break;
+                }
+                $fresh = $order->fresh()->load(['lines.item', 'payments', 'agreements']);
+                if ($fresh->status === 'draft' && $fresh->paid >= $fresh->confirmation_amount && $fresh->current_agreement) {
+                    $service->confirm($order, (string) \Illuminate\Support\Str::uuid());
+
+                    return back()->with('success', 'Kesepakatan tersimpan dan pesanan otomatis diteruskan ke Produksi.');
+                }
+
+                return back()->with('success', 'Kesepakatan tersimpan. Lanjutkan pencatatan DP minimum.');
             case 'revise':
             case 'request-revision':
                 $d = $r->validate(['reason' => 'required|string|min:5|max:2000', 'specification.material' => 'required|string|max:150',
@@ -236,47 +342,253 @@ class SalesController extends Controller
 
     private function shippingRules(): array
     {
-        return ['delivery_method' => ['required', Rule::in(array_keys(ShippingTerms::METHODS))], 'address' => 'nullable|string|max:2000',
-            'ongkos_kirim' => 'nullable|integer|min:0|max:1000000000', 'bayar_ekspedisi_langsung' => 'nullable|boolean'];
+        return ['delivery_method' => ['required', Rule::in(array_keys(ShippingTerms::ACTIVE_METHODS))], 'address' => 'nullable|string|max:2000',
+            'ongkos_kirim' => 'nullable|integer|min:0|max:1000000000'];
+    }
+
+    private function customOrderRules(Request $request): array
+    {
+        $specInput = (array) $request->input('specification', []);
+        $hasSplitDims = array_key_exists('length_cm', $specInput) || array_key_exists('width_cm', $specInput) || array_key_exists('height_cm', $specInput);
+        $hasSplitPrint = array_key_exists('print_type', $specInput) || array_key_exists('print_color', $specInput);
+        $reference = ! empty($request->input('produk_acuan_id'))
+            ? Item::whereKey($request->input('produk_acuan_id'))->where('kind', 'product')->first()
+            : null;
+        $materialIsBox = str_contains(mb_strtolower((string) ($specInput['material'] ?? '')), 'box');
+        $handleRequired = ! $materialIsBox && (! $reference || CatalogReferenceSpec::usesHandle($reference));
+
+        $rules = [
+            'quantity' => 'required|integer|min:1|max:1000000',
+            'unit_price' => 'required|integer|min:1',
+            'produk_acuan_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')->where('active', true)],
+            'specification.material' => 'required|string|max:150',
+            'specification.grammage' => 'required|integer|min:50|max:600',
+            'specification.handle' => ($handleRequired ? 'required' : 'nullable').'|string|max:100',
+            'specification.finishing' => 'required|string|max:200',
+            'design_notes' => 'nullable|string|max:1000',
+            'design_references' => 'nullable|array|max:6',
+            'design_references.*' => 'file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'sample_references' => 'nullable|array|max:4',
+            'sample_references.*' => ['string', Rule::in(DesignReferenceSamples::keys())],
+        ];
+
+        $rules += $hasSplitDims
+            ? [
+                'specification.length_cm' => 'required|numeric|gt:0|max:500',
+                'specification.width_cm' => 'required|numeric|gt:0|max:500',
+                'specification.height_cm' => 'required|numeric|gt:0|max:500',
+            ]
+            : ['specification.dimensions' => 'required|string|max:100'];
+
+        $rules += $hasSplitPrint
+            ? [
+                'specification.print_type' => 'required|string|max:120',
+                'specification.print_color' => 'nullable|string|max:80',
+            ]
+            : ['specification.print' => 'required|string|max:200'];
+
+        return $rules;
+    }
+
+    private function normalizeCustomSpecification(array $spec): array
+    {
+        $dimensions = isset($spec['length_cm'], $spec['width_cm'], $spec['height_cm'])
+            ? CatalogReferenceSpec::formatDimensions($spec['length_cm'], $spec['width_cm'], $spec['height_cm'])
+            : trim((string) ($spec['dimensions'] ?? ''));
+
+        $print = isset($spec['print_type'])
+            ? CatalogReferenceSpec::formatPrint((string) $spec['print_type'], $spec['print_color'] ?? null)
+            : trim((string) ($spec['print'] ?? ''));
+
+        $handle = trim((string) ($spec['handle'] ?? '')) ?: 'Tanpa tali';
+
+        return [
+            'material' => trim((string) ($spec['material'] ?? '')),
+            'grammage' => (int) ($spec['grammage'] ?? 0),
+            'dimensions' => $dimensions,
+            'print' => $print,
+            'handle' => $handle,
+            'finishing' => trim((string) ($spec['finishing'] ?? '')),
+        ];
+    }
+
+    /**
+     * @return array{0: array<int, array<string, string>>, 1: array<int, string>}
+     */
+    private function storeDesignReferences(Request $request, array $data): array
+    {
+        $uploaded = $request->file('design_references', []);
+        $samples = array_values(array_unique(array_filter($data['sample_references'] ?? [])));
+
+        if (! empty($samples) && ! DesignReferenceSamples::enabled()) {
+            throw ValidationException::withMessages([
+                'sample_references' => 'Contoh referensi hanya tersedia saat mode Expo/demo aktif.',
+            ]);
+        }
+
+        if (count($uploaded) + count($samples) > 6) {
+            throw ValidationException::withMessages([
+                'design_references' => 'Maksimal 6 berkas referensi desain per pesanan.',
+            ]);
+        }
+
+        $files = [];
+        $storedPaths = [];
+
+        foreach ($uploaded as $file) {
+            $path = $file->store('design-references');
+            if (! $path) {
+                throw ValidationException::withMessages(['design_references' => 'Berkas referensi belum berhasil disimpan. Coba ulangi.']);
+            }
+            $storedPaths[] = $path;
+            $files[] = [
+                'path' => $path,
+                'name' => $file->getClientOriginalName(),
+                'mime' => $file->getMimeType() ?: 'application/octet-stream',
+                'source' => 'upload',
+                'label' => $file->getClientOriginalName(),
+            ];
+        }
+
+        foreach ($samples as $key) {
+            $meta = DesignReferenceSamples::find($key);
+            $diskPath = DesignReferenceSamples::diskPath($key);
+            if (! $meta || ! $diskPath) {
+                throw ValidationException::withMessages(['sample_references' => 'Contoh referensi tidak ditemukan.']);
+            }
+            $path = 'design-references/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::put($path, file_get_contents($diskPath));
+            $storedPaths[] = $path;
+            $files[] = [
+                'path' => $path,
+                'name' => $meta['filename'],
+                'mime' => $meta['mime'],
+                'source' => 'sample',
+                'label' => $meta['label'],
+            ];
+        }
+
+        return [$files, $storedPaths];
+    }
+
+    public function sampleAgreementProof(Order $order)
+    {
+        Gate::authorize('sales.manage');
+        abort_unless(SampleAgreementProof::enabled(), 403);
+        abort_unless($order->type === 'custom', 404);
+
+        $order->load(['lines', 'payments']);
+        $png = SampleAgreementProof::generatePng($order);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleAgreementProof::filename($order).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function samplePaymentProof(Request $request, Order $order)
+    {
+        Gate::authorize('sales.manage');
+        abort_unless(SamplePaymentProof::enabled(), 403);
+
+        $order->load('payments');
+        $defaultAmount = $order->type === 'custom' && $order->paid < $order->confirmation_amount
+            ? max(1, $order->confirmation_amount - $order->paid)
+            : max(1, $order->outstanding);
+        $data = $request->validate([
+            'amount' => 'nullable|integer|min:1|max:100000000000',
+            'method' => 'nullable|in:cash,transfer',
+        ]);
+        $amount = (int) ($data['amount'] ?? $defaultAmount);
+        $method = $data['method'] ?? 'transfer';
+        $png = SamplePaymentProof::generatePng($order, $amount, $method);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SamplePaymentProof::filename($order, $method).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     private function recordPayment(Request $r, Order $order, Sales $service, string $token)
     {
-        $d = $r->validate(['amount' => 'required|integer|min:1|max:100000000000', 'kind' => 'required|in:receipt,refund',
-            'intent' => 'required|in:pending,received,confirm_order', 'confirmation_token' => 'nullable|required_if:intent,confirm_order|uuid',
-            'method' => 'required|in:cash,transfer', 'reference' => 'required|string|min:3|max:150',
-            'notes' => 'nullable|required_if:kind,refund|string|min:5|max:2000', 'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120']);
-        if ($d['intent'] === 'confirm_order' && ($d['kind'] !== 'receipt' || $order->type !== 'ready')) {
+        $d = $r->validate([
+            'amount' => 'required|integer|min:1|max:100000000000',
+            'kind' => 'required|in:receipt,refund',
+            'intent' => 'nullable|in:pending,received,confirm_order',
+            'confirmation_token' => 'nullable|uuid',
+            'method' => 'required|in:cash,transfer',
+            'reference' => 'nullable|string|min:3|max:150',
+            'use_sample_proof' => 'nullable|boolean',
+            'notes' => 'nullable|required_if:kind,refund|string|min:5|max:2000',
+            'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $intent = $d['intent'] ?? 'received';
+        if ($intent === 'confirm_order' && ($d['kind'] !== 'receipt' || $order->type !== 'ready')) {
             throw ValidationException::withMessages(['operation' => 'Catat dan sahkan hanya tersedia untuk penerimaan Ready Stock.']);
         }
-
-        $proof = $r->file('proof');
-        $d['proof_path'] = $proof?->store('payments');
-        if ($proof && ! $d['proof_path']) {
-            throw ValidationException::withMessages(['proof' => 'Bukti pembayaran belum berhasil disimpan. Coba ulangi.']);
+        $useSample = $r->boolean('use_sample_proof');
+        if ($useSample && ! SamplePaymentProof::enabled()) {
+            throw ValidationException::withMessages(['proof' => 'Contoh bukti pembayaran hanya tersedia pada mode demo/testing.']);
         }
+        $proof = $r->file('proof');
+        if ($d['kind'] === 'receipt' && ! $proof && ! $useSample) {
+            throw ValidationException::withMessages(['proof' => 'Bukti pembayaran wajib dilampirkan.']);
+        }
+
+        $d['proof_path'] = null;
+        if ($proof) {
+            $d['proof_path'] = $proof->store('payments');
+            if (! $d['proof_path']) {
+                throw ValidationException::withMessages(['proof' => 'Bukti pembayaran belum berhasil disimpan. Coba ulangi.']);
+            }
+        } elseif ($useSample) {
+            $path = 'payments/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::put($path, SamplePaymentProof::generatePng($order, (int) $d['amount'], $d['method']));
+            $d['proof_path'] = $path;
+        }
+
+        $confirmed = $intent !== 'pending';
         try {
-            $service->payment($order, $d, $token, $d['intent'] !== 'pending');
+            $service->payment($order, $d, $token, $confirmed);
         } finally {
             if ($d['proof_path'] && ! $order->payments()->where('proof_path', $d['proof_path'])->exists()) {
                 Storage::delete($d['proof_path']);
             }
         }
 
-        if ($d['intent'] === 'confirm_order') {
+        $fresh = $order->fresh()->load(['lines.item', 'payments', 'agreements']);
+        $shouldAutoConfirm = $d['kind'] === 'receipt'
+            && $confirmed
+            && $fresh->status === 'draft'
+            && $fresh->paid >= $fresh->confirmation_amount
+            && ($fresh->type === 'custom'
+                ? (bool) $fresh->current_agreement
+                : $fresh->lines->every(fn ($line) => $line->item->available >= $line->quantity));
+
+        if ($intent === 'confirm_order' || $shouldAutoConfirm) {
+            $confirmToken = $d['confirmation_token'] ?? (string) \Illuminate\Support\Str::uuid();
             try {
-                $service->confirm($order, $d['confirmation_token']);
+                $service->confirm($order, $confirmToken);
             } catch (ValidationException $e) {
                 return back()->with('success', 'Pembayaran diterima dan tersimpan. Pengesahan perlu ditindaklanjuti.')->withErrors($e->errors());
             }
 
-            return back()->with('success', 'Pembayaran diterima dan pesanan disahkan. Gudang dapat mencarinya di Barang keluar.');
+            return back()->with('success', $fresh->type === 'ready'
+                ? 'Pembayaran diterima dan pesanan disahkan. Gudang dapat memproses di Barang keluar.'
+                : 'Pembayaran diterima dan pesanan disahkan. Produksi dapat merencanakan SPK.');
         }
 
         $message = match (true) {
             $d['kind'] === 'refund' => 'Refund tercatat. Saldo pembayaran diperbarui.',
-            $d['intent'] === 'pending' => 'Bukti tersimpan dan menunggu konfirmasi Penjualan.',
-            $order->type === 'ready' && $order->fresh()->can_confirm => 'Pembayaran diterima. Pilih Sahkan pesanan untuk meneruskannya ke Barang keluar.',
+            $intent === 'pending' => 'Bukti tersimpan dan menunggu konfirmasi Penjualan.',
+            $fresh->type === 'ready' && $fresh->status === 'draft' && $fresh->paid >= $fresh->confirmation_amount
+                => 'Pembayaran tercatat. Stok belum cukup untuk mengesahkan pesanan.',
+            $fresh->type === 'custom' && $fresh->status === 'draft' && $fresh->paid >= $fresh->confirmation_amount && ! $fresh->current_agreement
+                => 'Pembayaran tercatat. Catat kesepakatan desain untuk melanjutkan ke Produksi.',
             default => 'Pembayaran diterima dan tercatat.',
         };
 
@@ -317,6 +629,11 @@ class SalesController extends Controller
             $order = Order::findOrFail($id);
             Gate::authorize('order.design', $order);
             $path = $order->draft_design_path;
+        } elseif ($kind === 'design-reference') {
+            $order = Order::findOrFail($id);
+            Gate::authorize('order.design', $order);
+            $index = (int) $request->query('index', -1);
+            $path = $order->designReferences()['files'][$index]['path'] ?? null;
         } elseif ($kind === 'discrepancy') {
             Gate::authorize('transfers.view');
             $line = \App\Models\MaterialTransferLine::with('transfer.workOrder')->findOrFail($id);
@@ -393,8 +710,10 @@ class SalesController extends Controller
         abort_unless($path && Storage::exists($path), 404);
 
         $previewable = [
+            'payment',
             'design',
             'draft-design',
+            'design-reference',
             'discrepancy',
             'shipment-dispatch-sig',
             'shipment-dispatch-proof',

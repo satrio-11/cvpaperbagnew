@@ -126,7 +126,7 @@
                     <x-dialog-actions><button class="btn btn-primary">Catat pengeluaran fisik</button></x-dialog-actions>
                 </form>
                 <x-evidence-panel
-                    title="Pratinjau &amp; contoh dokumen STB"
+                    title="Pratinjau & contoh dokumen STB"
                     :liveSigId="'preview-sig-stb-out-'.$transfer->id"
                     sampleKind="stb"
                     :previous="[['label' => 'Jejak pengeluaran Gudang', 'empty' => 'Setelah Anda menandatangani dan mencatat barang keluar, tanda tangan akan tampil bagi Produksi saat menerima STB.']]"

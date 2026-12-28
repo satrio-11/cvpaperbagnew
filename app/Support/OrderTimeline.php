@@ -15,10 +15,161 @@ class OrderTimeline
         $works = $order->lines->flatMap(fn ($l) => $l->productionRequest?->workOrders ?? collect())->values();
         $orderedQty = (int) $order->lines->sum('quantity');
         $deliveredQty = (int) $order->lines->sum('delivered');
-        $slot = $isCustom
-            ? ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->latest('id')->first()
-            : null;
+        if (! $isCustom) {
+            $reservedQty = (int) $order->lines->sum(fn ($l) => $l->reservation?->quantity ?? 0);
+            $hasShortage = $order->status === 'draft' && $order->lines->contains(fn ($l) => $l->item->available < $l->quantity);
+            $pendingReceipts = $order->shipments->filter->awaiting_receipt->count();
+
+            $rsStep1 = [
+                'key' => 'created',
+                'label' => '1. Pesanan dibuat',
+                'state' => $order->status === 'cancelled' && ! $order->confirmed_at ? 'blocked' : 'done',
+                'detail' => $orderedQty.' pcs · '.$order->delivery_label,
+                'time' => $order->created_at?->format('d/m H:i'),
+            ];
+
+            if ($showFinancial) {
+                $paidDone = $order->outstanding === 0 && $order->total > 0;
+                $payState = $order->status === 'cancelled' ? 'blocked' : ($paidDone ? 'done' : 'active');
+                $payDetail = $paidDone ? 'Lunas' : $order->payment_label.' · Sisa '.Format::money($order->outstanding);
+            } else {
+                $payState = $order->confirmed_at ? 'done' : 'waiting';
+                $payDetail = $order->confirmed_at ? ($order->outstanding === 0 ? 'Lunas' : 'Menunggu pelunasan') : 'Menunggu pembayaran';
+            }
+            $rsStep2 = [
+                'key' => 'payment',
+                'label' => '2. Pembayaran',
+                'state' => $payState,
+                'detail' => $payDetail,
+                'time' => $order->payments->where('status', 'verified')->where('kind', 'receipt')->last()?->verified_at?->format('d/m H:i'),
+            ];
+
+            $prepState = $order->status === 'cancelled' ? 'blocked'
+                : ($reservedQty + $deliveredQty >= $orderedQty && $orderedQty > 0 ? 'done'
+                : ($hasShortage ? 'blocked' : ($order->confirmed_at ? 'active' : 'waiting')));
+            $prepDetail = $hasShortage
+                ? ($order->waiting_stock ? 'Menunggu restock' : 'Stok belum mencukupi')
+                : ('Alokasi '.($reservedQty + $deliveredQty).'/'.$orderedQty.' pcs');
+            $rsStep3 = [
+                'key' => 'prepare',
+                'label' => '3. Persiapan barang',
+                'state' => $prepState,
+                'detail' => $prepDetail,
+                'time' => $order->confirmed_at?->format('d/m H:i'),
+            ];
+
+            $shipmentCount = $order->shipments->count();
+            $shipState = $deliveredQty >= $orderedQty && $orderedQty > 0 && $pendingReceipts === 0 ? 'done'
+                : ($deliveredQty > 0 ? 'active' : 'waiting');
+            $shipDetail = $shipmentCount > 0
+                ? ($pendingReceipts > 0 ? $pendingReceipts.' surat jalan menunggu diterima' : $deliveredQty.'/'.$orderedQty.' pcs diserahkan')
+                : 'Belum ada pengeluaran';
+            $rsStep4 = [
+                'key' => 'handover',
+                'label' => '4. Penyerahan barang',
+                'state' => $shipState,
+                'detail' => $shipDetail,
+                'time' => $order->shipments->last()?->waktu_kirim?->format('d/m H:i'),
+            ];
+
+            $doneState = $order->status === 'completed' ? 'done'
+                : ($order->status === 'cancelled' ? 'blocked' : 'waiting');
+            $doneDetail = match (true) {
+                $order->status === 'completed' => 'Selesai',
+                $order->status === 'cancelled' => 'Dibatalkan',
+                $pendingReceipts > 0 => 'Menunggu konfirmasi terima',
+                default => $order->label,
+            };
+            $rsStep5 = [
+                'key' => 'done',
+                'label' => '5. Pesanan selesai',
+                'state' => $doneState,
+                'detail' => $doneDetail,
+                'time' => $order->status === 'completed' ? $order->shipments->last()?->waktu_diterima?->format('d/m') : null,
+            ];
+
+            return [$rsStep1, $rsStep2, $rsStep3, $rsStep4, $rsStep5];
+        }
+
+        $slot = ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->latest('id')->first();
         $hasDraftDesign = (bool) $order->draft_design_path || $order->agreements->isNotEmpty();
+
+        // Simplified 7-stage non-jargon timeline for Admin Penjualan on Custom orders
+        if ($isCustom && $viewer->can('sales.private') && ! $viewer->can('production.manage') && ! $viewer->can('warehouse.view')) {
+            $dpMet = $order->paid >= $order->confirmation_amount && $order->total > 0;
+            $paidFull = $order->outstanding === 0 && $order->total > 0;
+            $receivedProd = (int) $works->sum('received');
+            $targetTotal = (int) $works->sum('quantity');
+            $prodDone = $targetTotal > 0 && $receivedProd >= $targetTotal;
+            $pendingReceipts = $order->shipments->filter->awaiting_receipt->count();
+
+            $s1 = [
+                'key' => 'created',
+                'label' => '1. Pesanan dibuat',
+                'state' => $order->status === 'cancelled' && ! $order->confirmed_at ? 'blocked' : 'done',
+                'detail' => $orderedQty.' pcs · '.$order->delivery_label,
+                'time' => $order->created_at?->format('d/m H:i'),
+            ];
+            $s2 = [
+                'key' => 'agreement',
+                'label' => '2. Kesepakatan pelanggan',
+                'state' => $order->current_agreement ? 'done' : ($order->status === 'cancelled' ? 'blocked' : 'active'),
+                'detail' => $order->current_agreement ? 'Disepakati v'.$order->version : 'Menunggu persetujuan',
+                'time' => $order->current_agreement?->agreed_at?->format('d/m H:i'),
+            ];
+            $s3 = [
+                'key' => 'dp',
+                'label' => '3. Pembayaran DP',
+                'state' => $dpMet ? 'done' : ($order->status === 'cancelled' ? 'blocked' : ($order->current_agreement ? 'active' : 'waiting')),
+                'detail' => $paidFull ? 'Lunas di awal' : ($dpMet ? 'DP terpenuhi' : 'Min. '.Format::money($order->confirmation_amount)),
+                'time' => $order->payments->where('status', 'verified')->where('kind', 'receipt')->first()?->verified_at?->format('d/m H:i'),
+            ];
+            $s4 = [
+                'key' => 'production',
+                'label' => '4. Produksi',
+                'state' => $prodDone ? 'done' : ($order->status === 'revision' ? 'blocked' : ($works->isNotEmpty() || $slot ? 'active' : 'waiting')),
+                'detail' => match (true) {
+                    $prodDone => $receivedProd.'/'.$targetTotal.' pcs siap di Gudang',
+                    $order->status === 'revision' => 'Menunggu tinjauan revisi',
+                    $works->isNotEmpty() => 'Dikerjakan ('.$receivedProd.'/'.$targetTotal.' pcs diterima)',
+                    $slot !== null => $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y'),
+                    $order->confirmed_at !== null => 'Menunggu penjadwalan',
+                    default => 'Menunggu kesepakatan & DP',
+                },
+                'time' => $slot?->updated_at?->format('d/m H:i') ?? $works->min('created_at')?->format('d/m H:i'),
+            ];
+            $s5 = [
+                'key' => 'settlement',
+                'label' => '5. Pelunasan',
+                'state' => $paidFull ? 'done' : ($prodDone ? 'active' : 'waiting'),
+                'detail' => $paidFull ? 'Lunas' : 'Sisa '.Format::money($order->outstanding),
+                'time' => $paidFull ? $order->payments->where('status', 'verified')->where('kind', 'receipt')->last()?->verified_at?->format('d/m H:i') : null,
+            ];
+            $s6 = [
+                'key' => 'handover',
+                'label' => '6. Penyerahan barang',
+                'state' => $deliveredQty >= $orderedQty && $orderedQty > 0 && $pendingReceipts === 0 ? 'done'
+                    : ($deliveredQty > 0 ? 'active' : 'waiting'),
+                'detail' => $order->shipments->isNotEmpty()
+                    ? ($pendingReceipts > 0 ? $pendingReceipts.' menunggu diterima' : $deliveredQty.'/'.$orderedQty.' pcs diserahkan')
+                    : 'Belum ada pengeluaran',
+                'time' => $order->shipments->last()?->waktu_kirim?->format('d/m H:i'),
+            ];
+            $s7 = [
+                'key' => 'done',
+                'label' => '7. Pesanan selesai',
+                'state' => $order->status === 'completed' ? 'done' : ($order->status === 'cancelled' ? 'blocked' : 'waiting'),
+                'detail' => match (true) {
+                    $order->status === 'completed' => 'Selesai & lunas',
+                    $order->status === 'cancelled' => 'Dibatalkan',
+                    $pendingReceipts > 0 => 'Menunggu konfirmasi terima',
+                    default => $order->label,
+                },
+                'time' => $order->status === 'completed' ? $order->shipments->last()?->waktu_diterima?->format('d/m') : null,
+            ];
+
+            return [$s1, $s2, $s3, $s4, $s5, $s6, $s7];
+        }
 
         // 1. Draf & Desain
         $step1State = $order->status === 'cancelled' && ! $order->confirmed_at ? 'blocked'

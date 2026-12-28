@@ -18,6 +18,7 @@ use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Services\Warehouse;
 use App\Support\MaterialPurchasePlan;
+use App\Support\SampleDeliveryProof;
 use App\Support\SignatureStorage;
 use App\Support\StockPlan;
 use Illuminate\Http\Request;
@@ -174,13 +175,56 @@ class WarehouseController extends Controller
         return back()->with('success', 'Hasil produksi diterima. Stok dan alokasi diperbarui.');
     }
 
+    public function sampleDispatchProof(Request $r, Order $order)
+    {
+        Gate::authorize('sales.ship');
+        abort_unless(SampleDeliveryProof::enabled(), 403);
+
+        $order->load(['lines.reservation']);
+        $recipient = trim((string) $r->query('recipient', $order->customer_name)) ?: $order->customer_name;
+        $courier = trim((string) $r->query('courier', '')) ?: null;
+        $lines = $order->lines->map(fn ($line) => [
+            'name' => $line->name,
+            'qty' => max(0, min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0)),
+        ])->filter(fn ($row) => $row['qty'] > 0)->values()->all();
+        if (empty($lines)) {
+            $lines = $order->lines->map(fn ($line) => ['name' => $line->name, 'qty' => (int) $line->quantity])->all();
+        }
+        $png = SampleDeliveryProof::forOrderDispatch($order, $recipient, $courier, $lines, $r->user()->name);
+        $kind = $order->delivery_method === 'delivery' ? 'courier' : 'pickup';
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleDeliveryProof::filename($kind, $order->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function ship(Request $r, Order $order)
     {
-        $d = $this->shipmentData($r);
+        Gate::authorize('sales.ship');
+        $d = $this->shipmentData($r, $order);
+        $useSample = $r->boolean('use_sample_proof');
+        if ($useSample && ! SampleDeliveryProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
         $proof = $r->file('bukti_keluar');
-        $path = $proof?->store('warehouse-dispatch', 'local');
-        if ($proof && ! $path) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+        $path = null;
+        if ($proof) {
+            $path = $proof->store('warehouse-dispatch', 'local');
+            if (! $path) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $order->load('lines');
+            $lines = collect($d['lines'])->filter(fn ($row) => (int) $row['quantity'] > 0)->map(function ($row) use ($order) {
+                $line = $order->lines->firstWhere('id', (int) $row['line_id']);
+
+                return ['name' => $line?->name ?? 'Produk', 'qty' => (int) $row['quantity']];
+            })->values()->all();
+            $path = 'warehouse-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($path, SampleDeliveryProof::forOrderDispatch($order, $d['recipient'], $d['nama_kurir'] ?? null, $lines, $r->user()->name));
         }
         $signaturePath = null;
         try {
@@ -199,13 +243,14 @@ class WarehouseController extends Controller
             }
         }
 
-        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan dikonfirmasi oleh Gudang. Surat jalan tersedia pada detail pesanan.'
-            : 'Pengiriman tercatat. Penjualan akan mencatat penerimaan pelanggan.');
+        return back()->with('success', $order->delivery_method === 'pickup' ? 'Penyerahan dikonfirmasi oleh Petugas Gudang. Surat jalan tersedia pada detail pesanan.'
+            : 'Barang keluar tercatat. Status berubah menjadi Dikirim.');
     }
 
     public function previewShipment(Request $r, Order $order)
     {
-        $data = $this->shipmentData($r);
+        Gate::authorize('sales.ship');
+        $data = $this->shipmentData($r, $order, true);
         $document = (new Warehouse($r->user()))->previewShipment($order, $data, $data['operation_token']);
 
         return response()->view('documents.show', ['document' => $document, 'kind' => 'delivery'])
@@ -220,13 +265,26 @@ class WarehouseController extends Controller
         return $disk->download($shipment->bukti_keluar_path);
     }
 
-    private function shipmentData(Request $r): array
+    private function shipmentData(Request $r, ?Order $order = null, bool $isPreview = false): array
     {
-        return $r->validate(['operation_token' => 'required|uuid', 'recipient' => 'required|string|max:150', 'reference' => 'nullable|string|max:150',
-            'nama_kurir' => 'nullable|string|max:150', 'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        $courierRule = ! $isPreview && $order?->delivery_method === 'delivery' ? 'required|string|max:150' : 'nullable|string|max:150';
+
+        return $r->validate([
+            'operation_token' => 'required|uuid',
+            'recipient' => 'required|string|max:150',
+            'reference' => 'nullable|string|max:150',
+            'nama_kurir' => $courierRule,
+            'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
             'signature_data' => 'nullable|string|max:3000000',
-            'nama_ekspedisi' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000', 'lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct',
-            'lines.*.quantity' => 'required|integer|min:0|max:1000000']);
+            'nama_ekspedisi' => 'nullable|string|max:150',
+            'notes' => 'nullable|string|max:2000',
+            'lines' => 'required|array|min:1|max:20',
+            'lines.*.line_id' => 'required|integer|distinct',
+            'lines.*.quantity' => 'required|integer|min:0|max:1000000',
+        ], [
+            'nama_kurir.required' => 'Isi nama kurir sebelum barang dikirim oleh perusahaan.',
+        ]);
     }
 
     public function customerReturn(Request $r, ShipmentLine $line)

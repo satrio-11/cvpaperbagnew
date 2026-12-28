@@ -158,6 +158,7 @@ class ExpoPresentationTest extends TestCase
         $this->actingAs($this->users['clerk'])->post(route('warehouse.ship', $order), [
             'operation_token' => $this->token(),
             'recipient' => 'Budi Santoso',
+            'nama_kurir' => 'Andi Kurir',
             'signature_data' => 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
             'lines' => [['line_id' => $line->id, 'quantity' => 10]],
         ])->assertSessionHasErrors('signature_data');
@@ -182,7 +183,8 @@ class ExpoPresentationTest extends TestCase
         // Sales opens order & sees Gudang signature preview panel right beside receipt dialog
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))
             ->assertOk()
-            ->assertSee('Jejak Surat Jalan')
+            ->assertSee('Konfirmasi penerimaan pelanggan')
+            ->assertSee('Surat jalan bertanda tangan')
             ->assertSee(route('attachments.show', ['shipment-dispatch-sig', $shipment->id, 'preview' => 1], false));
 
         // Authorized roles can load dispatch sig, unauthorized roles (Production/QC/Operator) get 403

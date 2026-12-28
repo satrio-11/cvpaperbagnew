@@ -15,16 +15,19 @@
 <x-field label="Alamat email" name="email" type="email" placeholder="nama@paperbag.test" autocomplete="username" :required="true" data-testid="login-email"/>
 <x-field label="Kata sandi" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" :required="true" data-testid="login-password"/>
 <label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label><button class="btn btn-primary btn-block" type="submit" data-testid="login-submit">Masuk ke aplikasi <x-icon name="arrow"/></button></form>
-@if(app()->environment('local','testing') && (config('app.expo_quick_login') || config('app.demo_mode')))
+@if($quickAccessEnabled)
 <details class="quick-access-panel">
     <summary>Akses Cepat Peran</summary>
     <div class="quick-access-body">
-        <select id="quick-role-select" data-quick-role aria-label="Pilih peran operasional">
-            <option value="">Pilih peran operasional</option>
-            @foreach(App\Support\Access::ROLES as $key=>$label)
-                <option value="{{ $key }}">{{ $label }}</option>
-            @endforeach
-        </select>
+        <x-field label="Peran" name="quick_role" inputId="quick-role-select">
+            <select id="quick-role-select" data-quick-role data-empty="true" autocomplete="off" aria-describedby="quick-role-status">
+                <option value="" selected disabled hidden>Pilih peran</option>
+                @foreach($quickRoles as $key => $label)
+                    <option value="{{ $key }}">{{ $label }}</option>
+                @endforeach
+            </select>
+        </x-field>
+        <small id="quick-role-status" class="quick-access-status" role="status" aria-live="polite" hidden></small>
     </div>
 </details>
 @endif

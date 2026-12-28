@@ -16,8 +16,51 @@ final class CatalogReferenceSpec
         'Tali spunbond / pegangan furing',
     ];
 
+    public const DEFAULT_PRINT_TYPES = [
+        'Polos',
+        'Cetak logo',
+        'Cetak offset',
+        'Sablon',
+        'Motif / tematik',
+        'Cetak custom',
+    ];
+
+    public const DEFAULT_PRINT_COLORS = [
+        '1 warna',
+        '2 warna',
+        'Full color',
+        'Hitam putih',
+        'Tanpa cetak',
+    ];
+
     /**
-     * Returns ['specification' => array<string, string|int>, 'source' => 'master'|'partial'|'template'].
+     * Realistic paper/packaging materials and their standard grammage (gsm) options.
+     *
+     * @var array<string, array<int, int>>
+     */
+    public const MATERIAL_GRAMMAGES = [
+        'Kraft cokelat' => [125, 150, 200, 250, 300],
+        'Kraft putih' => [125, 150, 200, 250],
+        'Ivory' => [210, 230, 250, 270, 300, 350],
+        'Art Carton' => [210, 230, 260, 310, 350],
+        'Art Paper' => [120, 150],
+        'Duplex' => [230, 250, 270, 310, 350, 400],
+        'Karton corrugated E-Flute (Box)' => [250, 300, 350, 400],
+        'Hardboard / Karton tebal (Box)' => [300, 350, 400, 500],
+        'Spunbond / Furing' => [60, 75, 100],
+    ];
+
+    public const DEFAULT_FINISHINGS = [
+        'Tanpa laminasi',
+        'Laminasi doff',
+        'Laminasi glossy',
+        'Die-cut & lem rapi',
+        'Lipat & press rapi',
+        'Jahit / press spunbond',
+    ];
+
+    /**
+     * Returns ['specification' => array<string, string|int>, 'source' => 'master'|'partial'|'template', 'uses_handle' => bool, 'category' => string].
      * Saved master/BOM values always take precedence over category templates.
      */
     public static function forItem(Item $product): array
@@ -30,16 +73,133 @@ final class CatalogReferenceSpec
             )
         );
 
+        $category = self::categoryFor($product);
+        $usesHandle = self::usesHandle($product);
+
         if (count($saved) === count(MaterialRecommendation::FIELDS)) {
-            return ['specification' => $saved, 'source' => 'master'];
+            $spec = $saved;
+            $source = 'master';
+        } else {
+            $template = self::templateFor($product);
+            $spec = array_replace($template, $saved);
+            $source = empty($saved) ? 'template' : 'partial';
         }
 
-        $template = self::templateFor($product);
+        if (! $usesHandle && empty($saved['handle'])) {
+            $spec['handle'] = 'Tanpa tali';
+        }
+
+        $dims = self::parseDimensions($spec['dimensions'] ?? '');
+        $print = self::parsePrint($spec['print'] ?? '');
 
         return [
-            'specification' => array_replace($template, $saved),
-            'source' => empty($saved) ? 'template' : 'partial',
+            'specification' => $spec,
+            'fields' => $spec + $dims + $print,
+            'source' => $source,
+            'category' => $category,
+            'uses_handle' => $usesHandle,
         ];
+    }
+
+    public static function categoryFor(Item $product): string
+    {
+        $name = mb_strtolower($product->name);
+        $categories = $product->catalog_metadata['categories'] ?? [];
+
+        if (in_array('box-custom', $categories, true)
+            || in_array('box-ready-stock', $categories, true)
+            || str_contains($name, 'kotak')
+            || str_contains($name, 'box')
+            || str_contains($name, 'keranjang')
+            || str_contains($name, 'parsel')) {
+            return 'box';
+        }
+
+        if (in_array('spunbond-ready-stock', $categories, true)
+            || str_contains($name, 'spunbond')
+            || str_contains($name, 'furing')) {
+            return 'spunbond';
+        }
+
+        return 'paperbag';
+    }
+
+    public static function usesHandle(Item $product): bool
+    {
+        $handle = mb_strtolower(trim((string) ($product->spesifikasi_bom['handle'] ?? '')));
+        if ($handle === 'tanpa tali') {
+            return false;
+        }
+
+        return self::categoryFor($product) !== 'box';
+    }
+
+    /**
+     * @return array{length_cm: string, width_cm: string, height_cm: string}
+     */
+    public static function parseDimensions(?string $dimensions): array
+    {
+        $text = trim((string) $dimensions);
+        if (preg_match('/(\d+(?:[.,]\d+)?)\s*[×xX*]\s*(\d+(?:[.,]\d+)?)\s*[×xX*]\s*(\d+(?:[.,]\d+)?)/u', $text, $m)) {
+            $norm = fn (string $v) => str_replace(',', '.', $v);
+
+            return [
+                'length_cm' => $norm($m[1]),
+                'width_cm' => $norm($m[2]),
+                'height_cm' => $norm($m[3]),
+            ];
+        }
+
+        return ['length_cm' => '', 'width_cm' => '', 'height_cm' => ''];
+    }
+
+    /**
+     * @return array{print_type: string, print_color: string}
+     */
+    public static function parsePrint(?string $print): array
+    {
+        $text = trim((string) $print);
+        if ($text === '') {
+            return ['print_type' => '', 'print_color' => ''];
+        }
+        $lower = mb_strtolower($text);
+
+        if (str_contains($text, '—')) {
+            [$type, $color] = array_pad(array_map('trim', explode('—', $text, 2)), 2, '');
+
+            return ['print_type' => $type, 'print_color' => $color];
+        }
+
+        if (preg_match('/^(.+?)\s+(full\s*color|\d+\s*warna|hitam\s*putih)$/iu', $text, $m)) {
+            return [
+                'print_type' => trim($m[1]),
+                'print_color' => trim($m[2]),
+            ];
+        }
+
+        if ($lower === 'polos' || str_starts_with($lower, 'polos (')) {
+            return ['print_type' => 'Polos', 'print_color' => 'Tanpa cetak'];
+        }
+
+        return ['print_type' => $text, 'print_color' => ''];
+    }
+
+    public static function formatDimensions($length, $width, $height): string
+    {
+        $fmt = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+
+        return $fmt($length).' × '.$fmt($width).' × '.$fmt($height).' cm';
+    }
+
+    public static function formatPrint(string $type, ?string $color): string
+    {
+        $type = trim($type);
+        $color = trim((string) $color);
+        if ($color === '' || mb_strtolower($color) === 'tanpa cetak') {
+            return $type;
+        }
+
+        return $type.' — '.$color;
     }
 
     private static function templateFor(Item $product): array

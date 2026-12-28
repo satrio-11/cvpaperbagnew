@@ -1,14 +1,12 @@
 @php($timeline = App\Support\OrderTimeline::forOrder($order, auth()->user()))
-<section class="panel section-gap" id="pelacakan-pesanan" aria-label="Kronologi pelacakan pesanan end-to-end">
+<section class="panel section-gap" id="pelacakan-pesanan" aria-label="Pelacakan pesanan">
     <div class="panel-header">
         <div>
-            <h2>Pelacakan Pesanan End-to-End</h2>
-            <p>Kronologi lintas divisi diturunkan langsung dari transaksi aktual tanpa input manual terpisah.</p>
+            <h2>Pelacakan pesanan</h2>
         </div>
-        <x-badge :value="$order->label"/>
     </div>
     <div class="panel-body">
-        <ol class="order-timeline-grid">
+        <ol class="order-timeline-grid {{ $order->type === 'ready' ? 'is-five' : '' }}">
             @foreach($timeline as $step)
                 <li class="timeline-step is-{{ $step['state'] }}">
                     <div class="timeline-step-head">
