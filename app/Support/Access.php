@@ -22,7 +22,7 @@ class Access
         'sales.view' => ['sales'],
         'catalog.view' => ['sales'],
         'sales.manage' => ['sales'], 'sales.private' => ['sales'],
-        'payments.view' => ['sales', 'assistant'],
+        'payments.view' => ['assistant'],
         'payments.verify' => ['sales'],
         'sales.fulfillment' => ['sales', 'warehouse', 'clerk'],
         'production.view' => ['production', 'operator', 'qc'],
@@ -37,7 +37,7 @@ class Access
         'prices.manage' => ['assistant'],
         'reports.view' => ['sales', 'leader', 'assistant', 'production', 'warehouse'],
         'reports.all' => ['leader', 'assistant'],
-        'settings.manage' => ['admin'], 'products.manage' => ['admin'],
+        'settings.manage' => ['admin'], 'products.manage' => ['admin'], 'products.write' => ['admin', 'sales'],
     ];
 
     public static function allows(string $role, string $permission): bool

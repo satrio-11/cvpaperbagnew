@@ -23,6 +23,6 @@ Database demo lokal sudah dicadangkan sebelum migrasi. Pada instalasi lain, laku
 - Pada pengujian awal, browser memeriksa Ready Stock, Custom dengan dua tahap tanpa QC dan tiga pemeriksaan QC, Restock, serta pembayaran, pembatalan, dan refund. Form SPK, penanda tahap, dan petunjuk antrean juga diperiksa di desktop dan ponsel.
 - Periksa ketiga titik secara manual sesuai [matriks pengujian](pengujian/MATRIKS-MANUAL.md).
 
-Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
+Pemeriksaan versi sekarang tersedia di [hasil pengujian](HASIL-PENGUJIAN.md).
 
 Untuk mengulang pengujian browser, jalankan `scripts/Start-AutomatedTests.ps1 -Port 8012`, atur `BROWSER_BASE_URL=http://127.0.0.1:8012` dan `CHROME_PATH`, lalu jalankan `node scripts/browser-e2e.mjs` diikuti `node scripts/browser-qc-checkpoints.mjs`. Pengujian ini memakai fixture terpisah dari database demo utama.

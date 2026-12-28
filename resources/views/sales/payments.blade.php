@@ -1,7 +1,17 @@
 @extends('layouts.app')
-@section('title', auth()->user()->can('payments.verify') ? 'Pembayaran' : 'Riwayat pembayaran')
+@section('title','Pantauan pembayaran')
 @section('content')
-<div class="page-heading"><h1>@yield('title')</h1></div>
+<div class="page-heading">
+    <div>
+        <h1>Pantauan pembayaran</h1>
+        <p>Pantau penerimaan dana, bukti tertunda, dan refund lintas pesanan secara read-only.</p>
+    </div>
+</div>
+<div class="metric-row">
+    <div class="metric"><small>Menunggu konfirmasi</small><strong>{{ $summary['pending'] ?? 0 }}</strong></div>
+    <div class="metric"><small>Sudah dikonfirmasi</small><strong>{{ $summary['verified'] ?? 0 }}</strong></div>
+    <div class="metric"><small>Ditolak</small><strong>{{ $summary['rejected'] ?? 0 }}</strong></div>
+</div>
 <section class="panel filter-panel">
     <x-filter-bar :action="route('payments.index')" :reset="request()->anyFilled(['q','status']) ? route('payments.index') : null" :count="$payments->total().' pembayaran'" label="Filter pembayaran">
         <x-search-input label="Cari nomor pesanan" :value="request('q')"/>
@@ -21,41 +31,27 @@
                 @can('order.read',$payment->order)<a class="document-link" href="{{ route('orders.show',$payment->order) }}">{{ $payment->order->number }}</a>
                 @else<strong>{{ $payment->order->number }}</strong>@endcan
                 <h3>{{ $payment->order->customer_name }} · {{ $payment->kind === 'refund' ? 'Refund' : 'Penerimaan' }}</h3>
-                <p class="subtext">{{ $payment->creator->name }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p>
+                <p class="subtext">Dicatat oleh {{ $payment->creator->name }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p>
             </div>
             <div class="payment-amount">
                 <strong>{{ App\Support\Format::money($payment->amount) }}</strong>
                 <x-badge :value="$payment->status_label"/>
             </div>
         </div>
-        <p class="payment-reference">{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }}</p>
-        <p class="subtext">{{ $payment->notes }}</p>
-        <p class="subtext">Total tagihan {{ App\Support\Format::money($payment->order->total) }}
-            @if($payment->order->ongkos_kirim > 0) · Ongkir {{ App\Support\Format::money($payment->order->ongkos_kirim) }} @endif
-        </p>
-        <p class="subtext">Pembayaran bersih {{ App\Support\Format::money($payment->order->paid) }}
-            @if($payment->order->status !== 'cancelled') · Sisa tagihan {{ App\Support\Format::money($payment->order->outstanding) }} @endif
-        </p>
+        <div class="payment-monitor-meta">
+            <span>{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }}</span>
+            <span>Total tagihan: {{ App\Support\Format::money($payment->order->total) }}@if($payment->order->ongkos_kirim > 0) (termasuk ongkir {{ App\Support\Format::money($payment->order->ongkos_kirim) }})@endif</span>
+            <span>Pembayaran bersih: {{ App\Support\Format::money($payment->order->paid) }}@if($payment->order->status !== 'cancelled') · Sisa {{ App\Support\Format::money($payment->order->outstanding) }}@endif</span>
+        </div>
+        @if($payment->notes)<p class="subtext section-gap">{{ $payment->notes }}</p>@endif
         @if($payment->proof_path)<a class="btn-link section-gap" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Unduh bukti pembayaran</a>@endif
         @if($payment->verifier)
-            <p class="inline-note payment-reference">
+            <p class="inline-note section-gap">
                 {{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Dikonfirmasi oleh' }} {{ $payment->verifier->name }}
                 @if($payment->verified_at) · {{ $payment->verified_at->format('d/m/Y H:i') }} @endif
                 @if($payment->decision_note)<br>{{ $payment->decision_note }}@endif
             </p>
         @endif
-        @can('payments.verify')
-        @if($payment->status === 'pending')
-            <form class="section-gap" method="post" action="{{ route('payments.verify',$payment) }}">
-                <x-token/>
-                <x-field label="Catatan keputusan (wajib untuk penolakan)" name="note" type="textarea" :input-id="'note-'.$payment->id"/>
-                <div class="heading-actions section-gap">
-                    <button class="btn btn-primary" name="decision" value="accept">{{ $payment->kind === 'refund' ? 'Konfirmasi refund aktual' : 'Konfirmasi dana diterima' }}</button>
-                    <button class="btn btn-danger" name="decision" value="reject">Tolak bukti</button>
-                </div>
-            </form>
-        @endif
-        @endcan
     </section>
 @empty
     <section class="panel"><x-empty title="Pembayaran tidak ditemukan" description="Ubah filter atau tunggu pencatatan dari Penjualan."/></section>

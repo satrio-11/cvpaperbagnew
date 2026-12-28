@@ -71,12 +71,28 @@
 @if(!$hasWork)<p class="muted"><small>{{ $order->status==='draft' ? 'Kebutuhan produksi muncul setelah kesepakatan dan DP memenuhi syarat pengesahan.' : 'Kepala Produksi belum menerbitkan SPK untuk kebutuhan ini.' }}</small></p>
 @endif</div></section>
 @endif
-@can('sales.private')<section class="panel"><div class="panel-header"><h2>Riwayat pembayaran</h2></div><div class="panel-body">
-@forelse($order->payments as $payment)<div style="padding:16px 0;border-bottom:1px solid #eef1f4"><div class="work-card-top"><div><strong style="font-size:13px">{{ $payment->kind==='refund' ? '− ' : '+ ' }}{{ App\Support\Format::money($payment->amount) }}</strong><p class="subtext">{{ $payment->method==='cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p><p class="subtext">Pencatat: {{ $payment->creator->name }}</p></div><x-badge :value="$payment->status_label"/></div><p class="subtext">{{ $payment->notes }}</p>
-@if($payment->proof_path)<a class="btn-link" style="margin-top:10px" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Bukti pembayaran</a>
-@endif 
+@can('sales.private')<section class="panel" id="riwayat-pembayaran"><div class="panel-header"><h2>Riwayat pembayaran</h2></div><div class="panel-body">
+@forelse($order->payments as $payment)<div class="payment-history-row"><div class="work-card-top"><div><strong>{{ $payment->kind==='refund' ? '− ' : '+ ' }}{{ App\Support\Format::money($payment->amount) }}</strong><p class="subtext">{{ $payment->method==='cash' ? 'Tunai' : 'Transfer' }} · {{ $payment->reference }} · {{ $payment->created_at->format('d/m/Y H:i') }}</p><p class="subtext">Pencatat: {{ $payment->creator->name }}</p></div><x-badge :value="$payment->status_label"/></div><p class="subtext">{{ $payment->notes }}</p>
+@if($payment->proof_path)<a class="btn-link section-gap" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Bukti pembayaran</a>
+@endif
 @if($payment->status==='pending')
-<a class="btn-link" href="{{ route('payments.index',['q'=>$order->number,'status'=>'pending']) }}#pembayaran-{{ $payment->id }}">Tinjau bukti pembayaran</a>
+    @can('payments.verify')
+        <details class="accordion section-gap" open>
+            <summary>Tinjau bukti pembayaran sementara</summary>
+            <form class="accordion-content compact-form" method="post" action="{{ route('payments.verify',$payment) }}">
+                <x-token/>
+                <div class="full-width">
+                    <x-field label="Catatan keputusan (wajib untuk penolakan)" name="note" type="textarea" :input-id="'note-order-'.$payment->id"/>
+                </div>
+                <div class="heading-actions full-width">
+                    <button class="btn btn-primary btn-sm" name="decision" value="accept">{{ $payment->kind === 'refund' ? 'Konfirmasi refund aktual' : 'Konfirmasi dana diterima' }}</button>
+                    <button class="btn btn-danger btn-sm" name="decision" value="reject">Tolak bukti</button>
+                </div>
+            </form>
+        </details>
+    @else
+        <p class="inline-note section-gap">Menunggu konfirmasi Admin Penjualan.</p>
+    @endcan
 @elseif($payment->verifier)
 <p class="subtext">{{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Dikonfirmasi oleh' }} {{ $payment->verifier->name }} · {{ $payment->verified_at?->format('d/m/Y H:i') }}</p>
 @if($payment->decision_note)<p class="inline-note section-gap">{{ $payment->decision_note }}</p>@endif
@@ -132,8 +148,8 @@
         @endforeach
         <p>Sesuaikan jumlah sesuai kesepakatan pelanggan atau catat pilihan menunggu restock.</p>
     @elseif($order->label === 'Menunggu konfirmasi pembayaran')
-        <p>Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Periksa bukti dan konfirmasi setelah dana diterima.</p>
-        <a class="btn btn-outline" href="{{ route('payments.index',['q'=>$order->number,'status'=>'pending']) }}">Tinjau bukti pembayaran</a>
+        <p>Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Periksa bukti dan konfirmasi pada riwayat pembayaran setelah dana diterima.</p>
+        <a class="btn btn-outline" href="#riwayat-pembayaran">Tinjau bukti pembayaran</a>
     @else
         <p>Sisa tagihan {{ App\Support\Format::money($order->outstanding) }}. Setelah dana diterima, pilih Catat pembayaran &amp; sahkan.</p>
     @endif

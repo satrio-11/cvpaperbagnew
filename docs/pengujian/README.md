@@ -15,4 +15,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AutomatedTests
 
 ## Pemeriksaan tambahan untuk pengembang
 
-[Regresi Laravel dan browser](../PANDUAN-JALANKAN-TIM.md#pengujian-yang-aman) dan [riwayat hasil otomatis](../HASIL-PENGUJIAN.md) tersedia terpisah.
+[Panduan demo & LAN](../PANDUAN-DEMO.md) dan [riwayat hasil pengujian](../HASIL-PENGUJIAN.md) tersedia terpisah.

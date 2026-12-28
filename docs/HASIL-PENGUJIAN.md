@@ -1,6 +1,6 @@
 # Hasil pengujian BOM dan integrasi ISCP
 
-Hasil pengujian penyerahan barang terbaru dicatat di [HASIL-UJI.md](HASIL-UJI.md). Angka berikut merupakan riwayat pengujian BOM dan integrasi.
+Hasil pengujian penyerahan barang terbaru dicatat pada [matriks manual](pengujian/MATRIKS-MANUAL.md) dan bagian pembaruan di bawah. Angka berikut merangkum riwayat pengujian BOM, integrasi tim, dan regresi otomatis.
 
 ## Hasil aktual
 
@@ -37,7 +37,7 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
 
 ## Arsip regresi Laravel dan browser
 
@@ -52,7 +52,7 @@ Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBA
 | TC07 · QC | Hasil diajukan | 480 lolos, 20 gagal, rework 20 dan lulus. Coba kelebihan | 500 lolos unik. Kelebihan ditolak | Perhitungan unik dan kontrol kapasitas lulus | Passed | OperationalFlowTest, browser-e2e-database |
 | TC08 · Pengadaan | Bahan kurang dan kebutuhan aktif | Ajukan 250, setujui, terima 240, tolak 10 | Stok hanya bertambah 240. Kewajiban PO tersisa 10 | Browser dan cek database lulus | Passed | Browser E2E B, browser-e2e-database |
 | TC09 · Mutasi | Restock dan Custom lolos final | Terima 100 Ready Stock dan 500 Custom | Ready Stock bertambah. Custom tetap pada pesanan asal | Saldo Ready Stock 200 setelah Restock. Barang Custom habis sesuai pesanan terkait | Passed | Browser E2E B/C, browser-e2e-database |
-| TC10 · Penyerahan dan retur | Lunas dan stok teralokasi | Ambil sendiri dikonfirmasi Gudang. Antar perusahaan dan ekspedisi dikonfirmasi per surat jalan. | Cetak tidak mengubah stok. Pengeluaran satu kali, pengiriman selesai setelah diterima, dan retur mengikuti penerimaan. | Ready Stock, Custom, dua surat jalan, bukti wajib, hak akses dan retur | Lulus | [Hasil pengujian](HASIL-UJI.md) |
+| TC10 · Penyerahan dan retur | Lunas dan stok teralokasi | Ambil sendiri dikonfirmasi Gudang. Antar perusahaan dan ekspedisi dikonfirmasi per surat jalan. | Cetak tidak mengubah stok. Pengeluaran satu kali, pengiriman selesai setelah diterima, dan retur mengikuti penerimaan. | Ready Stock, Custom, dua surat jalan, bukti wajib, hak akses dan retur | Lulus | OperationalFlowTest, browser-shipping |
 | TC11 · Laporan | Pesanan, pengiriman dan saldo tercatat | Periksa filter, nota, surat jalan, CSV dan PDF katalog | Identitas, angka, jenis dokumen dan hak akses benar | CSV, angka nota/surat jalan serta PDF diuji. Ekspor Excel asli belum tersedia | Passed | OperationalFlowTest dan browser-smoke |
 | TC12 A–D · End-to-end | Fixture pengujian terpisah | Ready Stock, Custom, Restock, pengadaan memakai data yang sama sepanjang alur | Semua jejak dan saldo cocok | Alur saling terhubung. Chrome D tambahan memeriksa bukti sementara dan refund | Passed | browser-e2e-result dan browser-e2e-database |
 | TC13 · Regresi | Suite fungsi kritis | Ulangi tes token, stok, pengadaan, laporan dan izin | Tidak ada duplikasi dan alur tetap jalan | Regresi otomatis lulus setelah perbaikan | Passed | Laravel, concurrency-check |

@@ -192,7 +192,7 @@ Laporan mempunyai sumber transaksi dan parameter periode. Tidak ada proses berou
 Balancing: pengajuan, standar/spesifikasi, keputusan pemeriksa dan tindakan rework masuk melalui batas 3.3; hasil lolos/gagal/rework/rusak dan final keluar melalui batas yang sama dengan Level 2. Store berulang diberi kode sama dan tanda duplikat. Gunakan garis horizontal/vertikal/siku-siku dengan persilangan minimal.
 ## Revisi kebutuhan dan batas kewenangan
 
-Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan TXT](HASIL-SISTEM-ISCP.txt). Kebutuhan pada bagian selanjutnya merinci aturan per modul.
+Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan sistem](LAPORAN-SISTEM-ISCP.md). Kebutuhan pada bagian selanjutnya merinci aturan per modul.
 
 | KF lama | Perlakuan | Kemampuan sistem hasil finalisasi |
 |---|---|---|
@@ -264,4 +264,4 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

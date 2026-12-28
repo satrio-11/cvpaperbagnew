@@ -508,7 +508,33 @@ class AffaWorkflowTest extends TestCase
             $this->actingAs($actor)->get(route('schedule.index'))->assertStatus($actor->can('schedule.view') ? 200 : 403);
             $this->get(route('transfers.index'))->assertStatus($actor->can('transfers.view') ? 200 : 403);
             $this->get(route('catalog.import'))->assertStatus($actor->can('products.manage') ? 200 : 403);
+            $this->get(route('master.index', 'products'))->assertStatus($actor->can('products.write') ? 200 : 403);
         }
+
+        $catalog = $this->actingAs($this->actors['sales'])->get(route('catalog'))->assertOk();
+        $catalog->assertSee('Tambah produk')
+            ->assertDontSee('taskainmurah.com', false)
+            ->assertDontSee('Tas Kain Murah');
+
+        $this->post(route('master.save', 'products'), [
+            'return' => 'catalog',
+            'name' => 'Paperbag Baru Penjualan',
+            'code' => 'PB-SLS-NEW',
+            'unit' => 'pcs',
+            'color' => 'kraft',
+            'location' => 'Rak utama',
+            'active' => 1,
+        ])->assertRedirect(route('catalog'));
+        $created = Item::where('code', 'PB-SLS-NEW')->sole();
+        $this->actingAs($this->actors['sales'])->post(route('master.save', ['products', $created->id]), [
+            'return' => 'catalog',
+            'name' => 'Paperbag Baru Penjualan Edit',
+            'code' => 'PB-SLS-NEW',
+            'color' => 'cream',
+            'location' => 'Rak utama',
+            'active' => 1,
+        ])->assertRedirect(route('catalog'));
+        $this->assertSame('Paperbag Baru Penjualan Edit', $created->fresh()->name);
     }
 
     public function test_draft_design_is_versioned_and_not_silently_reused_after_revision(): void

@@ -1,6 +1,6 @@
 # Panduan impor data katalog nyata ISCP
 
-Importer menyimpan metadata referensi. Saat demo disiapkan, seeder memuat 109 produk dengan nama lebih deskriptif, menyimpan 51 gambar sumber dari berkas lokal, dan mengisi stok simulasi lewat ledger gudang. Dari halaman sumber, 58 produk belum punya foto khusus. Untuk satu produk tanpa harga sumber, demo memakai harga contoh Rp1.500. Impor operasional mengikuti proses verifikasi harga dan stok dalam panduan di bawah. [Panduan menjalankan tim](PANDUAN-JALANKAN-TIM.md)
+Importer menyimpan metadata referensi. Saat demo disiapkan, seeder memuat 109 produk dengan nama lebih deskriptif, menyimpan 51 gambar sumber dari berkas lokal, dan mengisi stok simulasi lewat ledger gudang. Dari halaman sumber, 58 produk belum punya foto khusus. Untuk satu produk tanpa harga sumber, demo memakai harga contoh Rp1.500. Impor operasional mengikuti proses verifikasi harga dan stok dalam panduan di bawah. [Panduan demo](PANDUAN-DEMO.md)
 
 ## Yang sudah diambil
 

@@ -141,7 +141,7 @@ Penyederhanaan pembayaran lulus 43 tes Laravel (625 asersi), empat skenario brow
 
 Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat skenario end-to-end dan 14 pemeriksaan saldo/integritas. Uji serentak di MySQL dan SQLite mengonfirmasi satu pengajuan dari dua percobaan pembelian pada saran yang sama, serta satu alokasi pesanan saat stok terbatas. Catatan tampilan dan lingkungan pengujian ada di dokumen hasil uji.
 
-- [Hasil pengujian aktual](HASIL-UJI.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
+- [Hasil pengujian](HASIL-PENGUJIAN.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
 - [Panduan demo, LAN dan pemulihan](PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
 - [Rancangan, matriks peran, DFD, ERD dan peta KF](RANCANGAN-SISTEM.md) memuat perubahan desain.
 - [ERD detail](ERD-detail.mmd) dan [skema aktual](schema-aktual.json) berasal dari database SQLite yang telah dimigrasikan.
@@ -154,4 +154,4 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

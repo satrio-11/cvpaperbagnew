@@ -53,8 +53,8 @@ class MasterController extends Controller
     public function productPhoto(Item $item)
     {
         $disk = Storage::disk('local');
-        abort_unless(Gate::any(['catalog.view', 'products.manage']), 403);
-        abort_unless($item->kind === 'product' && $item->photo_path && ($item->active || Gate::allows('products.manage'))
+        abort_unless(Gate::any(['catalog.view', 'products.manage', 'products.write']), 403);
+        abort_unless($item->kind === 'product' && $item->photo_path && ($item->active || Gate::any(['products.manage', 'products.write']))
             && $disk->exists($item->photo_path), 404);
 
         return $disk->response($item->photo_path);
@@ -84,7 +84,7 @@ class MasterController extends Controller
             'customers' => [Customer::class, 'sales.manage', 'Pelanggan'],
             'suppliers' => [Supplier::class, 'warehouse.manage', 'Supplier'],
             'items' => [Item::class, 'warehouse.manage', 'Bahan baku'],
-            'products' => [Item::class, 'products.manage', 'Produk standar'],
+            'products' => [Item::class, 'products.write', 'Produk standar'],
             'users' => [User::class, 'settings.manage', 'Pengguna'],
             default => abort(404),
         };
@@ -183,7 +183,9 @@ class MasterController extends Controller
             Storage::disk('local')->delete($oldPhoto);
         }
 
-        return redirect()->route('master.index', $kind)->with('success', $label.' tersimpan.');
+        return redirect($r->input('return') === 'catalog' && Gate::allows('catalog.view')
+            ? route('catalog')
+            : route('master.index', $kind))->with('success', $label.' tersimpan.');
     }
 
     public function settings()

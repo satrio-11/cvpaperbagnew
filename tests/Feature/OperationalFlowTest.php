@@ -422,13 +422,14 @@ class OperationalFlowTest extends TestCase
             $this->actingAs($this->users[$role])->post($url, $data)->assertForbidden();
         }
         $this->get($proof)->assertForbidden();
-        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()->assertDontSee($url, false);
         $this->actingAs($this->users['assistant'])->get($proof)->assertDownload();
         $this->get(route('payments.index'))->assertOk()->assertSee($order->number)->assertDontSee($url, false);
         $this->assertEquals('pending', $payment->fresh()->status);
         $this->assertNull($payment->fresh()->verified_at);
         $this->assertEquals(0, $order->fresh()->paid);
-        $this->actingAs($this->users['sales'])->get(route('payments.index'))->assertOk()->assertSee($url, false);
+        $this->actingAs($this->users['sales'])->get(route('payments.index'))->assertForbidden();
+        $this->get($proof)->assertDownload();
+        $this->get(route('orders.show', $order))->assertOk()->assertSee($url, false);
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->assertEquals(250000, $order->fresh()->paid);
@@ -956,7 +957,7 @@ class OperationalFlowTest extends TestCase
     {
         $modules = ['orders.index', 'catalog', 'bom.index', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
         $allowed = [
-            'sales' => ['orders.index', 'catalog', 'reports', 'payments.index'],
+            'sales' => ['orders.index', 'catalog', 'reports'],
             'leader' => ['reports'],
             'assistant' => ['reports', 'purchases.index', 'pricing.index', 'payments.index'],
             'production' => ['bom.index', 'production.index', 'reports'],

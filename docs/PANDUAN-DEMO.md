@@ -2,7 +2,7 @@
 
 Koreksi proses terbaru: gunakan [QC pada tiga titik pemeriksaan](QC-TIGA-TITIK.md) untuk SPK baru. Contoh SPK lama di bawah tetap mengikuti rencana ketika diterbitkan.
 
-Pengembangan integrasi tim menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan menjalankan tim](PANDUAN-JALANKAN-TIM.md) untuk alur terbaru dan [hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
+Pengembangan integrasi tim menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan pengujian](pengujian/README.md) untuk uji manual terbaru dan [hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
 
 ## Kebutuhan server
 
@@ -77,7 +77,7 @@ Data draf dapat dipakai untuk latihan; transaksi baru dari UI menggunakan logika
 
 Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, memilih **Mulai tahap**, lalu mengisi jumlah dan catatan saat memilih **Kirim hasil ke QC**. Staf QC membuka **Pemeriksaan QC** untuk mencatat jumlah lolos dan gagal. Jika antrean kosong, bagian **Menunggu hasil dari Operator** menampilkan SPK yang sudah dapat menghasilkan pengajuan. Setelah ada unit yang lolos, Operator bisa mengerjakan unit tersebut di tahap berikutnya. Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan memilih sumber hasil perbaikan.
 
-Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
+Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [laporan sistem](LAPORAN-SISTEM-ISCP.md) untuk alur terbaru.
 
 **A, Ready Stock.** Pilih produk katalog, misalnya Tas Kertas Kraft Motif Batik TB 1, lalu isi jumlah 100 pcs. Penjualan memasukkan dana yang diterima sesuai total tagihan dan memilih **Catat pembayaran & sahkan**. Jika dana sudah tercatat dan statusnya **Siap disahkan**, pilih **Sahkan pesanan**. Sebanyak 100 pcs masuk ke alokasi. Petugas Gudang membuka **Barang keluar → Penyerahan pesanan pelanggan**, mencari nomor pesanan, dan mengonfirmasi penyerahan fisik. Stok fisik berkurang saat penyerahan. Bila stok baru cukup sebagian, Penjualan bisa menyesuaikan jumlah sesuai kesepakatan atau mencatat pilihan menunggu restock.
 
@@ -85,9 +85,9 @@ Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpina
 
 **C, Restock.** Setelah A, stok tersedia 100, minimum 120, target 200, tidak ada restock terbuka: saran 100 pcs. Kepala Gudang membuat kebutuhan restock; Produksi menerbitkan SPK tanpa pelanggan, menentukan bahan, menjalankan tahap dan QC. Gudang menerima 100 baik → Ready Stock menjadi 200. Siapkan saldo/pengadaan bahan terpisah agar tidak mengubah rekonsiliasi skenario B.
 
-**D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Pembayaran → Menunggu konfirmasi** sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
+**D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Riwayat pembayaran** pada detail pesanan tersebut sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Asisten Pimpinan memantau seluruh transaksi lewat **Pantauan pembayaran**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
 
-Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil uji](HASIL-UJI.md) untuk hasil aktual.
+Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil pengujian](HASIL-PENGUJIAN.md) untuk hasil aktual.
 
 ## Demo rekomendasi pembelian bahan
 

@@ -1,6 +1,6 @@
 # Hasil pengembangan integrasi tim
 
-26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AUDIT-INTEGRASI-TIM.md). Branch basis awal `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; panduan menjalankan ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md).
+26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit dan asumsi](AUDIT-DAN-ASUMSI.md). Branch basis awal `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; panduan menjalankan ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md).
 
 ## Perubahan yang sudah berfungsi
 
@@ -29,7 +29,7 @@ Foto berada di storage privat yang diabaikan Git; clone baru perlu menjalankan p
 
 ## Pengujian historis
 
-Hasil versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md). Tabel ini mencatat pemeriksaan saat pengembangan integrasi tim.
+Hasil versi sekarang tersedia di [Hasil pengujian](HASIL-PENGUJIAN.md). Tabel ini mencatat pemeriksaan saat pengembangan integrasi tim.
 
 | Metode | Hasil saat pengembangan |
 |---|---|

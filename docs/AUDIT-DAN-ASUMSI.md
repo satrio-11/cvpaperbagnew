@@ -16,7 +16,7 @@
 - Modal dipakai pada tambah pelanggan/supplier, pembayaran/refund, penerimaan pelanggan, batas stok, dan pembatalan. Formulir transaksi kompleks tetap dapat dibuka sebagai halaman kerja. Blade menggunakan dialog, footer, form field, badge, dan filter bersama. Filter pesanan, SPK, persediaan, pengadaan, dan pencarian barang keluar dibawa saat kembali dari detail. Daftar penyerahan di perangkat kecil menampilkan tindakan di tiap kartu.
 - Notifikasi hasil penyimpanan memakai toast dari flash Laravel. Pesan sukses dan informasi muncul selama 4,5 detik. Kesalahan dapat ditutup dan rincian validasi tetap tampil di bawah input. Peringatan alokasi, stok, pelunasan, dan kebutuhan bahan tetap tampil pada pekerjaan terkait. Dashboard merangkum antrean sesuai peran. Pratinjau foto memakai JPG/PNG dan pratinjau desain memakai JPG/PNG/PDF pada rute berizin. Kolom pencarian muncul jika dropdown yang didukung memiliki lebih dari 12 opsi.
 
-Perubahan utama ada di `app/Services/Sales.php`, `app/Services/Warehouse.php`, `app/Models/{Order,Shipment}.php`, `app/Http/Controllers/{SalesController,DashboardController,MasterController}.php`, `routes/web.php`, komponen Blade, dan `public/assets/{app.css,app.js}`. Hasil uji dan batas cakupan dicatat di [Hasil Pengujian](HASIL-UJI.md).
+Perubahan utama ada di `app/Services/Sales.php`, `app/Services/Warehouse.php`, `app/Models/{Order,Shipment}.php`, `app/Http/Controllers/{SalesController,DashboardController,MasterController}.php`, `routes/web.php`, komponen Blade, dan `public/assets/{app.css,app.js}`. Hasil uji dan batas cakupan dicatat di [Hasil Pengujian](HASIL-PENGUJIAN.md).
 
 ## Pengiriman dan ongkos kirim 21 Desember 2026
 
@@ -146,4 +146,4 @@ Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kese
 
 Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

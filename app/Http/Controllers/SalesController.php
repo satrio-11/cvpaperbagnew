@@ -262,14 +262,19 @@ class SalesController extends Controller
             ->when($d['q'] ?? null, fn ($q, $value) => $q->whereHas('order', fn ($order) => $order->where('number', 'like', '%'.$value.'%')))
             ->when($d['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->latest('id')->paginate(10)->withQueryString();
+        $summary = [
+            'pending' => Payment::where('status', 'pending')->count(),
+            'verified' => Payment::where('status', 'verified')->count(),
+            'rejected' => Payment::where('status', 'rejected')->count(),
+        ];
 
-        return view('sales.payments', compact('payments'));
+        return view('sales.payments', compact('payments', 'summary'));
     }
 
     public function attachment(Request $request, string $kind, int $id)
     {
         if ($kind === 'payment') {
-            Gate::authorize('payments.view');
+            abort_unless(Gate::any(['payments.view', 'payments.verify']), 403);
             $path = Payment::findOrFail($id)->proof_path;
         } else {
             $agreement = Agreement::findOrFail($id);

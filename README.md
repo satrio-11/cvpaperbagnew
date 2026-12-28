@@ -22,16 +22,12 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 
 Dokumentasi:
 
-- [Hasil pengujian terbaru](docs/HASIL-UJI-TERBARU.md)
-- [Panduan pengujian manual](docs/pengujian/README.md) · [Matriks manual](docs/pengujian/MATRIKS-MANUAL.md) · [Riwayat regresi](docs/HASIL-PENGUJIAN.md)
-
-- [Hasil sistem dan seluruh alur operasional (TXT)](docs/HASIL-SISTEM-ISCP.txt)
+- [Panduan pengujian manual](docs/pengujian/README.md) · [Matriks manual](docs/pengujian/MATRIKS-MANUAL.md) · [Hasil pengujian](docs/HASIL-PENGUJIAN.md)
 - Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
-- [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md)
+- [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md) · [Alur penyerahan final](docs/ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](docs/QC-TIGA-TITIK.md)
 - [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
 - [ERD seluruh kolom](docs/ERD-detail.mmd) · [Schema aktual JSON](docs/schema-aktual.json)
-- [Audit, asumsi dan batas implementasi](docs/AUDIT-DAN-ASUMSI.md)
-- [Hasil pengujian aktual](docs/HASIL-UJI.md)
+- [Audit, asumsi dan batas implementasi](docs/AUDIT-DAN-ASUMSI.md) · [Hasil pengembangan tim](docs/HASIL-PENGEMBANGAN-TIM.md)
 
 ```powershell
 php artisan test --compact

@@ -10,7 +10,7 @@ const purchases = '/gudang/pengadaan';
 const reports = '/laporan';
 const roles = {
   sales: [['dashboard','/'],['orders',orders],['ready',orders+'/buat?type=ready'],['custom',orders+'/buat?type=custom'],
-    ['catalog','/penjualan/katalog'],['customers','/master/customers'],['payments','/penjualan/pembayaran'],['reports',reports]],
+    ['catalog','/penjualan/katalog'],['products','/master/products'],['customers','/master/customers'],['reports',reports]],
   production: [['dashboard','/'],['production',production],['bom','/bom'],['reports',reports]],
   operator: [['dashboard','/'],['production',production]],
   qc: [['dashboard','/'],['production',production],['quality',production+'/qc']],

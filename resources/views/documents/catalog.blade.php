@@ -35,7 +35,7 @@
             <h1>Katalog produk</h1><div class="company">{{ $company }}</div>
             @if($address)<p class="address">{{ $address }}</p>@endif
             <p class="address">{{ today()->translatedFormat('d F Y') }}</p>
-            @if(config('app.demo_mode'))<p class="address">Stok dan harga simulasi · Sumber katalog Tas Kain Murah</p>@endif
+            @if(config('app.demo_mode'))<p class="address">Stok dan harga simulasi · Katalog internal</p>@endif
         </td></tr></table>
         <table class="products">
             @foreach($page->chunk(2) as $row)

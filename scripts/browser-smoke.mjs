@@ -83,16 +83,12 @@ try {
   for(const role of ['sales','leader','assistant','production','operator','qc','warehouse','clerk','admin']){
     await login(role);checks.push({role,page:'dashboard',title:await evaluate('document.title')});
     if(role==='sales'){await screenshot('dashboard-desktop');for(const [url,name]of [['/penjualan/pesanan','orders-desktop'],['/penjualan/katalog','catalog-desktop'],['/penjualan/pesanan/buat','order-form-desktop']]){await go(url);if(url.endsWith('/buat')&&!await evaluate('document.querySelectorAll("form[data-order-form] input[name=type]").length === 2'))throw new Error('Order form is incomplete');await screenshot(name);checks.push({role,page:url,overflow:await evaluate('document.documentElement.scrollWidth > innerWidth')});}
-      for (const url of ['/penjualan/pesanan','/penjualan/katalog','/master/customers','/penjualan/pembayaran']) await checkFilters(url,role);
-      await screenshot('payments-desktop');
+      for (const url of ['/penjualan/pesanan','/penjualan/katalog','/master/customers','/master/products']) await checkFilters(url,role);
       const shortcut=await evaluate(`(() => {
         document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'/',bubbles:true,cancelable:true}));
         return document.activeElement.matches('[data-workspace-search]');
       })()`);
       if (!shortcut) throw new Error('Workspace search shortcut did not focus the field');
-      await go('/penjualan/pembayaran?status=verified&q=SO');
-      await waitFor(`location.search.includes('status=verified') && document.querySelector('.filters input[type=search]')?.value === 'SO'`);
-      if (!await evaluate(`new URL(document.querySelector('a[aria-label="Reset filter"]').href).search === ''`)) throw new Error('Payment reset does not clear the filters');
     }
     if (role==='sales' && stockFixture) {
       await checkSalesDetails(role);
@@ -109,7 +105,13 @@ try {
       await checkPage('/laporan?module=inventory',role,1366,'Habis atau stok rendah','stock-report-desktop');
       for(const [url,name]of [['/laporan?print=1','laporan-demo'],['/laporan?module=procurement&print=1','pengadaan-demo']]){await go(url);const pdf=await cdp('Page.printToPDF',{printBackground:true,preferCSSPageSize:true});await writeFile(path.join(output,name+'.pdf'),Buffer.from(pdf.data,'base64'));checks.push({role,page:url,pdf:true});}
     }
-    if(role==='assistant'){await checkFilters('/penjualan/pembayaran',role);await screenshot('assistant-payments');await go('/pengaturan-harga');await screenshot('assistant-pricing');}
+    if(role==='assistant'){
+      await checkFilters('/penjualan/pembayaran',role);await screenshot('assistant-payments');
+      await go('/penjualan/pembayaran?status=verified&q=SO');
+      await waitFor(`location.search.includes('status=verified') && document.querySelector('.filters input[type=search]')?.value === 'SO'`);
+      if (!await evaluate(`new URL(document.querySelector('a[aria-label="Reset filter"]').href).search === ''`)) throw new Error('Payment reset does not clear the filters');
+      await go('/pengaturan-harga');await screenshot('assistant-pricing');
+    }
     if(role==='qc'){await go('/produksi/qc');await screenshot('quality-desktop');}
     if(role==='warehouse'){
       await screenshot('warehouse-desktop');
@@ -137,10 +139,14 @@ try {
     if(!await evaluate('document.body.classList.contains("sidebar-open")'))throw new Error('Mobile menu did not open for '+role);
     if(role==='sales'){
       await cdp('Emulation.setDeviceMetricsOverride',{width:320,height:720,deviceScaleFactor:1,mobile:true});
-      await checkFilters('/penjualan/pembayaran?status=verified&q=SO',role);
-      await screenshot('payments-mobile');
+      await checkFilters('/penjualan/pesanan?status=confirmed',role);
       await evaluate('document.querySelector("[data-mobile-search]").click()');
       await waitFor(`location.pathname === '/search' && !!document.querySelector('main [data-workspace-search]')`);
+    }
+    if(role==='assistant'){
+      await cdp('Emulation.setDeviceMetricsOverride',{width:320,height:720,deviceScaleFactor:1,mobile:true});
+      await checkFilters('/penjualan/pembayaran?status=verified&q=SO',role);
+      await screenshot('payments-mobile');
     }
     if(role==='leader') await checkFilters('/laporan',role);
     await cdp('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});

@@ -63,7 +63,7 @@ class DashboardController extends Controller
                 ['label' => 'Penjualan bulan ini', 'value' => Format::short($month->sum('total')), 'icon' => 'wallet', 'note' => $month->count().' pesanan disahkan', 'tone' => 'blue', 'href' => route('orders.index')],
                 ['label' => 'Pesanan berjalan', 'value' => $orders->where('status', 'confirmed')->count(), 'icon' => 'bag', 'note' => 'Pantau proses pemenuhan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'confirmed'])],
                 ['label' => 'Pesanan Custom berjalan', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->count(), 'icon' => 'bag', 'note' => 'Lihat progres dari detail pesanan', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom'])],
-                ['label' => 'Bukti menunggu konfirmasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Cocokkan dengan penerimaan dana', 'tone' => 'yellow', 'href' => route('payments.index', ['status' => 'pending'])],
+                ['label' => 'Bukti menunggu konfirmasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Konfirmasi dari detail pesanan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'draft'])],
             ],
             'production','operator' => [
                 ['label' => 'SPK aktif', 'value' => $works->count(), 'icon' => 'factory', 'note' => 'Pekerjaan yang sedang berjalan', 'tone' => 'blue', 'href' => route('production.index')],
@@ -102,7 +102,7 @@ class DashboardController extends Controller
                     'description' => $readyToConfirm->take(3)->pluck('number')->join(', '), 'href' => route('orders.index', ['status' => 'draft'])];
             }
             if ($pendingPayments) {
-                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' bukti menunggu konfirmasi', 'description' => 'Konfirmasi setelah dana diterima.', 'href' => route('payments.index', ['status' => 'pending'])];
+                $priorities[] = ['icon' => 'wallet', 'tone' => 'yellow', 'title' => $pendingPayments.' bukti menunggu konfirmasi', 'description' => 'Konfirmasi dari riwayat pembayaran pesanan setelah dana diterima.', 'href' => route('orders.index', ['status' => 'draft'])];
             }
             $unpaid = $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding > 0);
             if ($unpaid->count()) {
