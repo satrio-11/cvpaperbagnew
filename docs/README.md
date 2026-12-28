@@ -1,12 +1,27 @@
 # Dokumentasi ISCP
 
+```text
+docs/
+├── katalog/
+│   ├── snapshot-tas-kain-murah.csv
+│   └── snapshot-tas-kain-murah.json
+├── bukti-integrasi/
+├── riwayat/
+│   ├── RIWAYAT-INTEGRASI-BRANCH.md
+│   └── SOP-DAN-ASUMSI.md
+├── IMPOR-KATALOG.md
+├── MATRIKS-PENGUJIAN.md
+├── PANDUAN-DEMO.md
+└── PANDUAN-JALANKAN-TESTING.md
+```
+
 | Keperluan | Dokumen |
 |---|---|
 | Menjalankan aplikasi dan mencoba alur | [Panduan demo](PANDUAN-DEMO.md) · [Alur penyerahan](ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](QC-TIGA-TITIK.md) |
-| Menjalankan pengujian | [Panduan pengujian manual](PANDUAN-JALANKAN-TESTING.md) · [Matriks pengujian](MATRICS-PENGUJIAN.md) |
+| Menjalankan pengujian | [Panduan pengujian manual](PANDUAN-JALANKAN-TESTING.md) · [Matriks pengujian](MATRIKS-PENGUJIAN.md) |
 | Memeriksa implementasi dan hasil uji | [Perubahan Satrio](PERUBAHAN-SATRIO.md) · [Hasil pengujian](HASIL-PENGUJIAN.md) · [Daftar perbaikan](DAFTAR-BUG-DAN-PERBAIKAN.md) |
 | Membaca desain sistem | [Rancangan sistem](RANCANGAN-SISTEM.md) · [ERD](ERD-detail.mmd) · [Skema JSON](schema-aktual.json) · [Audit dan asumsi](AUDIT-DAN-ASUMSI.md) |
-| Mengelola referensi katalog | [Panduan impor katalog](IMPOR-KATALOG.md) · [Snapshot JSON untuk aplikasi](katalog/taskainmurah-catalog.snapshot.json) · [CSV untuk peninjauan](katalog/taskainmurah-catalog.snapshot.csv) |
+| Mengelola referensi katalog | [Panduan impor katalog](IMPOR-KATALOG.md) · [Snapshot JSON untuk aplikasi](katalog/snapshot-tas-kain-murah.json) · [CSV untuk peninjauan](katalog/snapshot-tas-kain-murah.csv) |
 | Menyiapkan laporan dan menelusuri keputusan lama | [Laporan Word](LAPORAN-SISTEM-ISCP.docx) · [Laporan Markdown](LAPORAN-SISTEM-ISCP.md) · [Arsip hasil uji](riwayat/HASIL-UJI.md) · [SOP dan asumsi](riwayat/SOP-DAN-ASUMSI.md) · [Riwayat integrasi branch](riwayat/RIWAYAT-INTEGRASI-BRANCH.md) |
 
 Berkas dalam direktori **riwayat** mencatat versi, keputusan, dan hasil pengujian pada waktu masing-masing.

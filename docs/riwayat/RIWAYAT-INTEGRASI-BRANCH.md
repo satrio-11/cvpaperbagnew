@@ -26,7 +26,7 @@ Commit artefak utama: `db1a04d` (`docs: audit lecturer feedback and prepare affa
 | `CATATAN-DOSEN.md` | Ringkasan transkripsi dan pemisahan arahan dosen dari usulan tim. |
 | `SOP-DAN-ASUMSI.md` | Aturan yang teramati dan pertanyaan perusahaan. |
 | `IMPOR-KATALOG.md` | Kualitas data, mapping dan batas snapshot. |
-| `../katalog/taskainmurah-catalog.snapshot.json` / `.csv` | 109 referensi produk nyata; belum diimpor sebagai master operasional. |
+| `../katalog/snapshot-tas-kain-murah.json` / `.csv` | 109 referensi produk nyata; belum diimpor sebagai master operasional. |
 | `../../scripts/Export-Catalog.ps1` | Mengambil ulang listing publik; tidak menyentuh database. |
 | `PROMPT-INTEGRASI-HISTORIS.txt` | Arsip arahan implementasi, migrasi, dan pengujian pada saat itu. |
 

@@ -1,5 +1,5 @@
 ARSIP ARAHAN INTEGRASI, DESEMBER 2026
-Lihat ../README.md untuk pembagian branch tim dan panduan yang berlaku.
+Lihat ../README.md untuk nama berkas, pembagian branch tim, dan panduan yang berlaku. Nama berkas yang tertulis dalam arahan berikut mengikuti arsip saat itu.
 
 KONTEKS TERVERIFIKASI DAN CARA MEMAKAI PROMPT INI
 Dokumen ini disiapkan sebagai prompt implementasi untuk pekerjaan berikutnya. Pembuatan dokumen ini sendiri bukan bukti fitur di bawah sudah selesai. Saat pengguna meminta menjalankan prompt ini, audit lalu implementasikan sampai selesai dan laporkan bukti aktual.

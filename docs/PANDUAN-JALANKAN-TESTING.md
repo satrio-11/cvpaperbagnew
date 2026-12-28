@@ -19,7 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Demo.ps1
 | Pengiriman | Buat dua surat jalan untuk satu pesanan, lalu unggah bukti penerimaan per surat jalan. | Pesanan lunas selesai setelah kedua penerimaan tercatat. Ongkir dibebankan sekali. |
 | Katalog dan tampilan | Buka katalog, ubah filter, periksa foto, lalu buka PDF. Ulangi di desktop dan ponsel. | Daftar dan PDF sesuai filter. Tombol utama, informasi harga, dan kontrol ukuran tulisan terbaca. |
 
-Catat tanggal, branch, browser, peran, nomor dokumen, hasil aktual, dan status setiap skenario. Tulis langkah reproduksi saat menemukan masalah. [Matriks dan hasil terdahulu](MATRICS-PENGUJIAN.md).
+Catat tanggal, branch, browser, peran, nomor dokumen, hasil aktual, dan status setiap skenario. Tulis langkah reproduksi saat menemukan masalah. [Matriks dan hasil terdahulu](MATRIKS-PENGUJIAN.md).
 
 ## Regresi pengembang
 

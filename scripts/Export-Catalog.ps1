@@ -86,8 +86,8 @@ $snapshot = [ordered]@{
     products = $rows.ToArray()
 }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-$jsonPath = Join-Path $OutputDirectory 'taskainmurah-catalog.snapshot.json'
-$csvPath = Join-Path $OutputDirectory 'taskainmurah-catalog.snapshot.csv'
+$jsonPath = Join-Path $OutputDirectory 'snapshot-tas-kain-murah.json'
+$csvPath = Join-Path $OutputDirectory 'snapshot-tas-kain-murah.csv'
 $snapshot | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
 $rows | Select-Object source_url, source_listing_url, source_product_id, name,
     @{Name='category_slugs'; Expression={$_.category_slugs -join '|'}},
