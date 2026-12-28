@@ -11,11 +11,10 @@ Finalisasi [alur penyerahan barang](ALUR-PENYERAHAN-FINAL.md) diperiksa pada dat
 | Tampilan | 183 pemeriksaan lintas peran lulus pada desktop dan ponsel dengan tulisan 22 px. Surat jalan antar perusahaan dan ekspedisi diperiksa pada 1366 px dan 390 px serta dirender sebagai PDF A4. |
 | Pemeriksaan tambahan | 62 pemeriksaan filter, navigasi, stok dan PDF lulus setelah tinggi kontrol filter disamakan. Pemeriksaan tiga titik QC juga lulus. |
 | Regresi katalog | 24 pemeriksaan lulus, termasuk impor ulang, foto lokal, penetapan harga, cetak otorisasi, ambil sendiri bertahap, dan log produksi. |
-| Katalon | Pengujian penyerahan menggunakan Laravel dan browser sesuai arahan pengguna. |
 
 Migrasi nama kurir dan lampiran pengeluaran diterapkan pada database demo lokal. Transaksi dan lampiran demo dicadangkan sebelum penerapan migrasi lampiran pengeluaran.
 
-Pembaruan rekomendasi bahan SPK, uji konkurensi, dan proyek Katalon dicatat pada [Hasil pengujian BOM dan integrasi](HASIL-PENGUJIAN.md).
+Pembaruan rekomendasi bahan SPK dan uji konkurensi dicatat pada [Hasil pengujian BOM dan integrasi](HASIL-PENGUJIAN.md).
 
 ## Penerimaan pelanggan dan antarmuka operasional
 
@@ -209,6 +208,6 @@ Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname
 
 Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
 
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
+Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
 Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

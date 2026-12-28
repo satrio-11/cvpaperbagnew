@@ -21,7 +21,7 @@ Database demo lokal sudah dicadangkan sebelum migrasi. Pada instalasi lain, laku
 - Hasil akhir: **79 pengujian PHPUnit dan 1.242 assertion lulus**, serta kompilasi 78 Blade view lulus.
 - PHPUnit menguji kelengkapan dan urutan ketiga titik, hasil potong/cetak tanpa pemeriksaan QC, batas jumlah antar tahap, rework pada ketiga titik, serta stok yang baru berubah setelah penerimaan Gudang.
 - Pada pengujian awal, browser memeriksa Ready Stock, Custom dengan dua tahap tanpa QC dan tiga pemeriksaan QC, Restock, serta pembayaran, pembatalan, dan refund. Form SPK, penanda tahap, dan petunjuk antrean juga diperiksa di desktop dan ponsel.
-- Keyword Katalon disesuaikan agar memilih ketiga titik wajib dan memeriksa ketiganya. Katalon Studio dan perangkat fisik belum dijalankan ulang.
+- Periksa ketiga titik secara manual sesuai [matriks pengujian](pengujian/MATRIKS-MANUAL.md).
 
 Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](HASIL-UJI-TERBARU.md).
 

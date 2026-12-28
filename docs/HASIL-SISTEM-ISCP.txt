@@ -17,7 +17,7 @@ Restock memakai BOM produk asal. Untuk Custom, Penjualan dapat memilih produk ka
 
 Perhitungan memakai target × pemakaian per pcs × (1 + cadangan / 100). Lembar, buah dan pcs dibulatkan ke atas pada rekomendasi. Berat dan volume memakai hingga tiga desimal. Contoh tali dua buah per pcs untuk 50 pcs dengan cadangan 5% menghasilkan 105 buah. Kalau stok bebas setelah komitmen SPK sebelumnya 80 buah, kekurangan tampil sebesar 25 buah. Kebutuhan ditetapkan ketika SPK terbit. Gudang mengurangi stok saat bahan benar-benar diserahkan, dan rekomendasi pembelian membaca kebutuhan yang masih terbuka.
 
-Pengembangan ini lulus 59 tes Laravel dengan 1.034 asersi, kompilasi 64 view Blade, empat skenario Chrome end-to-end, dan uji konkurensi pada MySQL serta SQLite. Koleksi 14 suite dijalankan melalui Katalon Studio 11.8.0 dengan profil Lokal. Putaran pertama mencatat 13 Passed, 3 Failed, dan 4 Error. Pengujian ulang setelah perbaikan pertama lulus 7 dari 8 eksekusi. Verifikasi logout dan Restock kemudian lulus 3 dari 3 eksekusi. Keenam belas kasus unik telah memiliki hasil Passed dari rangkaian tersebut. Profil LAN tersedia untuk server pengujian. Lihat HASIL-PENGUJIAN.md dan README-KATALON.md.
+Pengembangan ini lulus 59 tes Laravel dengan 1.034 asersi, kompilasi 64 view Blade, empat skenario Chrome end-to-end, dan uji konkurensi pada MySQL serta SQLite. Lihat HASIL-PENGUJIAN.md.
 
 PENGGUNA DAN TANGGUNG JAWAB
 
@@ -182,6 +182,6 @@ Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname
 
 Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
 
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
+Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
 Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

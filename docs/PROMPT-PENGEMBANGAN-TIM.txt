@@ -13,7 +13,7 @@ Gap kode yang terbukti pada inspeksi: issueMaterial menaikkan issued dan dapat m
 
 File Draw.io terbaru ADA: docs/ISCP_PERT12_FINAL_2026-12-22.drawio, 11 halaman konteks/DFD/ERD. Cocokkan dengan hasil implementasi, jangan mengklaim tidak tersedia. schema-aktual.json/ERD-detail.mmd yang ada merupakan snapshot, bukan hasil inspeksi database hidup pada sesi analisis. Dokumen lama dapat berisi riwayat kebijakan yang sudah diganti; utamakan source dan aturan terbaru yang sah.
 
-Batas bukti sesi analisis: vendor/autoload.php belum tersedia, aplikasi/browser/DB/PDF/LAN/Katalon belum diuji ulang. Angka 59 tes dan 1.034 asersi adalah laporan historis. Siapkan dependensi serta DB uji yang aman dan rekam baseline sendiri. Jangan menjalankan seeder/reset pada DB kerja. Perubahan UI perlu screenshot sebelum/sesudah saat runtime sudah tersedia.
+Batas bukti sesi analisis: vendor/autoload.php belum tersedia, aplikasi/browser/DB/PDF/LAN belum diuji ulang. Angka 59 tes dan 1.034 asersi adalah laporan historis. Siapkan dependensi serta DB uji yang aman dan rekam baseline sendiri. Jangan menjalankan seeder/reset pada DB kerja. Perubahan UI perlu screenshot sebelum/sesudah saat runtime sudah tersedia.
 
 Kriteria tambahan: screenshot/layout harus membantu pekerjaan nyata. Detail order tampilkan status pembayaran, desain, jadwal, kesiapan fisik dan bukti terpisah; transfer tampilkan jumlah diminta/disiapkan/keluar/diterima/selisih beserta satuan; action utama mengikuti peran. Kalender daftar mingguan boleh didahulukan dari Gantt kompleks. Format A4 jangan menampilkan template tanda tangan kosong sebagai bukti sah. Saat memperbarui dokumen hasil dan laporan lama, pisahkan rencana dari implementasi serta hasil tes aktual.
 
@@ -30,12 +30,12 @@ Prioritas utama dosen: sistem harus mengendalikan perpindahan barang fisik, iden
 Baca AGENTS.md dan instruksi repo. Audit source, git history, route, middleware/policy, controller/service, model, migration, seeder, Blade/CSS/JS, pengujian, data dan template PDF. Cocokkan dengan berkas pendukung:
 - docs/CATATAN-DOSEN.md: ringkasan transkripsi terbaru. Gunakan transkrip lampiran bila tersedia; bagian audio tidak jelas jangan dijadikan ketentuan pasti. Jangan meminta ulang lampiran bila ringkasan cukup untuk melanjutkan.
 - HASIL-SISTEM-ISCP.txt, RANCANGAN-SISTEM.md, LAPORAN-SISTEM-ISCP.md/.docx, AUDIT-DAN-ASUMSI.md, schema-aktual.json, ERD-detail.mmd.
-- PANDUAN-DEMO.md, README-KATALON.md, PANDUAN-JALANKAN-TESTING.md, HASIL-UJI.md, HASIL-PENGUJIAN.md, MATRICS-PENGUJIAN.md dan DAFTAR-BUG-DAN-PERBAIKAN.md.
+- PANDUAN-DEMO.md, pengujian/README.md, HASIL-UJI.md, HASIL-PENGUJIAN.md, pengujian/MATRIKS-MANUAL.md dan DAFTAR-BUG-DAN-PERBAIKAN.md.
 Jika berkas tidak ada di repo, gunakan lampiran yang diberikan; jangan mengarang hasil pemeriksaan. Source dan skema aktual adalah baseline teknis; dokumen dosen adalah dasar kebutuhan baru. Temukan ketidaksinkronan dan dokumentasikan keputusan.
 
 Baseline yang dilaporkan: Laravel 12/Blade/aset lokal, MySQL cvpaperbagnew pada Laragon, SQLite terpisah untuk demo/test, Dompdf, sembilan peran, BOM, reservasi dan ledger stok, QC/rework, pengadaan, pembayaran, surat jalan, katalog, dan laporan. Tabel aktual yang relevan: orders, order_lines, agreements, payments, items, boms, reservations, production_requests, work_orders, stages, material_requirements, material_additions, qc_submissions, qc_inspections, shipments, shipment_lines, purchase_orders/lines/receipts, stock_movements, audit_events, operations. SPK sudah mempunyai start_date dan due_date; jangan membuat jadwal duplikat tanpa alasan. Penyerahan material sudah punya issued tetapi perlu membedakan penerimaan. Agreements sudah memiliki versi, snapshot dan path bukti/desain; tingkatkan fungsi ini, jangan mengulang dari nol.
 
-Baseline pengujian yang dilaporkan: 59 Laravel tests/1.034 assertions, 64 view terkompilasi, 4 skenario Chrome, uji concurrent MySQL/SQLite, 16 kasus unik Katalon Passed secara gabungan beberapa putaran (bukan semuanya lulus sekaligus). Jalankan ulang sesuai kemampuan sebelum dan setelah pengembangan; catat hasil nyata. Jangan mengklaim angka lama sebagai hasil baru.
+Baseline pengujian yang dilaporkan: 59 Laravel tests/1.034 assertions, 64 view terkompilasi, 4 skenario Chrome, uji concurrent MySQL/SQLite. Jalankan ulang sesuai kemampuan sebelum dan setelah pengembangan; catat hasil nyata. Jangan mengklaim angka lama sebagai hasil baru.
 
 Hasil audit: buat docs/AUDIT-INTEGRASI-TIM.md berisi kondisi aktual, gap dosen, prioritas, file terdampak, risiko, rencana migrasi, kriteria penerimaan dan asumsi perlu validasi. Setelah audit langsung implementasikan, kecuali tindakan destruktif atau akses tidak berizin yang harus dihentikan. Jangan berhenti pada rekomendasi saja.
 
@@ -175,8 +175,8 @@ Siapkan skenario demo terpisah: A Ready Stock dengan produk katalog nyata dan st
 
 16. PENGUJIAN DAN KRITERIA DONE
 - Jalankan tes baseline dan regresi existing. Tambahkan Feature/Unit test untuk setiap aturan bagian 4–11; uji role akses URL/PDF/attachment, validasi server, idempotency, race condition dua permintaan stok/slot, no-double-mutation, quantity decimals, fixture dan import ulang, rollback gagal, data historis, flow parsial dan pengecualian.
-- Browser E2E: alur A–D, lintas sesi per role, UI desktop/laptop, PDF benar-benar terbuka (status, mime, konten/halaman) dan dokumen bisa dicetak, upload valid/invalid, back/reload tidak menggandakan transaksi. Periksa console/network error/HTTP 500. Gunakan DB test khusus, jangan menjalankan Katalon terhadap data kerja.
-- Update Katalon project, test cases, object repository, keyword, suite, profil Lokal/LAN, matrix dan panduan. Pertahankan kasus lama dan selector stabil (id/data-testid). Jika Katalon Studio tersedia, refresh project dan jalankan suite; jika tidak, beri status BELUM DIJALANKAN beserta alasan dan langkah manual, jangan membuat report fake. Catat putaran awal dan rerun terpisah, Passed/Failed/Error, jumlah unik, evidence JUnit/HTML bila ada. Jangan mengubah test untuk membenarkan bug. Jika licensi KRE/GUI terbatas, gunakan tes Laravel/browser yang tersedia dan laporkan cakupan.
+- Browser E2E: alur A–D, lintas sesi per role, UI desktop/laptop, PDF benar-benar terbuka (status, mime, konten/halaman) dan dokumen bisa dicetak, upload valid/invalid, back/reload tidak menggandakan transaksi. Periksa console/network error/HTTP 500. Gunakan DB test khusus, hindari data kerja.
+- Jalankan skenario manual dan catat hasil setiap putaran beserta bukti pada salinan matriks pengujian.
 - Uji DB MySQL dan SQLite yang tersedia secara nyata; jika salah satunya tidak ada, jangan klaim lulus. Uji migration restore dan ledger reconciliation, concurrency. Laravel view:cache/clear, lint dan resource assets sesuai repo. Pastikan tidak ada regresi utama Ready Stock/Custom/DP/refund/revisi/PO/BOM/QC/retur/laporan yang sudah bekerja.
 - Done hanya jika workflow utama terintegrasi, fitur penting selesai atau kendala dilaporkan spesifik, bukti dan jadwal benar-benar berfungsi, akses aman, master import tervalidasi dan mode terpisah, dokumentasi sesuai implementasi, commit/push affa terverifikasi (atau blocker dilaporkan). Jangan mengaku sukses jika belum diuji.
 
@@ -195,7 +195,7 @@ Fase 1: data katalog + pemisahan demo/operasional, dokumen Ready Stock dan perse
 Fase 2: penjadwalan lintas divisi dan perencanaan bahan sebelum SPK, migrasi safe.
 Fase 3: transfer bahan dua pihak, supplier, progres harian, QC dan serah hasil.
 Fase 4: penyederhanaan UI/UX lintas peran, dokumen PDF lengkap, LAN demo.
-Fase 5: pengujian regresi, concurrency, Katalon jika tersedia, dokumentasi, commit dan push affa.
+Fase 5: pengujian regresi, concurrency, uji manual, dokumentasi, commit dan push affa.
 Jika ada tahapan yang saling tergantung, lakukan migrasi/service terlebih dahulu; setiap commit harus konsisten dan dapat direview. Boleh menyesuaikan fase teknis tanpa menghilangkan fitur.
 
 19. OUTPUT AKHIR YANG HARUS DILAPORKAN CODEX

@@ -23,7 +23,7 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 Dokumentasi:
 
 - [Hasil pengujian terbaru](docs/HASIL-UJI-TERBARU.md)
-- Rekomendasi bahan SPK, regresi Laravel, dan pengujian antarmodul · [Hasil pengujian](docs/HASIL-PENGUJIAN.md) · [Proyek Katalon](docs/README-KATALON.md) · [Cara menjalankan pengujian](docs/PANDUAN-JALANKAN-TESTING.md)
+- [Panduan pengujian manual](docs/pengujian/README.md) · [Matriks manual](docs/pengujian/MATRIKS-MANUAL.md) · [Riwayat regresi](docs/HASIL-PENGUJIAN.md)
 
 - [Hasil sistem dan seluruh alur operasional (TXT)](docs/HASIL-SISTEM-ISCP.txt)
 - Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)

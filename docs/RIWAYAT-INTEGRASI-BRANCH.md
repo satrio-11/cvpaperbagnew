@@ -51,7 +51,7 @@ Tabel berikut merupakan riwayat sebelum implementasi. Versi integrasi tim mencat
 | Data operasional | Tidak ada import DB atau penetapan saldo, BOM, satuan/SKU asli. |
 | Parser PowerShell dan konsistensi JSON/CSV | Diperiksa sebelum commit; rincian hasil pada output validasi pekerjaan. |
 | Sintaks JavaScript existing | `node --check public/assets/app.js` berhasil; tidak ada perubahan JavaScript. |
-| Laravel / browser / PDF / migrasi / MySQL / SQLite / Katalon / LAN | Belum dijalankan ulang. `vendor/autoload.php` belum tersedia. Angka pada laporan 21 Desember adalah historis. Tidak ada perubahan fitur yang dinyatakan lulus pada sesi ini. |
+| Laravel / browser / PDF / migrasi / MySQL / SQLite /  LAN | Belum dijalankan ulang. `vendor/autoload.php` belum tersedia. Angka pada laporan 21 Desember adalah historis. Tidak ada perubahan fitur yang dinyatakan lulus pada sesi ini. |
 | Screenshot UI baru | Belum dibuat; rekomendasi berdasarkan source, bukan audit visual runtime. |
 
 ## Membandingkan pekerjaan teman nanti

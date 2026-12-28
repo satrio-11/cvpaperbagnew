@@ -57,6 +57,6 @@ Percobaan awal tes sempat gagal karena APP_KEY belum dibuat dan GD CLI belum akt
 - Identifikasi komponen bahan sejak penawaran belum menjadi formulir terstruktur baru; BOM/perencanaan final existing sebelum SPK tetap digunakan. Dokumen pengembalian sisa dua pihak dan dokumen penerimaan supplier terpisah belum dilengkapi pada versi ini.
 - Surat jalan existing dihasilkan pada pencatatan pengeluaran; persiapan SJ terpisah sebelum pengeluaran dan penerimaan sebagian per baris dalam satu SJ masih perlu dikembangkan. Pengiriman parsial melalui beberapa SJ sudah diuji.
 - Format tanda tangan/bukti perusahaan, kapasitas, BOM, satuan/ukuran, harga resmi dan saldo fisik masih perlu konfirmasi. Tidak ada deteksi tanda tangan otomatis atau asumsi bahwa klik petugas merupakan persetujuan pelanggan.
-- **MySQL, LAN fisik beberapa laptop dan Katalon GUI/KRE belum diuji ulang.** Keyword Katalon diperbarui untuk jadwal, bukti dan penerimaan dua pihak; perlu Refresh, kompilasi dan eksekusi di Studio. Diagram Draw.io teman dipertahankan; ERD/schema baru tersedia sebagai acuan sinkronisasi diagram, bukan klaim semua halaman Draw.io sudah disunting.
+- **MySQL dan LAN fisik beberapa laptop belum diuji ulang.** Diagram Draw.io teman dipertahankan; ERD/schema baru tersedia sebagai acuan sinkronisasi diagram, bukan klaim semua halaman Draw.io sudah disunting.
 
 Dokumen audit/prompt awal tetap menjadi backlog. Jangan menganggap seluruh 19 bagian prompt telah selesai hanya karena versi implementasi ini dapat dijalankan.

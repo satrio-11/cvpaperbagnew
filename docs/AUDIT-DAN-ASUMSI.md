@@ -6,7 +6,7 @@
 - Standar bahan memakai master Gudang, pemakaian per pcs, cadangan dan catatan penggunaan. Sistem membulatkan rekomendasi lembar, buah, dan pcs ke atas. Bahan yang dapat ditimbang atau diukur menggunakan sampai tiga desimal. Entri manual lembar masih mendukung potongan. Cadangan mengubah jumlah bahan.
 - Formulir SPK menampilkan stok bebas setelah komitmen SPK aktif dan jumlah yang kurang. Kepala Produksi bisa memakai ulang rekomendasi, mengganti bahan, mengubah jumlah serta cadangan, atau menambah dan menghapus komponen. SPK menyimpan standar dan keputusan terbit. Jika BOM berubah saat formulir terbuka, server meminta peninjauan ulang sebelum penyimpanan. Stok bergerak saat penyerahan fisik.
 - Pengadaan membaca kebutuhan dari tabel yang sudah dipakai Gudang. Draf SPK hanya menampilkan perhitungan. Setelah terbit, kebutuhan yang disimpan masuk perhitungan pengadaan bersama minimum, target, komitmen, PO yang telah dikirim serta pengajuan aktif.
-- Cadangan dan migrasi, uji integrasi, perbaikan bug, dan batas eksekusi Katalon dicatat pada [Hasil pengujian](HASIL-PENGUJIAN.md).
+- Cadangan dan migrasi, uji integrasi dan perbaikan bug dicatat pada [Hasil pengujian](HASIL-PENGUJIAN.md).
 
 ## Penerimaan pelanggan dan antarmuka operasional
 
@@ -144,6 +144,6 @@ Katalog kini mempunyai preview/import idempotent, status verifikasi harga/opname
 
 Custom baru memakai slot tentatif yang dikonfirmasi Kepala Produksi sebelum kesepakatan; jadwal disimpan bersama versi desain dan menjadi tanggal SPK. Transfer bahan membedakan persiapan, pengeluaran dan penerimaan akun Produksi. Pengambilan pelanggan menunggu bukti; output QC final menunggu dokumen Produksi dan penerimaan Gudang sebelum stok bertambah. Log harian terhubung ke pengajuan QC agar jumlah tidak dihitung dua kali. Dokumen baru mendukung A4/PDF dan akses per peran.
 
-Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL, LAN fisik dan eksekusi Katalon belum diuji ulang. Keyword Katalon disesuaikan; hasil lama bukan hasil baru.
+Pengujian baru: 76 tes Laravel / 1.190 asersi lulus pada SQLite, 72 Blade terkompilasi, browser Edge lintas peran dan tiga ukuran layar, 14 pemeriksaan integritas E2E, lima simulasi konkurensi serta migrasi/rollback/backup-restore SQLite lulus. MySQL dan LAN fisik belum diuji ulang.
 
 Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-JALANKAN-TIM.md](PANDUAN-JALANKAN-TIM.md). ERD/schema dihasilkan dari demo yang sudah dimigrasikan; Draw.io teman tidak diubah. Stock aktual, harga resmi, kapasitas dan SOP bukti tetap perlu validasi perusahaan.

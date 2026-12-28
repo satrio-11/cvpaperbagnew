@@ -37,11 +37,11 @@ $spec = ['material' => 'Kraft Paper', 'grammage' => 150, 'dimensions' => '25 × 
 $product = Item::create(['code' => 'E2E-PROD', 'name' => 'E2E Paperbag Kraft', 'kind' => 'product', 'unit' => 'pcs',
     'price' => 2500, 'minimum' => 120, 'target' => 200, 'spesifikasi_bom' => $spec]);
 $material = Item::create(['code' => 'E2E-KRAFT', 'name' => 'E2E Kraft 150 gsm', 'kind' => 'material', 'unit' => 'lembar', 'minimum' => 220, 'target' => 1000]);
-$stock = Item::create(['code' => 'KS-STOK', 'name' => 'Katalon Paperbag Siap Jual', 'kind' => 'product', 'unit' => 'pcs',
+$stock = Item::create(['code' => 'KS-STOK', 'name' => 'Uji Paperbag Siap Jual', 'kind' => 'product', 'unit' => 'pcs',
     'price' => 2500, 'minimum' => 30, 'target' => 200]);
-$restock = Item::create(['code' => 'KS-RESTOCK', 'name' => 'Katalon Paperbag Restock', 'kind' => 'product', 'unit' => 'pcs',
+$restock = Item::create(['code' => 'KS-RESTOCK', 'name' => 'Uji Paperbag Restock', 'kind' => 'product', 'unit' => 'pcs',
     'price' => 2500, 'minimum' => 500, 'target' => 800]);
-$supply = Item::create(['code' => 'KS-BAHAN', 'name' => 'Katalon Kertas Restock', 'kind' => 'material', 'unit' => 'lembar',
+$supply = Item::create(['code' => 'KS-BAHAN', 'name' => 'Uji Kertas Restock', 'kind' => 'material', 'unit' => 'lembar',
     'minimum' => 100, 'target' => 200, 'supplier_id' => Supplier::first()->id]);
 DB::transaction(function () use ($leader, $product, $material, $stock) {
     Ledger::move($leader, $product, 200, 'Saldo awal', 'E2E', 'e2e-open-product');
