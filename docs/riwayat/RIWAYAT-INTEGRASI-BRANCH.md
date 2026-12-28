@@ -1,4 +1,6 @@
-# Review branch affa dan pengembangan tim
+# Riwayat integrasi branch tim
+
+Catatan ini merekam integrasi Desember 2026. [Pemetaan branch tim saat ini](../README.md#branch-tim).
 
 ## Identitas dan lingkup
 
@@ -7,42 +9,30 @@
 - Lokal awal: `main`, `4afbac710afbd2a85e67386b6442a7d569a1036c`, bersih.
 - Basis `affa`: `origin/main` yang sudah di-fetch, SHA `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`.
 - Perbedaan remote terbaru yang sudah disertakan sebagai basis: satu file `docs/ISCP_PERT12_FINAL_2026-12-22.drawio`. Tidak ada perubahan source aplikasi antara kedua SHA tersebut.
-- Lingkup sekarang mencakup implementasi katalog/verifikasi, jadwal bersama, dokumen dan penerimaan fisik dua pihak, log harian/QC, tampilan, tiga migrasi additive dan pengujian. [Hasil aktual serta batasnya](AFFA-HASIL-PENGEMBANGAN.md). Diagram Draw.io teman tetap dipertahankan; ERD/schema diperbarui dari database demo terpisah.
+- Lingkup integrasi saat itu mencakup implementasi katalog/verifikasi, jadwal bersama, dokumen dan penerimaan fisik dua pihak, log harian/QC, tampilan, tiga migrasi additive dan pengujian. [Hasil aktual serta batasnya](HASIL-PENGEMBANGAN-TIM.md). Diagram Draw.io teman tetap dipertahankan; ERD/schema diperbarui dari database demo terpisah.
 - Commit hasil dan status push harus diperiksa dari Git, bukan dari teks rencana ini. SHA commit yang memuat dokumen ini tidak dapat dicantumkan di dalam dirinya sendiri. Laporan akhir pekerjaan menyampaikan hasil push dan verifikasi remote.
 
 Branch mengisolasi source. Branch tidak mengisolasi database atau storage; pengembangan berikutnya memerlukan database dev/test sendiri dan port sendiri bila dua checkout dijalankan bersamaan.
 
 ## Riwayat push awal: berhasil
 
-Commit artefak utama: `db1a04d` (`docs: audit lecturer feedback and prepare affa development prompt`). Percobaan pertama ditolak HTTP 403 karena akun `affa54` belum mempunyai izin tulis. Setelah pengguna menyatakan akses sudah diberikan, push ulang `git push -u origin HEAD:refs/heads/affa` berhasil membuat branch remote. Verifikasi `git ls-remote --heads origin affa` menunjukkan SHA `73b46de32d1275831d230a80d38e751ff0725eae`, sama dengan HEAD lokal saat push tersebut. Upstream lokal sekarang `origin/affa`; working tree bersih.
-
-Catatan status ini diperbarui pada commit dokumentasi berikutnya. Gunakan perintah berikut dari branch `affa` untuk memeriksa atau mengunggah pembaruan selanjutnya:
-
-```powershell
-git branch --show-current
-git push -u origin HEAD:refs/heads/affa
-git rev-parse HEAD
-git ls-remote --heads origin affa
-git status --short --branch
-```
-
-Pastikan SHA lokal sama dengan hasil `ls-remote`. Jika remote `affa` diperbarui orang lain, fetch dan review lebih dulu; jangan force-push. Tetap gunakan refspec eksplisit untuk membatasi push ke `affa`. Tidak ada push atau merge ke `main` maupun branch teman.
+Commit artefak utama: `db1a04d` (`docs: audit lecturer feedback and prepare affa development prompt`). Percobaan pertama ditolak HTTP 403 karena akun `affa54` belum mempunyai izin tulis. Setelah pengguna menyatakan akses sudah diberikan, push ulang `git push -u origin HEAD:refs/heads/affa` berhasil membuat branch remote. Verifikasi `git ls-remote --heads origin affa` menunjukkan SHA `73b46de32d1275831d230a80d38e751ff0725eae`, sama dengan HEAD lokal saat push tersebut. Upstream lokal pada saat itu `origin/affa`; working tree bersih.
 
 ## Berkas untuk dipakai
 
 | Berkas | Kegunaan |
 |---|---|
-| `AFFA-AUDIT.md` | Gap nyata source, prioritas, saran UI dan kriteria penerimaan. |
-| `AFFA-CATATAN-DOSEN.md` | Ringkasan transkripsi dan pemisahan arahan dosen dari usulan tim. |
-| `AFFA-SOP-AND-ASSUMPTIONS.md` | Aturan yang teramati dan pertanyaan perusahaan. |
-| `AFFA-CATALOG-IMPORT.md` | Kualitas data, mapping dan batas snapshot. |
+| `AUDIT-INTEGRASI-TIM.md` | Gap nyata source, prioritas, saran UI dan kriteria penerimaan. |
+| `CATATAN-DOSEN.md` | Ringkasan transkripsi dan pemisahan arahan dosen dari usulan tim. |
+| `SOP-DAN-ASUMSI.md` | Aturan yang teramati dan pertanyaan perusahaan. |
+| `IMPOR-KATALOG.md` | Kualitas data, mapping dan batas snapshot. |
 | `../katalog/taskainmurah-catalog.snapshot.json` / `.csv` | 109 referensi produk nyata; belum diimpor sebagai master operasional. |
-| `../scripts/Export-AffaCatalog.ps1` | Mengambil ulang listing publik; tidak menyentuh database. |
-| `PROMPT_CODEX_ISCP_AFFA.txt` | Prompt lengkap untuk menjalankan pengembangan berikutnya, termasuk migrasi, fitur, UI, tes, dokumentasi dan push hanya affa. |
+| `../../scripts/Export-Catalog.ps1` | Mengambil ulang listing publik; tidak menyentuh database. |
+| `PROMPT-INTEGRASI-HISTORIS.txt` | Arsip arahan implementasi, migrasi, dan pengujian pada saat itu. |
 
 ## Pemeriksaan pada pekerjaan analisis
 
-Tabel berikut merupakan riwayat sebelum implementasi. Versi Affa mencatat 76 tes dan 1.190 asersi, 72 Blade, pemeriksaan browser, lima uji konkurensi SQLite, serta migrasi, rollback, dan pemulihan. Catatan historis tersedia di [laporan implementasi](AFFA-HASIL-PENGEMBANGAN.md). Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md).
+Tabel berikut merupakan riwayat sebelum implementasi. Versi integrasi mencatat 76 tes dan 1.190 asersi, 72 Blade, pemeriksaan browser, lima uji konkurensi SQLite, serta migrasi, rollback, dan pemulihan. Catatan historis tersedia di [laporan implementasi](HASIL-PENGEMBANGAN-TIM.md). Pemeriksaan versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md).
 
 | Pemeriksaan | Status / batas |
 |---|---|
@@ -76,7 +66,7 @@ git diff --stat origin/nama-branch-teman...origin/affa
 git diff origin/nama-branch-teman origin/affa -- app resources database routes tests
 ```
 
-Diff tiga titik memperlihatkan perubahan satu sisi sejak common ancestor; dua arah diperlukan untuk menilai kontribusi masing-masing. Diff dua titik membandingkan isi akhir. Gunakan SHA basis tetap di atas bila `main` sudah bergerak. Implementasi affa sekarang dapat dibandingkan; penilaian terhadap branch teman tetap menunggu nama branch, kode dan bukti pengujiannya.
+Diff tiga titik memperlihatkan perubahan satu sisi sejak common ancestor; dua arah diperlukan untuk menilai kontribusi masing-masing. Diff dua titik membandingkan isi akhir. Gunakan SHA basis tetap di atas bila `main` sudah bergerak. Pada saat audit, implementasi dapat dibandingkan; penilaian terhadap branch teman tetap menunggu nama branch, kode dan bukti pengujiannya.
 
 | Aspek penilaian | Bukti yang diminta sebelum memilih/menggabungkan |
 |---|---|

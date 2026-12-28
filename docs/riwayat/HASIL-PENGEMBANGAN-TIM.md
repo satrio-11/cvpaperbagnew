@@ -1,6 +1,6 @@
-# Hasil pengembangan branch affa
+# Hasil pengembangan integrasi tim
 
-26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AFFA-AUDIT.md). Branch basis tetap `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; tidak ada penggabungan ke main atau branch teman. Panduan menjalankan ada di [AFFA-PANDUAN-JALANKAN.md](../AFFA-PANDUAN-JALANKAN.md).
+26 Desember 2026. Ini hasil implementasi dan pengujian baru, melanjutkan [audit awal](AUDIT-INTEGRASI-TIM.md). Branch basis tetap `5561ea2ac8da9c35446144ba9cf3c025ce43d88f`; tidak ada penggabungan ke main atau branch teman. Panduan menjalankan ada di [PANDUAN-DEMO.md](../PANDUAN-DEMO.md).
 
 ## Perubahan yang sudah berfungsi
 
@@ -29,7 +29,7 @@ Foto berada di storage privat yang diabaikan Git; clone baru perlu menjalankan p
 
 ## Pengujian historis
 
-Hasil versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md). Tabel ini mencatat pemeriksaan saat pengembangan Affa.
+Hasil versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md). Tabel ini mencatat pemeriksaan saat pengembangan integrasi.
 
 | Metode | Hasil saat pengembangan |
 |---|---|
@@ -37,7 +37,7 @@ Hasil versi sekarang tersedia di [ringkasan pengujian](../HASIL-PENGUJIAN.md). T
 | Regresi dan fitur baru | 76 tes dan 1.190 asersi lulus pada SQLite di memori. Termasuk 17 tes baru dan penyesuaian skenario penerimaan bahan, jadwal, serah hasil, dan bukti pelanggan. |
 | Browser terintegrasi | Ready Stock, Custom 500 pcs dengan lima tahap dan rework, pengadaan parsial, pengembalian bahan, pelunasan, penerimaan, Restock, dan refund lulus melalui UI. |
 | Integritas setelah E2E | 14 pemeriksaan saldo, alokasi, hasil final unik, pembayaran, retur, refund, dan sisa kewajiban supplier lulus. |
-| Browser fitur Affa | 25 pemeriksaan termasuk katalog asli, impor ulang, foto lokal, BPB PDF, pickup 25+15, log harian, dan 18 tampilan pada 1366×768, 1920×1080, serta 390×844. |
+| Browser fitur integrasi | 25 pemeriksaan termasuk katalog asli, impor ulang, foto lokal, BPB PDF, pickup 25+15, log harian, dan 18 tampilan pada 1366×768, 1920×1080, serta 390×844. |
 | Tinjauan visual | Delapan pemeriksaan katalog, pesanan, jadwal, dan transfer pada laptop serta ponsel. Gambar sesuai bingkai dan tabel lebar bisa digulir di dalam panel. |
 | Ekspedisi | Dua surat jalan diterima dengan bukti sebelum pesanan selesai. Form desktop, ponsel, dan dialog diperiksa. |
 | Konkurensi SQLite | Lima skenario dua proses lulus, meliputi alokasi stok, rekomendasi PO, penerbitan SPK, slot resource, dan penerimaan bahan. |
@@ -57,6 +57,6 @@ Percobaan awal tes sempat gagal karena APP_KEY belum dibuat dan GD CLI belum akt
 - Identifikasi komponen bahan sejak penawaran belum menjadi formulir terstruktur baru; BOM/perencanaan final existing sebelum SPK tetap digunakan. Dokumen pengembalian sisa dua pihak dan dokumen penerimaan supplier terpisah belum dilengkapi pada versi ini.
 - Surat jalan existing dihasilkan pada pencatatan pengeluaran; persiapan SJ terpisah sebelum pengeluaran dan penerimaan sebagian per baris dalam satu SJ masih perlu dikembangkan. Pengiriman parsial melalui beberapa SJ sudah diuji.
 - Format tanda tangan/bukti perusahaan, kapasitas, BOM, satuan/ukuran, harga resmi dan saldo fisik masih perlu konfirmasi. Tidak ada deteksi tanda tangan otomatis atau asumsi bahwa klik petugas merupakan persetujuan pelanggan.
-- **MySQL, LAN fisik beberapa laptop dan Katalon GUI/KRE belum diuji ulang.** Keyword Katalon diperbarui untuk jadwal, bukti dan penerimaan dua pihak; perlu Refresh, kompilasi dan eksekusi di Studio. Diagram Draw.io teman dipertahankan; ERD/schema baru tersedia sebagai acuan sinkronisasi diagram, bukan klaim semua halaman Draw.io sudah disunting.
+- **MySQL dan LAN fisik beberapa laptop belum diuji ulang pada waktu itu.** Diagram Draw.io teman dipertahankan; ERD/schema baru tersedia sebagai acuan sinkronisasi diagram, bukan klaim semua halaman Draw.io sudah disunting.
 
 Dokumen audit/prompt awal tetap menjadi backlog. Jangan menganggap seluruh 19 bagian prompt telah selesai hanya karena versi implementasi ini dapat dijalankan.

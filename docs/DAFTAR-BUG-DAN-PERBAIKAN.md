@@ -9,7 +9,6 @@
 | Fungsional · Penyimpanan Custom | Percobaan Chrome pertama menerima HTTP 500 setelah menambah pilihan acuan. | Impor kelas validasi `Rule` belum ada di controller Penjualan. | Impor ditambahkan. Uji POST Laravel dan alur Chrome yang sama lulus. |
 | Regresi · Satuan manual | Pembatasan awal menolak realisasi rencana bahan yang memakai potongan lembar. | Ketentuan pembulatan rekomendasi ikut diberlakukan pada entri manual lembar. | Perhitungan rekomendasi tetap bulat. Entri manual potongan lembar menerima tiga desimal. Uji lama dengan kebutuhan pecahan tetap lulus. |
 | Integritas lampiran | Mengirim ulang bukti kesepakatan dengan token sama dapat meninggalkan file baru tanpa transaksi terkait. | HTTP menyimpan upload sebelum layanan memeriksa token. | Upload yang tidak dipakai baris kesepakatan dibersihkan. Regresi mengirim ulang bukti dan desain serta memeriksa jumlah file dan izin pratinjau. |
-| Infrastruktur · Katalon | Percobaan console berhenti sebelum menjalankan kasus. | Executable ada, tetapi KRE belum memiliki aktivasi yang diperlukan. | Suite berjalan lewat GUI Katalon Studio 11.8.0 dengan Trial Enterprise aktif. |
 | Skenario · Master | TC02 gagal menemukan produk standar di tabel master. | Skenario mengirim kode produk ke filter yang mencari nama. | Gunakan nama produk pada filter master. Pencarian kode tetap diuji pada katalog. |
 | Otomatisasi · Navigasi | TC01, TC03, TC05, dan TC07 sesekali berhenti dengan pesan referensi node sudah di luar dokumen. | Penantian membaca ulang elemen HTML dari halaman yang sudah berganti. | Tandai dokumen sebelum submit, lalu tunggu dokumen baru selesai dimuat. Penantian ini tidak mengulangi submit. |
 | Skenario · Pembayaran Custom | TC12B ditolak saat mencatat pelunasan. | Skenario membentuk referensi dari nominal. DP dan pelunasan bernominal sama. | Setiap transaksi memakai urutan referensi tersendiri. Validasi referensi aplikasi tetap berlaku. |
@@ -19,7 +18,7 @@
 
 Verifikasi setelah **Project → Refresh** mencatat 7 Passed dan 1 Error. Uji ulang setelah perbaikan logout mencatat 3 Passed di Chrome dengan profil Lokal. Lihat [JUnit dan matriks hasil](HASIL-PENGUJIAN.md).
 
-## Perubahan dan temuan saat implementasi affa
+## Perubahan dan temuan saat integrasi tim
 
 | Area | Temuan | Tindakan / verifikasi |
 |---|---|---|
@@ -30,4 +29,4 @@ Verifikasi setelah **Project → Refresh** mencatat 7 Passed dan 1 Error. Uji ul
 | Infrastruktur | PHP CLI belum memuat GD dan belum memiliki trust bundle untuk unduhan. | Launcher memuat GD lokal bila DLL tersedia; unduhan memakai CA tepercaya tanpa mematikan HTTPS. |
 | Kualitas sumber | 58 dari 109 URL gambar ternyata placeholder WooCommerce. | Ditandai image_kind=source_placeholder dan dilewati; 51 foto nyata sumber tersimpan lokal. |
 
-Laporan rinci dan keterbatasan yang belum selesai: [AFFA-HASIL-PENGEMBANGAN.md](riwayat/AFFA-HASIL-PENGEMBANGAN.md).
+Laporan rinci dan keterbatasan yang belum selesai: [HASIL-PENGEMBANGAN-TIM.md](riwayat/HASIL-PENGEMBANGAN-TIM.md).

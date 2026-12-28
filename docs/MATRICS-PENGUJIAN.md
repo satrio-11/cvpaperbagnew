@@ -1,6 +1,6 @@
 # Matriks pengujian ISCP
 
-Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan terpisah. Eksekusi Katalon Studio 11.8.0 dicatat terpisah pada [hasil pengujian aktual](HASIL-PENGUJIAN.md). **Passed** berarti hasil aktual memenuhi pemeriksaan. **Failed** berarti hasil aktual berbeda. **Error** berarti eksekusi berhenti karena kendala teknis. **Not Run** berarti skenario belum dijalankan dalam bentuk yang tercantum.
+Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan terpisah. **Passed** berarti hasil aktual memenuhi pemeriksaan. **Failed** berarti hasil aktual berbeda. **Error** berarti eksekusi berhenti karena kendala teknis. **Not Run** berarti skenario belum dijalankan dalam bentuk yang tercantum.
 
 | ID / modul | Kondisi awal | Langkah dan data | Hasil yang diharapkan | Aktual Laravel/Chrome | Status | Bukti |
 |---|---|---|---|---|---|---|
@@ -22,40 +22,15 @@ Status pada kolom Laravel/Chrome merujuk hasil yang dijalankan pada lingkungan t
 
 Bukti browser tersimpan dalam folder `artifacts/` pada mesin pengujian. Rincian rekonsiliasi dan batas pengujian ada di [Hasil pengujian aktual](HASIL-PENGUJIAN.md).
 
-## Hasil Katalon Studio 11.8.0 per kasus
-
-Kolom koleksi pertama mencatat semua pengulangan pada suite regresi. Tanda pisah menunjukkan kasus sudah lulus di koleksi dan tidak masuk suite uji ulang.
-
-| Kasus | Koleksi pertama | Uji ulang setelah refresh |
-|---|---|---|
-| TC01_Akses | Passed, Error | Passed |
-| TC02_Master | Failed | Passed |
-| TC03_Ready_Stock | Passed, Error | Passed |
-| TC04_Custom | Passed | — |
-| TC05_SPK | Error, Passed | Passed |
-| TC06_Produksi | Passed | — |
-| TC07_QC | Error | Passed |
-| TC08_Pengadaan | Passed | — |
-| TC09_Mutasi | Passed | Passed |
-| TC10_Pengiriman | Passed | — |
-| TC11_Dokumen | Passed | — |
-| TC12A_Ready_End_To_End | Passed | — |
-| TC12B_Custom_End_To_End | Failed | Passed |
-| TC12C_Restock_End_To_End | Failed | Passed |
-| TC12D_Pengadaan_End_To_End | Passed | — |
-| TC14_Antarmuka | Passed, Passed | — |
-
-Bukti JUnit dan ringkasan eksekusi tersedia pada [Hasil pengujian](HASIL-PENGUJIAN.md).
-
-## Matriks tambahan affa — 26 Desember 2026
+## Matriks tambahan integrasi tim — 26 Desember 2026
 
 | ID | Cakupan | Aktual | Bukti |
 |---|---|---|---|
-| AFFA-01 | Impor ulang, nilai kosong, otorisasi, harga/opname dan foto lokal | Lulus pada feature test dan browser; 109 referensi, 51 foto, 58 placeholder | AffaWorkflowTest, browser-affa |
-| AFFA-02 | BPB, keluar parsial, bukti wajib, retry dan saldo | Lulus 25+15 pcs pada UI dan tes Laravel | AffaWorkflowTest, browser-affa |
-| AFFA-03 | Slot tentatif, konflik, expiry, kesepakatan dan SPK parsial | Lulus; dua proses tidak mendapat slot yang sama | AffaWorkflowTest, concurrency-check |
-| AFFA-04 | Persiapan, keluar, penerimaan 18/20, izin operator dan retry | Lulus; penerimaan tidak mengurangi stok lagi | AffaWorkflowTest, concurrency-check |
-| AFFA-05 | Log harian, alokasi pengajuan QC, serah hasil parsial | Lulus; 20+30 = 50, stok bertambah saat penerimaan | AffaWorkflowTest, browser-e2e |
-| AFFA-06 | PDF dan akses sembilan peran | Lulus MIME/header PDF, akses dan halaman baru | AffaWorkflowTest, browser-affa |
-| AFFA-07 | Migrasi lama, rollback dan backup restore SQLite | Lulus, data dan saldo tetap; tanpa bukti historis palsu | verify-affa-migration |
-| AFFA-08 | MySQL / LAN fisik / Katalon versi baru | BELUM DIJALANKAN | Batas cakupan pada [hasil historis Affa](riwayat/AFFA-HASIL-PENGEMBANGAN.md) |
+| TIM-01 | Impor ulang, nilai kosong, otorisasi, harga/opname dan foto lokal | Lulus pada feature test dan browser; 109 referensi, 51 foto, 58 placeholder | TeamIntegrationTest, browser-integration |
+| TIM-02 | BPB, keluar parsial, bukti wajib, retry dan saldo | Lulus 25+15 pcs pada UI dan tes Laravel | TeamIntegrationTest, browser-integration |
+| TIM-03 | Slot tentatif, konflik, expiry, kesepakatan dan SPK parsial | Lulus; dua proses tidak mendapat slot yang sama | TeamIntegrationTest, concurrency-check |
+| TIM-04 | Persiapan, keluar, penerimaan 18/20, izin operator dan retry | Lulus; penerimaan tidak mengurangi stok lagi | TeamIntegrationTest, concurrency-check |
+| TIM-05 | Log harian, alokasi pengajuan QC, serah hasil parsial | Lulus; 20+30 = 50, stok bertambah saat penerimaan | TeamIntegrationTest, browser-e2e |
+| TIM-06 | PDF dan akses sembilan peran | Lulus MIME/header PDF, akses dan halaman baru | TeamIntegrationTest, browser-integration |
+| TIM-07 | Migrasi lama, rollback dan backup restore SQLite | Lulus, data dan saldo tetap; tanpa bukti historis palsu | verify-integration-migration |
+| TIM-08 | MySQL / LAN fisik | BELUM DIJALANKAN | Batas cakupan pada [riwayat pengembangan tim](riwayat/HASIL-PENGEMBANGAN-TIM.md) |

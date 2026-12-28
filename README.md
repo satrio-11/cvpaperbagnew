@@ -22,8 +22,8 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 
 ## Dokumentasi
 
-- [Indeks dokumentasi](docs/README.md)
-- [Panduan demo](docs/PANDUAN-DEMO.md) dan [cara menjalankan pengujian](docs/PANDUAN-JALANKAN-TESTING.md)
+- [Indeks dokumentasi](docs/README.md) dan [pembagian branch tim](docs/README.md#branch-tim)
+- [Panduan demo](docs/PANDUAN-DEMO.md) dan [panduan pengujian manual](docs/PANDUAN-JALANKAN-TESTING.md)
 - [Perubahan dan hasil uji Satrio](docs/PERUBAHAN-SATRIO.md)
 
 ```powershell

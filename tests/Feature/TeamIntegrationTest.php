@@ -33,7 +33,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
-class AffaWorkflowTest extends TestCase
+class TeamIntegrationTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -50,7 +50,7 @@ class AffaWorkflowTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         foreach (Access::ROLES as $role => $name) {
-            $this->actors[$role] = User::create(['name' => $name, 'email' => $role.'@affa.test', 'role' => $role, 'password' => 'test-password']);
+            $this->actors[$role] = User::create(['name' => $name, 'email' => $role.'@integration.test', 'role' => $role, 'password' => 'test-password']);
         }
         $this->customer = Customer::create(['name' => 'Pelanggan simulasi', 'address' => 'Alamat uji']);
         $this->material = Item::create(['code' => 'BAHAN', 'name' => 'Bahan simulasi', 'kind' => 'material', 'unit' => 'lembar']);
@@ -101,7 +101,7 @@ class AffaWorkflowTest extends TestCase
 
     private function order(bool $custom = false, ?Item $product = null): Order
     {
-        $data = ['type' => $custom ? 'custom' : 'ready', 'customer_id' => $this->customer->id, 'title' => 'Pesanan simulasi affa',
+        $data = ['type' => $custom ? 'custom' : 'ready', 'customer_id' => $this->customer->id, 'title' => 'Pesanan simulasi integrasi',
             'delivery_method' => 'pickup', 'address' => 'Alamat uji', 'due_date' => today()->addDays(14)->toDateString()];
         $data += $custom ? ['quantity' => 50, 'unit_price' => 4000, 'specification' => ['material' => 'Kraft', 'grammage' => 150,
             'dimensions' => '20 x 8 x 25 cm', 'print' => 'Logo 1 warna', 'handle' => 'Tali', 'finishing' => 'Tanpa laminasi']]
@@ -319,7 +319,7 @@ class AffaWorkflowTest extends TestCase
         $order = $this->order();
         $issueUrl = route('orders.action', [$order, 'issue-pickup']);
         $printUrl = route('documents.show', ['pickup', $order->id]);
-        $issuer = User::create(['name' => 'Petugas Penerbit', 'email' => 'penerbit@affa.test', 'role' => 'sales', 'password' => 'test-password']);
+        $issuer = User::create(['name' => 'Petugas Penerbit', 'email' => 'penerbit@integration.test', 'role' => 'sales', 'password' => 'test-password']);
         $this->actingAs($issuer)->post($issueUrl, ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
         $this->pay($order);
         $this->sales()->confirm($order, $this->token());
@@ -403,7 +403,7 @@ class AffaWorkflowTest extends TestCase
         $work = $this->work();
         $this->warehouse()->issueMaterial($work->materials()->sole(), 50, $this->token());
         $line = MaterialTransferLine::sole();
-        $other = User::create(['name' => 'Operator lain', 'email' => 'other@affa.test', 'role' => 'operator', 'password' => 'test-password']);
+        $other = User::create(['name' => 'Operator lain', 'email' => 'other@integration.test', 'role' => 'operator', 'password' => 'test-password']);
         $this->actingAs($other)->get(route('transfers.show', $line->transfer))->assertForbidden();
         $this->post(route('transfers.receive', $line), ['operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Menerima SPK orang lain.'])->assertForbidden();
         $this->actingAs($this->actors['clerk'])->post(route('transfers.receive', $line), ['operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Mengatasnamakan Produksi.'])->assertForbidden();

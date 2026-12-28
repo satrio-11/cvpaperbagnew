@@ -42,7 +42,7 @@ Revisi 27–28 Desember 2026. Pengujian memakai data simulasi.
 - Form SPK sebelumnya mengurangi reservasi serta seluruh komitmen SPK dari saldo. Form, kartu stok, dan pengadaan sekarang memakai layanan yang sama. Angka 20 pada laporan awal diperiksa dengan fixture terisolasi.
 - **php artisan test --compact --do-not-cache-result** lulus dengan 96 tes dan 1.439 asersi.
 - **php scripts/lint-views.php** serta **npm.cmd run check** lulus. **php scripts/concurrency-check.php** lulus untuk alokasi stok, pengadaan, penerbitan SPK, tabrakan slot, dan penerimaan.
-- **php scripts/verify-affa-migration.php** lulus. Saldo historis 95 lembar dan jumlah transaksi sama setelah migrasi serta rollback. Pemeriksaan foreign key menghasilkan nol galat.
+- **php scripts/verify-integration-migration.php** lulus. Saldo historis 95 lembar dan jumlah transaksi sama setelah migrasi serta rollback. Pemeriksaan foreign key menghasilkan nol galat.
 - Browser memeriksa DOM, fokus tombol, dua akun dan pengiriman formulir. Ukuran tombol konfirmasi 148×44, 163×44, dan 191×45 px pada tiga layar uji. Hasil dicatat dalam teks.
 - Pengujian paralel di Windows sempat gagal saat server browser dan PHPUnit menulis cache Blade yang sama. Server fixture sekarang memakai direktori kompilasi Blade sendiri.
 
@@ -50,12 +50,14 @@ Revisi 27–28 Desember 2026. Pengujian memakai data simulasi.
 
 Perubahan mencatat waktu konfirmasi, tanggal persiapan, persetujuan bahan dan draf SPK. Migrasi QC dari basis tim mempertahankan nilai wajib pada tahap lama. Skema dan ERD dihasilkan dari SQLite terisolasi. Untuk instalasi dengan data nyata, simpan cadangan basis data dan lampiran sebelum menjalankan migrasi sesuai prosedur tim. Pemulihan sudah diuji pada salinan SQLite.
 
-Riwayat satrio dan origin/main digabung setelah disetujui. Salinan sumber perubahan kerja sebelumnya tersedia di artifacts/satrio-local-snapshot-4cf1579. Lampiran dan prototipe lokal tetap tersedia di worktree lama.
+Riwayat satrio dan origin/main digabung setelah disetujui. Salinan sumber perubahan kerja sebelumnya tersedia di artifacts/satrio-local-snapshot-4cf1579. Salinan ZIP lokal mencakup perubahan yang belum di-commit, lampiran, dan data uji dari worktree percobaan yang sudah dihapus.
 
 Dari worktree **artifacts/satrio-verified**, jalankan **powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AutomatedTests.ps1 -Port 8068**. Buka **http://127.0.0.1:8068**. Jalankan **node scripts/browser-satrio.mjs** dari terminal lain pada worktree yang sama.
 
+Nama branch sekarang `penjualan-satrio`. [Pembagian branch tim](README.md#branch-tim).
+
 ## Hal yang masih perlu ditindaklanjuti
 
-- Verifikasi MySQL, Katalon Studio, dan perangkat fisik belum dijalankan.
+- Verifikasi MySQL dan perangkat fisik belum dijalankan.
 - Saldo aktual 20 lembar dari laporan awal perlu dicocokkan dengan kartu stok instalasi pengguna. Angka dalam tabel hasil berasal dari fixture SQLite.
 - Push ke GitHub menunggu izin.

@@ -1,3 +1,6 @@
+ARSIP ARAHAN INTEGRASI, DESEMBER 2026
+Lihat ../README.md untuk pembagian branch tim dan panduan yang berlaku.
+
 KONTEKS TERVERIFIKASI DAN CARA MEMAKAI PROMPT INI
 Dokumen ini disiapkan sebagai prompt implementasi untuk pekerjaan berikutnya. Pembuatan dokumen ini sendiri bukan bukti fitur di bawah sudah selesai. Saat pengguna meminta menjalankan prompt ini, audit lalu implementasikan sampai selesai dan laporkan bukti aktual.
 

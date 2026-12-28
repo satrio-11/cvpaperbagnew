@@ -2,7 +2,7 @@
 
 Koreksi proses terbaru: gunakan [QC pada tiga titik pemeriksaan](QC-TIGA-TITIK.md) untuk SPK baru. Contoh SPK lama di bawah tetap mengikuti rencana ketika diterbitkan.
 
-Pengembangan branch affa menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan affa](AFFA-PANDUAN-JALANKAN.md) untuk alur terbaru dan [hasil pengujian baru](riwayat/AFFA-HASIL-PENGEMBANGAN.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
+Gunakan [panduan pengujian manual](PANDUAN-JALANKAN-TESTING.md) untuk mencatat hasil lintas bagian. Perubahan katalog, jadwal, dan serah terima tercatat di [hasil pengembangan tim](riwayat/HASIL-PENGEMBANGAN-TIM.md).
 
 ## Kebutuhan server
 
@@ -15,7 +15,7 @@ php artisan key:generate   # hanya saat pemasangan awal
 php artisan demo:setup
 ```
 
-Di proyek yang sudah disiapkan, cukup jalankan:
+Di proyek yang sudah disiapkan, jalankan launcher berikut. Jika ekstensi GD tersedia sebagai DLL, launcher menyiapkan konfigurasi tambahan di `.tools/php-ini` untuk prosesnya.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1
@@ -80,7 +80,17 @@ Semua harga, kontak, alamat, bukti, dan logo adalah simulasi. PNG kesepakatan de
 
 Data draf dapat dipakai untuk latihan; transaksi baru dari UI menggunakan logika yang sama. Jumlah transaksi demo awal tidak dimaksudkan sebagai penjualan historis perusahaan.
 
-## Skenario lengkap A / B / C / D
+## Alur terintegrasi untuk transaksi baru
+
+1. **Ready Stock antar perusahaan:** gunakan produk terverifikasi atau produk demo berlabel simulasi. Buat pesanan 40 pcs, lunasi, dan sahkan. Gudang keluarkan 25 pcs dengan surat jalan pertama, lalu 15 pcs dengan surat jalan kedua. Penjualan mencatat bukti penerimaan tiap surat jalan. Stok turun total 40 pcs saat kedua pengeluaran. Untuk ambil sendiri, ikuti [alur otorisasi pengambilan](ALUR-PENYERAHAN-FINAL.md).
+2. **Custom:** buat draf lengkap. Buka Jadwal produksi, ajukan slot pada resource yang benar-benar tersedia. Kepala Produksi konfirmasi. Unggah gambar draf, cetak lembar persetujuan, lalu simpan bukti pelanggan sesuai versi. Catat DP, sahkan dan terbitkan SPK dengan tanggal slot. Jangan membuat resource semu untuk menghindari bentrok.
+3. **Bahan:** Gudang menyiapkan dokumen STB tanpa mengurangi stok, lalu catat keluar. Operator yang ditugaskan menerima fisik. Terima 18 dari 20 untuk menunjukkan sisa dua masih transit. Lengkapi penerimaan dan kebutuhan lain; baru mulai tahap.
+4. **Produksi dan hasil:** catat target/hasil baru harian. Ajukan hasil ke QC; inspeksi memakai akun QC. Rework memakai sumber gagal, bukan output baru. Setelah final lolos, Produksi terbitkan STH; Gudang menerima fisik dan stok bertambah. Realisasikan bahan/sisa sebelum tutup SPK.
+5. **Restock:** Kepala Gudang membuat kebutuhan tanpa pelanggan. Kepala Produksi bisa menjadwalkannya pada resource yang sama dengan Custom untuk memperlihatkan konflik, atau resource lain yang sah. Lanjutkan SPK/QC/serah hasil dan penerimaan Gudang.
+
+Selisih transit tetap terbuka sampai diselesaikan melalui keputusan yang sah; versi awal belum mempunyai wizard kehilangan. Jangan mengubah jumlah untuk sekadar membuat status hijau. SPK lama yang berlabel historis belum mempunyai bukti penerimaan baru.
+
+## Skenario A / B / C / D dari fixture demo awal
 
 Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, memilih **Mulai tahap**, lalu mengisi jumlah dan catatan saat memilih **Kirim hasil ke QC**. Staf QC membuka **Pemeriksaan QC** untuk mencatat jumlah lolos dan gagal. Jika antrean kosong, bagian **Menunggu hasil dari Operator** menampilkan SPK yang sudah dapat menghasilkan pengajuan. Setelah ada unit yang lolos, Operator bisa mengerjakan unit tersebut di tahap berikutnya. Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan memilih sumber hasil perbaikan.
 

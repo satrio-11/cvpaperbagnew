@@ -13,7 +13,7 @@ async function capture(label, url) {
   for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
     await b.call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
     await assert('document.documentElement.scrollWidth <= innerWidth + 1', label + ': tanpa luapan halaman pada ' + width);
-    await b.screenshot('affa-' + label + '-' + width);
+    await b.screenshot('integration-' + label + '-' + width);
   }
   await b.call('Emulation.setDeviceMetricsOverride', {width: 1366, height: 768, deviceScaleFactor: 1, mobile: false});
 }
@@ -42,11 +42,11 @@ try {
     reason: 'SIMULASI stok terhitung bertambah seratus pcs untuk pengujian.'});
   await b.login('sales');
   await b.go('/penjualan/pesanan/buat');
-  await b.fill('/penjualan/pesanan', {type: 'ready', customer_id: fixture.customer_id, title: 'AFFA Tb 1 Batik 40 pcs',
+  await b.fill('/penjualan/pesanan', {type: 'ready', customer_id: fixture.customer_id, title: 'Integrasi Tb 1 Batik 40 pcs',
     due_date: fixture.due_date, delivery_method: 'pickup', address: 'Alamat simulasi'});
   await b.submit('/penjualan/pesanan', {'lines[0][item_id]': itemId, 'lines[0][quantity]': 40});
   const orderPath = await b.eval('location.pathname');
-  await b.submit(orderPath + '/payment', {amount: 40 * price, method: 'cash', reference: 'AFFA-CATALOG-PAY', notes: 'Dana simulasi diterima.'}, 'confirm_order');
+  await b.submit(orderPath + '/payment', {amount: 40 * price, method: 'cash', reference: 'INTEGRATION-CATALOG-PAY', notes: 'Dana simulasi diterima.'}, 'confirm_order');
   await b.submit(orderPath + '/issue-pickup');
   const orderId = orderPath.split('/').at(-1);
   await assert(`(async()=>{const r=await fetch('/dokumen/pickup/${orderId}?pdf=1');const bytes=new Uint8Array(await r.arrayBuffer());return r.ok && r.headers.get('content-type').includes('application/pdf') && String.fromCharCode(...bytes.slice(0,5))==='%PDF-';})()`, 'PDF otorisasi pengambilan terbuka di browser');
@@ -80,12 +80,12 @@ try {
   if (!dailyRecorded) throw new Error('Fixture tidak menyediakan tahap aktif untuk uji log harian');
   checks.push('Log harian nol hasil, kendala dan tindak lanjut tersimpan melalui UI');
   if (b.errors.length) throw new Error(b.errors.join('\n'));
-  await writeFile('artifacts/browser-affa-result.json', JSON.stringify({passed: true, browser: process.env.CHROME_PATH || 'Chrome', checks,
+  await writeFile('artifacts/browser-integration-result.json', JSON.stringify({passed: true, browser: process.env.CHROME_PATH || 'Chrome', checks,
     item_id: Number(itemId), order_id: Number(orderId), errors: b.errors}, null, 2));
   console.log(JSON.stringify({passed: true, checks: checks.length, item_id: itemId, order_id: orderId}));
 } catch (error) {
-  await b.screenshot('affa-failure').catch(()=>{});
-  await writeFile('artifacts/browser-affa-result.json', JSON.stringify({passed: false, checks, error: error.message, errors: b.errors}, null, 2));
+  await b.screenshot('integration-failure').catch(()=>{});
+  await writeFile('artifacts/browser-integration-result.json', JSON.stringify({passed: false, checks, error: error.message, errors: b.errors}, null, 2));
   console.error(error);
   process.exitCode = 1;
 } finally {

@@ -1,56 +1,42 @@
-# Menjalankan pengujian ISCP
+# Pengujian manual ISCP
 
-Pengujian revisi satrio memakai skenario [yang dicatat pada laporan perubahan](PERUBAHAN-SATRIO.md). Skenario Affa tersedia di [panduan Affa](AFFA-PANDUAN-JALANKAN.md#pengujian-yang-aman).
-
-Jalankan dari terminal PowerShell pada folder proyek. Gunakan PHP Laragon dengan ekstensi SQLite, Composer, Node.js, dan Chrome. Untuk suite Katalon, buka proyek melalui aplikasi Windows yang telah aktif.
-
-## Laravel dan aset
+Gunakan database simulasi dan lampiran berlabel contoh. Jalankan demo dari PowerShell, lalu buka `http://localhost:8000`. Siapkan profil browser terpisah untuk setiap akun yang diuji bersamaan. [Persiapan dan akun demo](PANDUAN-DEMO.md#akun-demo-lokal).
 
 ```powershell
-composer install
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Demo.ps1
+```
+
+## Pemeriksaan lintas bagian
+
+| Skenario | Langkah manual | Hasil yang diharapkan |
+|---|---|---|
+| Hak akses | Masuk sebagai Penjualan, Produksi, dan Gudang. Coba buka halaman yang hanya boleh diakses bagian lain. | Tiap akun hanya bisa membuka halaman sesuai izin. |
+| Ready Stock | Buat pesanan ambil sendiri, catat pelunasan, sahkan, lalu terbitkan otorisasi pengambilan. Gudang cetak dokumen dan konfirmasi jumlah keluar. | Pesanan masuk alokasi setelah disahkan. Stok berkurang saat barang keluar. Nomor otorisasi tetap saat dicetak ulang. |
+| Custom | Buat draf, minta jadwal, lalu konfirmasi sebagai Kepala Produksi. Simpan bukti desain, status persetujuan, dan DP. Terbitkan SPK. | Jadwal dari versi yang disetujui terpakai pada SPK. Jumlah bahan sesuai target dan BOM. |
+| Serah terima bahan | Gudang menyiapkan dokumen, mengeluarkan 20 lembar, lalu Operator menerima 18 dan menyusulkan 2 lembar. | Dua lembar masih transit setelah penerimaan pertama. Stok Gudang berkurang sekali saat pengeluaran. Tahap awal dapat dimulai setelah bahan wajib diterima. |
+| Produksi dan QC | Pada SPK baru, catat hasil potong/cetak bila dipakai. Setorkan hasil finishing pelipat, finishing penali, dan sebelum packing ke QC. Ajukan satu rework, lalu serahkan hasil final. | Tiga titik wajib tampil di antrean QC. Rework mengacu ke setoran gagal. Gudang mencatat penerimaan sebelum stok bertambah. |
+| Pengadaan dan Restock | Ajukan kebutuhan bahan, setujui PO, lalu terima sebagian. Buat SPK Restock dan terima hasil lulus ke Gudang. | Sisa PO tetap terbuka. Hanya jumlah bahan diterima atau hasil Restock yang diterima masuk stok. |
+| Pengiriman | Buat dua surat jalan untuk satu pesanan, lalu unggah bukti penerimaan per surat jalan. | Pesanan lunas selesai setelah kedua penerimaan tercatat. Ongkir dibebankan sekali. |
+| Katalog dan tampilan | Buka katalog, ubah filter, periksa foto, lalu buka PDF. Ulangi di desktop dan ponsel. | Daftar dan PDF sesuai filter. Tombol utama, informasi harga, dan kontrol ukuran tulisan terbaca. |
+
+Catat tanggal, branch, browser, peran, nomor dokumen, hasil aktual, dan status setiap skenario. Tulis langkah reproduksi saat menemukan masalah. [Matriks dan hasil terdahulu](MATRICS-PENGUJIAN.md).
+
+## Regresi pengembang
+
+```powershell
 php artisan test --compact
 php scripts/lint-views.php
 npm.cmd run check
-python scripts/check-katalon-project.py
+php scripts/concurrency-check.php
+php scripts/verify-integration-migration.php
 ```
 
-Laravel memakai SQLite di memori dari konfigurasi PHPUnit. Skrip Blade mengompilasi view. JavaScript disajikan langsung dari `public/assets` dan diperiksa dengan `npm run check`.
+PHPUnit memakai SQLite di memori. Pemeriksaan konkurensi dan migrasi membuat database sementara di `artifacts/`.
 
-## Server uji Chrome dan Katalon
+Skrip regresi browser memakai server fixture tersendiri. Penanda `ISCP_AUTOMATED_TEST` tersedia di `http://127.0.0.1:8010/__iscp-test` saat fixture aktif.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-AutomatedTests.ps1 -Port 8010
 ```
 
-Launcher menyiapkan SQLite, sesi, serta lampiran tersendiri. Server uji memakai port 8010. Untuk LAN, tambahkan `-ServerAddress` diikuti IP server uji, kemudian isi URL yang sama pada profil LAN Katalon. Buka `http://127.0.0.1:8010/__iscp-test` untuk memeriksa penanda `ISCP_AUTOMATED_TEST` pada profil Lokal. Gunakan terminal lain untuk tes berikut.
-
-```powershell
-$env:BROWSER_BASE_URL = 'http://127.0.0.1:8010'
-node scripts/browser-e2e.mjs
-php scripts/verify-browser-e2e.php
-node scripts/browser-shipping.mjs
-node scripts/browser-workspace.mjs
-$env:BROWSER_STOCK_FIXTURE = '1'
-node scripts/browser-smoke.mjs
-```
-
-Jalankan skrip secara berurutan. Skrip verifikasi dan smoke memeriksa saldo yang terbentuk dari E2E. Jika menjalankan lebih dari satu server untuk suite yang berbeda, jalankan browser dengan fixture terbaru dari `artifacts/browser-fixture.json`. Simpan hasil lama sebelum menyiapkan fixture baru jika diperlukan untuk laporan. Jalur Chrome dapat ditetapkan lewat `CHROME_PATH`.
-
-Atur BROWSER_READING_SIZE untuk menguji ukuran tulisan lewat browser-workspace.
-
-## Katalon Studio
-
-Di Katalon Studio 11.8.0 untuk Windows, pilih **File → Open Project** lalu pilih folder `katalon` yang berisi [ISCP.prj](../katalon/ISCP.prj). Pada dialog kepercayaan, pilih **Trust Project** untuk folder proyek tersebut. Proyek berisi 16 test case, 14 test suite, satu koleksi berurutan, dua profil, objek antarmuka, keyword Groovy, tabel peran CSV, dan gambar bukti simulasi. [Panduan membuka proyek Katalon](https://docs.katalon.com/katalon-studio/manage-projects/manage-test-projects/open-a-test-project-in-katalon-studio)
-
-1. Siapkan server seperti pada bagian [Server uji Chrome dan Katalon](#server-uji-chrome-dan-katalon).
-2. Pilih profil **Lokal** untuk `http://127.0.0.1:8010`. Untuk laptop lain, pilih **LAN** dan isi `baseUrl` dengan alamat server uji. Koleksi memakai profil Lokal per suite. Untuk LAN, ubah profil setiap suite di editor koleksi. [Profil eksekusi Katalon](https://docs.katalon.com/katalon-studio/data-driven-testing/global-variables-and-execution-profile)
-3. Buka **Test Suites → TS01_Autentikasi_dan_Hak_Akses**, lalu pilih **Run → Chrome**. Lanjutkan ke **TS12_End_To_End** atau **Koleksi_ISCP_Lokal**. Pilih mode berurutan agar hasil dari transaksi tiap suite mudah ditelusuri. [Panduan eksekusi suite](https://docs.katalon.com/katalon-studio/execute-tests/how-to-execute-test-cases)
-4. Setelah **Job Progress** selesai, buka **Reports** atau **Log Viewer**. Laporan disimpan di `katalon/Reports/`. Screenshot kegagalan disimpan melalui keyword Katalon. Untuk mengulang dari data awal, hentikan server uji dan jalankan launcher lagi. Aplikasi membuat database dan folder lampiran uji baru.
-
-Suite bekerja melalui UI Laravel, menggunakan nomor pesanan dan SPK yang diterbitkan. Sebelum membuka formulir, suite memeriksa penanda database pengujian pada URL yang dipilih. Akun berasal dari seeder demo dan pemilihan peran pada layar login.
-
-Setelah mengubah keyword atau skrip dari editor di luar Studio, gunakan **Project → Refresh** sebelum menekan **Run**. Studio dapat memakai hasil kompilasi keyword dari eksekusi sebelumnya hingga proyek disegarkan.
-
-Pada pengujian historis, Katalon Studio 11.8.0 ditemukan melalui Start Menu dan proses Windows, dengan executable di `%USERPROFILE%\.katalon\packages\KS-11.8.0\katalon.exe`. Trial Studio Enterprise aktif dan jalur GUI memakai lisensi tersebut. Percobaan dengan `katalonc.exe` berhenti dengan kode 2 pada aktivasi Runtime Engine karena belum ada kredensial KRE online atau lisensi offline yang valid. [Perbedaan lisensi GUI dan CLI](https://docs.katalon.com/katalon-studio/katalon-studio-enterprise-and-katalon-runtime-engine-license/katalon-runtime-engine-floating-license)
-
-[Hasil eksekusi aktual dan bukti](HASIL-PENGUJIAN.md)
+Dari terminal kedua, setel `BROWSER_BASE_URL` ke alamat fixture dan `CHROME_PATH` bila browser berada di lokasi khusus. Jalankan `node scripts/browser-e2e.mjs`, lalu `php scripts/verify-browser-e2e.php`. Untuk `npm.cmd run test:integration`, siapkan snapshot dan foto di database serta penyimpanan fixture yang sama. Skrip itu mencatat harga dan opname pada fixture uji.

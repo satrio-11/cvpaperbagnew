@@ -11,11 +11,10 @@ Finalisasi [alur penyerahan barang](../ALUR-PENYERAHAN-FINAL.md) diperiksa pada 
 | Tampilan | 183 pemeriksaan lintas peran lulus pada desktop dan ponsel dengan tulisan 22 px. Surat jalan antar perusahaan dan ekspedisi diperiksa pada 1366 px dan 390 px serta dirender sebagai PDF A4. |
 | Pemeriksaan tambahan | 62 pemeriksaan filter, navigasi, stok dan PDF lulus setelah tinggi kontrol filter disamakan. Pemeriksaan tiga titik QC juga lulus. |
 | Regresi katalog | 24 pemeriksaan lulus, termasuk impor ulang, foto lokal, penetapan harga, cetak otorisasi, ambil sendiri bertahap, dan log produksi. |
-| Katalon | Pengujian penyerahan menggunakan Laravel dan browser sesuai arahan pengguna. |
 
 Migrasi nama kurir dan lampiran pengeluaran diterapkan pada database demo lokal. Transaksi dan lampiran demo dicadangkan sebelum penerapan migrasi lampiran pengeluaran.
 
-Pembaruan rekomendasi bahan SPK, uji konkurensi, dan proyek Katalon dicatat pada [Hasil pengujian BOM dan integrasi](../HASIL-PENGUJIAN.md).
+Pembaruan rekomendasi bahan SPK dan uji konkurensi dicatat pada [Hasil pengujian BOM dan integrasi](../HASIL-PENGUJIAN.md).
 
 ## Penerimaan pelanggan dan antarmuka operasional
 
@@ -202,3 +201,5 @@ Pengujian memakai database `artifacts/browser-e2e-20261216173538.sqlite`; databa
 Untuk mengulang browser E2E: jalankan `php scripts/prepare-browser-e2e.php`, baca path database dari `artifacts/browser-fixture.json`, jalankan server port 8001 dengan `DB_DATABASE` path itu dan `SESSION_COOKIE=paperbag_e2e_session`, lalu `node scripts/browser-e2e.mjs` dan `php scripts/verify-browser-e2e.php`. Tutup server uji setelah selesai. Gunakan Chrome lokal; jalur dapat diubah lewat CHROME_PATH. Skrip mengoperasikan formulir nyata dan menyetujui dialog konfirmasi hanya di browser/database uji.
 
 Pada server uji yang sama, atur `BROWSER_BASE_URL` ke URL server tersebut sebelum menjalankan `node scripts/browser-workspace.mjs` dan `node scripts/browser-shipping.mjs`. Jalankan pemeriksaan smoke dengan `BROWSER_STOCK_FIXTURE=1` setelah E2E selesai untuk memeriksa status bahan pada saldo hasil simulasi.
+
+Percobaan Katalon Studio 11.8.0 pada 21 Desember 2026 menjalankan 14 suite. Putaran awal mencatat 13 Passed, 3 Failed, dan 4 Error. Pengujian ulang setelah perbaikan memberi hasil Passed untuk seluruh 16 kasus unik. [Pengujian tim saat ini](../PANDUAN-JALANKAN-TESTING.md).

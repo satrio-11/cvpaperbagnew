@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
-$directory = base_path('artifacts/affa-migration-'.date('YmdHis').'-'.bin2hex(random_bytes(3)));
+$directory = base_path('artifacts/integration-migration-'.date('YmdHis').'-'.bin2hex(random_bytes(3)));
 mkdir($directory, 0777, true);
 $database = $directory.'/test.sqlite';
 touch($database);
@@ -69,6 +69,6 @@ $backupReadable = (int) $restored->query('SELECT COUNT(*) FROM items')->fetchCol
 $report = ['passed' => $unchanged && $legacy && $rolledBack && $backupReadable && count($foreignKeys) === 0,
     'existing_data_unchanged' => $unchanged, 'no_fabricated_legacy_receipts' => $legacy, 'rollback_preserved_existing_data' => $rolledBack,
     'sqlite_backup_restored_and_readable' => $backupReadable, 'foreign_key_errors' => count($foreignKeys), 'before' => $before, 'after' => $after];
-file_put_contents(base_path('artifacts/affa-migration-result.json'), json_encode($report, JSON_PRETTY_PRINT));
+file_put_contents(base_path('artifacts/integration-migration-result.json'), json_encode($report, JSON_PRETTY_PRINT));
 echo json_encode($report, JSON_PRETTY_PRINT).PHP_EOL;
 exit($report['passed'] ? 0 : 1);

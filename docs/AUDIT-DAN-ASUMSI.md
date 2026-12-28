@@ -6,7 +6,7 @@
 - Standar bahan memakai master Gudang, pemakaian per pcs, cadangan dan catatan penggunaan. Sistem membulatkan rekomendasi lembar, buah, dan pcs ke atas. Bahan yang dapat ditimbang atau diukur menggunakan sampai tiga desimal. Entri manual lembar masih mendukung potongan. Cadangan mengubah jumlah bahan.
 - Formulir SPK menampilkan stok bebas setelah komitmen SPK aktif dan jumlah yang kurang. Kepala Produksi bisa memakai ulang rekomendasi, mengganti bahan, mengubah jumlah serta cadangan, atau menambah dan menghapus komponen. SPK menyimpan standar dan keputusan terbit. Jika BOM berubah saat formulir terbuka, server meminta peninjauan ulang sebelum penyimpanan. Stok bergerak saat penyerahan fisik.
 - Pengadaan membaca kebutuhan dari tabel yang sudah dipakai Gudang. Draf SPK hanya menampilkan perhitungan. Setelah terbit, kebutuhan yang disimpan masuk perhitungan pengadaan bersama minimum, target, komitmen, PO yang telah dikirim serta pengajuan aktif.
-- Cadangan dan migrasi, uji integrasi, perbaikan bug, dan batas eksekusi Katalon dicatat pada [Hasil pengujian](HASIL-PENGUJIAN.md).
+- Cadangan dan migrasi, uji integrasi, serta perbaikan bug dicatat pada [Hasil pengujian](HASIL-PENGUJIAN.md).
 
 ## Penerimaan pelanggan dan antarmuka operasional
 

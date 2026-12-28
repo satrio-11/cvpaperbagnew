@@ -1,6 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
-import {scheduleCustom,acceptMaterials,proposeOutput} from './browser-affa-helpers.mjs';
+import {scheduleCustom,acceptMaterials,proposeOutput} from './browser-integration-helpers.mjs';
 const fixture=JSON.parse(await readFile('artifacts/browser-fixture.json','utf8'));
 const b=new Browser(process.env.BROWSER_BASE_URL||'http://127.0.0.1:8010');
 const checks=[];
