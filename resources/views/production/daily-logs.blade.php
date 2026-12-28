@@ -1,9 +1,23 @@
+@php
+    $startedStages = $work->stages->whereNotNull('started_at');
+@endphp
 <section class="panel" id="hasil-harian">
     <div class="panel-header">
         <div>
             <h2>Log kerja harian</h2>
             <p>Setiap log mencatat hasil baru pada rentang jam kerja. Alokasi ke setoran QC mencegah penghitungan ganda (misal 200 + 300 = 500).</p>
         </div>
+        @can('production.operate')
+            @if($work->operator_id === auth()->id() && $work->status !== 'closed' && ! $work->isHeld() && $startedStages->isNotEmpty())
+                <div class="heading-actions">
+                    @foreach($startedStages as $st)
+                        <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-daily-{{ $st->id }}">
+                            <x-icon name="plus"/>Log harian · {{ $st->name }}
+                        </button>
+                    @endforeach
+                </div>
+            @endif
+        @endcan
     </div>
     <div class="table-wrap">
         <table class="work-table">
@@ -18,7 +32,9 @@
             </thead>
             <tbody>
             @forelse($dailyLogs as $log)
-                @php($allocated = (int) $log->allocations->sum('quantity'))
+                @php
+                    $allocated = (int) $log->allocations->sum('quantity');
+                @endphp
                 <tr>
                     <td>
                         {{ $log->work_date->format('d/m/Y') }}
@@ -35,26 +51,25 @@
             </tbody>
         </table>
     </div>
-    @can('production.operate')
-        @if($work->operator_id === auth()->id() && $work->status !== 'closed' && ! $work->isHeld())
-            <div class="panel-body">
-                @foreach($work->stages as $stage)
-                    @if($stage->started_at)
-                        <details class="accordion">
-                            <summary>Catat hasil harian · {{ $stage->name }}</summary>
-                            <form class="accordion-content form-grid" method="post" action="{{ route('stages.action', [$stage, 'daily']) }}">
-                                <x-token/>
-                                <x-field label="Target periode ini (pcs)" name="target" type="number" min="1" :required="true"/>
-                                <x-field label="Hasil baru aktual (pcs)" name="quantity" type="number" min="0" :required="true"/>
-                                <x-field label="Waktu mulai aktual" name="started_at" type="datetime-local" :min="$stage->started_at->format('Y-m-d\TH:i:s')" step="1" :required="true"/>
-                                <x-field label="Waktu selesai aktual" name="finished_at" type="datetime-local" step="1" :max="now()->format('Y-m-d\TH:i:s')" :required="true"/>
-                                <x-field label="Kondisi, kendala &amp; tindak lanjut" name="notes" type="textarea" :required="true"/>
-                                <div class="full-width"><button class="btn btn-primary">Simpan hasil harian</button></div>
-                            </form>
-                        </details>
-                    @endif
-                @endforeach
-            </div>
-        @endif
-    @endcan
 </section>
+
+@can('production.operate')
+    @if($work->operator_id === auth()->id() && $work->status !== 'closed' && ! $work->isHeld())
+        @foreach($startedStages as $stage)
+            <x-dialog :id="'dialog-daily-'.$stage->id" :title="'Catat hasil harian · '.$stage->name">
+                <form class="form-stack" method="post" action="{{ route('stages.action', [$stage, 'daily']) }}">
+                    <x-token/>
+                    <input type="hidden" name="_dialog" value="dialog-daily-{{ $stage->id }}">
+                    <div class="form-grid">
+                        <x-field label="Target periode ini (pcs)" name="target" type="number" min="1" :dialog="'dialog-daily-'.$stage->id" :required="true"/>
+                        <x-field label="Hasil baru aktual (pcs)" name="quantity" type="number" min="0" :dialog="'dialog-daily-'.$stage->id" :required="true"/>
+                        <x-field label="Waktu mulai aktual" name="started_at" type="datetime-local" :min="$stage->started_at->format('Y-m-d\TH:i:s')" step="1" :dialog="'dialog-daily-'.$stage->id" :required="true"/>
+                        <x-field label="Waktu selesai aktual" name="finished_at" type="datetime-local" step="1" :max="now()->format('Y-m-d\TH:i:s')" :dialog="'dialog-daily-'.$stage->id" :required="true"/>
+                    </div>
+                    <x-field label="Kondisi, kendala &amp; tindak lanjut" name="notes" type="textarea" :dialog="'dialog-daily-'.$stage->id" :required="true"/>
+                    <x-dialog-actions><button class="btn btn-primary">Simpan hasil harian</button></x-dialog-actions>
+                </form>
+            </x-dialog>
+        @endforeach
+    @endif
+@endcan

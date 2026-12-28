@@ -20,6 +20,46 @@
     $totalRemaining = round((float) ($transfer->issued_at ? $transfer->lines->sum('remaining') : 0), 3);
 @endphp
 
+@if(! $transfer->cancelled_at && $transfer->workOrder->status !== 'closed')
+    @if(! $transfer->issued_at)
+        @can('warehouse.execute')
+            <section class="next-action-bar is-waiting section-gap">
+                <div class="next-action-copy">
+                    <span class="stat-icon tone-yellow"><x-icon name="truck"/></span>
+                    <div>
+                        <strong>Dokumen STB siap dikeluarkan dari Gudang</strong>
+                        <p>Pastikan barang sudah disiapkan secara fisik. Pengeluaran STB mengurangi saldo stok Gudang satu kali.</p>
+                    </div>
+                </div>
+                <div class="next-action-buttons">
+                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-dispatch">Catat pengeluaran fisik</button>
+                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-stb-cancel">Batalkan persiapan</button>
+                </div>
+            </section>
+        @endcan
+    @elseif($totalRemaining > 0)
+        <section class="next-action-bar is-ready section-gap">
+            <div class="next-action-copy">
+                <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
+                <div>
+                    <strong>Menunggu konfirmasi terima fisik Produksi ({{ App\Support\Format::qty($totalRemaining) }} dalam transit)</strong>
+                    <p>Produksi mengonfirmasi barang tiba atau Kepala Produksi/Gudang mencatat selisih/hilang transit.</p>
+                </div>
+            </div>
+            <div class="next-action-buttons">
+                @foreach($transfer->lines->where('remaining', '>', 0) as $pendingLine)
+                    @if(auth()->user()->canAny(['production.manage', 'production.operate']))
+                        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-stb-receive-line-{{ $pendingLine->id }}">Terima · {{ $pendingLine->requirement->item->name }}</button>
+                    @endif
+                    @can('transfers.discrepancy')
+                        <button type="button" class="btn btn-danger btn-sm" data-dialog-open="discrepancy-dialog-{{ $pendingLine->id }}">Catat selisih / hilang transit</button>
+                    @endcan
+                @endforeach
+            </div>
+        </section>
+    @endif
+@endif
+
 <section class="panel section-gap">
     <div class="panel-body">
         <div class="heading-actions">
@@ -76,25 +116,32 @@
 
 @if(! $transfer->issued_at && ! $transfer->cancelled_at)
     @can('warehouse.execute')
-        <section class="panel section-gap">
-            <div class="panel-body">
-                <h2>Catat barang keluar</h2>
-                <p>Pastikan barang sudah benar-benar diserahkan. Saldo Gudang akan berkurang satu kali.</p>
-                <div class="evidence-split section-gap">
-                    <form class="evidence-main form-stack" method="post" action="{{ route('transfers.dispatch', $transfer) }}" data-confirm="Barang fisik sudah keluar dari Gudang?">
-                        <x-token/>
-                        <x-signature-pad name="signature_data" :inputId="'sig-stb-out-'.$transfer->id" label="Tanda tangan petugas Gudang pengirim" :previewTarget="'preview-sig-stb-out-'.$transfer->id"/>
-                        <div><button class="btn btn-primary">Catat pengeluaran fisik</button></div>
-                    </form>
-                    <x-evidence-panel
-                        title="Pratinjau &amp; contoh dokumen STB"
-                        :liveSigId="'preview-sig-stb-out-'.$transfer->id"
-                        sampleKind="stb"
-                        :previous="[['label' => 'Jejak pengeluaran Gudang', 'empty' => 'Setelah Anda menandatangani dan mencatat barang keluar, tanda tangan akan tampil bagi Produksi saat menerima STB.']]"
-                    />
-                </div>
+        <x-dialog id="dialog-stb-dispatch" :title="'Catat barang keluar · '.$transfer->number" class="dialog-wide">
+            <div class="evidence-split">
+                <form class="evidence-main form-stack" method="post" action="{{ route('transfers.dispatch', $transfer) }}" data-confirm="Barang fisik sudah keluar dari Gudang?">
+                    <x-token/>
+                    <input type="hidden" name="_dialog" value="dialog-stb-dispatch">
+                    <p class="inline-note">Pastikan barang sudah benar-benar diserahkan. Saldo Gudang akan berkurang satu kali.</p>
+                    <x-signature-pad name="signature_data" :inputId="'sig-stb-out-'.$transfer->id" label="Tanda tangan petugas Gudang pengirim" :previewTarget="'preview-sig-stb-out-'.$transfer->id"/>
+                    <x-dialog-actions><button class="btn btn-primary">Catat pengeluaran fisik</button></x-dialog-actions>
+                </form>
+                <x-evidence-panel
+                    title="Pratinjau &amp; contoh dokumen STB"
+                    :liveSigId="'preview-sig-stb-out-'.$transfer->id"
+                    sampleKind="stb"
+                    :previous="[['label' => 'Jejak pengeluaran Gudang', 'empty' => 'Setelah Anda menandatangani dan mencatat barang keluar, tanda tangan akan tampil bagi Produksi saat menerima STB.']]"
+                />
             </div>
-        </section>
+        </x-dialog>
+
+        <x-dialog id="dialog-stb-cancel" title="Batalkan persiapan yang belum keluar">
+            <form class="form-stack" method="post" action="{{ route('transfers.cancel', $transfer) }}">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-stb-cancel">
+                <x-field label="Alasan pembatalan" name="reason" minlength="5" dialog="dialog-stb-cancel" :required="true"/>
+                <x-dialog-actions><button class="btn btn-outline">Batalkan persiapan tanpa mutasi stok</button></x-dialog-actions>
+            </form>
+        </x-dialog>
     @endcan
 @endif
 
@@ -112,62 +159,53 @@
                 'isPdf' => false,
                 'empty' => 'Petugas Gudang belum melampirkan tanda tangan digital pada pengeluaran STB ini.',
             ]])
-            <section class="panel section-gap">
-                <div class="panel-body">
-                    <h2>Terima susulan / fisik · {{ $line->requirement->item->name }}</h2>
-                    <p>Sisa transit {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Masukkan jumlah yang benar-benar diterima di Produksi.</p>
-                    <div class="evidence-split section-gap">
-                        <form class="evidence-main form-grid" method="post" action="{{ route('transfers.receive', $line) }}" enctype="multipart/form-data">
-                            <x-token/>
-                            <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :required="true"/>
-                            <x-field label="Kondisi fisik / catatan selisih" name="notes" maxlength="2000" :required="true"/>
+            <x-dialog :id="'dialog-stb-receive-line-'.$line->id" :title="'Terima susulan / fisik · '.$line->requirement->item->name" class="dialog-wide">
+                <div class="evidence-split">
+                    <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive', $line) }}" enctype="multipart/form-data">
+                        <x-token/>
+                        <input type="hidden" name="_dialog" value="dialog-stb-receive-line-{{ $line->id }}">
+                        <p class="inline-note">Sisa transit {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Masukkan jumlah yang benar-benar diterima di Produksi.</p>
+                        <div class="form-grid">
+                            <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
+                            <x-field label="Kondisi fisik / catatan selisih" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
                             <x-field class="full-width" label="Unggah bukti foto / berita acara terima (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
-                            <div class="full-width">
-                                <x-signature-pad name="signature_data" :inputId="'sig-stb-in-'.$line->id" label="Tanda tangan penerima Produksi" :previewTarget="$stbSigPreviewId"/>
-                            </div>
-                            <div class="full-width"><button class="btn btn-primary">Konfirmasi diterima atas akun saya</button></div>
-                        </form>
-                        <x-evidence-panel
-                            title="Bukti pengirim &amp; pratinjau"
-                            :previous="$stbPrev"
-                            :liveUploadFor="$stbProofId"
-                            :liveSigId="$stbSigPreviewId"
-                            sampleKind="stb"
-                        />
-                    </div>
+                        </div>
+                        <x-signature-pad name="signature_data" :inputId="'sig-stb-in-'.$line->id" label="Tanda tangan penerima Produksi" :previewTarget="$stbSigPreviewId"/>
+                        <x-dialog-actions><button class="btn btn-primary">Konfirmasi diterima atas akun saya</button></x-dialog-actions>
+                    </form>
+                    <x-evidence-panel
+                        title="Bukti pengirim &amp; pratinjau"
+                        :previous="$stbPrev"
+                        :liveUploadFor="$stbProofId"
+                        :liveSigId="$stbSigPreviewId"
+                        sampleKind="stb"
+                    />
                 </div>
-            </section>
+            </x-dialog>
         @endif
 
         @can('transfers.discrepancy')
             @php($discDialogId = 'discrepancy-dialog-'.$line->id)
-            <section class="panel section-gap">
-                <div class="panel-body">
-                    <h2>Penyelesaian selisih / hilang transit · {{ $line->requirement->item->name }}</h2>
-                    <p>Jika {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }} hilang atau rusak saat transit dan tidak dapat diterima, selesaikan di sini. Tindakan ini <strong>tidak menambah stok Gudang</strong> dan tercatat di rekonsiliasi SPK.</p>
-                    <button type="button" class="btn btn-danger section-gap" data-dialog-open="{{ $discDialogId }}">Catat selisih / hilang transit</button>
-                    <x-dialog :id="$discDialogId" title="Selesaikan selisih transit · {{ $line->requirement->item->name }}">
-                        <form method="post" action="{{ route('transfers.discrepancy', $line) }}" enctype="multipart/form-data" class="form-stack" data-confirm="Tutup sisa transit tanpa menambah stok Gudang?">
-                            <x-token/>
-                            <input type="hidden" name="_dialog" value="{{ $discDialogId }}">
-                            <div class="inline-note">Sisa transit terbuka: <strong>{{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}</strong>. Jika masih dibutuhkan untuk target SPK, ajukan bahan tambahan di halaman SPK setelah ini.</div>
-                            <x-field label="Jumlah selisih ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="$discDialogId" :required="true"/>
-                            <x-field label="Kategori penyelesaian" name="disposition" :dialog="$discDialogId" :required="true">
-                                <select name="disposition" id="disposition-{{ $line->id }}" required>
-                                    @foreach(App\Models\MaterialTransferLine::DISPOSITIONS as $key => $label)
-                                        <option value="{{ $key }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </x-field>
-                            <x-field label="Alasan &amp; kronologi selisih transit" name="reason" type="textarea" minlength="5" :dialog="$discDialogId" :required="true"/>
-                            <x-field label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" :dialog="$discDialogId"/>
-                            <x-dialog-actions>
-                                <button class="btn btn-danger">Simpan penyelesaian transit</button>
-                            </x-dialog-actions>
-                        </form>
-                    </x-dialog>
-                </div>
-            </section>
+            <x-dialog :id="$discDialogId" title="Selesaikan selisih transit · {{ $line->requirement->item->name }}">
+                <form method="post" action="{{ route('transfers.discrepancy', $line) }}" enctype="multipart/form-data" class="form-stack" data-confirm="Tutup sisa transit tanpa menambah stok Gudang?">
+                    <x-token/>
+                    <input type="hidden" name="_dialog" value="{{ $discDialogId }}">
+                    <div class="inline-note">Sisa transit terbuka: <strong>{{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}</strong>. Tindakan ini <strong>tidak menambah stok Gudang</strong> dan SPK akan tetap menahan status jika bahan pengganti masih dibutuhkan.</div>
+                    <x-field label="Jumlah selisih ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="$discDialogId" :required="true"/>
+                    <x-field label="Kategori penyelesaian" name="disposition" :dialog="$discDialogId" :required="true">
+                        <select name="disposition" id="disposition-{{ $line->id }}" required>
+                            @foreach(App\Models\MaterialTransferLine::DISPOSITIONS as $key => $label)
+                                <option value="{{ $key }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </x-field>
+                    <x-field label="Alasan &amp; kronologi selisih transit" name="reason" type="textarea" minlength="5" :dialog="$discDialogId" :required="true"/>
+                    <x-field label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="proof" type="file" accept=".jpg,.jpeg,.png,.pdf" :dialog="$discDialogId"/>
+                    <x-dialog-actions>
+                        <button class="btn btn-danger">Simpan penyelesaian transit</button>
+                    </x-dialog-actions>
+                </form>
+            </x-dialog>
         @endcan
     @endif
 
@@ -207,17 +245,4 @@
         </div>
     </section>
 @endforeach
-
-@if(! $transfer->issued_at && ! $transfer->cancelled_at)
-    @can('warehouse.execute')
-        <details class="accordion section-gap">
-            <summary>Batalkan persiapan yang belum keluar</summary>
-            <form class="accordion-content form-grid" method="post" action="{{ route('transfers.cancel', $transfer) }}">
-                <x-token/>
-                <x-field label="Alasan pembatalan" name="reason" minlength="5" :required="true"/>
-                <div class="full-width"><button class="btn btn-outline">Batalkan persiapan tanpa mutasi stok</button></div>
-            </form>
-        </details>
-    @endcan
-@endif
 @endsection

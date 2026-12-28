@@ -13,6 +13,18 @@
 <a class="tab {{ $group===$tab ? 'active' : '' }}" href="{{ route('warehouse.tasks',$tab==='in' ? [] : ['group'=>$tab]) }}">{{ $label }}</a>
 @endforeach
 </nav>
+<div class="summary-strip section-gap">
+    @if($group === 'in')
+        <div class="summary-kpi"><small>Hasil Produksi (STH)</small><strong>{{ $outputs->count() }} SPK</strong><span class="subtext">Lolos final menunggu terima fisik</span></div>
+        <div class="summary-kpi"><small>Sisa Material (SRB)</small><strong>{{ $materialReturns->count() }} dok.</strong><span class="subtext">Pengembalian sisa bahan layak</span></div>
+        <div class="summary-kpi"><small>Rekonsiliasi SPK</small><strong>{{ $returns->count() }} item</strong><span class="subtext">Selisih bahan siap ditinjau</span></div>
+    @elseif($group === 'out')
+        <div class="summary-kpi"><small>Pesanan Pelanggan</small><strong>{{ $orders->count() }} SO</strong><span class="subtext">Pesanan teralokasi siap keluar</span></div>
+        <div class="summary-kpi"><small>Bahan SPK Menunggu</small><strong>{{ $materials->count() }} baris</strong><span class="subtext">Kebutuhan awal &amp; tambahan SPK</span></div>
+    @else
+        <div class="summary-kpi"><small>Riwayat Penyerahan</small><strong>{{ $orders->total() }} SO</strong><span class="subtext">Surat jalan yang dapat diretur</span></div>
+    @endif
+</div>
 @if($group === 'out')
 <section class="panel section-gap" id="pengiriman">
     <div class="panel-header"><div><h2>Penyerahan pesanan pelanggan</h2><p>Ready Stock muncul setelah Penjualan mengesahkan pesanan. Pesanan siap diserahkan tampil lebih dahulu.</p></div></div>
@@ -24,9 +36,11 @@
         <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
         <tbody role="rowgroup">
         @forelse($orders as $order)
-            @php($readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0)
-            @php($inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt))
-            @php($detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out'] + request()->only('q')]))
+            @php
+                $readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0;
+                $inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt);
+                $detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out'] + request()->only('q')]);
+            @endphp
             <tr role="row" class="outbound-order">
                 <td role="cell"><a class="document-link" href="{{ $detail }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
                 <td role="cell" class="outbound-customer">{{ $order->customer_name }}</td>
@@ -50,18 +64,11 @@
     @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material',[$m,'issue']),'quantity'=>$m->initial_remaining,'item'=>$m->item])
 @endif
 @foreach($m->additions->filter(fn ($addition) => $addition->remaining > 0) as $addition)
-    <details class="accordion material-task">
-        <summary>{{ App\Models\MaterialAddition::REASONS[$addition->reason] }} · {{ App\Support\Format::qty($addition->remaining) }} {{ $m->item->unit }}</summary>
-        <div class="accordion-content">
-            <p class="subtext">{{ $addition->stage->name }}{{ $addition->qc_submission_id ? ' · QC #'.$addition->qc_submission_id : '' }}</p>
-            @if($addition->notes)<p class="subtext">{{ $addition->notes }}</p>@endif
-            @if($m->initial_remaining > 0)
-                <p class="subtext">Serahkan bahan awal terlebih dahulu.</p>
-            @else
-                @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material.addition',$addition),'quantity'=>$addition->remaining,'item'=>$m->item])
-            @endif
-        </div>
-    </details>
+    <div class="table-actions" style="margin-top:6px">
+        <button type="button" class="btn btn-outline btn-sm" data-dialog-open="wh-add-dialog-{{ $addition->id }}">
+            {{ App\Models\MaterialAddition::REASONS[$addition->reason] }} · {{ App\Support\Format::qty($addition->remaining) }} {{ $m->item->unit }}
+        </button>
+    </div>
 @endforeach
 @if($m->item->available < $m->quantity-$m->issued)
 <span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity-$m->issued-$m->item->available) }} {{ $m->item->unit }}</span>
@@ -72,7 +79,25 @@
 @endif
 @endif</td></tr>
 @empty<tr><td colspan="5"><x-empty title="Tidak ada bahan menunggu penyerahan" description="Kebutuhan bahan muncul dari SPK yang diterbitkan."/></td></tr>
-@endforelse</tbody></table></div></section>
+@endforelse</tbody></table></div>
+@foreach($materials as $m)
+    @foreach($m->additions->filter(fn ($addition) => $addition->remaining > 0) as $addition)
+        <x-dialog :id="'wh-add-dialog-'.$addition->id" :title="'Serahkan Bahan Tambahan · '.$m->workOrder->number">
+            <div class="form-stack">
+                <p class="inline-note">
+                    <strong>{{ $m->item->name }}</strong> · {{ App\Models\MaterialAddition::REASONS[$addition->reason] }} · {{ $addition->stage->name }}{{ $addition->qc_submission_id ? ' · QC #'.$addition->qc_submission_id : '' }}
+                    @if($addition->notes)<br>{{ $addition->notes }}@endif
+                </p>
+                @if($m->initial_remaining > 0)
+                    <p class="subtext text-red">Serahkan bahan awal terlebih dahulu sebelum mengeluarkan tambahan ini.</p>
+                @else
+                    @include('warehouse.material-issue',['issueUrl'=>route('warehouse.material.addition',$addition),'quantity'=>$addition->remaining,'item'=>$m->item])
+                @endif
+            </div>
+        </x-dialog>
+    @endforeach
+@endforeach
+</section>
 @endif
 @if($group === 'in')
 <section class="panel" style="margin-bottom:23px"><div class="panel-header"><div><h2>Terima hasil produksi</h2><p>Hanya hasil lolos QC final yang boleh masuk persediaan.</p></div><span class="count-pill">{{ $outputs->count() }}</span></div><div class="table-wrap"><table><thead><tr><th>SPK / produk</th><th>Jenis</th><th>Lolos final</th><th>Sudah diterima</th><th></th></tr></thead><tbody>

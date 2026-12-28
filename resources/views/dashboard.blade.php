@@ -21,7 +21,7 @@
 @forelse($priorities as $priority)<a class="priority-item" href="{{ $priority['href'] }}"><span class="stat-icon tone-{{ $priority['tone'] }}"><x-icon :name="$priority['icon']"/></span><div><strong>{{ $priority['title'] }}</strong><p>{{ $priority['description'] }}</p></div><x-icon name="chevron"/></a>
 @empty<x-empty title="Semua tertangani" description="Tidak ada pekerjaan mendesak saat ini." icon="check"/>
 @endforelse</div></section></div>
-<div class="dashboard-grid">
+<div @class(['dashboard-grid', 'is-single' => ! auth()->user()->canAny(['sales.view', 'warehouse.execute'])])>
 @canany(['sales.view','warehouse.execute'])
 @include('dashboard.recent-orders')
 @endcanany

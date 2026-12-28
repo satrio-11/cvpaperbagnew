@@ -591,6 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const buttons = Array.from(workTabs.querySelectorAll('[data-tab-target]'));
     const groups = Array.from(document.querySelectorAll('[data-work-group]'));
     const activateTab = target => {
+      if (!target) return;
       buttons.forEach(btn => btn.classList.toggle('is-active', btn.dataset.tabTarget === target));
       groups.forEach(group => {
         group.hidden = target !== 'all' && group.dataset.workGroup !== target;
@@ -598,15 +599,30 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     buttons.forEach(btn => btn.addEventListener('click', () => activateTab(btn.dataset.tabTarget)));
     const revealHash = () => {
-      if (!location.hash) return;
+      if (!location.hash) return false;
       const node = document.querySelector(location.hash);
       const group = node?.closest('[data-work-group]');
-      if (group?.hidden) {
+      if (group) {
         activateTab(group.dataset.workGroup);
-        node.scrollIntoView();
+        node.scrollIntoView({ block: 'start' });
+        return true;
       }
+      return false;
     };
-    window.addEventListener('hashchange', revealHash);
+    const defaultTarget = workTabs.dataset.defaultTab || buttons[0]?.dataset.tabTarget;
+    activateTab(defaultTarget);
     revealHash();
+    window.addEventListener('hashchange', revealHash);
+    document.querySelectorAll('a[href^="#"]').forEach(link => {
+      link.addEventListener('click', () => {
+        const hash = link.getAttribute('href');
+        if (!hash || hash === '#') return;
+        const targetEl = document.querySelector(hash);
+        const group = targetEl?.closest('[data-work-group]');
+        if (group) {
+          activateTab(group.dataset.workGroup);
+        }
+      });
+    });
   }
 });

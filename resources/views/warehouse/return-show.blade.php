@@ -13,6 +13,25 @@
     </div>
 </div>
 
+@if(! $materialReturn->cancelled_at && $materialReturn->remaining > 0)
+    @can('warehouse.execute')
+        <section class="next-action-bar is-ready section-gap">
+            <div class="next-action-copy">
+                <span class="stat-icon tone-blue"><x-icon name="box"/></span>
+                <div>
+                    <strong>Dokumen SRB menunggu konfirmasi penerimaan fisik Gudang</strong>
+                    <p>Saldo stok Gudang baru bertambah setelah petugas Gudang mengonfirmasi fisik yang layak simpan melalui modal penerimaan.</p>
+                </div>
+            </div>
+            <div class="next-action-buttons">
+                @foreach($materialReturn->lines->where('remaining', '>', 0) as $line)
+                    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-srb-receive-{{ $line->id }}">Konfirmasi Terima · {{ $line->requirement->item->name }}</button>
+                @endforeach
+            </div>
+        </section>
+    @endcan
+@endif
+
 <section class="panel section-gap">
     <div class="panel-body">
         <x-badge :value="$materialReturn->label" :tone="$materialReturn->cancelled_at ? 'gray' : ($materialReturn->remaining <= 0 ? 'green' : 'yellow')"/>
@@ -21,7 +40,7 @@
             @if($materialReturn->cancelled_at)
                 <br>Dibatalkan oleh {{ $materialReturn->canceller?->name }} pada {{ $materialReturn->cancelled_at->format('d/m/Y H:i') }}.
             @else
-                <br>Stok Gudang hanya bertambah saat Petugas/Kepala Gudang mengonfirmasi penerimaan fisik di bawah.
+                <br>Stok Gudang hanya bertambah saat Petugas/Kepala Gudang mengonfirmasi penerimaan fisik.
             @endif
         </p>
         <div class="inline-note"><strong>Catatan pengajuan:</strong> {{ $materialReturn->notes }}</div>
@@ -69,31 +88,29 @@
                     'isPdf' => false,
                     'empty' => 'Pengaju Produksi belum membubuhkan tanda tangan digital pada dokumen SRB ini.',
                 ]])
-                <section class="panel section-gap">
-                    <div class="panel-body">
-                        <h2>Konfirmasi penerimaan fisik · {{ $line->requirement->item->name }}</h2>
-                        <p>Sisa diajukan: {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Hanya konfirmasi jumlah fisik yang benar-benar layak disimpan kembali ke stok Gudang.</p>
-                        <div class="evidence-split section-gap">
-                            <form class="evidence-main form-grid" method="post" action="{{ route('returns.receive', $line) }}" enctype="multipart/form-data" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
-                                <x-token/>
-                                <x-field label="Jumlah diterima fisik ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :required="true"/>
-                                <x-field label="Hasil pemeriksaan fisik &amp; lokasi penyimpanan" name="notes" minlength="5" maxlength="2000" :required="true"/>
+                <x-dialog :id="'dialog-srb-receive-'.$line->id" :title="'Konfirmasi penerimaan fisik · '.$line->requirement->item->name" class="dialog-wide">
+                    <div class="evidence-split">
+                        <form class="evidence-main form-stack" method="post" action="{{ route('returns.receive', $line) }}" enctype="multipart/form-data" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
+                            <x-token/>
+                            <input type="hidden" name="_dialog" value="dialog-srb-receive-{{ $line->id }}">
+                            <p class="inline-note">Sisa diajukan: {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Hanya konfirmasi jumlah fisik yang layak disimpan kembali ke stok Gudang.</p>
+                            <div class="form-grid">
+                                <x-field label="Jumlah diterima fisik ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-srb-receive-'.$line->id" :required="true"/>
+                                <x-field label="Hasil pemeriksaan fisik &amp; lokasi penyimpanan" name="notes" minlength="5" maxlength="2000" :dialog="'dialog-srb-receive-'.$line->id" :required="true"/>
                                 <x-field class="full-width" label="Unggah bukti fisik / foto penerimaan (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$srbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
-                                <div class="full-width">
-                                    <x-signature-pad name="signature_data" :inputId="'sig-srb-in-'.$line->id" label="Tanda tangan penerima Gudang" :previewTarget="$srbSigPreviewId"/>
-                                </div>
-                                <div class="full-width"><button class="btn btn-primary">Konfirmasi diterima Gudang</button></div>
-                            </form>
-                            <x-evidence-panel
-                                title="Bukti pengaju &amp; pratinjau"
-                                :previous="$srbPrev"
-                                :liveUploadFor="$srbProofId"
-                                :liveSigId="$srbSigPreviewId"
-                                sampleKind="srb"
-                            />
-                        </div>
+                            </div>
+                            <x-signature-pad name="signature_data" :inputId="'sig-srb-in-'.$line->id" label="Tanda tangan penerima Gudang" :previewTarget="$srbSigPreviewId"/>
+                            <x-dialog-actions><button class="btn btn-primary">Konfirmasi diterima Gudang</button></x-dialog-actions>
+                        </form>
+                        <x-evidence-panel
+                            title="Bukti pengaju &amp; pratinjau"
+                            :previous="$srbPrev"
+                            :liveUploadFor="$srbProofId"
+                            :liveSigId="$srbSigPreviewId"
+                            sampleKind="srb"
+                        />
                     </div>
-                </section>
+                </x-dialog>
             @endif
         @endforeach
     @endcan
@@ -118,22 +135,9 @@
                     @endif
                 </div>
             @empty
-                <p class="subtext">Belum ada konfirmasi penerimaan fisik dari Gudang. Stok Gudang belum berubah.</p>
+                <p class="subtext">Belum ada penerimaan fisik dicatat oleh Gudang.</p>
             @endforelse
         </div>
     </section>
 @endforeach
-
-@if(! $materialReturn->cancelled_at && round((float) $materialReturn->lines->sum('received'), 3) === 0.0 && $materialReturn->workOrder->status !== 'closed')
-    @if(auth()->user()->can('production.manage') || (auth()->user()->can('production.operate') && $materialReturn->created_by === auth()->id()))
-        <details class="accordion section-gap">
-            <summary>Batalkan pengajuan SRB</summary>
-            <form class="accordion-content form-grid" method="post" action="{{ route('returns.cancel', $materialReturn) }}">
-                <x-token/>
-                <x-field label="Alasan pembatalan" name="reason" minlength="5" :required="true"/>
-                <div class="full-width"><button class="btn btn-danger">Batalkan dokumen SRB</button></div>
-            </form>
-        </details>
-    @endif
-@endif
 @endsection
