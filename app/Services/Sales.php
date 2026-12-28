@@ -12,9 +12,11 @@ use App\Models\ProductionRequest;
 use App\Models\Reservation;
 use App\Models\Shipment;
 use App\Models\ScheduleSlot;
+use App\Support\OrderPricing;
 use App\Support\Settings;
 use App\Support\ShippingTerms;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Sales extends Operation
 {
@@ -47,21 +49,19 @@ class Sales extends Operation
             $reference = null;
             $lines = [];
             $total = 0;
+            $title = trim($data['title'] ?? '');
             if ($custom) {
                 if (! empty($data['produk_acuan_id'])) {
                     $reference = Item::whereKey($data['produk_acuan_id'])->where('kind', 'product')->where('active', true)->first();
                     $this->ensure($reference !== null, 'Pilih produk katalog aktif sebagai acuan.');
                 }
-                $price = (int) Settings::get('custom_price', 4000);
-                $official = $price;
-                $negotiated = (int) ($data['unit_price'] ?? $price);
-                $discount = (int) Settings::get('discount_percent', 5);
-                $this->ensure($negotiated >= (int) ceil($price * (100 - $discount) / 100) && $negotiated <= $price,
-                    'Harga berada di luar tarif dan batas negosiasi yang berlaku.');
-                $item = Item::create(['code' => self::number('CUS'), 'name' => $data['title'], 'kind' => 'custom', 'unit' => 'pcs',
+                $official = OrderPricing::tariff();
+                $negotiated = OrderPricing::validatePrice($data['unit_price'] ?? $official, $official);
+                $total = OrderPricing::total($negotiated, (int) $data['quantity']);
+                $title = $title ?: Str::limit($reference?->name ?? 'Pesanan Custom - '.$customer->name, 150, '');
+                $item = Item::create(['code' => self::number('CUS'), 'name' => $title, 'kind' => 'custom', 'unit' => 'pcs',
                     'material' => $data['specification']['material'], 'dimensions' => $data['specification']['dimensions'], 'price' => $negotiated]);
                 $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $data['quantity'], 'unit_price' => $negotiated];
-                $total = $negotiated * $data['quantity'];
             } else {
                 foreach ($data['lines'] as $line) {
                     $item = Item::where('kind', 'product')->findOrFail($line['item_id']);
@@ -71,11 +71,13 @@ class Sales extends Operation
                     $lines[] = ['item_id' => $item->id, 'name' => $item->name, 'quantity' => $line['quantity'], 'unit_price' => $item->price];
                     $total += $item->price * $line['quantity'];
                 }
+                $title = $title ?: Str::limit($lines[0]['name'] ?? 'Pesanan Ready Stock - '.$customer->name, 150, '');
             }
             $shipping = ShippingTerms::forOrder($data, $total, $address);
+            $bill = $custom ? OrderPricing::total($total, 1, $shipping['ongkos_kirim']) : $total + $shipping['ongkos_kirim'];
             $order = Order::create($shipping + ['number' => self::number('SO'), 'type' => $data['type'], 'customer_id' => $customer->id,
-                'customer_name' => $customer->name, 'title' => $data['title'], 'due_date' => $data['due_date'],
-                'total' => $total + $shipping['ongkos_kirim'], 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
+                'customer_name' => $customer->name, 'title' => $title, 'due_date' => $data['due_date'],
+                'total' => $bill, 'deposit_percent' => $custom ? Settings::get('deposit_percent', 50) : 100,
                 'official_unit_price' => $official, 'produk_acuan_id' => $reference?->id,
                 'specification' => $custom ? $data['specification'] : null, 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id, 'requires_schedule' => $custom]);
             $order->lines()->createMany($lines);
@@ -118,9 +120,10 @@ class Sales extends Operation
             $oldPrice = (int) $order->lines->first()->unit_price;
             $price = (int) ($data['unit_price'] ?? $oldPrice);
             $official = $price === $oldPrice ? $order->official_unit_price : $this->priceAllowed($price);
+            $total = OrderPricing::total($price, $quantity, $order->ongkos_kirim);
             $order->lines->first()->update(['quantity' => $quantity, 'unit_price' => $price]);
             $order->update(['version' => $order->version + 1, 'specification' => $data['specification'], 'notes' => $data['reason'],
-                'total' => $quantity * $price + $order->ongkos_kirim, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date, 'draft_design_path' => null]);
+                'total' => $total, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date, 'draft_design_path' => null]);
             $this->audit('order', $order->id, 'Revisi spesifikasi; kesepakatan ulang diperlukan', ['before' => $before, 'after' => $data]);
             ScheduleSlot::where('order_id', $order->id)->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
 
@@ -136,6 +139,7 @@ class Sales extends Operation
             $this->ensure($order->lines->sum('delivered') === 0, 'Barang sudah diserahkan. Selesaikan retur sebelum mengubah kesepakatan.');
             $data['official_unit_price'] = (int) $data['unit_price'] === (int) $order->lines->first()->unit_price
                 ? $order->official_unit_price : $this->priceAllowed((int) $data['unit_price']);
+            OrderPricing::total((int) $data['unit_price'], (int) $data['quantity'], $order->ongkos_kirim);
             OrderRevision::create(['order_id' => $order->id, 'proposal' => $data, 'reason' => $data['reason'], 'requested_by' => $this->actor->id]);
             $order->update(['status' => 'revision']);
             $this->audit('order', $order->id, 'Perubahan diajukan; produksi baru dan pengeluaran ditahan', ['reason' => $data['reason']]);
@@ -154,7 +158,8 @@ class Sales extends Operation
                 'Catat kesepakatan pelanggan beserta alasan revisi.');
             $shipping = ShippingTerms::forOrder($data, $order->subtotal_produk, $data['address'] ?? '');
             $before = $order->only(array_keys($shipping));
-            $after = $shipping + ['total' => $order->subtotal_produk + $shipping['ongkos_kirim']];
+            $subtotal = $order->subtotal_produk;
+            $after = $shipping + ['total' => $order->type === 'custom' ? OrderPricing::total($subtotal, 1, $shipping['ongkos_kirim']) : $subtotal + $shipping['ongkos_kirim']];
             $order->update($after);
             $revision = $order->revisions()->create(['proposal' => ['jenis' => 'pengiriman', 'sebelum' => $before, 'sesudah' => $after],
                 'status' => 'accepted', 'reason' => $data['reason'],
@@ -169,9 +174,8 @@ class Sales extends Operation
 
     private function priceAllowed(int $price): int
     {
-        $tariff = (int) Settings::get('custom_price', 4000);
-        $discount = (int) Settings::get('discount_percent', 5);
-        $this->ensure($price >= ceil($tariff * (100 - $discount) / 100) && $price <= $tariff, 'Harga revisi berada di luar kebijakan harga.');
+        $tariff = OrderPricing::tariff();
+        OrderPricing::validatePrice($price, $tariff);
 
         return $tariff;
     }

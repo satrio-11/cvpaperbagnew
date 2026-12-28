@@ -118,6 +118,41 @@ class OperationalFlowTest extends TestCase
             'specification' => ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25x12x32', 'print' => 'Logo', 'handle' => 'Pilin', 'finishing' => 'Tanpa laminasi']], $this->token()));
     }
 
+    public function test_custom_order_suggests_catalog_title_and_accepts_price_above_the_tariff(): void
+    {
+        $specification = ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25 × 12 × 32 cm',
+            'print' => 'Logo 1 warna', 'handle' => 'Tali kertas pilin', 'finishing' => 'Tanpa laminasi'];
+        $this->product->update(['spesifikasi_bom' => $specification]);
+        Item::create(['code' => 'TALI', 'name' => 'Tali katun', 'kind' => 'material']);
+        Item::create(['code' => 'TALI-LAMA', 'name' => 'Tali arsip', 'kind' => 'material', 'active' => false]);
+
+        $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom', 'produk_acuan_id' => $this->product->id]))
+            ->assertOk()->assertSee('id="custom-handle"', false)->assertSee('Tali katun')->assertSee('Tali kertas pilin')->assertDontSee('Tali arsip')
+            ->assertSee('data-product-name="Paperbag Kraft"', false)->assertSee('Minimum Rp3.800 per pcs.');
+
+        $payload = ['type' => 'custom', 'customer_id' => $this->customer->id, 'delivery_method' => 'pickup',
+            'due_date' => today()->addWeek()->toDateString(), 'produk_acuan_id' => $this->product->id,
+            'quantity' => 100, 'specification' => $specification];
+        $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => 3799])
+            ->assertSessionHasErrors(['unit_price' => 'Harga satuan minimal Rp3.800 per pcs sesuai batas diskon.']);
+        $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => '9007199254740991'])
+            ->assertSessionHasErrors('unit_price');
+        $this->assertDatabaseCount('orders', 0);
+
+        $response = $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => 5000]);
+        $order = Order::sole();
+        $response->assertRedirect(route('orders.show', $order));
+        $this->assertSame($this->product->name, $order->title);
+        $this->assertSame($this->customer->name, $order->customer_name);
+        $this->assertEquals(4000, $order->official_unit_price);
+        $this->assertEquals(500000, $order->total);
+        $this->assertSame(250000, $order->confirmation_amount);
+
+        $this->post(route('orders.action', [$order, 'revise']), $payload + ['operation_token' => $this->token(),
+            'unit_price' => 10000, 'reason' => 'Harga baru disepakati pelanggan.'])->assertSessionHasNoErrors();
+        $this->assertEquals(1000000, $order->fresh()->total);
+    }
+
     private function pay(Order $order, int $amount, bool $confirmed = true, string $kind = 'receipt'): void
     {
         $this->sales()->payment($order, ['amount' => $amount, 'method' => 'transfer', 'reference' => 'BANK-TEST-'.($order->payments()->count() + 1),

@@ -3,8 +3,12 @@
         <select id="produk_acuan_id" name="produk_acuan_id" data-select-search="Cari produk acuan" data-catalog-reference>
             <option value="">Spesifikasi baru</option>
             @foreach($referenceProducts as $product)
+                @php
+                    $specification = array_replace(array_filter($product->only(['material', 'dimensions'])),
+                        array_filter(\Illuminate\Support\Arr::only($product->spesifikasi_bom ?? [], array_keys(\App\Support\MaterialRecommendation::FIELDS))));
+                @endphp
                 <option value="{{ $product->id }}" @selected(old('produk_acuan_id',request('produk_acuan_id')) == $product->id)
-                    data-specification="{{ json_encode($product->spesifikasi_bom ?? array_filter($product->only(['material','dimensions']))) }}">
+                    data-product-name="{{ $product->name }}" data-specification="{{ json_encode($specification) }}">
                     {{ $product->name }} · {{ $product->code }}
                 </option>
             @endforeach

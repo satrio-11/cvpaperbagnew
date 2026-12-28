@@ -11,7 +11,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | ID | Modul / peran | Layanan dan kriteria penerimaan |
 |---|---|---|
 | S-01 | Penjualan | Pelanggan dan Ready Stock multi-item; harga resmi dan snapshot alamat digunakan tanpa input master berulang. |
-| S-02 | Penjualan | Custom mencatat spesifikasi, jumlah, tarif dan target; harga di luar batas kebijakan ditolak server. |
+| S-02 | Penjualan | Custom mencatat spesifikasi, jumlah, harga yang disepakati, dan target. Tarif dasar dipakai sebagai acuan untuk menentukan harga minimum sesuai kebijakan diskon. |
 | S-03 | Penjualan | Kesepakatan versi menyimpan bukti lengkap, acuan desain, kanal, pihak, waktu dan pencatat. Sebuah berkas dapat memuat bukti sekaligus desain. |
 | S-04 | Penjualan | Penjualan mencatat dana yang sudah diterima dan refund yang telah dilakukan. Bukti sementara baru dihitung setelah dikonfirmasi oleh Penjualan. Refund dibatasi saldo penerimaan bersih. |
 | S-05 | Penjualan | Ready Stock disahkan setelah subtotal produk dan ongkir lunas. Sistem memeriksa stok dan mereservasi barang. |

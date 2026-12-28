@@ -284,9 +284,14 @@
 @endif
 @include('sales.stock-options')
 @if($order->paid > 0) @include('sales.payment-form', ['kind'=>'refund']) @endif
-@if($order->type==='custom' && in_array($order->status,['draft','confirmed']))<details class="accordion"><summary>Revisi desain, spesifikasi & kesepakatan</summary><form class="accordion-content" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}"><x-token/>
+@if($order->type==='custom' && in_array($order->status,['draft','confirmed']))
+@php($customTariff = App\Support\OrderPricing::tariff())
+<details class="accordion" @if($errors->has('unit_price')) open @endif><summary>Revisi desain, spesifikasi & kesepakatan</summary><form class="accordion-content" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}"><x-token/>
 @foreach(['material'=>'Bahan','grammage'=>'Gramatur (gsm)','dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'] as $k=>$label)<x-field :label="$label" name="specification[{{ $k }}]" :value="$order->specification[$k] ?? ''" :required="true"/>
-@endforeach<x-field label="Jumlah baru (pcs)" name="quantity" type="number" min="1" :value="$order->lines->sum('quantity')" :required="true"/><x-field label="Harga / pcs (Rp)" name="unit_price" type="number" min="1" :value="$order->lines->first()->unit_price" :required="true"/><x-field label="Target baru" name="due_date" type="date" :value="$order->due_date->toDateString()" :required="true"/><x-field label="Ringkasan perubahan" name="reason" type="textarea" :required="true"/><p class="inline-note" style="margin-bottom:15px">Versi baru memerlukan kesepakatan ulang. Jika pesanan sudah berjalan, Kepala Produksi menilai dampak pekerjaan dan bahan sebelum revisi diterima. Bukti lama tetap tersimpan.</p><button class="btn btn-primary btn-block">Simpan versi baru</button></form></details>
+@endforeach<x-field label="Jumlah baru (pcs)" name="quantity" type="number" min="1" :value="$order->lines->sum('quantity')" :required="true"/>
+<x-field label="Harga / pcs (Rp)" name="unit_price" type="number" min="1" step="1" :value="$order->lines->first()->unit_price" :required="true"
+    :hint="'Jika harga diubah, minimum '.App\Support\Format::money(App\Support\OrderPricing::minimum($customTariff)).' per pcs.'"/>
+<x-field label="Target baru" name="due_date" type="date" :value="$order->due_date->toDateString()" :required="true"/><x-field label="Ringkasan perubahan" name="reason" type="textarea" :required="true"/><p class="inline-note" style="margin-bottom:15px">Versi baru memerlukan kesepakatan ulang. Jika pesanan sudah berjalan, Kepala Produksi menilai dampak pekerjaan dan bahan sebelum revisi diterima. Bukti lama tetap tersimpan.</p><button class="btn btn-primary btn-block">Simpan versi baru</button></form></details>
 @endif
 @if(in_array($order->status,['draft','confirmed']) && $order->shipments->isEmpty())
     <button type="button" class="btn btn-danger" data-dialog-open="batalkan-pesanan" aria-haspopup="dialog">Batalkan pesanan</button>

@@ -406,19 +406,38 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const currency = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
   const orderForm = document.querySelector('[data-order-form]');
+  let suggestedOrderTitle = '';
   if (orderForm) {
     const reference = orderForm.querySelector('[data-catalog-reference]');
     const copy = orderForm.querySelector('[data-copy-specification]');
     const specification = () => JSON.parse(reference.selectedOptions[0]?.dataset.specification || '{}');
-    const showCopy = () => { copy.hidden = !Object.keys(specification()).length; };
-    reference.addEventListener('change', showCopy);
-    copy.addEventListener('click', () => {
-      Object.entries(specification()).forEach(([key, value]) => {
-        const field = orderForm.elements['specification[' + key + ']'];
-        if (field) field.value = value;
-      });
-    });
-    showCopy();
+    const appliedValues = new Map();
+    const specificationFields = [...orderForm.querySelectorAll('[name^="specification["]')];
+    const applyReference = (overwrite = false) => {
+      const values = specification();
+      for (const field of specificationFields) {
+        const key = field.name.slice('specification['.length, -1);
+        const value = String(values[key] ?? '').trim();
+        const wasFilled = appliedValues.has(field) && field.value === appliedValues.get(field);
+        if (field.value && !wasFilled && !(overwrite && value)) {
+          appliedValues.delete(field);
+          continue;
+        }
+        const option = field.tagName === 'SELECT' && value
+          ? [...field.options].find(choice => choice.value.toLocaleLowerCase('id-ID') === value.toLocaleLowerCase('id-ID')) : null;
+        const nextValue = field.tagName === 'SELECT' ? option?.value ?? '' : value;
+        field.value = nextValue;
+        appliedValues.set(field, nextValue);
+      }
+      copy.hidden = !Object.values(values).some(Boolean);
+    };
+    reference.addEventListener('change', () => applyReference());
+    copy.addEventListener('click', () => applyReference(true));
+    if (orderForm.dataset.restoredOrder === '1') {
+      copy.hidden = !Object.values(specification()).some(Boolean);
+    } else {
+      applyReference();
+    }
 
     const picker = document.querySelector('[data-product-picker]');
     const search = picker.querySelector('[data-picker-search]');
@@ -482,14 +501,27 @@ document.addEventListener('DOMContentLoaded', () => {
   function calculate() {
     if (!orderForm) return;
     const type = orderForm.querySelector('[name=type]:checked')?.value || 'ready';
+    const title = orderForm.elements.title;
+    const customer = orderForm.elements.customer_id.selectedOptions[0];
+    const product = type === 'custom'
+      ? orderForm.querySelector('[data-catalog-reference]').selectedOptions[0]?.dataset.productName
+      : [...orderForm.querySelectorAll('[data-ready-product]')].map(select => select.selectedOptions[0]).find(option => option?.value)?.textContent.trim();
+    const suggestion = (product || (customer?.value ? 'Pesanan ' + (type === 'custom' ? 'Custom' : 'Ready Stock') + ' - ' + customer.textContent.trim() : '')).slice(0, 150);
+    if (suggestion !== suggestedOrderTitle && (!title.value.trim() || title.value === suggestedOrderTitle)) title.value = suggestion;
+    suggestedOrderTitle = suggestion;
     orderForm.querySelectorAll('[data-order-type]').forEach(section => {
       const active = section.dataset.orderType === type; section.hidden = !active;
       section.querySelectorAll('input,select,textarea').forEach(input => input.disabled = !active);
     });
     let total = 0, qty = 0;
+    const price = orderForm.elements.unit_price;
+    let displayAmounts = true;
     if (type === 'custom') {
       qty = Number(orderForm.querySelector('[name=quantity]')?.value || 0);
-      total = qty * Number(orderForm.querySelector('[name=unit_price]')?.value || 0);
+      const unitPrice = price.valueAsNumber;
+      total = qty * unitPrice;
+      if (!Number.isSafeInteger(total)) total = 0;
+      displayAmounts = Number.isSafeInteger(unitPrice) && unitPrice >= Number(price.min) && qty > 0 && total > 0;
     } else {
       orderForm.querySelectorAll('[data-line]').forEach(row => {
         const selected = row.querySelector('[data-ready-product]').selectedOptions[0];
@@ -511,17 +543,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const fee = updateShipping(orderForm, total);
     const bill = total + fee;
+    const priceFeedback = orderForm.querySelector('[data-custom-price-error]');
+    let priceError = '';
+    if (type === 'custom' && price.value) {
+      const unitPrice = price.valueAsNumber;
+      if (!Number.isSafeInteger(unitPrice) || !Number.isSafeInteger(qty * unitPrice + fee)) {
+        priceError = 'Harga, jumlah, dan ongkos kirim harus dapat dihitung tepat dalam rupiah bulat.';
+      } else if (unitPrice < Number(price.min)) {
+        priceError = 'Harga satuan minimal ' + currency(Number(price.min)) + ' per pcs sesuai batas diskon.';
+      }
+    }
+    price.setCustomValidity(priceError);
+    if (priceFeedback.textContent !== priceError) priceFeedback.textContent = priceError;
+    priceFeedback.hidden = !priceError;
+    displayAmounts &&= !priceError;
     const deposit = type === 'custom' ? Number(orderForm.dataset.depositPercent) : 100;
-    const minimum = type === 'custom' ? Math.ceil(total * deposit / 100) : bill;
-    document.querySelector('[data-product-subtotal]').textContent = currency(total);
-    document.querySelector('[data-shipping-fee]').textContent = currency(fee);
-    document.querySelector('[data-total]')?.replaceChildren(document.createTextNode(currency(bill)));
+    const minimum = type === 'custom' ? Math.floor(total / 100) * deposit + Math.ceil(total % 100 * deposit / 100) : bill;
+    const amount = value => displayAmounts ? currency(value) : '—';
+    document.querySelector('[data-product-subtotal]').textContent = amount(total);
+    document.querySelector('[data-shipping-fee]').textContent = amount(fee);
+    document.querySelector('[data-total]')?.replaceChildren(document.createTextNode(amount(bill)));
     document.querySelector('[data-total-qty]')?.replaceChildren(document.createTextNode(qty + ' pcs'));
-    document.querySelector('[data-deposit]')?.replaceChildren(document.createTextNode(currency(minimum)));
+    document.querySelector('[data-deposit]')?.replaceChildren(document.createTextNode(amount(minimum)));
     document.querySelector('[data-deposit-label]')?.replaceChildren(document.createTextNode(type === 'custom' ? 'DP minimum (' + deposit + '%)' : 'Pembayaran penuh'));
     const balance = document.querySelector('[data-balance-row]');
     balance.hidden = type !== 'custom';
-    balance.querySelector('[data-balance]').textContent = currency(bill - minimum);
+    balance.querySelector('[data-balance]').textContent = amount(bill - minimum);
   }
   orderForm?.addEventListener('input', calculate); orderForm?.addEventListener('change', calculate); calculate();
   document.querySelector('[data-customer-select]')?.addEventListener('change', e => {

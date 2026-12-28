@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\Shipment;
 use App\Services\Sales;
 use App\Support\MaterialRecommendation;
+use App\Support\OrderPricing;
 use App\Support\ShippingTerms;
 use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
@@ -97,12 +98,20 @@ class SalesController extends Controller
     {
         Gate::authorize('sales.manage');
 
+        $referenceProducts = Item::where('kind', 'product')->where('active', true)->orderBy('name')->get();
+        $handleOptions = $referenceProducts->map(fn (Item $product) => $product->spesifikasi_bom['handle'] ?? null)
+            ->merge(Item::where('kind', 'material')->where('active', true)->where('name', 'like', 'Tali %')->pluck('name'))
+            ->filter(fn ($handle) => is_string($handle) && trim($handle) !== '')
+            ->map(fn (string $handle) => trim($handle))->unique(fn (string $handle) => mb_strtolower($handle))->sort(SORT_NATURAL | SORT_FLAG_CASE);
+        $customTariff = OrderPricing::tariff();
+
         return view('sales.create', ['customers' => Customer::orderBy('name')->get(),
             'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)
                 ->where(fn ($query) => $query->whereNull('catalog_source_id')
                     ->orWhere(fn ($imported) => $imported->whereNotNull('stock_verified_at')->whereNotNull('price_verified_at')))
                 ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->get(),
-            'referenceProducts' => Item::where('kind', 'product')->where('active', true)->orderBy('name')->get(),
+            'referenceProducts' => $referenceProducts, 'handleOptions' => $handleOptions,
+            'customTariff' => $customTariff, 'customPriceMinimum' => OrderPricing::minimum($customTariff),
             'shippingPolicy' => ShippingTerms::policy()]);
     }
 
@@ -110,9 +119,9 @@ class SalesController extends Controller
     {
         Gate::authorize('sales.manage');
         $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:customers,id',
-            'title' => 'required|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
+            'title' => 'nullable|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
             + $this->shippingRules();
-        $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1|max:100000000',
+        $rules += $r->type === 'custom' ? ['quantity' => 'required|integer|min:1|max:1000000', 'unit_price' => 'required|integer|min:1',
             'produk_acuan_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')->where('active', true)],
         ] + MaterialRecommendation::specificationRules('specification')
             : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
@@ -211,7 +220,7 @@ class SalesController extends Controller
                     'specification.dimensions' => 'required|string|max:100', 'specification.print' => 'required|string|max:200',
                     'specification.handle' => 'required|string|max:100', 'specification.finishing' => 'required|string|max:200',
                     'specification.grammage' => 'required|integer|min:50|max:600', 'quantity' => 'required|integer|min:1|max:1000000',
-                    'unit_price' => 'required|integer|min:1|max:100000000', 'due_date' => 'required|date|after_or_equal:today']);
+                    'unit_price' => 'required|integer|min:1', 'due_date' => 'required|date|after_or_equal:today']);
                 if ($action === 'revise') {
                     $service->revise($order, $d, $token);
                 } else {

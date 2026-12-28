@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OrderPricing;
 use App\Support\ShippingTerms;
 
 class Order extends Record
@@ -163,7 +164,7 @@ class Order extends Record
 
     public function getConfirmationAmountAttribute(): int
     {
-        return $this->type === 'ready' ? (int) $this->total : (int) ceil($this->subtotal_produk * $this->deposit_percent / 100);
+        return $this->type === 'ready' ? (int) $this->total : OrderPricing::percentageRoundedUp($this->subtotal_produk, $this->deposit_percent);
     }
 
     public function getLabelAttribute(): string
