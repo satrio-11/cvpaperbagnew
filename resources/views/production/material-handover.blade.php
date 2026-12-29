@@ -31,30 +31,9 @@
             @endif
         @endcan
 
-        @if($firstPendingStb && auth()->user()->canAny(['production.manage', 'production.operate']) && $work->status !== 'closed')
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">
-                <x-icon name="check"/>Terima Bahan (STB)
-            </button>
-        @endif
-
-        @can('warehouse.execute')
-            @if($work->status !== 'closed' && ! $work->isHeld())
-                @if($materialsWithInitialLeft->isNotEmpty())
-                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-prepare-stb">
-                        <x-icon name="clipboard"/>Siapkan Bahan Awal (STB)
-                    </button>
-                @endif
-                @if($firstPreparedStb)
-                    <a class="btn btn-primary" href="{{ route('transfers.show', $firstPreparedStb) }}">
-                        <x-icon name="truck"/>Kirim STB {{ $firstPreparedStb->number }}
-                    </a>
-                @endif
-            @endif
-        @endcan
-
         @if($canRequestSrb && $returnableMaterials->isNotEmpty())
             <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-srb">
-                <x-icon name="box"/>Kembalikan Sisa Bahan (SRB)
+                <x-icon name="box"/>Kembalikan sisa bahan
             </button>
         @endif
     </div>
@@ -199,11 +178,8 @@
                     </td>
                     <td class="text-right">
                         <div class="table-actions">
-                            @if($pendingLine && ! $transfer->cancelled_at && $work->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
-                                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-stb-receive-{{ $transfer->id }}">Terima</button>
-                            @endif
                             <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $transfer) }}">
-                                {{ $pendingLine && auth()->user()->canAny(['production.manage', 'production.operate']) ? 'Selisih / Detail' : 'Detail STB' }}
+                                {{ $pendingLine && auth()->user()->canAny(['production.manage', 'production.operate']) ? 'Detail & Selisih' : 'Detail' }}
                             </a>
                             <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]) }}">PDF</a>
                         </div>
@@ -273,18 +249,16 @@
     @if($pendingLine && $work->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
         @php
             $stbInProofId = 'modal-stb-proof-'.$pendingLine->id;
-            $stbInSigId = 'modal-preview-sig-stb-in-'.$pendingLine->id;
             $stbPrev = [[
-                'label' => 'Tanda tangan pengirim Gudang ('.$transfer->number.')',
+                'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
                 'signer' => $transfer->issuer?->name,
                 'time' => $transfer->issued_at?->format('d/m/Y H:i'),
-                'url' => $transfer->ttd_pengirim_path ? route('attachments.show', ['transfer-sender-sig', $transfer->id, 'preview' => 1]) : null,
-                'downloadUrl' => $transfer->ttd_pengirim_path ? route('attachments.show', ['transfer-sender-sig', $transfer->id]) : null,
-                'isPdf' => false,
-                'empty' => 'Petugas Gudang belum melampirkan tanda tangan digital pada pengeluaran STB ini.',
+                'url' => route('documents.show', ['transfer', $transfer->id]),
+                'downloadUrl' => route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]),
+                'isPdf' => true,
             ]];
         @endphp
-        <x-dialog :id="'dialog-stb-receive-'.$transfer->id" :title="'Terima Bahan · '.$transfer->number" class="dialog-wide">
+        <x-dialog :id="'dialog-stb-receive-'.$transfer->id" :title="'Terima bahan · '.$transfer->number" class="dialog-wide">
             <div class="evidence-split">
                 <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive', $pendingLine) }}" enctype="multipart/form-data">
                     <x-token/>
@@ -294,19 +268,17 @@
                     </div>
                     <div class="form-grid">
                         <x-field label="Jumlah diterima fisik ({{ $pendingLine->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$pendingLine->remaining" :value="$pendingLine->remaining" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
-                        <x-field label="Kondisi fisik / catatan selisih" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
-                        <x-field class="full-width" label="Unggah bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbInProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                        <x-field label="Kondisi fisik / catatan" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
+                        <x-field class="full-width" label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbInProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
                     </div>
-                    <x-signature-pad name="signature_data" :inputId="'modal-sig-stb-in-'.$pendingLine->id" label="Tanda tangan penerima Produksi" :previewTarget="$stbInSigId"/>
                     <x-dialog-actions>
-                        <button class="btn btn-primary">Konfirmasi diterima atas akun saya</button>
+                        <button class="btn btn-primary">Konfirmasi terima bahan</button>
                     </x-dialog-actions>
                 </form>
                 <x-evidence-panel
-                    title="Bukti Gudang &amp; pratinjau STB"
+                    title="Acuan STB &amp; contoh bukti"
                     :previous="$stbPrev"
                     :liveUploadFor="$stbInProofId"
-                    :liveSigId="$stbInSigId"
                     sampleKind="stb"
                 />
             </div>

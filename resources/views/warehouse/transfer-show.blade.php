@@ -149,17 +149,15 @@
     @if($transfer->issued_at && ! $transfer->cancelled_at && $line->remaining > 0 && $transfer->workOrder->status !== 'closed')
         @if(auth()->user()->canAny(['production.manage', 'production.operate']))
             @php($stbProofId = 'stb-proof-'.$line->id)
-            @php($stbSigPreviewId = 'preview-sig-stb-in-'.$line->id)
             @php($stbPrev = [[
-                'label' => 'Tanda tangan pengirim Gudang ('.$transfer->number.')',
+                'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
                 'signer' => $transfer->issuer?->name,
                 'time' => $transfer->issued_at?->format('d/m/Y H:i'),
-                'url' => $transfer->ttd_pengirim_path ? route('attachments.show', ['transfer-sender-sig', $transfer->id, 'preview' => 1]) : null,
-                'downloadUrl' => $transfer->ttd_pengirim_path ? route('attachments.show', ['transfer-sender-sig', $transfer->id]) : null,
-                'isPdf' => false,
-                'empty' => 'Petugas Gudang belum melampirkan tanda tangan digital pada pengeluaran STB ini.',
+                'url' => route('documents.show', ['transfer', $transfer->id]),
+                'downloadUrl' => route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]),
+                'isPdf' => true,
             ]])
-            <x-dialog :id="'dialog-stb-receive-line-'.$line->id" :title="'Terima susulan / fisik · '.$line->requirement->item->name" class="dialog-wide">
+            <x-dialog :id="'dialog-stb-receive-line-'.$line->id" :title="'Terima bahan · '.$line->requirement->item->name" class="dialog-wide">
                 <div class="evidence-split">
                     <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive', $line) }}" enctype="multipart/form-data">
                         <x-token/>
@@ -167,17 +165,15 @@
                         <p class="inline-note">Sisa transit {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Masukkan jumlah yang benar-benar diterima di Produksi.</p>
                         <div class="form-grid">
                             <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
-                            <x-field label="Kondisi fisik / catatan selisih" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
-                            <x-field class="full-width" label="Unggah bukti foto / berita acara terima (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                            <x-field label="Kondisi fisik / catatan" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
+                            <x-field class="full-width" label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
                         </div>
-                        <x-signature-pad name="signature_data" :inputId="'sig-stb-in-'.$line->id" label="Tanda tangan penerima Produksi" :previewTarget="$stbSigPreviewId"/>
-                        <x-dialog-actions><button class="btn btn-primary">Konfirmasi diterima atas akun saya</button></x-dialog-actions>
+                        <x-dialog-actions><button class="btn btn-primary">Konfirmasi terima bahan</button></x-dialog-actions>
                     </form>
                     <x-evidence-panel
-                        title="Bukti pengirim &amp; pratinjau"
+                        title="Acuan STB &amp; contoh bukti"
                         :previous="$stbPrev"
                         :liveUploadFor="$stbProofId"
-                        :liveSigId="$stbSigPreviewId"
                         sampleKind="stb"
                     />
                 </div>

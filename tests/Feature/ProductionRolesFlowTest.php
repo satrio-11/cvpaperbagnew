@@ -264,17 +264,25 @@ class ProductionRolesFlowTest extends TestCase
         $this->assertSame(10, (int) $submission2->failed);
         $this->assertSame(4, (int) $submission2->scrap_proposed);
 
-        // Partial second inspect: remaining 40 pcs all passed (failed=0, no defect fields required!)
+        // Verify QC sample proof endpoint returns PNG and attaches proof on inspect
+        $this->actingAs($this->users['qc'])
+            ->get(route('quality.sample-proof', $submission2).'?checked_qty=40&failed=0')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+
+        // Partial second inspect: remaining 40 pcs all passed (failed=0, no defect fields required, with sample proof!)
         $this->actingAs($this->users['qc'])
             ->post(route('quality.action', [$submission2, 'inspect']), [
                 'operation_token' => $this->token(),
                 'checked_qty' => 40,
                 'failed' => 0,
+                'use_sample_proof' => 1,
                 'from_queue' => 1,
             ])
             ->assertRedirect(route('quality.index'));
 
         $this->assertSame(90, (int) $submission2->fresh()->passed);
+        $this->assertNotNull($submission2->fresh()->inspections()->latest('id')->first()->bukti_qc_path);
 
         // 7. Kepala Produksi rejects scrap proposal -> all 10 failed pcs return to rework
         $this->actingAs($this->users['production'])

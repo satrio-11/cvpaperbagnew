@@ -785,6 +785,12 @@ class SalesController extends Controller
             $receipt = \App\Models\MaterialReturnReceipt::with('line.materialReturn.workOrder')->findOrFail($id);
             Gate::authorize('work.read', $receipt->line->materialReturn->workOrder);
             $path = $receipt->bukti_terima_path;
+        } elseif ($kind === 'qc-proof') {
+            Gate::authorize('production.view');
+            $inspection = \App\Models\QcInspection::with('submission.stage.workOrder')->findOrFail($id);
+            abort_unless($inspection->submission?->stage?->workOrder, 404);
+            Gate::authorize('work.read', $inspection->submission->stage->workOrder);
+            $path = $inspection->bukti_qc_path;
         } else {
             $agreement = Agreement::findOrFail($id);
             if ($kind === 'proof') {
@@ -818,6 +824,7 @@ class SalesController extends Controller
             'return-sender-sig',
             'return-receipt-sig',
             'return-receipt-proof',
+            'qc-proof',
         ];
         if (in_array($kind, $previewable, true) && $request->boolean('preview')) {
             $mime = Storage::mimeType($path);

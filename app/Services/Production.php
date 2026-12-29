@@ -491,8 +491,15 @@ class Production extends Operation
             $this->ensure(! $submission->stage->is_final || $work->final_passed + $data['passed'] <= $work->quantity,
                 'Jumlah lolos final melebihi target SPK.');
             $this->ensure(! $data['failed'] || (! empty($data['defect']) && ! empty($data['cause'])), 'Jenis cacat dan penyebab wajib untuk hasil gagal.');
-            $submission->inspections()->create(['passed' => $data['passed'], 'failed' => $data['failed'], 'defect' => $data['defect'] ?? null,
-                'cause' => $data['cause'] ?? null, 'notes' => $data['notes'] ?? null, 'inspected_by' => $this->actor->id]);
+            $submission->inspections()->create([
+                'passed' => $data['passed'],
+                'failed' => $data['failed'],
+                'defect' => $data['defect'] ?? null,
+                'cause' => $data['cause'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'bukti_qc_path' => $data['bukti_qc_path'] ?? null,
+                'inspected_by' => $this->actor->id,
+            ]);
             $submission->update(['reviewed' => $submission->reviewed + $count, 'passed' => $submission->passed + $data['passed'], 'failed' => $submission->failed + $data['failed']]);
             $this->audit('work', $work->id, 'QC diperiksa', ['submission_id' => $submission->id, 'passed' => $data['passed'], 'failed' => $data['failed']]);
 

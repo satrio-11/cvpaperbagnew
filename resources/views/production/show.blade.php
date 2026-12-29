@@ -170,15 +170,13 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
             <div>
-                <strong>Bahan telah dikirim Gudang ({{ $firstPendingStb->number }}) — konfirmasi terima fisik sebelum produksi dimulai.</strong>
-                <p>Periksa tanda tangan petugas Gudang dan konfirmasi jumlah fisik yang tiba agar tahap pertama dapat dibuka.</p>
+                <strong>Bahan dikirim Gudang ({{ $firstPendingStb->number }}) — konfirmasi penerimaan fisik.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
             @if($canReceiveStb)
-                <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">Terima Bahan (STB)</button>
+                <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">Terima bahan</button>
             @endif
-            <a class="btn btn-outline" href="#penerimaan-bahan">Lihat Status Bahan</a>
         </div>
     @elseif($work->status === 'materials')
         <div class="next-action-copy">
@@ -451,9 +449,13 @@
                                                     Hasil selesai {{ $submission->quantity }} pcs
                                                 @endif
                                             </p>
-                                            @foreach($submission->inspections as $inspection)
-                                                <p class="subtext">{{ $inspection->created_at->format('d/m H:i') }} · Lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }} · {{ $inspection->defect }} {{ $inspection->cause }} {{ $inspection->notes }}</p>
-                                            @endforeach
+                                @foreach($submission->inspections as $inspection)
+                                    <p class="subtext">
+                                        {{ $inspection->created_at->format('d/m H:i') }} · Lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }}
+                                        @if($inspection->defect || $inspection->cause || $inspection->notes) · {{ $inspection->defect }} {{ $inspection->cause }} {{ $inspection->notes }} @endif
+                                        @if($inspection->bukti_qc_path) · <a class="document-link" href="{{ route('attachments.show', ['qc-proof', $inspection->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti</a> @endif
+                                    </p>
+                                @endforeach
                                             @if($work->status !== 'closed')
                                                 @can('quality.manage')
                                                     <div class="stage-action-bar">
@@ -582,7 +584,10 @@
                                 </td>
                                 <td>
                                     @forelse($sub->inspections as $insp)
-                                        <span class="subtext">{{ $insp->created_at->format('d/m H:i') }} · {{ $insp->defect ?: ($insp->passed.' lolos') }} {{ $insp->cause ? '('.$insp->cause.')' : '' }}</span>
+                                        <span class="subtext">
+                                            {{ $insp->created_at->format('d/m H:i') }} · {{ $insp->defect ?: ($insp->passed.' lolos') }} {{ $insp->cause ? '('.$insp->cause.')' : '' }}
+                                            @if($insp->bukti_qc_path) · <a class="document-link" href="{{ route('attachments.show', ['qc-proof', $insp->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti</a> @endif
+                                        </span>
                                     @empty
                                         <span class="subtext">{{ $sub->notes }}</span>
                                     @endforelse

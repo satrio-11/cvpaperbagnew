@@ -87,6 +87,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/produksi/revisi/{revision}', [ProductionController::class, 'decideRevision'])->can('production.manage')->name('revisions.decide');
     Route::post('/produksi/tahap/{stage}/{action}', [ProductionController::class, 'stageAction'])->can('production.operate')->name('stages.action');
     Route::get('/produksi/qc', [ProductionController::class, 'quality'])->name('quality.index');
+    Route::get('/produksi/qc/{submission}/contoh-bukti', [ProductionController::class, 'sampleQcProof'])->can('quality.manage')->name('quality.sample-proof');
     Route::post('/produksi/qc/{submission}/{action}', [ProductionController::class, 'qcAction'])->name('quality.action');
     Route::post('/produksi/bahan/{material}/realisasi', [ProductionController::class, 'reconcile'])->can('production.operate')->name('materials.reconcile');
     Route::get('/gudang/persediaan', [WarehouseController::class, 'inventory'])->name('inventory.index');

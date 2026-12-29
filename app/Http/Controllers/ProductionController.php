@@ -456,6 +456,18 @@ class ProductionController extends Controller
         return view('production.quality', compact('queue', 'waiting'));
     }
 
+    public function sampleQcProof(Request $r, QcSubmission $submission)
+    {
+        Gate::authorize('quality.manage');
+        abort_unless(\App\Support\SampleQcProof::enabled(), 404);
+        $png = \App\Support\SampleQcProof::generatePng($submission, $r->only(['checked_qty', 'passed', 'failed', 'defect', 'cause']));
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
     public function qcAction(Request $r, QcSubmission $submission, string $action)
     {
         Gate::authorize(match ($action) {
@@ -473,6 +485,8 @@ class ProductionController extends Controller
                 'defect' => 'nullable|string|max:200',
                 'cause' => 'nullable|in:mesin,bahan,proses,lainnya',
                 'notes' => 'nullable|string|max:2000',
+                'bukti_qc' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+                'use_sample_proof' => 'nullable|boolean',
                 'propose_scrap_qty' => 'nullable|integer|min:0|max:1000000',
                 'scrap_reason' => 'nullable|string|max:2000',
             ]);
@@ -483,6 +497,13 @@ class ProductionController extends Controller
                 $d['passed'] = (int) $d['checked_qty'] - (int) $d['failed'];
             } else {
                 $d['passed'] = (int) ($d['passed'] ?? 0);
+            }
+            if ($r->hasFile('bukti_qc')) {
+                $d['bukti_qc_path'] = $r->file('bukti_qc')->store('qc-proofs', 'local');
+            } elseif ($r->boolean('use_sample_proof') && \App\Support\SampleQcProof::enabled()) {
+                $path = 'qc-proofs/contoh-qc-'.$submission->id.'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)).'.png';
+                \Illuminate\Support\Facades\Storage::disk('local')->put($path, \App\Support\SampleQcProof::generatePng($submission, $d));
+                $d['bukti_qc_path'] = $path;
             }
             $id = $service->inspect($submission, $d, $r->operation_token);
             if (! empty($d['propose_scrap_qty']) && (int) $d['propose_scrap_qty'] > 0 && (int) $d['failed'] > 0) {

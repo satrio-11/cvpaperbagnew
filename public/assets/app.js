@@ -1735,5 +1735,38 @@ document.addEventListener('DOMContentLoaded', () => {
     checkedEl?.addEventListener('input', syncQc);
     failedEl?.addEventListener('input', syncQc);
     syncQc();
+
+    // Sample QC proof attachment button
+    const sampleBtn = form.querySelector('[data-qc-sample-btn]');
+    const sampleUrlBase = form.dataset.sampleUrl || '';
+    const useSampleInput = form.querySelector('[data-qc-use-sample]');
+    const proofInput = form.querySelector('[data-qc-proof-input]');
+    const previewWrap = form.querySelector('[data-qc-sample-preview]');
+    const previewImg = form.querySelector('[data-qc-sample-img]');
+    const previewLink = form.querySelector('[data-qc-sample-link]');
+
+    sampleBtn?.addEventListener('click', () => {
+      if (!sampleUrlBase) return;
+      const params = new URLSearchParams({
+        checked_qty: checkedEl?.value || '0',
+        passed: passedEl?.value || '0',
+        failed: failedEl?.value || '0',
+        defect: form.querySelector('[name="defect"]')?.value || '',
+        cause: form.querySelector('[name="cause"]')?.value || '',
+      });
+      const url = `${sampleUrlBase}?${params.toString()}`;
+      if (useSampleInput) useSampleInput.value = '1';
+      if (proofInput) proofInput.value = '';
+      if (previewImg) previewImg.src = url;
+      if (previewLink) previewLink.href = url;
+      if (previewWrap) previewWrap.hidden = false;
+    });
+
+    proofInput?.addEventListener('change', () => {
+      if (proofInput.files?.length && useSampleInput) {
+        useSampleInput.value = '0';
+        if (previewWrap) previewWrap.hidden = true;
+      }
+    });
   });
 });
