@@ -15,10 +15,12 @@ class PricingController extends Controller
 {
     public function index(Request $request)
     {
-        $data = $request->validate(['source' => 'nullable|integer']);
+        $data = $request->validate(['proposal' => 'nullable|integer|min:1']);
         $products = Item::where('kind', 'product')->orderBy('name')->get();
-        $history = PriceProposal::with(['item', 'author', 'reviewer'])->withExists('followUp')->latest('id')->paginate(12)->withQueryString();
-        $source = isset($data['source']) ? PriceProposal::where('status', 'pending')->whereDoesntHave('followUp')->findOrFail($data['source']) : null;
+        $history = PriceProposal::with(['item', 'author', 'reviewer'])->withExists('followUp')
+            ->when(isset($data['proposal']), fn ($query) => $query->whereKey($data['proposal']))
+            ->orderByRaw("CASE WHEN status = 'pending' AND NOT EXISTS (SELECT 1 FROM price_proposals AS follow_up WHERE follow_up.source_proposal_id = price_proposals.id) THEN 0 ELSE 1 END")
+            ->latest('id')->paginate(12)->withQueryString();
         $policies = AuditEvent::with('user')->where('subject_type', 'pricing_policy')->latest('id')->paginate(8, pageName: 'policy_page')->withQueryString();
         $deposit = Settings::get('deposit_percent', 50);
         $discount = Settings::get('discount_percent', 5);
@@ -26,18 +28,32 @@ class PricingController extends Controller
         $shipping = ShippingTerms::policy();
         $shippingHistory = AuditEvent::with('user')->where('subject_type', 'shipping_policy')->latest('id')->limit(5)->get();
 
-        return view('pricing', compact('products', 'history', 'source', 'policies', 'deposit', 'discount', 'shipping', 'shippingHistory'));
+        return view('pricing', compact('products', 'history', 'policies', 'deposit', 'discount', 'shipping', 'shippingHistory'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate(['operation_token' => 'required|uuid',
-            'item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')],
-            'source_id' => 'nullable|integer|exists:price_proposals,id',
+            'item_id' => ['required', Rule::when($request->input('item_id') !== 'custom', ['integer', Rule::exists('items', 'id')->where('kind', 'product')])],
             'price' => 'required|integer|min:1|max:100000000', 'reason' => 'required|string|min:5|max:2000']);
-        (new Pricing($request->user()))->change($data['item_id'] ?? null, $data['price'], $data['reason'], $data['source_id'] ?? null, $data['operation_token']);
+        $itemId = $data['item_id'] === 'custom' ? null : (int) $data['item_id'];
+        (new Pricing($request->user()))->propose($itemId, $data['price'], $data['reason'], $data['operation_token']);
 
-        return redirect()->route('pricing.index')->with('success', 'Harga diperbarui untuk transaksi baru.');
+        return redirect()->route('pricing.index')->with('success', 'Pengajuan harga dikirim ke Pimpinan.');
+    }
+
+    public function decide(Request $request, PriceProposal $proposal)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'decision' => 'required|in:approve,reject',
+            'decision_note' => 'required_if:decision,reject|nullable|string|max:2000',
+        ]);
+        $approved = $data['decision'] === 'approve';
+        (new Pricing($request->user()))->decide($proposal, $approved, $data['decision_note'] ?? null, $data['operation_token']);
+
+        return redirect()->route('pricing.index', ['proposal' => $proposal->id])
+            ->with('success', $approved ? 'Pengajuan disetujui. Harga baru berlaku untuk transaksi baru.' : 'Pengajuan harga ditolak.');
     }
 
     public function policy(Request $request)

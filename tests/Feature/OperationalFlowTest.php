@@ -442,24 +442,72 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals($this->users['assistant']->id, $po->fresh()->approved_by);
     }
 
-    public function test_assistant_records_price_without_changing_orders_or_applying_old_proposals(): void
+    public function test_only_leader_can_approve_assistant_price_proposal_for_new_orders(): void
     {
         $existingOrder = $this->ready();
-        $proposal = PriceProposal::create(['item_id' => $this->product->id, 'previous_price' => 2500, 'proposed_price' => 2900,
-            'reason' => 'Usulan lama', 'created_by' => $this->users['assistant']->id]);
-        $form = ['operation_token' => $this->token(), 'item_id' => $this->product->id, 'source_id' => $proposal->id,
+        $form = ['operation_token' => $this->token(), 'item_id' => $this->product->id,
             'price' => 2800, 'reason' => 'Penyesuaian biaya produksi'];
         foreach (['warehouse', 'leader', 'admin', 'sales'] as $role) {
             $this->actingAs($this->users[$role])->post(route('pricing.store'), $form)->assertForbidden();
         }
-        $this->assertEquals(2500, $this->product->fresh()->price);
-        $this->actingAs($this->users['leader'])->post('/pengajuan-harga/'.$proposal->id.'/keputusan', $form)->assertNotFound();
         $this->actingAs($this->users['assistant'])->post(route('pricing.store'), $form)->assertSessionHasNoErrors();
+        $this->post(route('pricing.store'), $form)->assertSessionHasNoErrors();
+        $proposal = PriceProposal::sole();
+        $this->assertSame('pending', $proposal->status);
+        $this->assertEquals(2500, $this->product->fresh()->price);
+        $this->assertNull($this->product->fresh()->price_verified_at);
+        $this->assertDatabaseHas('interdivision_notifications', [
+            'user_id' => $this->users['leader']->id, 'subject_id' => $proposal->id, 'event_key' => 'price_proposed',
+        ]);
+        $this->get(route('pricing.index'))->assertOk()->assertSee('Menunggu persetujuan')->assertDontSee('Setujui harga');
+
+        $url = route('pricing.decide', $proposal);
+        $decision = ['operation_token' => $this->token(), 'decision' => 'approve', 'price' => 9900];
+        foreach (['assistant', 'admin', 'sales', 'warehouse'] as $role) {
+            $this->actingAs($this->users[$role])->post($url, $decision)->assertForbidden();
+        }
+        $this->actingAs($this->users['leader'])->get(route('pricing.index'))->assertOk()->assertSee('Setujui harga')->assertDontSee('Kirim ke Pimpinan');
+        $this->post($url, $decision)->assertSessionHasNoErrors();
+        $this->post($url, $decision)->assertSessionHasNoErrors();
+        $this->post($url, ['operation_token' => $this->token(), 'decision' => 'approve'])->assertSessionHasErrors('operation');
         $this->assertEquals(2800, $this->product->fresh()->price);
-        $this->assertEquals('pending', $proposal->fresh()->status);
-        $this->assertEquals(2800, $proposal->followUp()->first()->proposed_price);
+        $this->assertNotNull($this->product->fresh()->price_verified_at);
+        $this->assertSame('approved', $proposal->fresh()->status);
+        $this->assertEquals($this->users['leader']->id, $proposal->fresh()->decided_by);
+        $this->assertNotNull($proposal->fresh()->decided_at);
+        $this->assertDatabaseHas('interdivision_notifications', [
+            'user_id' => $this->users['assistant']->id, 'subject_id' => $proposal->id, 'event_key' => 'price_decided',
+        ]);
         $this->assertEquals(2500, $existingOrder->lines()->first()->unit_price);
         $this->assertEquals(2800, $this->ready()->lines()->first()->unit_price);
+    }
+
+    public function test_rejected_and_stale_price_proposals_do_not_change_prices(): void
+    {
+        $this->actingAs($this->users['assistant']);
+        foreach ([4200, 4500] as $price) {
+            $this->post(route('pricing.store'), [
+                'operation_token' => $this->token(), 'item_id' => 'custom', 'price' => $price, 'reason' => 'Penyesuaian tarif produksi',
+            ])->assertSessionHasNoErrors();
+        }
+        $this->assertEquals(4000, Settings::get('custom_price'));
+        [$first, $second] = PriceProposal::orderBy('id')->get();
+
+        $this->actingAs($this->users['leader']);
+        $this->post(route('pricing.decide', $first), [
+            'operation_token' => $this->token(), 'decision' => 'approve',
+        ])->assertSessionHasNoErrors();
+        $url = route('pricing.decide', $second);
+        $this->post($url, ['operation_token' => $this->token(), 'decision' => 'approve'])->assertSessionHasErrors('operation');
+        $this->post($url, ['operation_token' => $this->token(), 'decision' => 'reject'])->assertSessionHasErrors('decision_note');
+        $this->post($url, [
+            'operation_token' => $this->token(), 'decision' => 'reject', 'decision_note' => 'Harga acuan sudah berubah.',
+        ])->assertSessionHasNoErrors();
+        $this->assertEquals(4200, Settings::get('custom_price'));
+        $this->assertSame('rejected', $second->fresh()->status);
+        $this->assertSame('Harga acuan sudah berubah.', $second->fresh()->decision_note);
+        $this->actingAs($this->users['assistant'])->get(route('pricing.index', ['proposal' => $second->id]))
+            ->assertOk()->assertSee('Ditolak')->assertSee('Harga acuan sudah berubah.');
     }
 
     public function test_sales_confirms_legacy_evidence_and_assistant_can_only_monitor(): void
@@ -1024,7 +1072,7 @@ class OperationalFlowTest extends TestCase
         $modules = ['orders.index', 'catalog', 'bom.index', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
         $allowed = [
             'sales' => ['orders.index', 'catalog'],
-            'leader' => ['reports'],
+            'leader' => ['reports', 'pricing.index'],
             'assistant' => ['reports', 'purchases.index', 'pricing.index', 'payments.index'],
             'production' => ['bom.index', 'production.index', 'reports'],
             'operator' => ['production.index'],

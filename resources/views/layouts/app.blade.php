@@ -48,7 +48,7 @@
         <a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports', ['module' => 'inventory']) }}"><x-icon name="chart"/>Laporan gudang</a>
     @endif
 @endcan
-@canany(['payments.view','settings.manage','prices.manage','purchase.approve'])
+@canany(['payments.view','settings.manage','prices.view','purchase.approve'])
     <p class="nav-label">WORKSPACE</p>
 @else
     @if(auth()->user()->can('reports.view') && auth()->user()->role !== 'warehouse')
@@ -63,8 +63,8 @@
 @can('payments.view')<a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}"><x-icon name="wallet"/>Pantauan pembayaran</a>
 @endcan
 
-@can('prices.manage')
-<a class="nav-link {{ request()->routeIs('pricing.*') ? 'active' : '' }}" href="{{ route('pricing.index') }}"><x-icon name="tag"/>Pengaturan harga</a>
+@can('prices.view')
+<a class="nav-link {{ request()->routeIs('pricing.*') ? 'active' : '' }}" href="{{ route('pricing.index') }}"><x-icon name="tag"/>Pengajuan harga</a>
 @endcan
 @can('purchase.approve')
 <a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>

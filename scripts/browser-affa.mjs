@@ -32,9 +32,15 @@ try {
   await assert('[...document.images].some(img=>img.classList.contains("product-photo") && img.complete && img.naturalWidth>0)', 'Foto katalog lokal berhasil ditampilkan');
   await b.login('assistant');
   await b.go('/pengaturan-harga');
-  const currentPrice = await b.eval(`Number(document.querySelector('#item_id option[value="${itemId}"]').textContent.split('·').at(-1).replace(/[^0-9]/g,''))`);
+  const currentPrice = await b.eval(`Number(document.querySelector('#item_id option[value="${itemId}"]').textContent.split(' · ').at(-1).replace(/[^0-9]/g,''))`);
   const price = currentPrice + 100;
   await b.submit('/pengaturan-harga', {item_id: itemId, price, reason: 'SIMULASI pengesahan harga untuk uji katalog asli.'});
+  await assert('document.body.innerText.includes("Menunggu persetujuan")', 'Pengajuan harga menunggu persetujuan Pimpinan');
+  await b.login('leader');
+  await b.go('/pengaturan-harga');
+  const decisionPath = await b.eval('new URL(document.querySelector("form[action$=\'/keputusan\']").action).pathname');
+  await b.submit(decisionPath, {}, 'approve');
+  await assert('document.body.innerText.includes("Pengajuan disetujui")', 'Pimpinan menyetujui pengajuan harga');
   await b.login('warehouse');
   await b.go('/gudang/persediaan/' + itemId);
   const baseline = await b.eval('Number(document.querySelector("form[action$=\\\"/adjust\\\"] [name=baseline]").value)');

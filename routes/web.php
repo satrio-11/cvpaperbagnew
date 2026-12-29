@@ -120,9 +120,10 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/pengaturan', [MasterController::class, 'settings'])->name('settings');
     Route::post('/pengaturan', [MasterController::class, 'saveSettings'])->name('settings.save');
     Route::get('/laporan', [ReportController::class, 'index'])->name('reports');
-    Route::get('/pengaturan-harga', [PricingController::class, 'index'])->can('prices.manage')->name('pricing.index');
-    Route::post('/pengaturan-harga', [PricingController::class, 'store'])->can('prices.manage')->name('pricing.store');
-    Route::post('/pengaturan-harga/pembayaran', [PricingController::class, 'policy'])->can('prices.manage')->name('pricing.policy');
-    Route::post('/pengaturan-harga/pengiriman', [PricingController::class, 'shippingPolicy'])->can('prices.manage')->name('pricing.shipping');
+    Route::get('/pengaturan-harga', [PricingController::class, 'index'])->can('prices.view')->name('pricing.index');
+    Route::post('/pengaturan-harga', [PricingController::class, 'store'])->can('prices.propose')->name('pricing.store');
+    Route::post('/pengajuan-harga/{proposal}/keputusan', [PricingController::class, 'decide'])->can('prices.decide')->name('pricing.decide');
+    Route::post('/pengaturan-harga/pembayaran', [PricingController::class, 'policy'])->can('pricing.policies')->name('pricing.policy');
+    Route::post('/pengaturan-harga/pengiriman', [PricingController::class, 'shippingPolicy'])->can('pricing.policies')->name('pricing.shipping');
     Route::get('/dokumen/{kind}/{id}', [DocumentController::class, 'show'])->name('documents.show');
 });

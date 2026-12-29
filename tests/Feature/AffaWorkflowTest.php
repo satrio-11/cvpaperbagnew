@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Agreement;
 use App\Models\Customer;
 use App\Models\Item;
+use App\Models\PriceProposal;
 use App\Models\MaterialTransfer;
 use App\Models\MaterialTransferLine;
 use App\Models\Order;
@@ -274,7 +275,8 @@ class AffaWorkflowTest extends TestCase
         $item = Item::where('catalog_source_id', 'taskainmurah:183')->sole();
         $item->update(['price' => 950]);
         $this->rejected(fn () => $this->order(false, $item));
-        (new Pricing($this->actors['assistant']))->change($item->id, 1000, 'Harga ditetapkan perusahaan untuk uji.', null, $this->token());
+        $proposalId = (new Pricing($this->actors['assistant']))->propose($item->id, 1000, 'Harga diajukan perusahaan untuk uji.', $this->token());
+        (new Pricing($this->actors['leader']))->decide(PriceProposal::findOrFail($proposalId), true, null, $this->token());
         (new Warehouse($this->actors['warehouse']))->adjust($item, 0, 60, 'Opname fisik simulasi enam puluh pcs.', $this->token());
         $this->assertTrue($item->fresh()->sale_verified);
         $this->assertNotNull($this->order(false, $item)->id);
