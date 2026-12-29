@@ -32,23 +32,29 @@ class WarehouseController extends Controller
     {
         Gate::authorize('warehouse.view');
         $filters = $r->validate(['q' => 'nullable|string|max:100', 'kind' => 'nullable|in:product,material,custom',
-            'filter' => 'nullable|in:attention,empty,low,minimum,safe']);
+            'filter' => 'nullable|in:attention,empty,low,minimum,safe',
+            'view' => 'nullable|in:grid,table']);
+        $viewMode = $filters['view'] ?? 'grid';
         $condition = $filters['filter'] ?? null;
-        $items = Item::query()->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
+        $items = Item::query()
+            ->where('kind', '!=', 'bom_template')
+            ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
             ->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
             ->stockCondition($condition)
             ->when($condition === 'attention', fn ($q) => $q->orderByRaw('CASE WHEN ROUND(stock - reserved, 3) <= 0 THEN 0 ELSE 1 END'))
+            ->orderByRaw('CASE WHEN photo_path IS NOT NULL AND photo_path != \'\' THEN 0 ELSE 1 END')
             ->orderBy('kind')->orderBy('name')->paginate(12)->withQueryString();
         $low = Item::where('kind', 'material')->stockCondition('attention')->count();
         $purchases = MaterialPurchasePlan::forItems($items->getCollection());
         $restocks = StockPlan::forItems($items->getCollection());
 
-        return view('warehouse.inventory', compact('items', 'low', 'restocks', 'purchases'));
+        return view('warehouse.inventory', compact('items', 'low', 'restocks', 'purchases', 'viewMode'));
     }
 
     public function item(Item $item)
     {
         Gate::authorize('warehouse.view');
+        abort_if($item->kind === 'bom_template', 404);
         $movements = $item->movements()->with('creator')->latest()->paginate(15);
         $item->load('supplier');
         $plan = StockPlan::forItems(collect([$item]))->get($item->id);
@@ -85,33 +91,45 @@ class WarehouseController extends Controller
     public function tasks(Request $request)
     {
         Gate::authorize('warehouse.execute');
-        $filters = $request->validate(['group' => 'nullable|in:in,out,returns', 'q' => 'nullable|string|max:100']);
-        $group = $filters['group'] ?? 'in';
+        $filters = $request->validate([
+            'group' => 'nullable|in:in,out,returns',
+            'tab' => 'nullable|in:pembelian,produksi,sisa,retur,bahan,pelanggan',
+            'q' => 'nullable|string|max:100',
+        ]);
+        $rawGroup = $filters['group'] ?? 'in';
+        $group = $rawGroup === 'returns' ? 'in' : $rawGroup;
+        $validTabs = $group === 'in' ? ['pembelian', 'produksi', 'sisa', 'retur'] : ['pelanggan', 'bahan'];
+        $defaultTab = $rawGroup === 'returns' ? 'retur' : ($group === 'in' ? 'produksi' : 'pelanggan');
+        $tab = in_array($filters['tab'] ?? null, $validTabs, true) ? $filters['tab'] : $defaultTab;
+
         $materials = collect();
         $outputs = collect();
         $orders = collect();
         $returns = collect();
         $materialReturns = collect();
+        $purchases = collect();
         $purchasePlans = collect();
+
         if ($group === 'in') {
-            $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
+            $purchases = \App\Models\PurchaseOrder::with(['supplier', 'lines.item'])
+                ->whereIn('status', \App\Models\PurchaseOrder::OPEN_SENT)->latest('id')->get();
+            $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item', 'scheduleSlot'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
                 ->filter(fn ($material) => $material->unreconciled > 0);
             $materialReturns = MaterialReturn::with(['workOrder', 'creator', 'lines.requirement.item', 'lines.receipts'])
                 ->whereNull('cancelled_at')->latest('id')->get()->filter(fn ($r) => $r->remaining > 0);
-        } elseif ($group === 'out') {
-            $materials = MaterialRequirement::with(['item', 'workOrder', 'additions.stage'])->awaitingIssue()->get();
+            $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
+        } else {
+            $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.productionRequest.item', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
             $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
                 ->latest()->get()
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
-        } else {
-            $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         }
 
-        return view('warehouse.tasks', compact('group', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchasePlans'));
+        return view('warehouse.tasks', compact('group', 'tab', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchases', 'purchasePlans'));
     }
 
     public function issueAddition(Request $r, MaterialAddition $addition)
@@ -180,15 +198,41 @@ class WarehouseController extends Controller
         Gate::authorize('sales.ship');
         abort_unless(SampleDeliveryProof::enabled(), 403);
 
-        $order->load(['lines.reservation']);
+        $order->load(['lines.reservation', 'lines.item']);
         $recipient = trim((string) $r->query('recipient', $order->customer_name)) ?: $order->customer_name;
         $courier = trim((string) $r->query('courier', '')) ?: null;
-        $lines = $order->lines->map(fn ($line) => [
-            'name' => $line->name,
-            'qty' => max(0, min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0)),
-        ])->filter(fn ($row) => $row['qty'] > 0)->values()->all();
+        $requestedLines = $r->query('lines');
+        $lines = [];
+        if (is_array($requestedLines)) {
+            foreach ($requestedLines as $row) {
+                $lineId = (int) ($row['line_id'] ?? 0);
+                $qty = (int) ($row['quantity'] ?? 0);
+                $line = $order->lines->firstWhere('id', $lineId);
+                if ($line && $qty > 0) {
+                    $lines[] = [
+                        'name' => $line->name,
+                        'detail' => SampleDeliveryProof::formatLineDetail($order, $line),
+                        'qty' => $qty,
+                        'unit' => $line->item?->unit ?: 'pcs',
+                    ];
+                }
+            }
+        }
         if (empty($lines)) {
-            $lines = $order->lines->map(fn ($line) => ['name' => $line->name, 'qty' => (int) $line->quantity])->all();
+            $lines = $order->lines->map(fn ($line) => [
+                'name' => $line->name,
+                'detail' => SampleDeliveryProof::formatLineDetail($order, $line),
+                'qty' => max(0, min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0)),
+                'unit' => $line->item?->unit ?: 'pcs',
+            ])->filter(fn ($row) => $row['qty'] > 0)->values()->all();
+        }
+        if (empty($lines)) {
+            $lines = $order->lines->map(fn ($line) => [
+                'name' => $line->name,
+                'detail' => SampleDeliveryProof::formatLineDetail($order, $line),
+                'qty' => (int) $line->quantity,
+                'unit' => $line->item?->unit ?: 'pcs',
+            ])->all();
         }
         $png = SampleDeliveryProof::forOrderDispatch($order, $recipient, $courier, $lines, $r->user()->name);
         $kind = $order->delivery_method === 'delivery' ? 'courier' : 'pickup';
@@ -217,11 +261,16 @@ class WarehouseController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
             }
         } elseif ($useSample) {
-            $order->load('lines');
+            $order->load('lines.item');
             $lines = collect($d['lines'])->filter(fn ($row) => (int) $row['quantity'] > 0)->map(function ($row) use ($order) {
                 $line = $order->lines->firstWhere('id', (int) $row['line_id']);
 
-                return ['name' => $line?->name ?? 'Produk', 'qty' => (int) $row['quantity']];
+                return [
+                    'name' => $line?->name ?? 'Produk',
+                    'detail' => SampleDeliveryProof::formatLineDetail($order, $line),
+                    'qty' => (int) $row['quantity'],
+                    'unit' => $line?->item?->unit ?: 'pcs',
+                ];
             })->values()->all();
             $path = 'warehouse-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
             Storage::disk('local')->put($path, SampleDeliveryProof::forOrderDispatch($order, $d['recipient'], $d['nama_kurir'] ?? null, $lines, $r->user()->name));
@@ -298,7 +347,7 @@ class WarehouseController extends Controller
     public function purchases(Request $r)
     {
         Gate::authorize('purchase.view');
-        $purchases = PurchaseOrder::with(['supplier', 'lines.item'])->when($r->filled('q'), fn ($q) => $q->where('number', 'like', '%'.$r->q.'%'))
+        $purchases = PurchaseOrder::with(['supplier', 'lines.item', 'workOrder.scheduleSlot', 'workOrder.productionRequest.item'])->when($r->filled('q'), fn ($q) => $q->where('number', 'like', '%'.$r->q.'%'))
             ->when($r->user()->cannot('purchase.financial'), fn ($q) => $q->released())
             ->when($r->status === 'requested', fn ($q) => $q->awaitingApproval())
             ->when($r->status !== 'requested' && is_string($r->status) && isset(PurchaseOrder::STATUSES[$r->status]), fn ($q) => $q->where('status', $r->status))

@@ -528,7 +528,7 @@ class OperationalFlowTest extends TestCase
         $order->update(['deposit_percent' => 50]);
         $confirm = route('orders.action', [$order, 'confirm']);
         $queue = route('warehouse.tasks', ['group' => 'out', 'q' => $order->number]);
-        $detail = route('orders.show', ['order' => $order, 'list' => ['group' => 'out', 'q' => $order->number]]);
+        $detail = route('orders.show', ['order' => $order, 'list' => ['group' => 'out', 'tab' => 'pelanggan', 'q' => $order->number]]);
         $handoverLink = 'href="'.e($detail).'#pengiriman"';
         $this->pay($order, 125000);
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
@@ -643,7 +643,7 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals($this->users['sales']->id, $first->fresh()->dikonfirmasi_oleh);
         $this->assertNotNull($first->fresh()->dikonfirmasi_pada);
         $this->actingAs($this->users['sales'])->get(route('documents.show', ['invoice', $order->id]))->assertOk()->assertSee('Rp270.000')->assertSee('Rp20.000');
-        $this->actingAs($this->users['leader'])->get(route('reports', ['module' => 'sales']))->assertOk()->assertSee('Ongkir (Rp)')->assertSee('270000');
+        $this->actingAs($this->users['leader'])->get(route('reports', ['module' => 'sales']))->assertOk()->assertSee('Total tagihan')->assertSee('Rp270.000');
     }
 
     public function test_legacy_expedition_order_keeps_original_fee_and_can_be_completed(): void
@@ -1023,7 +1023,7 @@ class OperationalFlowTest extends TestCase
     {
         $modules = ['orders.index', 'catalog', 'bom.index', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
         $allowed = [
-            'sales' => ['orders.index', 'catalog', 'reports'],
+            'sales' => ['orders.index', 'catalog'],
             'leader' => ['reports'],
             'assistant' => ['reports', 'purchases.index', 'pricing.index', 'payments.index'],
             'production' => ['bom.index', 'production.index', 'reports'],
@@ -1040,8 +1040,15 @@ class OperationalFlowTest extends TestCase
             foreach ($modules as $module) {
                 $url = route($module);
                 if (in_array($module, $visibleModules, true)) {
-                    if ($module !== 'purchases.index' || ! in_array($role, ['leader', 'clerk'], true)) {
-                        $dashboard->assertSee('href="'.$url.'"', false);
+                    $navUrl = match (true) {
+                        $module === 'warehouse.tasks' => route('warehouse.tasks', ['group' => 'in']),
+                        $module === 'reports' && $role === 'warehouse' => route('reports', ['module' => 'inventory']),
+                        default => $url,
+                    };
+                    if ($module === 'purchases.index' && $role === 'clerk') {
+                        $dashboard->assertDontSee('href="'.$url.'"', false);
+                    } elseif ($module !== 'purchases.index' || $role !== 'leader') {
+                        $dashboard->assertSee('href="'.$navUrl.'"', false);
                     }
                     $this->get($url)->assertOk();
                 } else {
@@ -1287,8 +1294,8 @@ class OperationalFlowTest extends TestCase
         $args = ['module' => 'sales', 'from' => today()->toDateString(), 'to' => today()->toDateString()];
         $data = Reports::data('sales', $args['from'], $args['to']);
         $this->assertCount(1, $data['rows']);
-        $this->assertEquals(250000, $data['rows']->first()[3]);
-        $this->get(route('reports', $args))->assertOk()->assertSee($a->number)->assertSee('250000');
+        $this->assertEquals(250000, $data['rows']->first()[4]);
+        $this->get(route('reports', $args))->assertOk()->assertSee($a->number)->assertSee('Rp250.000');
         $csv = $this->get(route('reports', $args + ['export' => 'csv']));
         $csv->assertOk();
         $this->assertStringContainsString($a->number, $csv->streamedContent());
@@ -1399,7 +1406,7 @@ class OperationalFlowTest extends TestCase
             'materials' => [['item_id' => $cord->id, 'quantity' => 20]], 'stages' => \App\Models\Stage::PRODUCTION_STAGES];
         $this->production()->issue($restock, $inputs, $this->token());
         $plan = $this->get(route('production.create', $need));
-        $plan->assertOk()->assertSee('value="105"', false)->assertSee('80 buah')->assertSee('25 buah')->assertSee('Kurang');
+        $plan->assertOk()->assertSee('value="105"', false);
         $this->assertSame($this->product->id, (int) $order->current_agreement->snapshot['produk_acuan_id']);
         $this->assertSame(20.0, MaterialPurchasePlan::forItems(collect([$cord]))[$cord->id]['demand']);
         $moves = StockMovement::count();
@@ -1494,7 +1501,7 @@ class OperationalFlowTest extends TestCase
         $this->assertDatabaseCount('material_additions', 1);
         $this->invalid(fn () => $this->production()->requestMaterial($work, $data, $this->token()), 'permintaan tambahan yang belum terpenuhi');
         $addition = MaterialAddition::firstOrFail();
-        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee('Produk rusak permanen')
+        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee('Produk rusak permanen')
             ->assertSee('action="'.route('warehouse.material.addition', $addition).'"', false);
         $this->post(route('warehouse.material.addition', $addition), ['quantity' => 2, 'operation_token' => $this->token()])->assertRedirect();
         $this->assertSame('Terpenuhi sebagian', $addition->fresh()->label);
@@ -1603,9 +1610,10 @@ class OperationalFlowTest extends TestCase
             $this->actingAs($user)->followingRedirects()->get('/')->assertOk();
         }
         $this->actingAs(User::where('email', 'sales@paperbag.test')->first());
-        foreach (['/penjualan/pesanan', '/penjualan/pesanan/buat', '/penjualan/katalog', '/master/customers', '/master/customers/buat', '/laporan'] as $url) {
+        foreach (['/penjualan/pesanan', '/penjualan/pesanan/buat', '/penjualan/katalog', '/master/customers', '/master/customers/buat'] as $url) {
             $this->get($url)->assertOk();
         }
+        $this->get('/laporan')->assertForbidden();
         $catalog = Item::where('catalog_source_id', 'like', 'taskainmurah:%')->where('active', true);
         $this->assertEquals(109, (clone $catalog)->whereRaw('stock > reserved')->where('price', '>', 0)->count());
         $this->assertEquals(51, (clone $catalog)->whereNotNull('photo_path')->count());

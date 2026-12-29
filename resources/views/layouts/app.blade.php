@@ -9,7 +9,6 @@
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
 @endcannot
 @can('schedule.view')<a class="nav-link {{ request()->routeIs('schedule.*') ? 'active' : '' }}" href="{{ route('schedule.index') }}"><x-icon name="calendar"/>Jadwal produksi</a>@endcan
-@can('transfers.view')<a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a><a class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}"><x-icon name="box"/>Pengembalian bahan</a>@endcan
 @can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
 
 @can('sales.view')
@@ -27,6 +26,10 @@
     <a class="nav-link" href="{{ route('production.index') }}#needs"><x-icon name="clipboard"/>Kebutuhan produksi</a>
     <a class="nav-link {{ request()->routeIs('bom.*') ? 'active' : '' }}" href="{{ route('bom.index') }}"><x-icon name="clipboard"/>Standar bahan (BOM)</a>
 @endcan
+@can('transfers.view')
+    <a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a>
+    <a class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}"><x-icon name="box"/>Pengembalian bahan</a>
+@endcan
 @can('production.operate')
     <a class="nav-link {{ request()->routeIs('production.index') && request('status') === 'closed' ? 'active' : '' }}" href="{{ route('production.index',['status'=>'closed']) }}"><x-icon name="clipboard"/>Riwayat pekerjaan</a>
 @endcan
@@ -37,22 +40,28 @@
 @can('warehouse.view')
     <p class="nav-label">GUDANG</p>
     <a class="nav-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}" href="{{ route('inventory.index') }}"><x-icon name="box"/>Persediaan</a>
-
-@can('warehouse.manage')<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
+    @can('warehouse.manage')
+        <a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
+    @endcan
+    @can('warehouse.execute')
+        <a class="nav-link {{ request()->routeIs('warehouse.tasks') && in_array(request('group', 'in'), ['in', 'returns'], true) ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in']) }}"><x-icon name="clipboard"/>Barang masuk</a>
+        <a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out']) }}"><x-icon name="truck"/>Barang keluar</a>
+    @endcan
+    @if(auth()->user()->can('reports.view') && auth()->user()->role === 'warehouse')
+        <a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports', ['module' => 'inventory']) }}"><x-icon name="chart"/>Laporan gudang</a>
+    @endif
 @endcan
-
-@can('warehouse.execute')
-<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group','in') === 'in' ? 'active' : '' }}" href="{{ route('warehouse.tasks') }}"><x-icon name="clipboard"/>Barang masuk</a>
-<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks',['group'=>'out']) }}"><x-icon name="truck"/>Barang keluar</a>
-<a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'returns' ? 'active' : '' }}" href="{{ route('warehouse.tasks',['group'=>'returns']) }}"><x-icon name="box"/>Retur pelanggan</a>
-@endcan
-@endcan
-@canany(['reports.view','payments.view','settings.manage','prices.manage','purchase.approve'])
+@canany(['payments.view','settings.manage','prices.manage','purchase.approve'])
     <p class="nav-label">WORKSPACE</p>
+@else
+    @if(auth()->user()->can('reports.view') && auth()->user()->role !== 'warehouse')
+        <p class="nav-label">WORKSPACE</p>
+    @endif
 @endcanany
 
-@can('reports.view')<a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}"><x-icon name="chart"/>Laporan</a>
-@endcan
+@if(auth()->user()->can('reports.view') && auth()->user()->role !== 'warehouse')
+    <a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports') }}"><x-icon name="chart"/>Laporan</a>
+@endif
 
 @can('payments.view')<a class="nav-link {{ request()->routeIs('payments.*') ? 'active' : '' }}" href="{{ route('payments.index') }}"><x-icon name="wallet"/>Pantauan pembayaran</a>
 @endcan
@@ -70,8 +79,35 @@
 <a class="nav-link {{ request()->is('master/users*') ? 'active' : '' }}" href="{{ route('master.index','users') }}"><x-icon name="users"/>Pengguna &amp; peran</a>
 @endcan
     </nav>
-    <div class="sidebar-bottom"><x-reading-tools/><div class="sidebar-user"><span class="avatar">{{ mb_substr(auth()->user()->name,0,1) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ App\Support\Access::ROLES[auth()->user()->role] }}</small></div><form method="post" action="{{ route('logout') }}">
-@csrf<button class="logout-btn" title="Keluar" aria-label="Keluar"><x-icon name="logout"/></button></form></div></div>
+    <div class="sidebar-bottom">
+        <div class="sidebar-user">
+            <span class="avatar">{{ mb_substr(auth()->user()->name,0,1) }}</span>
+            <div class="sidebar-user-meta">
+                <strong>{{ auth()->user()->name }}</strong>
+                <small>{{ App\Support\Access::ROLES[auth()->user()->role] }}</small>
+            </div>
+        </div>
+        <div class="sidebar-user-actions">
+            <details class="sidebar-profile-menu" data-reading-preferences>
+                <summary class="sidebar-action-btn" title="Pengaturan tampilan" aria-label="Pengaturan tampilan"><x-icon name="settings"/><span>Pengaturan</span></summary>
+                <div class="sidebar-profile-popover">
+                    <span class="sidebar-popover-label">Ukuran tulisan</span>
+                    <div class="reading-tools" role="group" aria-label="Pengaturan ukuran tulisan">
+                        <button type="button" data-reading-smaller aria-label="Perkecil tulisan">A−</button>
+                        <output data-reading-value aria-live="polite" aria-label="Ukuran tulisan saat ini dalam piksel">18</output>
+                        <button type="button" data-reading-larger aria-label="Perbesar tulisan">A+</button>
+                    </div>
+                    @can('settings.manage')
+                        <a class="sidebar-popover-link" href="{{ route('settings') }}"><x-icon name="settings"/>Pengaturan sistem</a>
+                    @endcan
+                </div>
+            </details>
+            <form method="post" action="{{ route('logout') }}">
+                @csrf
+                <button class="sidebar-action-btn" title="Keluar" aria-label="Keluar"><x-icon name="logout"/><span>Keluar</span></button>
+            </form>
+        </div>
+    </div>
 </aside>
 <div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb"><span class="breadcrumb-root">Ruang kerja</span><x-icon name="chevron"/><strong>
 @yield('title','Ringkasan')</strong></span></div><div class="topbar-right">

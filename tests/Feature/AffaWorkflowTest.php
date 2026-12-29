@@ -346,12 +346,8 @@ class AffaWorkflowTest extends TestCase
         $a = $this->order(true);
         $b = $this->order(true);
 
-        // Sales can view schedule (read-only) but cannot create slots.
-        $this->actingAs($this->actors['sales'])->get(route('schedule.index'))
-            ->assertOk()
-            ->assertSee('Pantau kepadatan antrean produksi sebelum menjanjikan tanggal selesai ke pelanggan.')
-            ->assertDontSee('ajukan-slot', false)
-            ->assertDontSee('Tetapkan jadwal');
+        // Sales no longer has access to /jadwal-produksi page or slot creation.
+        $this->actingAs($this->actors['sales'])->get(route('schedule.index'))->assertForbidden();
         $this->actingAs($this->actors['sales'])->post(route('schedule.store'), [
             'operation_token' => $this->token(),
             'schedule_resource_id' => ScheduleResource::first()->id,
@@ -413,7 +409,8 @@ class AffaWorkflowTest extends TestCase
         $this->assertSame('confirmed', $slot->status);
         $this->assertSame($order->id, $slot->order_id);
         $this->rejected(fn () => (new Scheduling($this->actors['production']))->decide($slot, false, 'Dibatalkan tanpa tinjauan SPK.', $this->token()));
-        $this->actingAs($this->actors['warehouse'])->get(route('schedule.index'))->assertOk()->assertSee($order->number)->assertDontSee('Rp200.000');
+        // Warehouse no longer has access to /jadwal-produksi page; schedule deadlines are shown inside material handovers/SPK.
+        $this->actingAs($this->actors['warehouse'])->get(route('schedule.index'))->assertForbidden();
     }
 
     public function test_material_prepare_dispatch_partial_receipt_is_two_party_and_idempotent(): void

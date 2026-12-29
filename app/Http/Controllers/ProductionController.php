@@ -120,6 +120,7 @@ class ProductionController extends Controller
         $bomIsEstimate = $resolved['is_estimate'];
         $differences = $resolved['differences'];
         $ambiguousMaterial = $resolved['ambiguous_material'];
+        $missingMaterials = $resolved['missing_materials'] ?? [];
         $applicableBomLines = $resolved['applicable_lines'];
         $specification = MaterialRecommendation::specification($need);
         $stagePlan = Stage::planFor($need, $specification);
@@ -130,7 +131,7 @@ class ProductionController extends Controller
 
         return view('production.create', compact(
             'need', 'bom', 'bomProducts', 'categoryTemplates', 'bomSource', 'bomSourceLabel', 'bomIsEstimate',
-            'applicableBomLines', 'ambiguousMaterial', 'stagePlan', 'materials', 'manual', 'specification',
+            'applicableBomLines', 'ambiguousMaterial', 'missingMaterials', 'stagePlan', 'materials', 'manual', 'specification',
             'differences', 'schedule'
         ) + [
             'operators' => User::where('role', 'operator')->where('active', true)->get(),

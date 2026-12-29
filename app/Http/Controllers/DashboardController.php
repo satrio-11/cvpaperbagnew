@@ -67,10 +67,11 @@ class DashboardController extends Controller
         $month = $orders->filter(fn ($o) => $o->confirmed_at?->isCurrentMonth() && in_array($o->status, ['confirmed', 'completed']));
         $cards = match ($role) {
             'sales' => [
-                ['label' => 'Penjualan bulan ini', 'value' => Format::short($month->sum('total')), 'icon' => 'wallet', 'note' => $month->count().' pesanan disahkan', 'tone' => 'blue', 'href' => route('orders.index')],
-                ['label' => 'Pesanan berjalan', 'value' => $orders->where('status', 'confirmed')->count(), 'icon' => 'bag', 'note' => 'Pantau proses pemenuhan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'confirmed'])],
-                ['label' => 'Pesanan Custom berjalan', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->count(), 'icon' => 'bag', 'note' => 'Lihat progres dari detail pesanan', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom'])],
-                ['label' => 'Bukti menunggu konfirmasi', 'value' => $pendingPayments, 'icon' => 'check', 'note' => 'Konfirmasi dari detail pesanan', 'tone' => 'yellow', 'href' => route('orders.index', ['status' => 'draft'])],
+                ['label' => 'Menunggu kesepakatan', 'value' => $orders->where('type', 'custom')->where('status', 'draft')->filter(fn ($o) => ! $o->current_agreement)->count(), 'icon' => 'edit', 'note' => 'Desain & spek Custom', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom', 'tindak_lanjut' => 'sepakat'])],
+                ['label' => 'Menunggu pembayaran', 'value' => $orders->whereNotIn('status', ['cancelled', 'completed'])->filter(fn ($o) => $o->outstanding > 0)->count(), 'icon' => 'wallet', 'note' => 'Belum lunas / DP', 'tone' => 'yellow', 'href' => route('orders.index', ['pembayaran' => 'belum_lunas'])],
+                ['label' => 'Dalam produksi', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->filter(fn ($o) => $o->available_to_ship <= 0 && $o->lines->sum('delivered') < $o->lines->sum('quantity'))->count(), 'icon' => 'factory', 'note' => 'Pantau estimasi selesai', 'tone' => 'blue', 'href' => route('orders.index', ['type' => 'custom', 'tindak_lanjut' => 'produksi'])],
+                ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding === 0 && $o->available_to_ship > 0)->count(), 'icon' => 'box', 'note' => 'Lunas & stok siap', 'tone' => 'green', 'href' => route('orders.index', ['tindak_lanjut' => 'siap_serah'])],
+                ['label' => 'Dikirim · Menunggu terima', 'value' => $orders->where('status', 'confirmed')->sum(fn ($o) => $o->shipments->where('awaiting_receipt')->count()), 'icon' => 'truck', 'note' => 'Konfirmasi penerimaan', 'tone' => 'blue', 'href' => route('orders.index', ['penerimaan' => 'menunggu'])],
             ],
             'production' => [
                 ['label' => 'SPK siap mulai', 'value' => $works->where('status', 'ready')->count(), 'icon' => 'factory', 'note' => 'Bahan awal lengkap di produksi', 'tone' => 'blue', 'href' => route('production.index', ['status' => 'ready'])],
@@ -91,10 +92,11 @@ class DashboardController extends Controller
                 ['label' => 'Lolos siap serah', 'value' => $readyHandoverUnits, 'icon' => 'box', 'note' => 'Unit lolos final menunggu Gudang', 'tone' => 'green', 'href' => route('production.index', ['status' => 'handover'])],
             ],
             default => [
-                ['label' => 'Bahan habis atau rendah', 'value' => $low, 'icon' => 'box', 'note' => $low ? 'Periksa stok dan pasokan aktif' : 'Tidak ada bahan di bawah batas', 'tone' => 'yellow', 'href' => route('inventory.index', ['kind' => 'material', 'filter' => 'attention'])],
-                ['label' => 'PO terbuka', 'value' => $openPurchases, 'icon' => 'truck', 'note' => 'Menunggu pemenuhan supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
-                ['label' => 'Menunggu bahan', 'value' => $awaitingMaterials, 'icon' => 'factory', 'note' => 'SPK membutuhkan penyerahan', 'tone' => 'purple', 'href' => route('warehouse.tasks', ['group' => 'out'])],
-                ['label' => 'Siap diserahkan', 'value' => $readyOrders, 'icon' => 'bag', 'note' => 'Lunas dan memiliki alokasi barang', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'out'])],
+                ['label' => 'Stok di bawah minimum', 'value' => $low, 'icon' => 'box', 'note' => $low ? 'Periksa saldo & pasokan' : 'Semua aman', 'tone' => 'yellow', 'href' => route('inventory.index', ['kind' => 'material', 'filter' => 'attention'])],
+                ['label' => 'Pengadaan aktif', 'value' => $openPurchases, 'icon' => 'truck', 'note' => 'PO menunggu supplier', 'tone' => 'blue', 'href' => $user->can('warehouse.manage') ? route('purchases.index') : route('warehouse.tasks', ['group' => 'in', 'tab' => 'pembelian'])],
+                ['label' => 'Kebutuhan bahan', 'value' => $awaitingMaterials, 'icon' => 'factory', 'note' => 'SPK menunggu bahan', 'tone' => 'purple', 'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan'])],
+                ['label' => 'Barang siap diterima', 'value' => $openPurchases + $readyHandoverSpks, 'icon' => 'clipboard', 'note' => 'PO & hasil lolos QC', 'tone' => 'blue', 'href' => route('warehouse.tasks', ['group' => 'in', 'tab' => $readyHandoverSpks > 0 ? 'produksi' : 'pembelian'])],
+                ['label' => 'Barang siap diserahkan', 'value' => $readyOrders, 'icon' => 'bag', 'note' => 'Pesanan lunas & siap', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan'])],
             ],
         };
         $priorities = [];
@@ -103,8 +105,8 @@ class DashboardController extends Controller
         }
         if ($user->can('sales.manage')) {
             $activeOrders = $orders->whereNotIn('status', ['completed', 'cancelled']);
-            $overdueOrders = $activeOrders->filter(fn ($o) => $o->due_date->lt(today()))->count();
-            $soonOrders = $activeOrders->filter(fn ($o) => $o->due_date->between(today(), today()->addDays(2)))->count();
+            $overdueOrders = $activeOrders->filter(fn ($o) => $o->due_date?->lt(today()))->count();
+            $soonOrders = $activeOrders->filter(fn ($o) => $o->due_date?->between(today(), today()->addDays(2)))->count();
             if ($overdueOrders || $soonOrders) {
                 $parts = array_filter([
                     $overdueOrders ? $overdueOrders.' pesanan melewati tenggat' : null,
@@ -190,21 +192,26 @@ class DashboardController extends Controller
         if ($user->can('warehouse.execute')) {
             $matAlertWorks = $works->filter(fn ($w) => $w->status === 'materials'
                 && (($w->scheduleSlot?->material_due_date && $w->scheduleSlot->material_due_date->lte(today()->addDays(2))) || $w->due_date->lte(today()->addDays(2))))->count();
-            if ($matAlertWorks) {
-                $priorities[] = ['icon' => 'clock', 'tone' => 'yellow', 'title' => $matAlertWorks.' SPK menunggu bahan dekat/lewat tenggat',
-                    'description' => 'Prioritaskan pengeluaran STB agar SPK dapat segera mulai.', 'href' => route('warehouse.tasks', ['group' => 'out'])];
-            }
             if ($awaitingMaterials) {
-                $priorities[] = ['icon' => 'factory', 'tone' => 'yellow', 'title' => $awaitingMaterials.' SPK menunggu bahan',
-                    'description' => 'Siapkan bahan sesuai kebutuhan SPK.', 'href' => route('warehouse.tasks', ['group' => 'out'])];
+                $priorities[] = [
+                    'icon' => $matAlertWorks ? 'clock' : 'factory',
+                    'tone' => 'yellow',
+                    'title' => $matAlertWorks
+                        ? $awaitingMaterials.' SPK menunggu bahan ('.$matAlertWorks.' dekat/lewat tenggat)'
+                        : $awaitingMaterials.' SPK menunggu bahan',
+                    'description' => $matAlertWorks
+                        ? 'Prioritaskan pengeluaran bahan sesuai kebutuhan dan tenggat SPK.'
+                        : 'Siapkan bahan sesuai kebutuhan SPK.',
+                    'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']),
+                ];
             }
             if ($readyOrders) {
                 $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $readyOrders.' pesanan siap dikeluarkan',
-                    'description' => 'Periksa jumlah dan metode penyerahan sebelum membuat surat jalan.', 'href' => route('warehouse.tasks', ['group' => 'out']).'#pengiriman'];
+                    'description' => 'Periksa jumlah dan metode penyerahan sebelum membuat surat jalan.', 'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan']).'#pengiriman'];
             }
             if ($readyOutputs = $works->filter(fn ($work) => $work->final_passed > $work->received)->count()) {
                 $priorities[] = ['icon' => 'box', 'tone' => 'green', 'title' => $readyOutputs.' SPK memiliki hasil siap diterima',
-                    'description' => 'Terima fisik hasil yang lolos QC final.', 'href' => route('warehouse.tasks', ['group' => 'in'])];
+                    'description' => 'Terima fisik hasil yang lolos QC final.', 'href' => route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi'])];
             }
         }
         if ($user->can('purchase.request')) {
@@ -236,15 +243,24 @@ class DashboardController extends Controller
                 ->filter(fn ($po) => $po->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted)) > 0);
             $overduePos = $openPoList->filter(fn ($po) => $po->expected_date->lt(today()))->count();
             $soonPos = $openPoList->filter(fn ($po) => $po->expected_date->between(today(), today()->addDays(2)))->count();
-            if ($overduePos || $soonPos) {
-                $poParts = array_filter([
-                    $overduePos ? $overduePos.' PO melewati perkiraan tiba' : null,
-                    $soonPos ? $soonPos.' PO tiba ≤ 2 hari' : null,
-                ]);
-                $priorities[] = ['icon' => 'clock', 'tone' => $overduePos ? 'red' : 'yellow', 'title' => implode(' · ', $poParts),
-                    'description' => 'Tindak lanjuti penerimaan barang atau koordinasi supplier.', 'href' => route('purchases.index')];
-            }
-            $priorities[] = ['icon' => 'truck', 'tone' => 'blue', 'title' => $openPurchases.' PO belum terpenuhi', 'description' => 'Catat jumlah datang, lolos, dan ditolak.', 'href' => route('purchases.index')];
+            $poHref = $user->can('warehouse.manage')
+                ? route('purchases.index')
+                : route('warehouse.tasks', ['group' => 'in', 'tab' => 'pembelian']);
+            $poParts = array_filter([
+                $overduePos ? $overduePos.' melewati perkiraan tiba' : null,
+                $soonPos ? $soonPos.' tiba ≤ 2 hari' : null,
+            ]);
+            $priorities[] = [
+                'icon' => $overduePos ? 'clock' : 'truck',
+                'tone' => $overduePos ? 'red' : 'blue',
+                'title' => $poParts
+                    ? $openPurchases.' PO belum terpenuhi ('.implode(' · ', $poParts).')'
+                    : $openPurchases.' PO belum terpenuhi',
+                'description' => $poParts
+                    ? 'Tindak lanjuti penerimaan barang atau koordinasi supplier.'
+                    : 'Catat jumlah datang, lolos, dan ditolak.',
+                'href' => $poHref,
+            ];
         }
         $recent = $orders->take(5);
         $activity = AuditEvent::with('user');

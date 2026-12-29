@@ -162,6 +162,20 @@ class Scheduling extends Operation
                 'reason' => $reason,
             ]);
 
+            if ($before['material_due_date'] !== $materialDue->toDateString()) {
+                $label = $work?->number ?? $slot->order?->number ?? $slot->productionRequest?->number ?? 'Jadwal #'.$slot->id;
+                NotificationHub::notifyRoles(
+                    ['warehouse', 'clerk'],
+                    'material_due_changed',
+                    'Tenggat kesiapan bahan berubah',
+                    $label.': tenggat kesiapan bahan diubah dari '.Carbon::parse($before['material_due_date'])->format('d/m/Y').' menjadi '.$materialDue->format('d/m/Y').'.',
+                    route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']),
+                    $work ? 'work' : 'schedule',
+                    $work?->id ?? $slot->id,
+                    $this->actor
+                );
+            }
+
             return $slot->id;
         });
     }

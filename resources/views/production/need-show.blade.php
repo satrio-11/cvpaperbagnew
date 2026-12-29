@@ -22,10 +22,10 @@
                 <x-badge :value="$isCustom ? 'Custom' : 'Restock'" :tone="$isCustom ? 'purple' : 'blue'"/>
             </div>
             <p class="order-hero-sub">
-                {{ $need->item->name }}
                 @if($order)
-                    · {{ $order->number }} · <strong>{{ $order->customer_name }}</strong>
-                    @if($isCustom) · v{{ $order->version }}@endif
+                    {{ $order->number }} · <strong>{{ $order->customer_name }}</strong>
+                @else
+                    {{ $isCustom ? 'Custom' : 'Restock' }}
                 @endif
             </p>
             @if(! $orderReady)

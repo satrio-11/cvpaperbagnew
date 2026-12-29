@@ -5,15 +5,15 @@
 <div class="page-heading"><h1>Ringkasan operasional</h1><div class="heading-actions"><span class="date-pill"><x-icon name="calendar"/>{{ now()->translatedFormat('l, d M Y') }}</span>
 @can('sales.manage')<a class="btn btn-primary" href="{{ route('orders.create') }}"><x-icon name="plus"/>Buat pesanan</a>
 @endcan</div></div>
-<div class="stats-grid dashboard-metrics">
+<div @class(['stats-grid dashboard-metrics', 'is-five' => count($cards) === 5])>
 @foreach($cards as $card)<a href="{{ $card['href'] }}" class="stat-card"><div class="stat-top"><span>{{ $card['label'] }}</span><span class="stat-icon tone-{{ $card['tone'] }}"><x-icon :name="$card['icon']"/></span></div><strong class="stat-number">{{ $card['value'] }}</strong><span class="stat-note">{{ $card['note'] }}</span></a>
 @endforeach</div>
 <div class="dashboard-grid"><section class="panel">
 @if($role==='sales')
 @include('dashboard.sales-chart')
 @else
-<div class="panel-header"><div><h2>{{ auth()->user()->can('warehouse.execute') ? 'Penerimaan hasil produksi' : 'Progres pekerjaan' }}</h2><p>Hasil lolos QC final terhadap target SPK</p></div><a class="btn-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks') : route('production.index') }}">Lihat pekerjaan <x-icon name="arrow"/></a></div><div class="chart-work">
-@forelse($works->take(4) as $work)<a class="chart-work-item" href="{{ route('production.show',$work) }}" style="display:block"><div><strong>{{ $work->number }}</strong><span>{{ $work->final_passed }} / {{ $work->quantity }} pcs</span></div><div class="progress-track"><div class="progress-fill" style="width:{{ min(100,$work->final_passed/$work->quantity*100) }}%"></div></div></a>
+<div class="panel-header"><div><h2>{{ auth()->user()->can('warehouse.execute') ? 'Penerimaan hasil produksi' : 'Progres pekerjaan' }}</h2><p>Hasil lolos QC final terhadap target SPK</p></div><a class="btn-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']) : route('production.index') }}">Lihat pekerjaan <x-icon name="arrow"/></a></div><div class="chart-work">
+@forelse($works->take(4) as $work)<a class="chart-work-item" href="{{ route('production.show',$work) }}" style="display:block"><div><strong>{{ $work->number }}</strong><span>Lolos QC {{ $work->final_passed }} · Menunggu terima {{ max(0, $work->final_passed - $work->received) }} · Diterima {{ $work->received }} / {{ $work->quantity }} pcs</span></div><div class="progress-track"><div class="progress-fill" style="width:{{ min(100,$work->received/$work->quantity*100) }}%"></div></div></a>
 @empty<x-empty title="Belum ada SPK aktif" description="SPK yang diterbitkan akan muncul di sini."/>
 @endforelse</div>
 @endif</section>

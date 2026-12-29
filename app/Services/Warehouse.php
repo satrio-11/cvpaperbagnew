@@ -62,7 +62,7 @@ class Warehouse extends Operation
                 }
                 $total += (int) round($line['quantity'] * $line['unit_price']);
             }
-            $po = PurchaseOrder::create(['number' => self::number('PO'), 'supplier_id' => $data['supplier_id'],
+            $po = PurchaseOrder::create(['number' => self::sequentialNumber('PO', 'purchase_orders'), 'supplier_id' => $data['supplier_id'],
                 'work_order_id' => $data['work_order_id'] ?? null, 'expected_date' => $data['expected_date'],
                 'total' => $total, 'reason' => $data['reason'], 'status' => 'requested',
                 'channel' => $data['channel'], 'created_by' => $this->actor->id]);
@@ -327,7 +327,7 @@ class Warehouse extends Operation
         $courier = $order->delivery_method === 'delivery' ? trim($data['nama_kurir'] ?? '') : '';
         $this->ensure(mb_strlen($courier) <= 150, 'Nama kurir maksimal 150 karakter.');
         $shipment = new Shipment([
-            'number' => 'SJ-'.strtoupper(str_replace('-', '', $token)), 'order_id' => $order->id,
+            'number' => self::sequentialNumber('SJ', 'shipments'), 'order_id' => $order->id,
             'recipient' => $data['recipient'], 'nama_kurir' => $courier !== '' ? $courier : null,
             'reference' => $pickup ? null : ($data['reference'] ?? null), 'notes' => $data['notes'] ?? null,
             'created_by' => $this->actor->id, 'requires_receipt' => ! $pickup,

@@ -386,6 +386,11 @@ document.addEventListener('DOMContentLoaded', () => {
         params.set('recipient', form.querySelector('[name=recipient]')?.value || '');
         const courier = form.querySelector('[name=nama_kurir]')?.value || '';
         if (courier) params.set('courier', courier);
+        form.querySelectorAll('input[name^="lines["][name$="[line_id]"]').forEach((idInput, idx) => {
+          const qtyInput = form.querySelector(`[name="lines[${idx}][quantity]"]`);
+          params.set(`lines[${idx}][line_id]`, idInput.value);
+          params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
+        });
       } else {
         params.set('receiver', form.querySelector('[name=diterima_oleh]')?.value || '');
       }
@@ -712,11 +717,43 @@ document.addEventListener('DOMContentLoaded', () => {
   if (orderForm) {
     const reference = orderForm.querySelector('[data-catalog-reference]');
     const specGrid = orderForm.querySelector('[data-custom-spec-grid]');
+    const categorySelect = orderForm.querySelector('[data-spec-category]');
     const materialSelect = orderForm.querySelector('[data-spec-material]');
     const grammageSelect = orderForm.querySelector('[data-spec-grammage]');
     const handleWrap = orderForm.querySelector('[data-custom-handle-field]');
     const noHandleNote = orderForm.querySelector('[data-no-handle-note]');
     const handleSelect = orderForm.querySelector('#custom-handle');
+    const getTypeMeta = () => {
+      try { return JSON.parse(specGrid?.dataset.materialTypeMeta || '{}'); } catch { return {}; }
+    };
+    const syncMaterialsByCategory = () => {
+      if (!categorySelect || !materialSelect || !specGrid) return;
+      const cat = categorySelect.value;
+      const meta = getTypeMeta();
+      const map = (() => { try { return JSON.parse(specGrid.dataset.materialGrammages || '{}'); } catch { return {}; } })();
+      const current = materialSelect.value;
+      const entries = Object.keys(map).filter(name => !cat || (meta[name]?.category === cat));
+      materialSelect.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Pilih bahan';
+      materialSelect.append(placeholder);
+      for (const name of entries) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        const mCat = meta[name]?.category || 'paper';
+        opt.dataset.category = mCat;
+        opt.dataset.usesHandle = mCat === 'packaging' ? '0' : '1';
+        if (name === current) opt.selected = true;
+        materialSelect.append(opt);
+      }
+      if (entries.length === 1) {
+        materialSelect.value = entries[0];
+      } else if (current && !entries.includes(current)) {
+        materialSelect.value = '';
+      }
+    };
     const syncGrammageOptions = () => {
       if (!materialSelect || !grammageSelect || !specGrid) return;
       let map = {};
@@ -738,10 +775,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (String(gsm) === current) opt.selected = true;
         grammageSelect.append(opt);
       }
-      if (!mat) {
+      if (mat && gsms.length === 1) {
+        grammageSelect.value = String(gsms[0]);
+      } else if (!mat) {
         grammageSelect.value = '';
       }
     };
+    if (categorySelect && materialSelect) {
+      categorySelect.addEventListener('change', () => {
+        syncMaterialsByCategory();
+        syncGrammageOptions();
+        syncHandleVisibility();
+      });
+    }
     if (materialSelect && grammageSelect) {
       materialSelect.addEventListener('change', () => {
         syncGrammageOptions();
@@ -751,9 +797,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     syncHandleVisibility = () => {
       if (!handleWrap || !handleSelect) return;
+      const catNoHandle = categorySelect?.value === 'packaging';
       const refNoHandle = reference?.selectedOptions[0]?.dataset.usesHandle === '0';
       const matNoHandle = materialSelect?.selectedOptions[0]?.dataset.usesHandle === '0';
-      const usesHandle = !(refNoHandle || matNoHandle);
+      const usesHandle = !(catNoHandle || refNoHandle || matNoHandle);
       const customActive = (orderForm.querySelector('[name=type]:checked')?.value || 'ready') === 'custom';
       handleWrap.hidden = !usesHandle;
       if (noHandleNote) noHandleNote.hidden = usesHandle;
@@ -1238,5 +1285,103 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     });
+  }
+
+  const queueSummary = document.querySelector('[data-queue-summary]');
+  const dueDateInput = document.getElementById('due_date');
+  if (queueSummary && dueDateInput) {
+    const warnEl = queueSummary.querySelector('[data-queue-warning]');
+    const updateQueueWarning = () => {
+      if (!warnEl) return;
+      const isCustom = document.querySelector('input[name="type"]:checked')?.value === 'custom';
+      const val = dueDateInput.value;
+      const earliest = queueSummary.dataset.earliestStart;
+      const estFinish = queueSummary.dataset.estimatedFinish;
+      const isBusy = queueSummary.dataset.queueBusy === '1';
+      let msg = '';
+      if (isCustom && val) {
+        if (earliest && val < earliest) {
+          msg = 'Antrean produksi terisi hingga sebelum ' + queueSummary.dataset.earliestLabel + '; target yang dipilih berisiko mundur.';
+        } else if (isBusy && estFinish && val < estFinish) {
+          msg = 'Antrean produksi cukup padat; estimasi selesai awal sekitar ' + queueSummary.dataset.estimatedLabel + '.';
+        }
+      }
+      warnEl.textContent = msg;
+      warnEl.hidden = !msg;
+    };
+    dueDateInput.addEventListener('input', updateQueueWarning);
+    dueDateInput.addEventListener('change', updateQueueWarning);
+    document.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener('change', () => setTimeout(updateQueueWarning, 0)));
+    updateQueueWarning();
+  }
+
+  document.querySelectorAll('[data-revise-custom-form]').forEach(form => {
+    const grid = form.querySelector('[data-custom-spec-grid]');
+    const matSel = form.querySelector('[data-spec-material]');
+    const gsmSel = form.querySelector('[data-spec-grammage]');
+    if (!grid || !matSel || !gsmSel) return;
+    let map = {};
+    try { map = JSON.parse(grid.dataset.materialGrammages || '{}'); } catch {}
+    const syncRevGsm = () => {
+      const mat = matSel.value;
+      const gsms = Array.isArray(map[mat])
+        ? map[mat]
+        : [...new Set(Object.values(map).flat())].sort((a, b) => a - b);
+      const current = gsmSel.value;
+      gsmSel.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = mat ? 'Pilih gramatur' : 'Pilih bahan dahulu';
+      gsmSel.append(placeholder);
+      for (const gsm of gsms) {
+        const opt = document.createElement('option');
+        opt.value = String(gsm);
+        opt.textContent = gsm + ' gsm';
+        if (String(gsm) === current) opt.selected = true;
+        gsmSel.append(opt);
+      }
+      if (mat && gsms.length === 1) gsmSel.value = String(gsms[0]);
+    };
+    matSel.addEventListener('change', syncRevGsm);
+  });
+
+  const matForm = document.querySelector('[data-material-master-form]');
+  if (matForm) {
+    let types = {};
+    try { types = JSON.parse(matForm.dataset.materialTypes || '{}'); } catch {}
+    const isNew = matForm.dataset.isNew === '1';
+    const typeSel = matForm.querySelector('[data-mat-type]');
+    const gsmWrap = matForm.querySelector('[data-mat-grammage-wrap]');
+    const gsmInput = matForm.querySelector('[data-mat-grammage]');
+    const unitDisplay = matForm.querySelector('[data-mat-unit-display]');
+    const unitInput = matForm.querySelector('[data-mat-unit-input]');
+    const nameInput = matForm.querySelector('[data-mat-name]');
+    let lastAutoName = nameInput?.value || '';
+    const syncMatForm = (updateName = false) => {
+      const t = typeSel?.value || '';
+      const meta = types[t];
+      if (!meta) {
+        if (gsmWrap) gsmWrap.hidden = true;
+        if (gsmInput) gsmInput.required = false;
+        return;
+      }
+      if (gsmWrap) gsmWrap.hidden = !meta.has_grammage;
+      if (gsmInput) {
+        gsmInput.required = meta.has_grammage;
+        if (!meta.has_grammage) gsmInput.value = '';
+      }
+      if (isNew) {
+        if (unitDisplay) unitDisplay.value = meta.unit;
+        if (unitInput) unitInput.value = meta.unit;
+      }
+      if (updateName && nameInput && (nameInput.value === '' || nameInput.value === lastAutoName)) {
+        const gsmVal = meta.has_grammage && gsmInput?.value ? ' ' + gsmInput.value + ' gsm' : '';
+        lastAutoName = meta.prefix + gsmVal;
+        nameInput.value = lastAutoName;
+      }
+    };
+    typeSel?.addEventListener('change', () => syncMatForm(true));
+    gsmInput?.addEventListener('input', () => syncMatForm(true));
+    syncMatForm(false);
   }
 });

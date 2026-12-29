@@ -13,6 +13,7 @@ use App\Services\Sales;
 use App\Support\CatalogReferenceSpec;
 use App\Support\DesignReferenceSamples;
 use App\Support\Format;
+use App\Support\MaterialCatalog;
 use App\Support\MaterialRecommendation;
 use App\Support\OrderPricing;
 use App\Support\SampleAgreementProof;
@@ -33,7 +34,10 @@ class SalesController extends Controller
     {
         Gate::authorize('sales.view');
         $r->validate(['q' => 'nullable|string|max:100']);
-        $orders = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements', 'shipments'])
+        $pembayaran = $r->input('pembayaran');
+        $tindakLanjut = $r->input('tindak_lanjut');
+
+        $query = Order::with(['lines.reservation', 'lines.item', 'payments', 'agreements', 'shipments', 'lines.productionRequest.workOrders'])
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($q) => $q->where('number', 'like', '%'.$r->q.'%')->orWhere('title', 'like', '%'.$r->q.'%')))
             ->when(in_array($r->type, ['ready', 'custom']), fn ($q) => $q->where('type', $r->type))
             ->when(in_array($r->status, ['draft', 'confirmed', 'completed', 'cancelled']), fn ($q) => $q->where('status', $r->status))
@@ -41,7 +45,47 @@ class SalesController extends Controller
             ->when($r->sort === 'due',
                 fn ($q) => $q->orderByRaw('due_date IS NULL ASC, due_date ASC'),
                 fn ($q) => $q->orderBy('id', $r->sort === 'oldest' ? 'asc' : 'desc')
-            )->paginate(10)->withQueryString();
+            );
+
+        if (in_array($pembayaran, ['belum_bayar', 'dp', 'belum_lunas', 'lunas'], true) || in_array($tindakLanjut, ['sepakat', 'produksi', 'siap_serah'], true)) {
+            $filtered = $query->get()->filter(function (Order $o) use ($pembayaran, $tindakLanjut) {
+                if ($pembayaran === 'belum_bayar' && ($o->status === 'cancelled' || $o->paid > 0)) {
+                    return false;
+                }
+                if ($pembayaran === 'dp' && ($o->status === 'cancelled' || $o->paid <= 0 || $o->outstanding <= 0)) {
+                    return false;
+                }
+                if ($pembayaran === 'belum_lunas' && ($o->status === 'cancelled' || $o->outstanding <= 0)) {
+                    return false;
+                }
+                if ($pembayaran === 'lunas' && ($o->status === 'cancelled' || $o->outstanding > 0 || $o->total <= 0)) {
+                    return false;
+                }
+                if ($tindakLanjut === 'sepakat' && ! ($o->type === 'custom' && $o->status === 'draft' && ! $o->current_agreement)) {
+                    return false;
+                }
+                if ($tindakLanjut === 'produksi' && ! ($o->type === 'custom' && in_array($o->status, ['confirmed', 'revision'], true) && $o->available_to_ship <= 0 && $o->lines->sum('delivered') < $o->lines->sum('quantity'))) {
+                    return false;
+                }
+                if ($tindakLanjut === 'siap_serah' && ! ($o->status === 'confirmed' && $o->outstanding === 0 && $o->available_to_ship > 0)) {
+                    return false;
+                }
+
+                return true;
+            })->values();
+
+            $page = max(1, (int) $r->input('page', 1));
+            $perPage = 10;
+            $orders = new \Illuminate\Pagination\LengthAwarePaginator(
+                $filtered->forPage($page, $perPage)->values(),
+                $filtered->count(),
+                $perPage,
+                $page,
+                ['path' => $r->url(), 'query' => $r->query()]
+            );
+        } else {
+            $orders = $query->paginate(10)->withQueryString();
+        }
 
         return view('sales.index', compact('orders'));
     }
@@ -143,18 +187,23 @@ class SalesController extends Controller
             ->map(fn (string $handle) => trim($handle))->unique(fn (string $handle) => mb_strtolower($handle))->sort(SORT_NATURAL | SORT_FLAG_CASE);
         $customTariff = OrderPricing::tariff();
 
+        $materialTypeMeta = MaterialCatalog::customTypeMeta();
+        $materialGrammages = MaterialCatalog::customGrammages();
+
         return view('sales.create', ['customers' => Customer::orderBy('name')->get(),
             'products' => Item::where('kind', 'product')->where('active', true)->where('price', '>', 0)
                 ->where(fn ($query) => $query->whereNull('catalog_source_id')
                     ->orWhere(fn ($imported) => $imported->whereNotNull('stock_verified_at')->whereNotNull('price_verified_at')))
                 ->orderByRaw('CASE WHEN photo_path IS NULL THEN 1 ELSE 0 END')->orderBy('name')->get(),
             'referenceProducts' => $referenceProducts, 'handleOptions' => $handleOptions,
-            'materialGrammages' => \App\Support\CatalogReferenceSpec::MATERIAL_GRAMMAGES,
+            'materialGrammages' => $materialGrammages,
+            'materialTypeMeta' => $materialTypeMeta,
             'finishings' => \App\Support\CatalogReferenceSpec::DEFAULT_FINISHINGS,
             'customTariff' => $customTariff, 'customPriceMinimum' => OrderPricing::minimum($customTariff),
             'shippingPolicy' => ShippingTerms::policy(),
             'designSamplesEnabled' => DesignReferenceSamples::enabled(),
-            'designSamples' => DesignReferenceSamples::enabled() ? DesignReferenceSamples::all() : []]);
+            'designSamples' => DesignReferenceSamples::enabled() ? DesignReferenceSamples::all() : [],
+            'queueSummary' => \App\Support\ProductionQueueSummary::current()]);
     }
 
     public function store(Request $r)
@@ -172,6 +221,9 @@ class SalesController extends Controller
         try {
             if ($data['type'] === 'custom') {
                 $data['specification'] = $this->normalizeCustomSpecification($data['specification']);
+                if ($r->input('material_source') === 'master') {
+                    $this->assertRegisteredMaterial($data['specification']);
+                }
                 [$data['design_reference_files'], $storedPaths] = $this->storeDesignReferences($r, $data);
             }
             $id = (new Sales($r->user()))->create($data, $data['operation_token']);
@@ -225,7 +277,14 @@ class SalesController extends Controller
         ]);
         $events = AuditEvent::with('user')->where('subject_type', 'order')->where('subject_id', $order->id)->latest()->get();
 
+        $queueSummary = $order->type === 'custom' && $order->status !== 'completed' && $order->status !== 'cancelled'
+            ? \App\Support\ProductionQueueSummary::current()
+            : null;
+
         return view('sales.show', ['order' => $order, 'events' => $events,
+            'queueSummary' => $queueSummary,
+            'materialGrammages' => $order->type === 'custom' ? MaterialCatalog::customGrammages() : [],
+            'materialTypeMeta' => $order->type === 'custom' ? MaterialCatalog::customTypeMeta() : [],
             'shippingPolicy' => Gate::allows('sales.manage') ? ShippingTerms::policy() : []]);
     }
 
@@ -343,6 +402,9 @@ class SalesController extends Controller
                     'specification.handle' => 'required|string|max:100', 'specification.finishing' => 'required|string|max:200',
                     'specification.grammage' => 'required|integer|min:50|max:600', 'quantity' => 'required|integer|min:1|max:1000000',
                     'unit_price' => 'required|integer|min:1', 'due_date' => 'required|date|after_or_equal:today']);
+                if ($r->input('material_source') === 'master') {
+                    $this->assertRegisteredMaterial($d['specification']);
+                }
                 if ($action === 'revise') {
                     $service->revise($order, $d, $token);
                 } else {
@@ -369,7 +431,9 @@ class SalesController extends Controller
         $reference = ! empty($request->input('produk_acuan_id'))
             ? Item::whereKey($request->input('produk_acuan_id'))->where('kind', 'product')->first()
             : null;
-        $materialIsBox = str_contains(mb_strtolower((string) ($specInput['material'] ?? '')), 'box');
+        $matName = (string) ($specInput['material'] ?? '');
+        $matDef = MaterialCatalog::TYPES[$matName] ?? null;
+        $materialIsBox = ($matDef['category'] ?? null) === 'packaging' || str_contains(mb_strtolower($matName), 'box');
         $handleRequired = ! $materialIsBox && (! $reference || CatalogReferenceSpec::usesHandle($reference));
 
         $rules = [
@@ -425,6 +489,17 @@ class SalesController extends Controller
             'handle' => $handle,
             'finishing' => trim((string) ($spec['finishing'] ?? '')),
         ];
+    }
+
+    private function assertRegisteredMaterial(array $spec): void
+    {
+        $material = trim((string) ($spec['material'] ?? ''));
+        $grammage = (int) ($spec['grammage'] ?? 0);
+        if (! MaterialCatalog::findPrimary($material, $grammage)) {
+            throw ValidationException::withMessages([
+                'specification.grammage' => 'Kombinasi bahan "'.$material.'" '.$grammage.' gsm belum terdaftar pada master bahan baku. Hubungi Kepala Gudang untuk melengkapi master bahan terlebih dahulu.',
+            ]);
+        }
     }
 
     /**

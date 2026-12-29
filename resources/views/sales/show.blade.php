@@ -13,6 +13,9 @@
     $scheduleSlot = $order->type === 'custom'
         ? App\Models\ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->first()
         : null;
+    $scheduleWarning = ($order->type === 'custom' && $order->status !== 'completed' && $order->status !== 'cancelled')
+        ? App\Support\ProductionQueueSummary::warningForTarget($order->due_date, $queueSummary ?? App\Support\ProductionQueueSummary::current(), $scheduleSlot)
+        : null;
     $activeWorks = $order->lines->flatMap(function ($l) {
         return $l->productionRequest?->workOrders ?? collect();
     })->values();
@@ -46,14 +49,14 @@
                 <x-badge :value="$order->label"/>
             </div>
             <p class="order-hero-sub">
-                {{ $order->title }}
-                @can('sales.fulfillment') · <strong>{{ $order->customer_name }}</strong>@endcan
-                · {{ $order->type === 'custom' ? 'Custom v'.$order->version : 'Ready Stock' }}
+                @can('sales.fulfillment')<strong>{{ $order->customer_name }}</strong> · @endcan{{ $order->type === 'custom' ? 'Custom' : 'Ready Stock' }}
             </p>
             @if($order->status === 'revision' && auth()->user()->can('sales.manage'))
                 <p class="order-hero-alert is-warning">Pesanan Custom sedang ditinjau revisi oleh Kepala Produksi.</p>
             @elseif($order->status === 'confirmed' && $awaitingReceiptCount > 0 && auth()->user()->can('sales.manage'))
                 <p class="order-hero-alert">Ada {{ $awaitingReceiptCount }} pengiriman menunggu konfirmasi penerimaan pelanggan.</p>
+            @elseif($scheduleWarning && auth()->user()->can('sales.private'))
+                <p class="order-hero-alert">{{ $scheduleWarning }}</p>
             @elseif($order->status === 'draft' && $order->type === 'ready' && auth()->user()->can('sales.manage'))
                 @if($order->can_confirm)
                     <p class="subtext text-green">Lunas dan stok mencukupi.</p>
@@ -555,7 +558,7 @@
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti serah terima</a>
                                         @endif
                                         @if($shipment->bukti_penerimaan_path)
-                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">{{ $order->delivery_method === 'delivery' ? 'Lihat surat jalan bertanda tangan' : 'Lihat bukti penerimaan' }}</a>
+                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">{{ $order->delivery_method === 'delivery' ? 'Lihat dokumen ditandatangani' : 'Lihat bukti penerimaan' }}</a>
                                         @endif
                                         @if($shipment->ttd_gudang_path)
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Tanda tangan Gudang</a>
@@ -563,7 +566,8 @@
                                         @if($shipment->ttd_penerima_path)
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Tanda tangan penerima</a>
                                         @endif
-                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Cetak bukti' : 'Surat jalan' }}</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Cetak bukti' : 'Cetak' }}</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id,'pdf'=>1]) }}" target="_blank">Unduh PDF</a>
                                     </div>
                                 </div>
                             </details>
@@ -605,8 +609,10 @@
 {{-- Modals untuk Pengiriman Gudang & Tindakan Penjualan --}}
 @can('sales.ship')
     @if($order->status==='confirmed' && $order->outstanding===0 && $order->available_to_ship>0)
-        @php($dispatchSampleEnabled = App\Support\SampleDeliveryProof::enabled())
-        @php($dispatchSampleUrl = $dispatchSampleEnabled ? route('warehouse.ship.sample-proof', $order) : null)
+        @php
+            $dispatchSampleEnabled = App\Support\SampleDeliveryProof::enabled();
+            $dispatchSampleUrl = $dispatchSampleEnabled ? route('warehouse.ship.sample-proof', $order) : null;
+        @endphp
         <x-dialog id="dialog-warehouse-ship" title="Catat barang keluar" class="dialog-payment">
             <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('warehouse.ship',$order) }}"
                 data-proof-form="dispatch" @if($dispatchSampleUrl) data-sample-url="{{ $dispatchSampleUrl }}" @endif data-order-number="{{ $order->number }}"
@@ -660,9 +666,7 @@
 
                 <div class="form-actions dialog-actions">
                     <button type="button" class="btn btn-outline" data-dialog-close>Batal</button>
-                    @if($order->delivery_method !== 'pickup')
-                        <button class="btn btn-outline" type="submit" formaction="{{ route('warehouse.ship.preview',$order) }}" formtarget="_blank" data-print-preview><x-icon name="print"/>Cetak surat jalan</button>
-                    @endif
+                    <button class="btn btn-outline" type="submit" formaction="{{ route('warehouse.ship.preview',$order) }}" formtarget="_blank" data-print-preview><x-icon name="print"/>Cetak surat jalan</button>
                     <button class="btn btn-primary" type="submit">Catat barang keluar</button>
                 </div>
             </form>
@@ -672,7 +676,9 @@
 
 @can('sales.manage')
     @if($order->type==='custom' && $order->status==='draft' && !$order->current_agreement)
-        @php($agreementSampleDialogId = 'sample-kesepakatan-'.$order->id)
+        @php
+            $agreementSampleDialogId = 'sample-kesepakatan-'.$order->id;
+        @endphp
         <x-dialog id="dialog-draft-design" title="Siapkan gambar desain" class="dialog-payment">
             <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('orders.design',$order) }}">
                 @csrf
@@ -707,11 +713,13 @@
             </form>
         </x-dialog>
 
-        @php($agreementSampleEnabled = App\Support\SampleAgreementProof::enabled())
-        @php($agreementSampleUrl = $agreementSampleEnabled ? route('orders.sample-agreement-proof', $order) : null)
-        @php($initialDesignRefs = $order->designReferences())
-        @php($hasInitialDesignRef = ! empty($initialDesignRefs['files']))
-        @php($specSummary = $order->specification ?? [])
+        @php
+            $agreementSampleEnabled = App\Support\SampleAgreementProof::enabled();
+            $agreementSampleUrl = $agreementSampleEnabled ? route('orders.sample-agreement-proof', $order) : null;
+            $initialDesignRefs = $order->designReferences();
+            $hasInitialDesignRef = ! empty($initialDesignRefs['files']);
+            $specSummary = $order->specification ?? [];
+        @endphp
         <x-dialog id="kesepakatan-pelanggan" :title="'Catat kesepakatan · v'.$order->version" class="dialog-agreement">
             <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('orders.action',[$order,'agreement']) }}"
                 data-proof-form="agreement" @if($agreementSampleUrl) data-sample-url="{{ $agreementSampleUrl }}" @endif data-order-number="{{ $order->number }}">
@@ -839,12 +847,42 @@
     @endif
 
     @if($order->type==='custom' && in_array($order->status,['draft','confirmed']))
+        @php
+            $revMat = old('specification.material', $order->specification['material'] ?? '');
+            $revGsm = old('specification.grammage', $order->specification['grammage'] ?? '');
+            $revMap = $materialGrammages ?? [];
+            $revAllGsms = collect($revMap)->flatten()->unique()->sort()->values()->all();
+            $revGsms = is_string($revMat) && isset($revMap[$revMat]) ? $revMap[$revMat] : $revAllGsms;
+        @endphp
         <x-dialog id="dialog-revise-custom" title="Revisi desain, spesifikasi & kesepakatan" class="dialog-wide">
-            <form class="form-stack" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}">
+            <form class="form-stack" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}" data-revise-custom-form>
                 <x-token/>
                 <input type="hidden" name="_dialog" value="dialog-revise-custom">
-                <div class="form-grid">
-                    @foreach(['material'=>'Bahan','grammage'=>'Gramatur (gsm)','dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'] as $k=>$label)
+                <input type="hidden" name="material_source" value="master">
+                <div class="form-grid" data-custom-spec-grid data-material-grammages="{{ json_encode($revMap) }}" data-material-type-meta="{{ json_encode($materialTypeMeta ?? []) }}">
+                    <x-field label="Bahan" name="specification[material]" input-id="rev-spec-material" dialog="dialog-revise-custom" :required="true">
+                        <select id="rev-spec-material" name="specification[material]" required data-spec-material>
+                            <option value="">Pilih bahan</option>
+                            @foreach($revMap as $matName => $gsms)
+                                <option value="{{ $matName }}" data-category="{{ $materialTypeMeta[$matName]['category'] ?? 'paper' }}" @selected($revMat === $matName)>{{ $matName }}</option>
+                            @endforeach
+                            @if($revMat !== '' && ! array_key_exists($revMat, $revMap))
+                                <option value="{{ $revMat }}" selected>{{ $revMat }} (data lama)</option>
+                            @endif
+                        </select>
+                    </x-field>
+                    <x-field label="Gramatur (gsm)" name="specification[grammage]" input-id="rev-spec-grammage" dialog="dialog-revise-custom" :required="true">
+                        <select id="rev-spec-grammage" name="specification[grammage]" required data-spec-grammage>
+                            <option value="">Pilih gramatur</option>
+                            @foreach($revGsms as $gsm)
+                                <option value="{{ $gsm }}" @selected((string) $revGsm === (string) $gsm)>{{ $gsm }} gsm</option>
+                            @endforeach
+                            @if($revGsm !== '' && ! in_array((int) $revGsm, array_map('intval', $revGsms), true))
+                                <option value="{{ $revGsm }}" selected>{{ $revGsm }} gsm</option>
+                            @endif
+                        </select>
+                    </x-field>
+                    @foreach(['dimensions'=>'Ukuran','print'=>'Cetakan','handle'=>'Tali','finishing'=>'Finishing'] as $k=>$label)
                         <x-field :label="$label" name="specification[{{ $k }}]" :value="$order->specification[$k] ?? ''" dialog="dialog-revise-custom" :required="true"/>
                     @endforeach
                     <x-field label="Jumlah baru (pcs)" name="quantity" type="number" min="1" :value="$order->lines->sum('quantity')" dialog="dialog-revise-custom" :required="true"/>

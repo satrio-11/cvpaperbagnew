@@ -1,16 +1,22 @@
 @extends('layouts.app')
 @section('title',$label)
 @section('content')
-@php($backToCatalog = request('return') === 'catalog' && auth()->user()->can('catalog.view'))
-@php($backUrl = $backToCatalog ? route('catalog') : route('master.index', $kind))
-@php($dims = $kind === 'products' ? App\Support\CatalogReferenceSpec::parseDimensions($row->dimensions) : ['length_cm' => '', 'width_cm' => '', 'height_cm' => ''])
+@php
+    $backToCatalog = request('return') === 'catalog' && auth()->user()->can('catalog.view');
+    $backUrl = $backToCatalog ? route('catalog') : route('master.index', $kind);
+    $dims = $kind === 'products' ? App\Support\CatalogReferenceSpec::parseDimensions($row->dimensions) : ['length_cm' => '', 'width_cm' => '', 'height_cm' => ''];
+    $currentMatType = $kind === 'items' ? old('material_type', \App\Support\MaterialCatalog::typeOf($row) ?? '') : '';
+    $currentMatGsm = $kind === 'items' ? old('grammage', \App\Support\MaterialCatalog::grammageOf($row) ?? '') : '';
+    $currentMatMeta = ($kind === 'items' && isset($materialTypes[$currentMatType])) ? $materialTypes[$currentMatType] : null;
+@endphp
 <a class="back-link" href="{{ $backUrl }}"><x-icon name="arrow"/>{{ $backToCatalog ? 'Kembali ke katalog produk' : 'Kembali ke '.strtolower($label) }}</a>
 <div class="page-heading">
     <div>
         <h1>{{ $row->exists ? 'Ubah' : 'Tambah' }} {{ strtolower($label) }}</h1>
     </div>
 </div>
-<form method="post" enctype="multipart/form-data" action="{{ route('master.save', array_filter([$kind, $row->id])) }}" class="master-simple-form">
+<form method="post" enctype="multipart/form-data" action="{{ route('master.save', array_filter([$kind, $row->id])) }}" class="master-simple-form"
+    @if($kind === 'items') data-material-master-form data-material-types="{{ json_encode($materialTypes ?? []) }}" data-is-new="{{ $row->exists ? '0' : '1' }}" @endif>
     @csrf
     @if($backToCatalog)
         <input type="hidden" name="return" value="catalog">
@@ -23,8 +29,44 @@
                     <h2>Informasi utama</h2>
                 </div>
             </div>
-            <div class="form-grid">
-                <x-field label="Nama" name="name" :value="$row->name" :required="true"/>
+            <div class="{{ $kind === 'items' ? 'master-items-grid' : 'form-grid' }}">
+                @if($kind === 'items')
+                    <div class="field">
+                        <label>Kode bahan</label>
+                        <input type="text" value="{{ $row->exists ? $row->code : 'Dibuat otomatis (contoh: BB-IVR-250)' }}" readonly>
+                        @unless($row->exists)<small>Kode dibuat otomatis saat bahan disimpan.</small>@endunless
+                    </div>
+                    <x-field label="Jenis bahan" name="material_type" input-id="material_type" :required="!$row->exists">
+                        <select id="material_type" name="material_type" data-mat-type @required(! $row->exists)>
+                            <option value="">Pilih jenis bahan</option>
+                            @foreach($materialGroups ?? [] as $groupKey => $groupLabel)
+                                <optgroup label="{{ $groupLabel }}">
+                                    @foreach($materialTypes ?? [] as $typeName => $meta)
+                                        @if($meta['group'] === $groupKey)
+                                            <option value="{{ $typeName }}" @selected($currentMatType === $typeName)>{{ $typeName }}</option>
+                                        @endif
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+                        @if($row->exists && \App\Support\MaterialCatalog::isLegacyAmbiguous($row))
+                            <small>Item lama ({{ $row->material }}). Tidak wajib diubah untuk menjaga riwayat transaksi.</small>
+                        @endif
+                    </x-field>
+                    <div data-mat-grammage-wrap @if(! ($currentMatMeta['has_grammage'] ?? false)) hidden @endif>
+                        <x-field label="Gramatur (gsm)" name="grammage" input-id="grammage" type="number" min="20" max="800" step="1" :value="$currentMatGsm" placeholder="Contoh: 250" data-mat-grammage/>
+                    </div>
+                    <div class="field">
+                        <label>Satuan</label>
+                        <input type="text" data-mat-unit-display value="{{ $row->exists ? $row->unit : ($currentMatMeta['unit'] ?? 'Otomatis mengikuti jenis bahan') }}" readonly>
+                        @unless($row->exists)<input type="hidden" name="unit" data-mat-unit-input value="{{ old('unit', $currentMatMeta['unit'] ?? '') }}">@endunless
+                    </div>
+                    <div class="span-2">
+                        <x-field label="Nama bahan" name="name" input-id="material_name" :value="$row->name" data-mat-name placeholder="Terisi otomatis dari jenis bahan & gramatur"/>
+                    </div>
+                @else
+                    <x-field label="Nama" name="name" :value="$row->name" :required="true"/>
+                @endif
                 @if(in_array($kind, ['customers', 'suppliers']))
                     @include('master.contact-fields', ['contact' => $row])
                 @endif
@@ -38,17 +80,6 @@
                         <label>Satuan</label>
                         <input type="text" value="pcs" readonly>
                     </div>
-                @elseif($kind === 'items')
-                    <x-field label="Kode unik" name="code" :value="$row->code" :required="true"/>
-                    @if($row->exists)
-                        <x-field label="Satuan" name="unit_display" :value="$row->unit" disabled/>
-                    @else
-                        <x-field label="Satuan" name="unit"><select name="unit">
-                            @foreach(['lembar', 'kg', 'gram', 'meter', 'liter', 'pcs', 'buah'] as $unit)
-                                <option value="{{ $unit }}" @selected(old('unit', $row->unit) === $unit)>{{ $unit }}</option>
-                            @endforeach
-                        </select></x-field>
-                    @endif
                 @endif
                 @if($kind === 'users')
                     <x-field label="Email" name="email" type="email" :value="$row->email" :required="true"/>
@@ -76,14 +107,14 @@
                         <h2>Spesifikasi</h2>
                     </div>
                 </div>
-                <div class="form-grid">
-                    <x-field label="Bahan" name="material" :value="$row->material" placeholder="Mis. Kraft Paper, Ivory, Spunbond"/>
-                    <x-field label="Warna" name="color"><select name="color">
-                        @foreach(['kraft' => 'Kraft', 'cream' => 'Krem', 'navy' => 'Biru tua', 'white' => 'Putih'] as $v => $colorLabel)
-                            <option value="{{ $v }}" @selected(old('color', $row->color) === $v)>{{ $colorLabel }}</option>
-                        @endforeach
-                    </select></x-field>
+                <div class="{{ $kind === 'items' ? 'master-items-grid' : 'form-grid' }}">
                     @if($kind === 'products')
+                        <x-field label="Bahan" name="material" :value="$row->material" placeholder="Mis. Kraft Paper, Ivory, Spunbond"/>
+                        <x-field label="Warna" name="color"><select name="color">
+                            @foreach(['kraft' => 'Kraft', 'cream' => 'Krem', 'navy' => 'Biru tua', 'white' => 'Putih'] as $v => $colorLabel)
+                                <option value="{{ $v }}" @selected(old('color', $row->color) === $v)>{{ $colorLabel }}</option>
+                            @endforeach
+                        </select></x-field>
                         <div class="full-width custom-dim-group">
                             <span class="custom-group-label">Dimensi (cm)</span>
                             <div class="custom-dim-grid">
@@ -93,8 +124,7 @@
                             </div>
                         </div>
                     @else
-                        <x-field label="Dimensi" name="dimensions" :value="$row->dimensions"/>
-                        <div class="full-width">
+                        <div>
                             <x-field label="Supplier utama (opsional)" name="supplier_id"><select name="supplier_id" id="supplier_id" data-select-search="Cari supplier"><option value="">Tidak ditetapkan</option>
                                 @foreach($suppliers as $s)
                                     <option value="{{ $s->id }}" @selected(old('supplier_id', $row->supplier_id) == $s->id)>{{ $s->name }}</option>

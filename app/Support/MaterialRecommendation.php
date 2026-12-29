@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Bom;
 use App\Models\Item;
 use App\Models\ProductionRequest;
 use Illuminate\Support\Collection;
@@ -143,6 +144,98 @@ class MaterialRecommendation
         })->values();
     }
 
+    /**
+     * Dynamically adapts a category BOM template to the order's actual specification
+     * using exact Master Bahan Baku lookups (never substituting a wrong material type).
+     *
+     * @param  array<int, string>  $missingMaterials
+     */
+    public static function adaptCategoryLines(Collection $lines, array $spec, ?string $category, array &$missingMaterials = []): Collection
+    {
+        $filtered = self::filterApplicableLines($lines, $spec, $category);
+        $specMat = trim((string) ($spec['material'] ?? ''));
+        $specGsm = isset($spec['grammage']) && is_numeric($spec['grammage']) ? (int) $spec['grammage'] : null;
+        $specHandle = trim((string) ($spec['handle'] ?? ''));
+        $isAmbig = self::isAmbiguousMaterial($specMat);
+        $adapted = collect();
+        $seenIds = [];
+
+        foreach ($filtered as $line) {
+            $cloned = clone $line;
+            $mat = $line->material;
+            $group = $mat ? MaterialCatalog::groupOf($mat) : 'pendukung';
+
+            if (in_array($group, ['kertas', 'kain'], true) && $specMat !== '' && ! $isAmbig) {
+                $exact = MaterialCatalog::findPrimary($specMat, $specGsm);
+                if ($exact) {
+                    $cloned->material_id = $exact->id;
+                    $cloned->setRelation('material', $exact);
+                    $cloned->catatan = 'Estimasi bahan utama sesuai pesanan ('.$exact->name.')';
+                } else {
+                    $label = $specMat.($specGsm ? ' '.$specGsm.' gsm' : '');
+                    $missingMaterials[] = 'Bahan utama "'.$label.'" belum terdaftar pada master bahan baku. Jangan mengganti dengan bahan lain tanpa persetujuan pelanggan.';
+
+                    continue;
+                }
+            } elseif ($group === 'tali' && $specHandle !== '') {
+                $handleMat = MaterialCatalog::findHandle($specHandle);
+                if ($handleMat) {
+                    $cloned->material_id = $handleMat->id;
+                    $cloned->setRelation('material', $handleMat);
+                    $cloned->catatan = 'Estimasi tali sesuai spesifikasi ('.$handleMat->name.')';
+                }
+            }
+
+            if (isset($seenIds[$cloned->material_id])) {
+                continue;
+            }
+            $seenIds[$cloned->material_id] = true;
+            $adapted->push($cloned);
+        }
+
+        // Add lamination film when finishing explicitly requests glossy or doff.
+        $finishing = Str::lower(trim((string) ($spec['finishing'] ?? '')));
+        if ($finishing !== '' && ! Str::contains($finishing, 'tanpa laminasi')) {
+            $lamType = Str::contains($finishing, 'glossy') ? 'Laminasi glossy'
+                : (Str::contains($finishing, 'doff') ? 'Laminasi doff' : null);
+            if ($lamType) {
+                $lamMat = MaterialCatalog::findByType($lamType);
+                if ($lamMat && ! isset($seenIds[$lamMat->id])) {
+                    $lamLine = new Bom([
+                        'material_id' => $lamMat->id,
+                        'per_unit' => 0.25,
+                        'cadangan_persen' => 5,
+                        'catatan' => 'Estimasi '.$lamType.' (tinjau sesuai ukuran)',
+                    ]);
+                    $lamLine->setRelation('material', $lamMat);
+                    $adapted->push($lamLine);
+                    $seenIds[$lamMat->id] = true;
+                } elseif (! $lamMat) {
+                    $missingMaterials[] = 'Bahan "'.$lamType.'" belum terdaftar pada master bahan baku.';
+                }
+            }
+        }
+
+        // Add print ink only when print specification explicitly requests printing.
+        $printText = trim((string) ($spec['print'] ?? ''));
+        if ($printText !== '' && self::needsPrint($spec)) {
+            $inkMat = MaterialCatalog::findByType('Tinta cetak');
+            if ($inkMat && ! isset($seenIds[$inkMat->id])) {
+                $inkLine = new Bom([
+                    'material_id' => $inkMat->id,
+                    'per_unit' => 0.004,
+                    'cadangan_persen' => 5,
+                    'catatan' => 'Estimasi tinta cetak (tinjau sesuai cakupan cetak)',
+                ]);
+                $inkLine->setRelation('material', $inkMat);
+                $adapted->push($inkLine);
+                $seenIds[$inkMat->id] = true;
+            }
+        }
+
+        return $adapted->values();
+    }
+
     public static function differences(array $requested, ?array $standard): array
     {
         $result = [];
@@ -190,6 +283,7 @@ class MaterialRecommendation
                 'is_estimate' => false,
                 'differences' => [],
                 'ambiguous_material' => $ambiguous,
+                'missing_materials' => [],
                 'category' => $category,
                 'applicable_lines' => collect(),
             ];
@@ -204,6 +298,10 @@ class MaterialRecommendation
                 $diffs = (! $isTemplate && $need->type === 'custom')
                     ? self::differences($spec, $picked->spesifikasi_bom)
                     : [];
+                $missing = [];
+                $lines = $isTemplate
+                    ? self::adaptCategoryLines($picked->bom, $spec, $category, $missing)
+                    : self::filterApplicableLines($picked->bom, $spec, $category);
 
                 return [
                     'bom' => $picked,
@@ -214,8 +312,9 @@ class MaterialRecommendation
                     'is_estimate' => $isTemplate || ! empty($diffs),
                     'differences' => $diffs,
                     'ambiguous_material' => $ambiguous,
+                    'missing_materials' => $missing,
                     'category' => $category,
-                    'applicable_lines' => self::filterApplicableLines($picked->bom, $spec, $category),
+                    'applicable_lines' => $lines,
                 ];
             }
         }
@@ -231,6 +330,7 @@ class MaterialRecommendation
                 'is_estimate' => false,
                 'differences' => [],
                 'ambiguous_material' => $ambiguous,
+                'missing_materials' => [],
                 'category' => $category,
                 'applicable_lines' => self::filterApplicableLines($item->bom, $spec, $category),
             ];
@@ -246,12 +346,13 @@ class MaterialRecommendation
                 'is_estimate' => false,
                 'differences' => [],
                 'ambiguous_material' => $ambiguous,
+                'missing_materials' => [],
                 'category' => $category,
                 'applicable_lines' => self::filterApplicableLines($autoProduct->bom, $spec, $category),
             ];
         }
 
-        // Priority 3: Category BOM template (only when available in DB)
+        // Priority 3: Category BOM template (dynamically substituted from Master Bahan Baku)
         if ($category && isset(self::CATEGORY_TEMPLATES[$category])) {
             $tplCode = self::CATEGORY_TEMPLATES[$category]['code'];
             $template = Item::where('kind', 'bom_template')
@@ -260,6 +361,9 @@ class MaterialRecommendation
                 ->with('bom.material')
                 ->first();
             if ($template) {
+                $missing = [];
+                $lines = self::adaptCategoryLines($template->bom, $spec, $category, $missing);
+
                 return [
                     'bom' => $template,
                     'source' => 'category',
@@ -267,8 +371,9 @@ class MaterialRecommendation
                     'is_estimate' => true,
                     'differences' => [],
                     'ambiguous_material' => $ambiguous,
+                    'missing_materials' => $missing,
                     'category' => $category,
-                    'applicable_lines' => self::filterApplicableLines($template->bom, $spec, $category),
+                    'applicable_lines' => $lines,
                 ];
             }
         }
@@ -280,6 +385,7 @@ class MaterialRecommendation
             'is_estimate' => false,
             'differences' => [],
             'ambiguous_material' => $ambiguous,
+            'missing_materials' => [],
             'category' => $category,
             'applicable_lines' => collect(),
         ];

@@ -10,16 +10,26 @@
     @foreach([''=>'Semua pesanan','ready'=>'Ready Stock','custom'=>'Custom'] as $type => $label)
         <a class="tab {{ request('type','') === $type ? 'active' : '' }}"
             @if(request('type','') === $type) aria-current="page" @endif
-            href="{{ route('orders.index',array_filter(['type'=>$type] + request()->only(['q','status','sort','penerimaan']))) }}">{{ $label }}</a>
+            href="{{ route('orders.index',array_filter(['type'=>$type] + request()->only(['q','status','pembayaran','tindak_lanjut','sort','penerimaan']))) }}">{{ $label }}</a>
     @endforeach
 </nav>
-<x-filter-bar :action="route('orders.index')" :reset="request()->anyFilled(['q','status','penerimaan']) || request('sort','newest') !== 'newest' ? route('orders.index',['type'=>request('type')]) : null" :count="$orders->total().' pesanan'" label="Filter pesanan">
+<x-filter-bar :action="route('orders.index')" :reset="request()->anyFilled(['q','status','pembayaran','tindak_lanjut','penerimaan']) || request('sort','newest') !== 'newest' ? route('orders.index',['type'=>request('type')]) : null" :count="$orders->total().' pesanan'" label="Filter pesanan">
 <input type="hidden" name="type" value="{{ request('type') }}">
+@if(request()->filled('tindak_lanjut'))<input type="hidden" name="tindak_lanjut" value="{{ request('tindak_lanjut') }}">@endif
 <x-search-input label="Cari pesanan" placeholder="Cari nomor atau nama" :value="request('q')"/>
 <select name="status" aria-label="Status pesanan"><option value="">Semua status</option>
 @foreach(['draft'=>'Draf / menunggu','confirmed'=>'Berjalan','completed'=>'Selesai','cancelled'=>'Dibatalkan'] as $v=>$label)<option value="{{ $v }}" 
 @selected(request('status')===$v)>{{ $label }}</option>
-@endforeach</select><select name="sort" aria-label="Urutan pesanan"><option value="newest">Terbaru</option><option value="oldest" 
+@endforeach</select>
+@can('sales.private')
+<select name="pembayaran" aria-label="Status pembayaran">
+    <option value="">Semua pembayaran</option>
+    @foreach(['belum_bayar'=>'Belum dibayar','dp'=>'Dibayar sebagian','belum_lunas'=>'Belum lunas','lunas'=>'Lunas'] as $v=>$label)
+        <option value="{{ $v }}" @selected(request('pembayaran')===$v)>{{ $label }}</option>
+    @endforeach
+</select>
+@endcan
+<select name="sort" aria-label="Urutan pesanan"><option value="newest">Terbaru</option><option value="oldest" 
 @selected(request('sort')==='oldest')>Terlama</option><option value="due" 
 @selected(request('sort')==='due')>Target terdekat</option></select>
 @can('sales.manage')

@@ -25,8 +25,10 @@
 @php
     $poRemaining = $po->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted));
     $poDueAlert = App\Support\DeadlineAlert::forDate($po->expected_date, ! in_array($po->status, App\Models\PurchaseOrder::OPEN_SENT, true) || $poRemaining <= 0, 'Tiba');
+    $poProdDue = $po->workOrder?->scheduleSlot?->material_due_date ?? $po->workOrder?->start_date;
+    $poLateForProd = $poProdDue && $po->expected_date->gt($poProdDue) && in_array($po->status, App\Models\PurchaseOrder::OPEN_SENT, true);
 @endphp
-<tr><td><a class="document-link" href="{{ route('purchases.show',['purchase'=>$po,'list'=>request()->only(['q','status','page'])]) }}">{{ $po->number }}</a><span class="subtext">{{ $po->lines->count() }} jenis bahan</span></td><td>{{ $po->supplier->name }}</td><td>{{ $po->expected_date->translatedFormat('d M Y') }}@if($poDueAlert)<span class="subtext"><x-badge :value="$poDueAlert['text']" :tone="$poDueAlert['tone']"/></span>@endif</td>
+<tr><td><a class="document-link" href="{{ route('purchases.show',['purchase'=>$po,'list'=>request()->only(['q','status','page'])]) }}">{{ $po->number }}</a><span class="subtext">{{ $po->lines->count() }} jenis bahan</span></td><td>{{ $po->supplier->name }}</td><td>{{ $po->expected_date->translatedFormat('d M Y') }}@if($poDueAlert)<span class="subtext"><x-badge :value="$poDueAlert['text']" :tone="$poDueAlert['tone']"/></span>@endif @if($poProdDue)<span class="subtext @if($poLateForProd) text-red @endif">Tenggat bahan: {{ $poProdDue->translatedFormat('d M Y') }} · {{ $po->workOrder->number }}</span>@endif</td>
 @can('purchase.financial')
 <td class="text-right"><strong>{{ App\Support\Format::money($po->total) }}</strong></td>
 @endcan

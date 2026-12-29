@@ -150,6 +150,16 @@
                 <strong>Spesifikasi bahan perlu dipastikan:</strong> {{ $specification['material'] ?? '—' }}. Pastikan bahan aktual yang dipilih sesuai kesepakatan pelanggan sebelum menerbitkan SPK.
             </div>
         @endif
+        @if(! empty($missingMaterials))
+            <div class="inline-note section-gap" data-testid="missing-material-warning">
+                <strong>Bahan belum terdaftar di master:</strong>
+                <ul>
+                    @foreach($missingMaterials as $msg)
+                        <li>{{ $msg }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
         @if($differences)
             <div class="inline-note">
                 <strong>Periksa spesifikasi acuan</strong>

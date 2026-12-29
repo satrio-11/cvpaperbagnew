@@ -17,7 +17,7 @@ class Access
     public const PERMISSIONS = [
         'transfers.view' => ['production', 'operator', 'warehouse', 'clerk'],
         'transfers.discrepancy' => ['production', 'warehouse'],
-        'schedule.view' => ['sales', 'production', 'operator', 'warehouse', 'clerk', 'qc', 'leader', 'assistant'],
+        'schedule.view' => ['production', 'operator', 'qc', 'leader', 'assistant'],
         'schedule.request' => ['production'],
         'workspace.search' => ['sales', 'production', 'operator', 'qc', 'warehouse', 'clerk'],
         'sales.view' => ['sales'],
@@ -37,7 +37,7 @@ class Access
         'purchase.request' => ['warehouse'], 'purchase.approve' => ['assistant'],
         'purchase.communicate' => ['assistant'],
         'prices.manage' => ['assistant'],
-        'reports.view' => ['sales', 'leader', 'assistant', 'production', 'warehouse'],
+        'reports.view' => ['leader', 'assistant', 'production', 'warehouse'],
         'reports.all' => ['leader', 'assistant'],
         'settings.manage' => ['admin'], 'products.manage' => ['admin'], 'products.write' => ['admin', 'sales'],
     ];
@@ -54,7 +54,6 @@ class Access
         }
 
         return match ($role) {
-            'sales' => ['sales', 'payments'],
             'warehouse' => ['warehouse', 'inventory', 'procurement'],
             'production' => ['production', 'efficiency'],
             default => [],

@@ -54,7 +54,16 @@ class Production extends Operation
                 $this->ensure($data['bom_revision'] === MaterialRecommendation::fingerprint($bom),
                     'BOM berubah sejak formulir dibuka. Periksa rekomendasi terbaru sebelum menerbitkan SPK.');
             }
-            $standard = $bom?->bom->keyBy('material_id') ?? collect();
+            $specForPlan = $order
+                ? ($agreement?->snapshot['specification'] ?? $order->specification ?? [])
+                : MaterialRecommendation::specification($request);
+            if ($bom && $bom->kind === 'bom_template') {
+                $catForPlan = MaterialRecommendation::categoryFor($request, $specForPlan);
+                $missingMats = [];
+                $standard = MaterialRecommendation::adaptCategoryLines($bom->bom, $specForPlan, $catForPlan, $missingMats)->keyBy('material_id');
+            } else {
+                $standard = $bom?->bom->keyBy('material_id') ?? collect();
+            }
             $initial = collect($data['materials'])->keyBy('item_id');
             $this->ensure($initial->isNotEmpty() && $initial->count() === count($data['materials']), 'Periksa bahan dan jumlah awal setiap baris.');
             $itemIds = $initial->keys()->merge($standard->keys())->unique();
@@ -80,7 +89,7 @@ class Production extends Operation
             }
             $materialDue = Carbon::parse($data['material_due_date'] ?? $data['start_date'])->startOfDay();
             $this->ensure($materialDue->lte(Carbon::parse($data['start_date'])->startOfDay()), 'Tanggal bahan siap tidak boleh melewati tanggal mulai SPK.');
-            $work = WorkOrder::create(['number' => self::number('SPK'), 'production_request_id' => $request->id,
+            $work = WorkOrder::create(['number' => self::sequentialNumber('SPK', 'work_orders'), 'production_request_id' => $request->id,
                 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
                 'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
                 'priority' => $data['priority'], 'created_by' => $this->actor->id, 'requires_material_receipt' => true]);
@@ -170,6 +179,21 @@ class Production extends Operation
                 $work->id,
                 $this->actor
             );
+            $shortItems = $work->materials()->with('item')->get()
+                ->filter(fn ($req) => (float) $req->item->available < (float) $req->quantity);
+            if ($shortItems->isNotEmpty()) {
+                $shortNames = $shortItems->pluck('item.name')->take(3)->join(', ');
+                NotificationHub::notifyRoles(
+                    ['warehouse'],
+                    'material_shortage',
+                    'Bahan produksi belum mencukupi',
+                    $work->number.' membutuhkan tambahan stok untuk '.$shortNames.'.',
+                    route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']),
+                    'work',
+                    $work->id,
+                    $this->actor
+                );
+            }
 
             return $work->id;
         });

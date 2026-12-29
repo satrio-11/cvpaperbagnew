@@ -14,7 +14,9 @@
 @endphp
 <div class="meta"><div><span class="label">Kepada pelanggan</span><strong>{{ $document->customer_name }}</strong><span class="muted">{{ $document->address }}</span></div><div><span class="label">Informasi pesanan</span><strong>{{ $document->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $document->version }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y') }}<br>{{ $docDateText }}<br>Status pembayaran: {{ $document->payment_label }}</span></div></div><strong>{{ $document->title }}</strong><table><thead><tr><th>Produk / spesifikasi</th><th class="right">Jumlah</th><th class="right">Harga satuan</th><th class="right">Subtotal</th></tr></thead><tbody>
 @foreach($document->lines as $line)
-@php($lineSpec = implode(' · ', array_filter([trim((string) ($line->item->dimensions ?? '')), trim((string) ($line->item->material ?? ''))])))
+@php
+    $lineSpec = implode(' · ', array_filter([trim((string) ($line->item->dimensions ?? '')), trim((string) ($line->item->material ?? ''))]));
+@endphp
 <tr><td>{{ $line->name }}@if($lineSpec)<small>{{ $lineSpec }}</small>@endif</td><td class="right">{{ $line->quantity }} pcs</td><td class="right">{{ App\Support\Format::money($line->unit_price) }}</td><td class="right">{{ App\Support\Format::money($line->quantity*$line->unit_price) }}</td></tr>
 @endforeach</tbody></table>
 <p class="note">Metode penyerahan: {{ $document->delivery_label }}@if($document->shipping_payment_label) · {{ $document->shipping_payment_label }}@endif</p>
@@ -69,12 +71,18 @@
         @if($document->waktu_diterima)<br>Diterima {{ $document->diterima_oleh }} · {{ $document->waktu_diterima->format($document->dikonfirmasi_pada ? 'd/m/Y' : 'd/m/Y H:i') }}@endif
     </span></div>
 </div>
-<table><thead><tr><th>Produk</th><th class="right">Jumlah keluar</th><th>Satuan</th></tr></thead><tbody>
-@foreach($document->lines as $line)<tr><td>{{ $line->orderLine->name }}</td><td class="right">{{ $line->quantity }}</td><td>pcs</td></tr>
+<table><thead><tr><th>Produk / spesifikasi</th><th class="right">Jumlah keluar</th><th>Satuan</th></tr></thead><tbody>
+@foreach($document->lines as $line)
+@php
+    $sjDetail = App\Support\SampleDeliveryProof::formatLineDetail($document->order, $line->orderLine);
+@endphp
+<tr><td><strong>{{ $line->orderLine->name }}</strong>@if($sjDetail)<small>{{ $sjDetail }}</small>@endif</td><td class="right">{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ $line->orderLine->item?->unit ?: 'pcs' }}</td></tr>
 @endforeach</tbody></table>
 <div class="note">{{ $document->notes ?: 'Mohon periksa jumlah dan kondisi barang saat serah terima.' }}</div>
-@php($warehouseSig = App\Support\SignatureStorage::dataUri($document->ttd_gudang_path))
-@php($receiverSig = App\Support\SignatureStorage::dataUri($document->ttd_penerima_path))
+@php
+    $warehouseSig = App\Support\SignatureStorage::dataUri($document->ttd_gudang_path);
+    $receiverSig = App\Support\SignatureStorage::dataUri($document->ttd_penerima_path);
+@endphp
 @if($document->order->delivery_method === 'delivery')
     <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
         <thead><tr><th colspan="2" scope="colgroup">Saat barang keluar dari Gudang</th><th scope="col">Saat barang sampai tujuan</th></tr></thead>

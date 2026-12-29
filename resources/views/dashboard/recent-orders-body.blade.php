@@ -1,4 +1,4 @@
-<div class="panel-header"><div><h2>{{ auth()->user()->can('sales.view') ? 'Pesanan terbaru' : 'Pemenuhan pesanan terbaru' }}</h2></div><a href="{{ auth()->user()->can('sales.view') ? route('orders.index') : route('warehouse.tasks') }}" class="btn-link">Lihat daftar <x-icon name="arrow"/></a></div><div class="table-wrap"><table><thead><tr><th>Pesanan</th><th>Jenis</th>
+<div class="panel-header"><div><h2>{{ auth()->user()->can('sales.view') ? 'Pesanan terbaru' : 'Pemenuhan pesanan terbaru' }}</h2></div><a href="{{ auth()->user()->can('sales.view') ? route('orders.index') : route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan']) }}" class="btn-link">Lihat daftar <x-icon name="arrow"/></a></div><div class="table-wrap"><table><thead><tr><th>Pesanan</th><th>Jenis</th>
 @can('sales.private')<th>Total</th>
 @endcan<th>Status</th><th></th></tr></thead><tbody>
 @forelse($recent as $order)<tr><td><a class="document-link" href="{{ route('orders.show',$order) }}">{{ $order->number }}</a><span class="subtext">{{ Str::limit($order->title,26) }}</span></td><td><span class="type-label">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td>

@@ -159,9 +159,11 @@ class ProductionAccessAndBomTest extends TestCase
     public function test_category_bom_seeder_is_idempotent_and_auto_fills_spk_with_conditional_filtering(): void
     {
         $this->seed(CategoryBomDemoSeeder::class);
+        $countFirst = Item::where('kind', 'material')->count();
         $this->seed(CategoryBomDemoSeeder::class);
         $this->assertSame(3, Item::where('kind', 'bom_template')->count());
-        $this->assertSame(8, Item::where('kind', 'material')->count());
+        $this->assertSame($countFirst, Item::where('kind', 'material')->count());
+        $this->assertGreaterThanOrEqual(40, $countFirst);
 
         // Box order should pick BOM Kategori Box, exclude handle/tali, and omit Finishing penali
         $boxOrder = $this->createCustomOrder([

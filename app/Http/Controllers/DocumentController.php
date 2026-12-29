@@ -44,7 +44,7 @@ class DocumentController extends Controller
         if ($request->boolean('pdf')) {
             $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
             $pdf->setPaper('A4');
-            $pdf->loadHtml($view->render().'<style>.print-controls{display:none}.sheet{margin:0;padding:0;box-shadow:none;min-height:0}.head,.meta,.signatures,.foot{display:block}.signatures>div{display:inline-block;width:45%}table{page-break-inside:auto}tr{page-break-inside:avoid}body{font-family:"DejaVu Sans",sans-serif}</style>', 'UTF-8');
+            $pdf->loadHtml($view->render().'<style>.print-controls{display:none}.sheet{margin:0;padding:0;border:0;box-shadow:none;min-height:0}.meta,.signatures,.foot{display:block}.meta>div{display:inline-block;width:48%;vertical-align:top}.signatures>div{display:inline-block;width:45%;vertical-align:top}.foot>span{display:inline-block;width:49%}.foot>span:last-child{text-align:right}.total-row{display:block}.total-row>span,.total-row>strong{display:inline-block;width:49%}.total-row>:last-child{text-align:right}table{page-break-inside:auto}tr{page-break-inside:avoid}body{font-family:"DejaVu Sans",sans-serif;background:#fff}.letterhead-table{display:table;width:100%}.letterhead-table td{display:table-cell;vertical-align:middle}.letterhead-logo-cell{width:68px}.letterhead-doc-cell{width:36%;text-align:right}</style>', 'UTF-8');
             $pdf->render();
 
             return response($pdf->output(), 200, ['Content-Type' => 'application/pdf',

@@ -65,15 +65,30 @@
             ? $materialGrammages[$selectedMaterial]
             : $allGrammages->all();
     @endphp
-    <div class="form-grid" data-custom-spec-grid data-material-grammages="{{ json_encode($materialGrammages) }}">
+    <div class="form-grid" data-custom-spec-grid
+        data-material-grammages="{{ json_encode($materialGrammages) }}"
+        data-material-type-meta="{{ json_encode($materialTypeMeta ?? []) }}">
+        <input type="hidden" name="material_source" value="master">
         @include('sales.custom-reference')
+        <x-field label="Kategori produk" name="spec_category_filter" input-id="spec-category">
+            <select id="spec-category" data-spec-category>
+                <option value="">Semua kategori</option>
+                <option value="paper">Paperbag</option>
+                <option value="packaging">Box &amp; kemasan</option>
+                <option value="fabric">Tas spunbond / kain</option>
+            </select>
+        </x-field>
         <x-field label="Bahan" name="specification[material]" input-id="spec-material" :required="true">
             <select id="spec-material" name="specification[material]" required data-spec-material
                 @error('specification.material') aria-invalid="true" aria-describedby="spec-material-error" @enderror>
                 <option value="">Pilih bahan</option>
                 @foreach($materialGrammages as $materialName => $gsms)
+                    @php
+                        $matCat = $materialTypeMeta[$materialName]['category'] ?? 'paper';
+                    @endphp
                     <option value="{{ $materialName }}"
-                        data-uses-handle="{{ str_contains(mb_strtolower($materialName), 'box') ? '0' : '1' }}"
+                        data-category="{{ $matCat }}"
+                        data-uses-handle="{{ $matCat === 'packaging' ? '0' : '1' }}"
                         @selected($selectedMaterial === $materialName)>{{ $materialName }}</option>
                 @endforeach
                 @if(is_string($selectedMaterial) && $selectedMaterial !== '' && ! array_key_exists($selectedMaterial, $materialGrammages))
@@ -165,6 +180,31 @@
         </div>
     </div>
 </section>
+@if(! empty($queueSummary))
+    <section class="form-panel" data-order-type="custom" data-queue-summary
+        data-earliest-start="{{ $queueSummary['earliest_start']->toDateString() }}"
+        data-earliest-label="{{ $queueSummary['earliest_start']->translatedFormat('d M Y') }}"
+        data-estimated-finish="{{ $queueSummary['estimated_finish']->toDateString() }}"
+        data-estimated-label="{{ $queueSummary['estimated_finish']->translatedFormat('d M Y') }}"
+        data-queue-busy="{{ $queueSummary['is_busy'] ? '1' : '0' }}"
+        aria-label="Ringkasan antrean produksi">
+        <div class="queue-summary-strip">
+            <div>
+                <span>Antrean aktif</span>
+                <strong>{{ $queueSummary['active_slots'] }} slot{{ $queueSummary['active_resources'] ? ' · '.$queueSummary['active_resources'].' lini' : '' }}</strong>
+            </div>
+            <div>
+                <span>Estimasi mulai</span>
+                <strong class="tabular-nums">{{ $queueSummary['earliest_start']->translatedFormat('d M Y') }}</strong>
+            </div>
+            <div>
+                <span>Estimasi selesai</span>
+                <strong class="tabular-nums">{{ $queueSummary['estimated_finish']->translatedFormat('d M Y') }}</strong>
+            </div>
+        </div>
+        <p class="inline-note queue-summary-warning" data-queue-warning hidden></p>
+    </section>
+@endif
 @include('sales.custom-design-references')
 <section class="form-panel"><x-field label="Catatan pesanan" name="notes" type="textarea" placeholder="Instruksi atau catatan tambahan (opsional)"/></section></div>
 <aside class="form-panel summary-card"><h2>Ringkasan tagihan</h2>

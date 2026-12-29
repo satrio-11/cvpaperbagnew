@@ -37,6 +37,21 @@ class ReportController extends Controller
             }, 'laporan-'.$module.'-'.$from.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        return view($r->boolean('print') ? 'documents.report' : 'reports', compact('data', 'module', 'modules', 'from', 'to', 'type'));
+        if ($r->boolean('print')) {
+            return view('documents.report', compact('data', 'module', 'modules', 'from', 'to', 'type'));
+        }
+
+        $allRows = $data['rows'];
+        $page = max(1, (int) $r->input('page', 1));
+        $perPage = 15;
+        $paginator = new \Illuminate\Pagination\LengthAwarePaginator(
+            $allRows->forPage($page, $perPage)->values(),
+            $allRows->count(),
+            $perPage,
+            $page,
+            ['path' => $r->url(), 'query' => $r->query()]
+        );
+
+        return view('reports', compact('data', 'paginator', 'module', 'modules', 'from', 'to', 'type'));
     }
 }
