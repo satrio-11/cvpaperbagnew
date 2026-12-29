@@ -22,7 +22,10 @@
         <div>
             <h2>Kebutuhan belum direncanakan</h2>
         </div>
-        <span class="count-pill">{{ $needs->count() }}</span>
+        <div class="heading-actions">
+            <a class="btn btn-outline btn-sm" href="{{ route('bom.index') }}">Kelola standar bahan</a>
+            <span class="count-pill">{{ $needs->count() }}</span>
+        </div>
     </div>
     <div class="table-wrap">
         <table class="work-table">

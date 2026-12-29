@@ -1045,7 +1045,7 @@ class OperationalFlowTest extends TestCase
                         $module === 'reports' && $role === 'warehouse' => route('reports', ['module' => 'inventory']),
                         default => $url,
                     };
-                    if ($module === 'purchases.index' && $role === 'clerk') {
+                    if (($module === 'purchases.index' && $role === 'clerk') || ($module === 'bom.index' && $role === 'production')) {
                         $dashboard->assertDontSee('href="'.$url.'"', false);
                     } elseif ($module !== 'purchases.index' || $role !== 'leader') {
                         $dashboard->assertSee('href="'.$navUrl.'"', false);
@@ -1461,13 +1461,13 @@ class OperationalFlowTest extends TestCase
         $this->product->update(['spesifikasi_bom' => array_replace($order->specification, ['dimensions' => '30x12x32'])]);
         $this->product->bom()->create(['material_id' => $this->material->id,'per_unit' => 1.1]);
         $this->actingAs($this->users['production'])->get(route('production.create', $need))->assertOk()
-            ->assertSee('Belum ada BOM cocok. Pilih acuan atau isi manual.')->assertDontSee('value="55"', false);
+            ->assertSee('Standar bahan belum tersedia. Pilih acuan atau isi manual.')->assertDontSee('value="55"', false);
         $this->get(route('production.create', [$need, 'bom_item_id' => $this->product->id]))
             ->assertOk()->assertSee('Acuan '.$this->product->name)->assertSee('value="55"', false);
         $this->product->update(['spesifikasi_bom' => $order->specification]);
         $duplicate = Item::create(['code' => 'BOM-2', 'name' => 'BOM kedua', 'kind' => 'product', 'spesifikasi_bom' => $order->specification]);
         $duplicate->bom()->create(['material_id' => $this->material->id, 'per_unit' => 2]);
-        $this->get(route('production.create', $need))->assertOk()->assertSee('Belum ada BOM cocok. Pilih acuan atau isi manual.');
+        $this->get(route('production.create', $need))->assertOk()->assertSee('Standar bahan belum tersedia. Pilih acuan atau isi manual.');
     }
 
     public function test_five_replacements_complete_the_original_200_piece_spk_after_partial_material_handover(): void

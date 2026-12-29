@@ -526,9 +526,15 @@
                                             </div>
                                         @endif
                                     </dl>
-                                    @if($shipment->sumber_konfirmasi && ! $shipment->awaiting_receipt)
-                                        <p class="payment-history-note">{{ App\Models\Shipment::CONFIRMATION_SOURCES[$shipment->sumber_konfirmasi] }}@if($shipment->catatan_penerimaan) · {{ $shipment->catatan_penerimaan }}@endif</p>
+                                    @if($shipment->catatan_penerimaan && ! $shipment->awaiting_receipt)
+                                        <p class="payment-history-note">{{ $shipment->catatan_penerimaan }}</p>
                                     @endif
+                                    @php
+                                        $showShipmentLines = $shipment->lines->count() > 1
+                                            || $shipment->lines->contains(fn ($sl) => $sl->returned > 0)
+                                            || (auth()->user()->can('warehouse.execute') && ! $shipment->awaiting_receipt);
+                                    @endphp
+                                    @if($showShipmentLines)
                                     <div class="shipment-lines-list">
                                         @foreach($shipment->lines as $sl)
                                             <div class="shipment-line-row">
@@ -553,6 +559,7 @@
                                             </div>
                                         @endforeach
                                     </div>
+                                    @endif
                                     <div class="payment-history-actions">
                                         @if($shipment->bukti_penerimaan_path)
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti diterima</a>

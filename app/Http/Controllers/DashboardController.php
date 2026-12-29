@@ -60,7 +60,7 @@ class DashboardController extends Controller
         $readyHandoverUnits = $works->sum(fn ($w) => max(0, $w->final_passed - $w->received));
         $revisionsPending = $user->can('production.manage') ? OrderRevision::where('status', 'pending')->count() : 0;
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
-        $openPurchases = $user->can('warehouse.execute') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
+        $openPurchases = $user->can('warehouse.view') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
         $readyOrders = $user->can('warehouse.execute')
             ? $orders->where('status', 'confirmed')->filter(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0)->count()
             : 0;

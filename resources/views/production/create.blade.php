@@ -22,22 +22,22 @@
         <section class="form-panel section-gap">
             <div class="form-section-heading">
                 <div>
-                    <h2>Acuan BOM produk &amp; kategori</h2>
+                    <h2>Acuan standar bahan</h2>
                 </div>
             </div>
             <form method="get" action="{{ route('production.create', $need) }}" class="bom-reference">
-                <x-field label="Acuan BOM" name="bom_item_id">
-                    <select id="bom_item_id" name="bom_item_id" data-select-search="Cari produk atau kategori">
+                <x-field label="Acuan standar" name="bom_item_id">
+                    <select id="bom_item_id" name="bom_item_id">
                         <option value="">Pencocokan otomatis</option>
                         @if($categoryTemplates->isNotEmpty())
-                            <optgroup label="Standar BOM kategori">
+                            <optgroup label="Standar kategori">
                                 @foreach($categoryTemplates as $tpl)
                                     <option value="{{ $tpl->id }}" @selected($bom?->id === $tpl->id)>{{ $tpl->name }}</option>
                                 @endforeach
                             </optgroup>
                         @endif
                         @if($bomProducts->isNotEmpty())
-                            <optgroup label="BOM khusus produk">
+                            <optgroup label="Standar khusus produk">
                                 @foreach($bomProducts as $product)
                                     <option value="{{ $product->id }}" @selected($bom?->id === $product->id)>{{ $product->code }} · {{ $product->name }}</option>
                                 @endforeach
@@ -88,7 +88,7 @@
         <div class="form-grid">
             <x-field label="Target produksi (pcs)" name="quantity" type="number" :value="$need->remaining" min="1" :max="$need->remaining" :required="true"/>
             <x-field label="Operator penanggung jawab" name="operator_id" :required="true">
-                <select id="operator_id" name="operator_id" data-select-search="Cari operator" required>
+                <select id="operator_id" name="operator_id" required>
                     @foreach($operators as $operator)
                         <option value="{{ $operator->id }}" @selected(old('operator_id') == $operator->id)>{{ $operator->name }}</option>
                     @endforeach
@@ -110,18 +110,19 @@
                     <option value="high" @selected(old('priority') === 'high')>Tinggi</option>
                 </select>
             </x-field>
-            @if(! $schedule && $resources->isNotEmpty())
-                <x-field label="Antrean kerja jadwal" name="schedule_resource_id" :required="true">
-                    <select id="schedule_resource_id" name="schedule_resource_id" data-select-search="Cari antrean kerja" required>
+            @if(! $schedule && $resources->count() > 1)
+                <x-field label="Lini produksi" name="schedule_resource_id" :required="true">
+                    <select id="schedule_resource_id" name="schedule_resource_id" required>
                         @foreach($resources as $resource)
                             <option value="{{ $resource->id }}" @selected(old('schedule_resource_id', $resources->first()->id) == $resource->id)>{{ $resource->name }}</option>
                         @endforeach
                     </select>
                 </x-field>
-                <x-field label="Bahan harus siap" name="material_due_date" type="date"
-                    :value="old('material_due_date', today()->toDateString())"
-                    hint="Otomatis masuk antrean jadwal."
-                    :required="true"/>
+            @elseif(! $schedule && $resources->count() === 1)
+                <input type="hidden" name="schedule_resource_id" value="{{ $resources->first()->id }}">
+            @endif
+            @if(! $schedule)
+                <input type="hidden" name="material_due_date" value="{{ old('material_due_date', old('start_date', today()->toDateString())) }}">
             @endif
         </div>
         <x-field label="Standar mutu / instruksi QC" name="quality_standard" type="textarea" value="Ukuran sesuai spesifikasi; cetak jelas dan tidak luntur; lipatan rapi; lem kuat; tali terpasang kokoh; tidak sobek atau bernoda." :required="true"/>
@@ -137,11 +138,11 @@
                     @endif
                 </div>
                 @if($bom && $applicableBomLines->isNotEmpty())
-                    <p>Acuan {{ $bom->name }}.@if($bomIsEstimate) Estimasi awal, tinjau sebelum terbit.@endif</p>
+                    <p>Acuan {{ str_replace('BOM ', 'Standar ', $bom->name) }}.@if($bomIsEstimate) Estimasi awal, tinjau sebelum terbit.@endif</p>
                 @elseif($manual)
                     <p>Pilih bahan yang diminta ke Gudang.</p>
                 @else
-                    <p>Belum ada BOM cocok. Pilih acuan atau isi manual.</p>
+                    <p>Standar bahan belum tersedia. Pilih acuan atau isi manual.</p>
                 @endif
             </div>
         </div>
@@ -182,10 +183,13 @@
                 </div>
             @endif
             <div class="table-wrap material-plan-wrap">
-                <table class="material-plan is-request-only" role="table" aria-label="Permintaan bahan SPK">
+                <table class="material-plan is-request-only" role="table" aria-label="Kebutuhan bahan SPK">
                     <thead role="rowgroup"><tr role="row">
-                        <th role="columnheader">Bahan</th><th role="columnheader" class="text-right">Standar per pcs</th>
-                        <th role="columnheader">Cadangan (%)</th><th role="columnheader">Kebutuhan</th>
+                        <th role="columnheader">Bahan</th>
+                        <th role="columnheader">Satuan</th>
+                        <th role="columnheader">Pemakaian / pcs</th>
+                        <th role="columnheader">Cadangan (%)</th>
+                        <th role="columnheader">Total kebutuhan</th>
                         <th role="columnheader"><span class="visually-hidden">Aksi</span></th>
                     </tr></thead>
                     <tbody role="rowgroup" data-lines>

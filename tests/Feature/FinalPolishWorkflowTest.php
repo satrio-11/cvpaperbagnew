@@ -235,7 +235,7 @@ class FinalPolishWorkflowTest extends TestCase
         // Warehouse material dispatch blocked while order status === 'revision'
         $mat = $work->materials()->sole();
         try {
-            (new MaterialHandover($this->users['warehouse']))->prepare($mat, 66, 'Coba kirim saat revisi', $this->token());
+            (new MaterialHandover($this->users['clerk']))->prepare($mat, 66, 'Coba kirim saat revisi', $this->token());
             $this->fail('Pengeluaran bahan baru seharusnya ditahan selama revisi Custom belum diputuskan.');
         } catch (ValidationException $e) {
             $this->assertNotEmpty($e->errors());
@@ -335,8 +335,8 @@ class FinalPolishWorkflowTest extends TestCase
         $production = new Production($this->users['production']);
         $operator = new Production($this->users['operator']);
         $qc = new Production($this->users['qc']);
-        $warehouse = new Warehouse($this->users['warehouse']);
-        $handover = new MaterialHandover($this->users['warehouse']);
+        $warehouse = new Warehouse($this->users['clerk']);
+        $handover = new MaterialHandover($this->users['clerk']);
 
         // 1. Custom order confirmation triggers custom_confirmed notification to production
         $orderId = $sales->create([
@@ -500,8 +500,8 @@ class FinalPolishWorkflowTest extends TestCase
         $production = new Production($this->users['production']);
         $operator = new Production($this->users['operator']);
         $qc = new Production($this->users['qc']);
-        $handover = new MaterialHandover($this->users['warehouse']);
-        $warehouse = new Warehouse($this->users['warehouse']);
+        $handover = new MaterialHandover($this->users['clerk']);
+        $warehouse = new Warehouse($this->users['clerk']);
 
         // 1. Overdue Order + Sent PO + SPK material shortfall & deadlines
         $overdueOrderId = $sales->create([
@@ -562,7 +562,7 @@ class FinalPolishWorkflowTest extends TestCase
         $this->actingAs($this->users['warehouse'])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('PO melewati perkiraan tiba');
+            ->assertSee('melewati perkiraan tiba');
 
         $this->actingAs($this->users['production'])
             ->get(route('production.index'))
@@ -605,7 +605,7 @@ class FinalPolishWorkflowTest extends TestCase
         $warehouse->receiveOutput($work->fresh(), 50, 'Gudang terima 50 pcs', $this->token());
         $operator->reconcile($mat->fresh(), 50, 2, $this->token());
         $retId = (new MaterialReturnService($this->users['operator']))->requestReturn($work->fresh(), [['material_requirement_id' => $mat->id, 'quantity' => 3]], 'Retur sisa 3 lembar', $this->token());
-        (new MaterialReturnService($this->users['warehouse']))->receiveReturn(\App\Models\MaterialReturnLine::where('material_return_id', $retId)->sole(), 3, 'Gudang terima retur 3', $this->token());
+        (new MaterialReturnService($this->users['clerk']))->receiveReturn(\App\Models\MaterialReturnLine::where('material_return_id', $retId)->sole(), 3, 'Gudang terima retur 3', $this->token());
         $production->close($work->fresh(), 'Tutup SPK tepat waktu untuk laporan efisiensi', $this->token());
 
         // Across 3 QC stages: initial checked = 50 + 50 + 50 = 150; initial passed = 45 + 50 + 50 = 145 (96.7%); rework = 5 pcs

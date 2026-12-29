@@ -161,10 +161,11 @@ class DemoSeeder extends Seeder
     public function schedule(Order $order, int $days = 8): void
     {
         $actor = \App\Models\User::where('role', 'production')->firstOrFail();
-        $resource = \App\Models\ScheduleResource::firstOrCreate(['name' => 'Antrean '.$order->number], ['notes' => 'Antrean kerja terpisah untuk jadwal '.$order->number.'.']);
+        $resource = \App\Models\ScheduleResource::where('active', true)->orderBy('id')->first()
+            ?? \App\Models\ScheduleResource::create(['name' => 'Lini Utama', 'notes' => 'Lini produksi utama.']);
         $service = new \App\Services\Scheduling($actor);
         $service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
-            'start_date' => today(), 'end_date' => today()->addDays($days), 'material_due_date' => today(), 'reason' => 'Penjadwalan antrean produksi pesanan Custom.'], (string) Str::uuid());
+            'start_date' => today(), 'end_date' => today()->addDays($days), 'material_due_date' => today(), 'reason' => 'Penjadwalan produksi pesanan Custom.'], (string) Str::uuid());
     }
 
     public function acceptMaterials(WorkOrder $work): void

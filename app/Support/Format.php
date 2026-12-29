@@ -24,4 +24,38 @@ class Format
 
         return self::money($value);
     }
+
+    public static function dateShort(?\Carbon\CarbonInterface $date, bool $withYear = false): string
+    {
+        if (! $date) {
+            return '-';
+        }
+
+        return $date->copy()->locale('id')->translatedFormat($withYear ? 'j M Y' : 'j M');
+    }
+
+    public static function dateRange(?\Carbon\CarbonInterface $start, ?\Carbon\CarbonInterface $end, bool $withYear = false): string
+    {
+        if (! $start && ! $end) {
+            return '-';
+        }
+        $start = $start ?? $end;
+        $end = $end ?? $start;
+        if ($start->isSameDay($end)) {
+            return self::dateShort($start, $withYear);
+        }
+        if ($start->year === $end->year && $start->month === $end->month) {
+            $month = $end->copy()->locale('id')->translatedFormat('M');
+            $year = $withYear ? ' '.$end->year : '';
+
+            return $start->day.'–'.$end->day.' '.$month.$year;
+        }
+        if ($start->year === $end->year) {
+            $year = $withYear ? ' '.$end->year : '';
+
+            return self::dateShort($start).' – '.self::dateShort($end).$year;
+        }
+
+        return self::dateShort($start, $withYear).' – '.self::dateShort($end, $withYear);
+    }
 }

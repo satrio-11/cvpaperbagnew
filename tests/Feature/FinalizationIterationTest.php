@@ -506,7 +506,7 @@ class FinalizationIterationTest extends TestCase
         $this->actingAs($this->users['production'])
             ->get(route('schedule.index'))
             ->assertOk()
-            ->assertSee('Reschedule slot')
+            ->assertSee('Ubah')
             ->assertSee('Peringatan dampak SPK berjalan');
     }
 }

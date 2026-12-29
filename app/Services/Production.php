@@ -133,18 +133,32 @@ class Production extends Operation
                 $line = $initial->get($itemId);
                 $rate = $standard->get($itemId);
                 $quantity = (float) ($line['quantity'] ?? 0);
-                $reserve = isset($line['cadangan_persen']) ? (float) $line['cadangan_persen'] : (float) $rate?->cadangan_persen;
+                $customPerUnit = isset($line['per_unit']) && $line['per_unit'] !== '' ? (float) $line['per_unit'] : null;
+                $reserve = isset($line['cadangan_persen']) && $line['cadangan_persen'] !== ''
+                    ? (float) $line['cadangan_persen']
+                    : (float) ($rate?->cadangan_persen ?? 0);
                 $this->ensure(! $line || ($quantity > 0 && $quantity <= 10_000_000
                     && round($quantity, $item->planningStep() === 1.0 ? 0 : 3) === $quantity),
                     'Periksa jumlah dan satuan '.$item->name.'. Jumlah dalam pcs atau buah harus bulat.');
                 $this->ensure($reserve >= 0 && $reserve <= 100 && round($reserve, 2) === $reserve
-                    && ($rate || $reserve === 0.0), 'Cadangan hanya berlaku pada komponen BOM dan harus antara 0 sampai 100%.');
+                    && ($rate || $customPerUnit !== null || $reserve === 0.0), 'Cadangan hanya berlaku pada komponen dengan standar pemakaian dan harus antara 0 sampai 100%.');
+                $effectivePerUnit = $customPerUnit ?? ($rate ? (float) $rate->per_unit : null);
+                $basis = $rate ? [
+                    'per_unit' => (float) $rate->per_unit,
+                    'per_unit_dipilih' => $effectivePerUnit,
+                    'satuan' => $item->unit,
+                    'cadangan_bom' => (float) $rate->cadangan_persen,
+                    'cadangan_dipilih' => $reserve,
+                    'rekomendasi' => $rate->quantityFor($work->quantity, $reserve),
+                    'catatan' => $rate->catatan,
+                ] : array_filter([
+                    'per_unit_dipilih' => $effectivePerUnit,
+                    'cadangan_dipilih' => $customPerUnit !== null ? $reserve : null,
+                    'satuan' => $item->unit,
+                ], fn ($v) => $v !== null);
                 $work->materials()->create(['item_id' => $itemId, 'quantity' => $quantity, 'initial_quantity' => $quantity,
                     'standard_quantity' => $rate?->quantityFor($work->quantity),
-                    'dasar_perhitungan' => $rate ? ['per_unit' => (float) $rate->per_unit, 'satuan' => $item->unit,
-                        'cadangan_bom' => (float) $rate->cadangan_persen, 'cadangan_dipilih' => $reserve,
-                        'rekomendasi' => $rate->quantityFor($work->quantity, $reserve), 'catatan' => $rate->catatan,
-                    ] : ['satuan' => $item->unit]]);
+                    'dasar_perhitungan' => $basis]);
             }
             // Adapt required QC checkpoints dynamically to the actual product/specification
             // (e.g. Box & handleless bags do NOT require fake "Finishing penali").

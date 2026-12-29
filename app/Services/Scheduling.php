@@ -31,7 +31,7 @@ class Scheduling extends Operation
             $this->ensure(! $request || ($this->actor->can('production.manage') && $request->type === 'restock' && $request->remaining > 0), 'Restock hanya dijadwalkan Kepala Produksi.');
             $start = Carbon::parse($data['start_date'])->startOfDay();
             $end = Carbon::parse($data['end_date'])->startOfDay();
-            $materialDue = Carbon::parse($data['material_due_date'])->startOfDay();
+            $materialDue = Carbon::parse($data['material_due_date'] ?? $data['start_date'])->startOfDay();
             $this->ensure($start->gte(today()) && $end->gte($start) && $materialDue->lte($start), 'Periksa tanggal mulai, selesai dan kesiapan bahan.');
             $this->ensure(! $order || $end->lte($order->due_date), 'Target pelanggan lebih awal dari slot selesai. Revisi target dengan persetujuan pelanggan.');
             $source = ScheduleSlot::query()->when($order, fn ($q) => $q->where('order_id', $order->id))->when($request, fn ($q) => $q->where('production_request_id', $request->id));
@@ -92,7 +92,7 @@ class Scheduling extends Operation
 
             $start = Carbon::parse($data['start_date'])->startOfDay();
             $end = Carbon::parse($data['end_date'])->startOfDay();
-            $materialDue = Carbon::parse($data['material_due_date'])->startOfDay();
+            $materialDue = Carbon::parse($data['material_due_date'] ?? $data['start_date'])->startOfDay();
             $this->ensure($end->gte($start) && $materialDue->lte($start), 'Periksa tanggal mulai, selesai, dan kesiapan bahan.');
             $this->ensure(! $slot->order || $end->lte($slot->order->due_date), 'Target pelanggan lebih awal dari slot selesai baru. Ajukan revisi pesanan terlebih dahulu.');
 

@@ -131,9 +131,7 @@ class Reports
                 $reworkBase = $initialChecked > 0 ? $initialChecked : max(0, (int) $w->quantity);
                 $reworkPct = $reworkBase > 0 ? number_format($reworkQty / $reworkBase * 100, 1, ',', '.').'%' : '0%';
 
-                $stdParts = [];
-                $actualParts = [];
-                $diffParts = [];
+                $matSummaries = [];
                 foreach ($w->materials as $m) {
                     $std = (float) ($m->standard_quantity ?? $m->initial);
                     $consumed = (float) $m->consumed;
@@ -148,9 +146,8 @@ class Reports
                     $totalTransitLoss += $transitLoss;
 
                     $unit = $m->item->unit;
-                    $stdParts[] = $m->item->name.': '.Format::qty($std).' '.$unit;
-                    $actualParts[] = $m->item->name.': '.Format::qty($consumed).' pakai + '.Format::qty($waste).' waste + '.Format::qty($transitLoss).' transit '.$unit;
-                    $diffParts[] = $m->item->name.': '.($diff > 0 ? '+' : '').Format::qty($diff).' '.$unit;
+                    $diffLabel = ($diff > 0 ? '+' : '').Format::qty($diff).' '.$unit;
+                    $matSummaries[] = $m->item->name.' — '.Format::qty($consumed).' pakai + '.Format::qty($waste).' waste + '.Format::qty($transitLoss).' transit '.$unit.' (std '.Format::qty($std).($diff != 0 ? ', selisih '.$diffLabel : '').')';
                 }
 
                 if ($w->status === 'closed') {
@@ -165,19 +162,15 @@ class Reports
                 } elseif ($w->due_date->lt(today())) {
                     $scheduleText = 'Terlambat (aktif)';
                 } else {
-                    $scheduleText = 'Aktif · sesuai tenggat';
+                    $scheduleText = 'Sesuai tenggat';
                 }
 
                 return [
                     $w->number,
-                    ucfirst($w->productionRequest->type),
-                    $w->label,
+                    ucfirst($w->productionRequest->type).' · '.$w->label,
                     $fpyText,
-                    $reworkQty.' pcs ('.$reworkPct.')',
-                    $scrapQty.' pcs',
-                    implode('; ', $stdParts) ?: '-',
-                    implode('; ', $actualParts) ?: '-',
-                    implode('; ', $diffParts) ?: '-',
+                    $reworkQty.' / '.$scrapQty.' pcs',
+                    implode('; ', $matSummaries) ?: '-',
                     $scheduleText,
                 ];
             });
@@ -185,18 +178,15 @@ class Reports
             $fpySummary = $totalInitialChecked > 0 ? number_format($totalInitialPassed / $totalInitialChecked * 100, 1, ',', '.').'%' : '-';
             $reworkSummaryPct = $totalInitialChecked > 0 ? number_format($totalRework / $totalInitialChecked * 100, 1, ',', '.').'%' : '0%';
             $closedTotal = $closedOnTime + $closedLate;
-            $onTimeSummary = $closedTotal > 0 ? number_format($closedOnTime / $closedTotal * 100, 1, ',', '.').'% ('.$closedOnTime.'/'.$closedTotal.')' : 'Belum ada SPK tutup';
-            $totalActual = round($totalConsumed + $totalWaste + $totalTransitLoss, 3);
+            $onTimeSummary = $closedTotal > 0 ? number_format($closedOnTime / $closedTotal * 100, 1, ',', '.').'% ('.$closedOnTime.'/'.$closedTotal.')' : 'Belum ada selesai';
 
             return [
-                'columns' => ['SPK', 'Sumber', 'Status', 'First-Pass QC', 'Rework', 'Rusak permanen', 'Standar BOM', 'Terpakai + Waste + Transit', 'Selisih vs Standar', 'Ketepatan jadwal'],
+                'columns' => ['SPK', 'Status', 'Lolos QC awal', 'Rework / Rusak', 'Pemakaian bahan', 'Jadwal'],
                 'rows' => $rows,
                 'summary' => [
                     'First-Pass Yield QC' => $fpySummary,
-                    'Rework & rusak permanen' => $totalRework.' rework ('.$reworkSummaryPct.') · '.$totalScrap.' rusak',
-                    'Ketepatan jadwal tutup' => $onTimeSummary,
-                    'Standar vs aktual bahan' => Format::qty($totalActual).' / '.Format::qty(round($totalStd, 3)),
-                    'Rincian pakai / waste / transit' => Format::qty(round($totalConsumed, 3)).' / '.Format::qty(round($totalWaste, 3)).' / '.Format::qty(round($totalTransitLoss, 3)),
+                    'Rework & rusak' => $totalRework.' rework · '.$totalScrap.' rusak',
+                    'Ketepatan jadwal' => $onTimeSummary,
                     'SPK dianalisis' => $works->count().' SPK ('.$closedLate.' terlambat)',
                 ],
                 'basis' => 'First-Pass Yield dihitung dari pemeriksaan QC pengajuan awal tanpa rework (lolos / total diperiksa). Rasio rework dibandingkan terhadap total diperiksa awal. Efisiensi bahan membandingkan standar BOM terhadap realisasi terpakai + waste + kehilangan transit (transit_loss). Ketepatan jadwal menilai SPK berstatus selesai terhadap tanggal due_date.',

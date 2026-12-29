@@ -151,6 +151,7 @@ class ProductionController extends Controller
             'versi_desain' => 'nullable|integer|min:1',
             'tinjau_acuan' => 'nullable|boolean',
             'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
+            'materials.*.per_unit' => 'nullable|numeric|decimal:0,5|min:0.00001|max:10000',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
             'stages' => 'required|array|min:2|max:5', 'stages.*' => ['required', 'string', 'distinct', Rule::in(Stage::PRODUCTION_STAGES)]]);

@@ -708,12 +708,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const template = workPlan.querySelector('template');
     const useStandard = row => {
       const option = row.querySelector('[data-plan-item]').selectedOptions[0];
+      const rateInput = row.querySelector('[data-plan-rate-input]');
       const reserve = row.querySelector('[data-plan-reserve]');
-      if (!option?.dataset.rate || !target.checkValidity() || !reserve.checkValidity()) return;
-      const precision = Number(option.dataset.precision);
+      const perUnit = rateInput ? Number(rateInput.value || option?.dataset.rate || 0) : Number(option?.dataset.rate || 0);
+      if (!perUnit || !target.checkValidity() || (reserve && !reserve.checkValidity())) return;
+      const precision = Number(option?.dataset.precision || 1000);
       const divisor = 1_000_000_000 / precision;
-      const base = Math.round(Number(option.dataset.rate) * 100_000) * Number(target.value);
-      const factor = 10_000 + Math.round(Number(reserve.value || option.dataset.reserve) * 100);
+      const base = Math.round(perUnit * 100_000) * Number(target.value);
+      const reservePct = Number(reserve?.value !== '' ? reserve.value : (option?.dataset.reserve || 0));
+      const factor = 10_000 + Math.round(reservePct * 100);
       const whole = Math.floor(base / divisor) * factor;
       const tail = Math.floor(((base % divisor) * factor + divisor - 1) / divisor);
       row.querySelector('[data-plan-quantity]').value = (whole + tail) / precision;
@@ -721,15 +724,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const refresh = row => {
       const option = row.querySelector('[data-plan-item]').selectedOptions[0];
       const quantity = row.querySelector('[data-plan-quantity]');
+      const rateInput = row.querySelector('[data-plan-rate-input]');
       const reserve = row.querySelector('[data-plan-reserve]');
       const { unit, rate, step, note, available } = option?.dataset ?? {};
-      reserve.disabled = !rate;
+      if (reserve && !rateInput) reserve.disabled = !rate;
       quantity.step = step || '0.001';
       quantity.min = quantity.step;
+      const unitEl = row.querySelector('[data-plan-unit]');
+      if (unitEl) unitEl.textContent = unit || '—';
       const stockEl = row.querySelector('[data-plan-stock]');
       const missingEl = row.querySelector('[data-plan-missing]');
       const status = row.querySelector('[data-plan-status]');
-      row.querySelector('[data-plan-rate]').textContent = rate ? rateFormat.format(rate) + ' ' + unit : '—';
+      const rateDisplay = row.querySelector('[data-plan-rate]');
+      if (rateDisplay) rateDisplay.textContent = rate ? rateFormat.format(rate) + ' ' + unit : '—';
       row.querySelector('[data-plan-note]').textContent = note || '';
       if (stockEl || missingEl || status) {
         const stock = Number(available || 0);
@@ -749,9 +756,9 @@ document.addEventListener('DOMContentLoaded', () => {
         list.querySelectorAll('[data-use-standard]').forEach(useStandard);
         refreshAll();
       }
-      if (event.target.matches('[data-plan-quantity], [data-plan-reserve]')) {
+      if (event.target.matches('[data-plan-quantity], [data-plan-reserve], [data-plan-rate-input]')) {
         const row = event.target.closest('[data-line]');
-        if (event.target.matches('[data-plan-reserve]')) {
+        if (event.target.matches('[data-plan-reserve], [data-plan-rate-input]')) {
           row.setAttribute('data-use-standard', '');
           useStandard(row);
         } else row.removeAttribute('data-use-standard');
@@ -761,10 +768,13 @@ document.addEventListener('DOMContentLoaded', () => {
     list.addEventListener('change', event => {
       if (!event.target.matches('[data-plan-item]')) return;
       const row = event.target.closest('[data-line]');
+      const opt = event.target.selectedOptions[0];
       row.querySelector('[data-plan-quantity]').value = '';
+      const rateInput = row.querySelector('[data-plan-rate-input]');
+      if (rateInput) rateInput.value = opt?.dataset.rate || '';
       const reserve = row.querySelector('[data-plan-reserve]');
-      reserve.value = event.target.selectedOptions[0]?.dataset.reserve || '';
-      row.toggleAttribute('data-use-standard', reserve.value !== '');
+      if (reserve) reserve.value = opt?.dataset.reserve || '';
+      row.toggleAttribute('data-use-standard', Boolean(opt?.dataset.rate));
       refresh(row);
       useStandard(row);
       refresh(row);
@@ -777,6 +787,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const node = template.content.cloneNode(true);
         const row = node.querySelector('[data-line]');
         row.querySelector('[data-plan-item]').value = option.value;
+        const rateInput = row.querySelector('[data-plan-rate-input]');
+        if (rateInput) rateInput.value = option.dataset.rate;
         row.querySelector('[data-plan-reserve]').value = option.dataset.reserve;
         row.setAttribute('data-use-standard', '');
         refresh(row);
@@ -786,7 +798,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       reindex(list);
     });
-    workPlan.querySelector('[data-adjust-materials]')?.addEventListener('click', () => list.querySelector('[data-plan-quantity]')?.focus());
+    workPlan.querySelector('[data-adjust-materials]')?.addEventListener('click', () => list.querySelector('[data-plan-rate-input], [data-plan-quantity]')?.focus());
     refreshAll();
   }
   document.querySelector('[data-open-addition]')?.addEventListener('click', () => {
