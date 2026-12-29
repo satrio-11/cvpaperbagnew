@@ -22,11 +22,22 @@
 @endcan
 
 @if($purchase->workOrder)
-@can('work.read',$purchase->workOrder)
-<a class="btn-link section-gap" href="{{ route('production.show',$purchase->workOrder) }}"><x-icon name="link"/>{{ $purchase->workOrder->number }}</a>
-@else
-<p class="subtext section-gap">SPK terkait {{ $purchase->workOrder->number }}</p>
-@endcan
+    @can('work.read',$purchase->workOrder)
+        <a class="btn-link section-gap" href="{{ route('production.show',$purchase->workOrder) }}"><x-icon name="link"/>{{ $purchase->workOrder->number }}</a>
+    @else
+        <p class="subtext section-gap">SPK terkait {{ $purchase->workOrder->number }}</p>
+    @endcan
+@elseif(($relatedWorks ?? collect())->isNotEmpty())
+    <div class="section-gap">
+        <span class="subtext">Kebutuhan SPK terkait:</span>
+        @foreach($relatedWorks as $rw)
+            @can('work.read', $rw)
+                <a class="btn-link" href="{{ route('production.show', $rw) }}"><x-icon name="link"/>{{ $rw->number }}</a>
+            @else
+                <span class="badge badge-gray">{{ $rw->number }}</span>
+            @endcan
+        @endforeach
+    </div>
 @endif</section><section class="panel"><div class="panel-header"><h2>Bahan & pemenuhan</h2></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Dipesan</th><th>Lolos diterima</th><th>Sisa kewajiban</th>
 @can('purchase.financial')
 <th>Harga satuan</th>

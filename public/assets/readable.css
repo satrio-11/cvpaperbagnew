@@ -2077,6 +2077,293 @@ td {
 }
 
 /* Master simple form, 5-stage Ready Stock timeline, and compact dialogs */
+.purchase-create-form {
+    width: 100%;
+    max-width: none;
+}
+
+.purchase-header-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.purchase-header-grid .field select,
+.purchase-header-grid .field input {
+    height: 44px;
+}
+
+.purchase-create-form textarea {
+    min-height: 68px;
+}
+
+@media (max-width: 900px) {
+    .purchase-header-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .purchase-header-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.line-row.purchase-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px 168px 148px 44px;
+    grid-template-areas: "item qty price subtotal remove";
+    align-items: end;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.line-row.purchase-row:first-child {
+    padding-top: 4px;
+}
+
+.line-row.purchase-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 4px;
+}
+
+.line-row.purchase-row .purchase-col-item {
+    grid-area: item;
+    min-width: 0;
+}
+
+.line-row.purchase-row .purchase-col-qty {
+    grid-area: qty;
+    min-width: 0;
+}
+
+.line-row.purchase-row .purchase-col-price {
+    grid-area: price;
+    min-width: 0;
+}
+
+.line-row.purchase-row .purchase-col-subtotal {
+    grid-area: subtotal;
+    min-width: 0;
+    display: grid;
+    justify-items: end;
+    align-content: end;
+    gap: 0;
+}
+
+.purchase-subtotal-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #586c80;
+    margin-bottom: 13px;
+}
+
+.purchase-subtotal-value {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 44px;
+    font-size: 0.94rem;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.purchase-total-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 20px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.purchase-total-bar span {
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.purchase-total-bar strong {
+    font-size: 1.2rem;
+    color: var(--ink);
+}
+
+.line-row.purchase-row .field {
+    margin: 0;
+}
+
+.line-row.purchase-row .field label {
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+    white-space: nowrap;
+    margin-bottom: 6px;
+}
+
+.line-row.purchase-row .field select,
+.line-row.purchase-row .field input {
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+}
+
+.line-row.purchase-row .purchase-line-remove {
+    grid-area: remove;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--muted);
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+}
+
+.line-row.purchase-row .purchase-line-remove:hover {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    border-color: #f3d6d6;
+}
+
+@media (max-width: 760px) {
+    .line-row.purchase-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 44px;
+        grid-template-areas:
+            "item item item"
+            "qty price remove"
+            "subtotal subtotal subtotal";
+        gap: 10px 12px;
+    }
+
+    .line-row.purchase-row .purchase-col-subtotal {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 4px;
+    }
+
+    .purchase-subtotal-label,
+    .purchase-subtotal-value {
+        margin: 0;
+        height: auto;
+    }
+}
+
+.confirm-dialog {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    max-width: min(440px, calc(100vw - 32px));
+    width: 100%;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(15, 27, 46, 0.24), 0 4px 16px rgba(15, 27, 46, 0.08);
+    overflow: visible;
+    animation: confirmPopIn 0.16s ease-out;
+}
+
+.confirm-dialog::backdrop {
+    background: rgba(15, 27, 46, 0.48);
+    backdrop-filter: blur(2px);
+}
+
+.confirm-dialog-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px 24px 20px;
+}
+
+.confirm-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.confirm-dialog-icon {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: #eef3f9;
+    color: var(--navy, #182a42);
+}
+
+.confirm-dialog-icon.is-danger {
+    background: #fef2f2;
+    color: #b42318;
+}
+
+.confirm-dialog-icon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.confirm-dialog-copy {
+    min-width: 0;
+}
+
+.confirm-dialog-copy h2 {
+    margin: 0 0 5px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--ink, #142235);
+    line-height: 1.3;
+}
+
+.confirm-dialog-copy p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: #4f6073;
+}
+
+.confirm-dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.confirm-dialog-actions .btn {
+    min-height: 40px;
+    padding: 0 18px;
+}
+
+@keyframes confirmPopIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 480px) {
+    .confirm-dialog-card {
+        padding: 18px 18px 16px;
+    }
+
+    .confirm-dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .confirm-dialog-actions .btn {
+        width: 100%;
+    }
+}
+
 .master-simple-form {
     width: 100%;
     max-width: none;
@@ -4115,9 +4402,88 @@ td {
 }
 
 .dashboard-grid {
+    grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
     align-items: stretch;
     gap: 16px;
     margin-bottom: 16px;
+}
+
+.recent-orders-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.recent-orders-table th,
+.recent-orders-table td {
+    padding: 12px 10px;
+    white-space: nowrap;
+}
+
+.recent-orders-table th:first-child,
+.recent-orders-table td:first-child {
+    padding-left: 18px;
+    white-space: normal;
+    width: auto;
+}
+
+.recent-orders-table th:nth-child(2),
+.recent-orders-table td:nth-child(2) {
+    width: 128px;
+}
+
+.recent-orders-table th:last-child,
+.recent-orders-table td:last-child {
+    padding-right: 18px;
+    width: 196px;
+}
+
+.recent-order-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.recent-order-head .type-label {
+    font-size: 0.7rem;
+    padding: 2px 7px;
+}
+
+.recent-order-title {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+}
+
+.recent-orders-table .badge {
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .recent-orders-table th:nth-child(2),
+    .recent-orders-table td:nth-child(2) {
+        width: 106px;
+        font-size: 0.86rem;
+    }
+
+    .recent-orders-table th:last-child,
+    .recent-orders-table td:last-child {
+        width: auto;
+    }
+
+    .recent-orders-table .badge {
+        white-space: normal;
+        text-align: center;
+    }
+}
+
+@media (max-width: 1120px) {
+    .dashboard-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .dashboard-grid > section.panel {

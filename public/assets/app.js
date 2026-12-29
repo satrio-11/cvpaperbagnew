@@ -513,9 +513,109 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+  const getConfirmDialog = () => {
+    let dialog = document.getElementById('app-confirm-dialog');
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.id = 'app-confirm-dialog';
+    dialog.className = 'confirm-dialog';
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'app-confirm-title');
+    dialog.setAttribute('aria-describedby', 'app-confirm-message');
+    dialog.innerHTML = `
+      <div class="confirm-dialog-card">
+        <div class="confirm-dialog-head">
+          <span class="confirm-dialog-icon" data-confirm-icon aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12.5l2 2 4-4.5"/></svg>
+          </span>
+          <div class="confirm-dialog-copy">
+            <h2 id="app-confirm-title" data-confirm-title>Konfirmasi tindakan</h2>
+            <p id="app-confirm-message" data-confirm-message></p>
+          </div>
+        </div>
+        <div class="confirm-dialog-actions">
+          <button type="button" class="btn btn-outline" data-confirm-cancel>Batal</button>
+          <button type="button" class="btn btn-primary" data-confirm-ok>Ya, lanjutkan</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(dialog);
+    return dialog;
+  };
+
+  const askConfirm = (message, { title, okLabel, danger } = {}) => new Promise(resolve => {
+    const dialog = getConfirmDialog();
+    const isDanger = danger ?? /\b(hapus|batalkan|batal|tolak|tutup sisa|rusak permanen)\b/i.test(message);
+    const titleEl = dialog.querySelector('[data-confirm-title]');
+    const msgEl = dialog.querySelector('[data-confirm-message]');
+    const iconEl = dialog.querySelector('[data-confirm-icon]');
+    const okBtn = dialog.querySelector('[data-confirm-ok]');
+    const cancelBtn = dialog.querySelector('[data-confirm-cancel]');
+
+    titleEl.textContent = title || (isDanger ? 'Konfirmasi perubahan' : 'Konfirmasi tindakan');
+    msgEl.textContent = message;
+    okBtn.textContent = okLabel || 'Ya, lanjutkan';
+    okBtn.className = 'btn ' + (isDanger ? 'btn-danger' : 'btn-primary');
+    iconEl.classList.toggle('is-danger', isDanger);
+    iconEl.innerHTML = isDanger
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18.4A2 2 0 003.5 21h17a2 2 0 001.7-2.6L13.7 3.9a2 2 0 00-3.4 0z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12.5l2 2 4-4.5"/></svg>';
+
+    let settled = false;
+    const finish = accepted => {
+      if (settled) return;
+      settled = true;
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      dialog.removeEventListener('cancel', onDialogCancel);
+      dialog.removeEventListener('click', onBackdrop);
+      if (dialog.open) dialog.close();
+      resolve(accepted);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onDialogCancel = e => { e.preventDefault(); finish(false); };
+    const onBackdrop = e => { if (e.target === dialog) finish(false); };
+
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    dialog.addEventListener('cancel', onDialogCancel);
+    dialog.addEventListener('click', onBackdrop);
+
+    if (dialog.open) dialog.close();
+    dialog.showModal();
+    okBtn.focus();
+  });
+
   document.querySelectorAll('form[data-confirm]').forEach(form => form.addEventListener('submit', e => {
     if (e.submitter?.hasAttribute('data-print-preview')) return;
-    if (form.hasAttribute('data-submitting') || !window.confirm(form.dataset.confirm)) e.preventDefault();
+    if (form.dataset.confirmBypass === '1') {
+      delete form.dataset.confirmBypass;
+      return;
+    }
+    if (form.hasAttribute('data-submitting')) {
+      e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    const submitter = e.submitter || null;
+    const message = form.dataset.confirm;
+    askConfirm(message, {
+      title: form.dataset.confirmTitle || undefined,
+      okLabel: form.dataset.confirmLabel || undefined,
+      danger: form.dataset.confirmTone ? form.dataset.confirmTone === 'danger' : undefined,
+    }).then(ok => {
+      if (!ok) return;
+      form.dataset.confirmBypass = '1';
+      if (submitter && typeof form.requestSubmit === 'function') {
+        form.requestSubmit(submitter);
+      } else if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
+    });
   }));
   document.querySelectorAll('form[method=post]').forEach(form => form.addEventListener('submit', e => {
     if (e.submitter?.hasAttribute('data-print-preview')) return;
@@ -1383,5 +1483,31 @@ document.addEventListener('DOMContentLoaded', () => {
     typeSel?.addEventListener('change', () => syncMatForm(true));
     gsmInput?.addEventListener('input', () => syncMatForm(true));
     syncMatForm(false);
+  }
+
+  const poForm = document.querySelector('[data-purchase-form]');
+  if (poForm) {
+    const formatRp = value => 'Rp' + Math.round(value || 0).toLocaleString('id-ID');
+    const recalcPo = () => {
+      let total = 0;
+      poForm.querySelectorAll('[data-lines] [data-line]').forEach(row => {
+        const qty = parseFloat(row.querySelector('[data-po-qty]')?.value || '0') || 0;
+        const price = parseFloat(row.querySelector('[data-po-price]')?.value || '0') || 0;
+        const sub = qty > 0 && price > 0 ? Math.round(qty * price) : 0;
+        total += sub;
+        const subEl = row.querySelector('[data-po-subtotal]');
+        if (subEl) subEl.textContent = formatRp(sub);
+      });
+      const totalEl = poForm.querySelector('[data-po-total]');
+      if (totalEl) totalEl.textContent = formatRp(total);
+    };
+    poForm.addEventListener('input', e => {
+      if (e.target.matches('[data-po-qty], [data-po-price]')) recalcPo();
+    });
+    poForm.addEventListener('change', recalcPo);
+    poForm.addEventListener('click', e => {
+      if (e.target.closest('[data-add-line], [data-remove-line]')) setTimeout(recalcPo, 0);
+    });
+    recalcPo();
   }
 });

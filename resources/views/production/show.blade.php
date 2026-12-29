@@ -61,11 +61,7 @@
             <x-badge :value="$work->priority === 'high' ? 'Prioritas tinggi' : 'Prioritas normal'" :tone="$work->priority === 'high' ? 'red' : 'gray'"/>
             @if($held)<x-badge value="Ditahan revisi pesanan" tone="red"/>@endif
         </div>
-        <p>{{ $work->productionRequest->item->name }} · {{ $isCustom ? 'Custom' : 'Restock' }}
-            @if($order)
-                · Pesanan {{ $order->number }}
-            @endif
-        </p>
+        <p>{{ $work->productionRequest->item->name }} · {{ $isCustom ? 'Custom' : 'Restock' }}</p>
     </div>
     <div class="heading-actions">
         @if($order)
@@ -92,30 +88,30 @@
         @if($work->replacement_quantity > 0)<span class="subtext">+{{ $work->replacement_quantity }} pengganti</span>@endif
     </div>
     <div class="summary-kpi">
-        <small>Lolos QC Final</small>
+        <small>Lolos QC</small>
         <strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs</strong>
         @if($pendingQcTotal > 0 || $reworkTotal > 0)
             <span class="subtext">{{ $pendingQcTotal }} antrean QC · {{ $reworkTotal }} rework</span>
         @elseif($work->scrapped > 0)
             <span class="subtext text-red">{{ $work->scrapped }} rusak permanen</span>
         @else
-            <span class="subtext">Titik akhir sebelum packing</span>
+            <span class="subtext">QC final</span>
         @endif
     </div>
     <div class="summary-kpi">
         <small>Diterima Gudang</small>
         <strong>{{ $work->received }} pcs</strong>
-        <span class="subtext">Sisa serah: {{ max(0, $work->final_passed - $work->received) }} pcs</span>
+        <span class="subtext">Sisa serah {{ max(0, $work->final_passed - $work->received) }} pcs</span>
     </div>
     <div class="summary-kpi">
-        <small>Jadwal Pelaksanaan</small>
+        <small>Jadwal</small>
         <strong>{{ $work->start_date->translatedFormat('d M') }} – {{ $work->due_date->translatedFormat('d M Y') }}</strong>
         @if($work->scheduleSlot?->resource)<span class="subtext">{{ $work->scheduleSlot->resource->name }}</span>@endif
         @if($workDueAlert)<span class="subtext"><x-badge :value="$workDueAlert['text']" :tone="$workDueAlert['tone']"/></span>@endif
         @if($matDueAlert)<span class="subtext"><x-badge :value="$matDueAlert['text']" :tone="$matDueAlert['tone']"/></span>@endif
     </div>
     <div class="summary-kpi">
-        <small>Operator &amp; Rekonsiliasi</small>
+        <small>Operator</small>
         <strong>{{ $work->operator->name }}</strong>
         <span class="subtext">{{ $unreconciledCount > 0 ? $unreconciledCount.' bahan berselisih' : 'Rekonsiliasi seimbang' }}</span>
     </div>
@@ -215,24 +211,21 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-green"><x-icon name="check"/></span>
             <div>
-                <strong>Hasil lolos QC final siap diserahkan ke Gudang ({{ $handoverAvailableGuide }} pcs).</strong>
-                <p>Terbitkan dokumen Serah Terima Hasil (STH) agar Gudang dapat mencatat penerimaan fisik ke persediaan.</p>
+                <strong>{{ $handoverAvailableGuide }} pcs lolos QC siap diserahkan ke Gudang.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-create-sth">Serahkan Hasil Jadi (STH) ke Gudang</button>
-            <a class="btn btn-outline" href="#serah-hasil">Lihat STH</a>
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-create-sth">Serahkan hasil (STH)</button>
         </div>
     @elseif($pendingSthUnitsGuide > 0 && auth()->user()->can('warehouse.execute'))
         <div class="next-action-copy">
             <span class="stat-icon tone-blue"><x-icon name="box"/></span>
             <div>
-                <strong>Hasil jadi lolos QC final menunggu penerimaan Gudang ({{ $pendingSthUnitsGuide }} pcs).</strong>
-                <p>Konfirmasi penerimaan fisik pada dokumen STH untuk menambah persediaan atau alokasi pesanan Custom.</p>
+                <strong>{{ $pendingSthUnitsGuide }} pcs menunggu penerimaan Gudang.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-receive-sth">Konfirmasi Terima Hasil (STH)</button>
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-receive-sth">Konfirmasi terima hasil</button>
         </div>
     @elseif($work->final_passed > 0 && $work->final_passed == $work->received && $unreconciledCount === 0 && $openSrbCount === 0 && $pendingQcTotal === 0 && $reworkTotal === 0 && $scrapProposedTotal === 0 && auth()->user()->can('production.manage'))
         <div class="next-action-copy">
@@ -302,16 +295,16 @@
     @endif
 </section>
 
-{{-- 4 Tab Logis Detail SPK --}}
+{{-- Tab Logis Detail SPK --}}
 <nav class="work-tabs section-gap" data-work-tabs data-default-tab="{{ $defaultTab }}" aria-label="Kelompok panel kerja SPK">
     @can('production.view')
-        <button type="button" class="work-tab" data-tab-target="tab-stages">1. Kerja &amp; Tahap</button>
+        <button type="button" class="work-tab" data-tab-target="tab-stages">Kerja &amp; Tahap</button>
     @endcan
     @if(auth()->user()->canAny(['transfers.view', 'production.manage']))
-        <button type="button" class="work-tab" data-tab-target="tab-materials">2. Bahan &amp; Gudang</button>
+        <button type="button" class="work-tab" data-tab-target="tab-materials">Bahan &amp; Gudang</button>
     @endif
-    <button type="button" class="work-tab" data-tab-target="tab-qc-sth">3. Mutu (QC) &amp; Hasil Jadi (STH)</button>
-    <button type="button" class="work-tab" data-tab-target="tab-reconcile">4. Desain, Rekonsiliasi &amp; Tutup SPK</button>
+    <button type="button" class="work-tab" data-tab-target="tab-qc-sth">Mutu &amp; Hasil Jadi</button>
+    <button type="button" class="work-tab" data-tab-target="tab-reconcile">Desain &amp; Rekonsiliasi</button>
 </nav>
 
 <div class="detail-layout production-detail section-gap">

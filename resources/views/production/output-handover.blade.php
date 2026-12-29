@@ -6,34 +6,19 @@
 <section class="panel" id="serah-hasil">
     <div class="panel-header">
         <div>
-            <h2>Serah Terima Hasil (STH) Produksi → Gudang</h2>
-            <p>QC tidak menambah stok. Produksi menerbitkan STH maksimal sejumlah lolos QC final; stok bertambah saat Gudang mencatat penerimaan fisik.</p>
+            <h2>Serah terima hasil (STH)</h2>
         </div>
         <div class="heading-actions">
-            <span class="count-pill">{{ $work->final_passed }} / {{ $work->quantity }} lolos final · {{ $work->received }} diterima</span>
-            @if(auth()->user()->canAny(['production.manage', 'production.operate']) && $handoverAvailable > 0 && $work->status !== 'closed' && ! $work->isHeld())
-                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-create-sth">Serahkan Hasil Jadi (STH) ({{ $handoverAvailable }} pcs)</button>
-            @endif
-            @can('warehouse.execute')
-                @if($work->status !== 'closed' && $work->final_passed > $work->received)
-                    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-receive-sth">Konfirmasi Penerimaan Gudang ({{ $work->final_passed - $work->received }} pcs)</button>
-                @endif
-            @endcan
+            <span class="count-pill">Diajukan {{ $submittedTotal }} pcs · Diterima {{ $work->received }} pcs</span>
         </div>
     </div>
-    <div class="panel-body">
-        <div class="flow-meter" aria-label="Indikator progres serah hasil STH">
-            <div class="flow-meter-stats">
-                <span>Target SPK: <strong>{{ $work->quantity }} pcs</strong></span>
-                <span>Lolos QC final: <strong>{{ $work->final_passed }} pcs</strong></span>
-                <span>Diajukan STH: <strong>{{ $submittedTotal }} pcs</strong></span>
-                <span>Diterima Gudang: <strong>{{ $work->received }} pcs</strong></span>
-            </div>
+    @if($work->quantity > 0 && ($submittedTotal > 0 || $work->received > 0))
+        <div class="panel-body">
             <div class="progress-track">
-                <div class="progress-fill {{ $work->received >= $work->quantity ? 'complete' : '' }}" style="width:{{ $work->quantity > 0 ? min(100, $work->received / $work->quantity * 100) : 0 }}%"></div>
+                <div class="progress-fill {{ $work->received >= $work->quantity ? 'complete' : '' }}" style="width:{{ min(100, $work->received / $work->quantity * 100) }}%"></div>
             </div>
         </div>
-    </div>
+    @endif
     <div class="table-wrap">
         <table class="work-table">
             <thead>

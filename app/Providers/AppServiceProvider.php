@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
             if ($user->can('sales.view')) {
                 return true;
             }
-            if ($user->can('warehouse.execute')) {
+            if ($user->can('warehouse.view')) {
                 return in_array($order->status, ['confirmed', 'completed'], true);
             }
 
@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
                 && ($order->confirmed_at !== null || $order->allLines()->whereHas('productionRequest.workOrders')->exists());
         });
 
-        Gate::define('work.read', fn (User $user, WorkOrder $work) => $user->can('warehouse.execute')
+        Gate::define('work.read', fn (User $user, WorkOrder $work) => $user->can('warehouse.view')
             || ($user->can('production.view') && ($user->role !== 'operator' || $work->operator_id === $user->id)));
 
         Gate::define('agreement.design', fn (User $user, Agreement $agreement) => $user->can('sales.private')
