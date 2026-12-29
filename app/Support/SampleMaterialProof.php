@@ -3,8 +3,10 @@
 namespace App\Support;
 
 use App\Models\MaterialAddition;
+use App\Models\MaterialDelivery;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialTransfer;
+use App\Models\User;
 use App\Models\WorkOrder;
 
 final class SampleMaterialProof
@@ -202,16 +204,94 @@ final class SampleMaterialProof
     }
 
     /**
+     * @param  array<int, array<string, mixed>>  $entries
+     */
+    public static function forMaterialDelivery(MaterialDelivery $delivery, string $issuerName, array $entries = []): string
+    {
+        $delivery->loadMissing(['items.workOrder.operator', 'items.requirement.item', 'assignee']);
+        $qtyMap = [];
+        foreach ($entries as $entry) {
+            if (isset($entry['delivery_item_id'])) {
+                $qtyMap[(int) $entry['delivery_item_id']] = (float) ($entry['quantity'] ?? 0);
+            }
+        }
+
+        $grouped = $delivery->items->groupBy(fn ($r) => $r->requirement->item_id);
+        $lines = $grouped->map(function ($rows) use ($qtyMap) {
+            $item = $rows->first()->requirement->item;
+            $qty = round((float) $rows->sum(fn ($r) => array_key_exists($r->id, $qtyMap) ? max(0.0, $qtyMap[$r->id]) : (float) ($r->dispatched_quantity ?? $r->planned_quantity)), 3);
+
+            return [
+                'name' => $item->name,
+                'code' => $item->code,
+                'unit' => $item->unit ?: 'pcs',
+                'issued' => $qty,
+                'received' => $qty,
+                'transit' => 0.0,
+            ];
+        })->filter(fn ($l) => $l['issued'] > 0)->values()->all();
+
+        $spkNumbers = $delivery->items->map(fn ($r) => $r->workOrder?->number)->filter()->unique()->values();
+        $operators = $delivery->items->map(fn ($r) => $r->workOrder?->operator?->name)->filter()->unique()->values();
+
+        return self::render(
+            'PENGIRIMAN BAHAN KOLEKTIF',
+            'Bukti pengeluaran gabungan Gudang ke Area Produksi',
+            $delivery->number,
+            null,
+            $issuerName,
+            $operators->isNotEmpty() ? $operators->implode(', ') : 'Operator Produksi',
+            $lines,
+            'Jadwal: '.$delivery->scheduled_date->format('d/m/Y').' '.$delivery->scheduled_time.' WIB · '.$spkNumbers->count().' SPK',
+            mb_strimwidth('SPK: '.$spkNumbers->implode(', '), 0, 56, '...')
+        );
+    }
+
+    public static function forMaterialDeliveryReceipt(MaterialDelivery $delivery, User $operator): string
+    {
+        $delivery->loadMissing(['dispatcher', 'assignee', 'transfers.workOrder.operator', 'transfers.lines.requirement.item', 'transfers.lines.receipts']);
+        $opTransfers = $delivery->transfers->filter(fn ($t) => ! $t->cancelled_at && (int) ($t->workOrder?->operator_id) === (int) $operator->id);
+        $lines = $opTransfers->flatMap->lines->map(function ($line) {
+            $issued = (float) $line->quantity;
+
+            return [
+                'name' => $line->requirement->item->name,
+                'code' => $line->requirement->item->code,
+                'unit' => $line->requirement->item->unit ?: 'pcs',
+                'issued' => $issued,
+                'received' => $issued,
+                'transit' => 0.0,
+            ];
+        })->values()->all();
+
+        $spkNumbers = $opTransfers->map(fn ($t) => $t->workOrder?->number)->filter()->unique()->values();
+
+        return self::render(
+            'SERAH TERIMA BAHAN (STB)',
+            'Bukti penerimaan bahan kiriman kolektif '.$delivery->number,
+            $delivery->number,
+            null,
+            $delivery->dispatcher?->name ?? $delivery->assignee?->name ?? 'Petugas Gudang',
+            $operator->name,
+            $lines,
+            'SPK: '.$spkNumbers->implode(', '),
+            'Diterima dari '.$delivery->number
+        );
+    }
+
+    /**
      * @param  array<int, array{name: string, code: ?string, unit: string, issued: float, received: float, transit: float}>  $lines
      */
     private static function render(
         string $title,
         string $subtitle,
         string $docNumber,
-        WorkOrder $work,
+        ?WorkOrder $work,
         string $issuerName,
         string $receiverName,
-        array $lines
+        array $lines,
+        ?string $recipientSub1 = null,
+        ?string $recipientSub2 = null
     ): string {
         $scale = 3;
         $rowH = 54;
@@ -304,12 +384,14 @@ final class SampleMaterialProof
 
         $rect(48, 120, $w - 48, 122, $green);
 
-        $productName = $work->productionRequest?->item?->name ?? 'Produksi';
+        $productName = $work?->productionRequest?->item?->name ?? 'Area Produksi';
+        $sub1 = $recipientSub1 ?? ($work ? 'SPK: '.$work->number.' · '.$work->quantity.' pcs' : '');
+        $sub2 = $recipientSub2 ?? mb_strimwidth($productName, 0, 56, '...');
         $y = 152;
         $draw(8.5, 48, $y, $muted, 'PENERIMA PRODUKSI', true);
-        $draw(11.5, 48, $y + 20, $ink, $receiverName, true);
-        $draw(9.2, 48, $y + 39, $slate, 'SPK: '.$work->number.' · '.$work->quantity.' pcs', false);
-        $draw(9.2, 48, $y + 56, $slate, mb_strimwidth($productName, 0, 56, '...'), false);
+        $draw(11.5, 48, $y + 20, $ink, mb_strimwidth($receiverName, 0, 42, '...'), true);
+        $draw(9.2, 48, $y + 39, $slate, $sub1, false);
+        $draw(9.2, 48, $y + 56, $slate, $sub2, false);
 
         $drawRight(8.5, $w - 48, $y, $muted, 'PENYERAH GUDANG', true);
         $drawRight(11.5, $w - 48, $y + 20, $ink, $issuerName, true);

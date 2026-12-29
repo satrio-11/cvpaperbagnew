@@ -19,6 +19,7 @@
                 <x-icon name="clipboard"/>Gunakan contoh bukti
             </button>
         @endif
+        {{ $slot }}
     </div>
     @if($hint)<small class="subtext">{{ $hint }}</small>@endif
     <div class="payment-proof-preview" data-proof-preview hidden>

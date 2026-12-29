@@ -1,8 +1,8 @@
 @extends('documents.layout')
 @php($authorization = $kind === 'pickup' ? $document->printedPickupAuthorization : null)
-@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'return'=>'Pengembalian sisa bahan (SRB)', 'output'=>'Serah hasil produksi'][$kind])
+@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'material-delivery'=>'Pengiriman bahan kolektif', 'return'=>'Pengembalian sisa bahan (SRB)', 'output'=>'Serah hasil produksi'][$kind])
 @section('document-number', match($kind) {
-    'transfer', 'return', 'output' => $document->number,
+    'transfer', 'material-delivery', 'return', 'output' => $document->number,
     'pickup' => $authorization?->data['number'] ?? 'Arsip pesanan '.$document->number,
     default => 'SPD-'.$document->number.'-V'.$document->version,
 })
@@ -39,6 +39,53 @@
 @endforeach
 <div class="note">{{ $document->notes ?: 'Fisik bahan baku diperiksa dan diserahterimakan antara Gudang dan Produksi.' }}</div>
 <div class="signatures"><div>Penyerah Gudang<span class="sig-slot">@if($stbOutSig)<img src="{{ $stbOutSig }}" alt="Tanda tangan Penyerah Gudang">@endif</span><strong>{{ $document->issuer?->name ?? '________________' }}</strong>@if($document->issued_at)<span>{{ $document->issued_at->format('d/m/Y H:i') }} WIB</span>@endif</div><div>Penerima Produksi<span class="sig-slot">@if($stbInSig)<img src="{{ $stbInSig }}" alt="Tanda tangan Penerima Produksi">@endif</span><strong>{{ $lastStbRec?->receiver->name ?? '________________' }}</strong>@if($lastStbRec)<span>{{ $lastStbRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
+@elseif($kind === 'material-delivery')
+@php($delivSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
+@php($allReceipts = $document->transfers->flatMap->lines->flatMap->receipts->sortBy('id'))
+@php($lastDelivRec = $allReceipts->last())
+@php($delivInSig = App\Support\SignatureStorage::dataUri($lastDelivRec?->ttd_penerima_path))
+@php($combinedRows = $document->items->groupBy(fn ($r) => $r->requirement->item_id)->map(fn ($rows) => ['name' => $rows->first()->requirement->item->name, 'code' => $rows->first()->requirement->item->code, 'unit' => $rows->first()->requirement->item->unit ?: 'pcs', 'planned' => round((float) $rows->sum('planned_quantity'), 3), 'dispatched' => round((float) $rows->sum(fn ($r) => (float) ($r->dispatched_quantity ?? 0)), 3), 'spks' => $rows->map(fn ($r) => $r->workOrder->number)->unique()->implode(', ')])->sortBy('name')->values())
+@php($spkReceivers = $allReceipts->map(fn ($r) => $r->receiver?->name)->filter()->unique()->values())
+<div class="meta">
+    <div>
+        <span class="label">Tujuan Pengiriman</span>
+        <strong>Area Produksi · {{ $document->spk_count }} SPK</strong>
+        <span class="muted">Jadwal: {{ $document->scheduled_date->format('d/m/Y') }} {{ $document->scheduled_time }} WIB<br>Jenis bahan: {{ $document->material_kind_count }} jenis · Status: {{ $document->label }}</span>
+    </div>
+    <div>
+        <span class="label">Petugas Gudang Penyerah</span>
+        <strong>{{ $document->dispatcher?->name ?? $document->assignee?->name ?? 'Petugas Gudang' }}</strong>
+        <span class="muted">Dijadwalkan oleh: {{ $document->creator?->name ?? 'Kepala Gudang' }}<br>Dikeluarkan: {{ $document->dispatched_at ? $document->dispatched_at->format('d/m/Y H:i').' WIB' : 'Belum dikirim' }}</span>
+    </div>
+</div>
+<p><strong>Daftar pengambilan fisik gabungan</strong> ({{ $combinedRows->count() }} jenis bahan — rincian satuan dipelihara per bahan)</p>
+<table><thead><tr><th>Bahan</th><th>Satuan</th><th>Rencana kirim</th><th>Aktual dikirim</th><th>SPK terkait</th></tr></thead><tbody>
+@foreach($combinedRows as $cRow)
+<tr><td>{{ $cRow['name'] }}</td><td>{{ $cRow['unit'] }}</td><td>{{ App\Support\Format::qty($cRow['planned']) }}</td><td>{{ $document->dispatched_at ? App\Support\Format::qty($cRow['dispatched']) : '—' }}</td><td>{{ $cRow['spks'] }}</td></tr>
+@endforeach
+</tbody></table>
+<p><strong>Pembagian per SPK & dokumen STB</strong></p>
+<table><thead><tr><th>SPK & Produk</th><th>No. STB</th><th>Operator penerima</th><th>Bahan</th><th>Jumlah</th></tr></thead><tbody>
+@foreach($document->items->groupBy('work_order_id') as $workId => $rows)
+@php($work = $rows->first()->workOrder)
+@php($stb = $document->transfers->firstWhere('work_order_id', $workId))
+@php($actualReceivers = $stb ? $stb->lines->flatMap->receipts->map(fn ($r) => $r->receiver?->name)->filter()->unique()->values() : collect())
+@foreach($rows as $idx => $row)
+@php($qty = $document->dispatched_at ? (float) ($row->dispatched_quantity ?? 0) : (float) $row->planned_quantity)
+<tr>
+    @if($idx === 0)
+    <td rowspan="{{ $rows->count() }}">{{ $work->number }}<br><span class="muted">{{ $work->productionRequest?->item?->name ?? 'Produksi' }}</span></td>
+    <td rowspan="{{ $rows->count() }}">{{ $stb?->number ?? 'Menunggu kirim' }}</td>
+    <td rowspan="{{ $rows->count() }}">{{ $actualReceivers->isNotEmpty() ? $actualReceivers->implode(', ') : '—' }}</td>
+    @endif
+    <td>{{ $row->requirement->item->name }}{{ $row->material_addition_id ? ' (Tambahan)' : '' }}</td>
+    <td>{{ App\Support\Format::qty($qty) }} {{ $row->requirement->item->unit ?: 'pcs' }}</td>
+</tr>
+@endforeach
+@endforeach
+</tbody></table>
+<div class="note">{{ $document->notes ?: ($document->is_additional && $document->additional_reason ? 'Pengiriman tambahan: '.$document->additional_reason : 'Daftar pengiriman kolektif bahan baku dari Gudang ke Area Produksi.') }}</div>
+<div class="signatures"><div>Penyerah Gudang<span class="sig-slot">@if($delivSig)<img src="{{ $delivSig }}" alt="Tanda tangan Penyerah Gudang">@endif</span><strong>{{ $document->dispatcher?->name ?? $document->assignee?->name ?? '________________' }}</strong>@if($document->dispatched_at)<span>{{ $document->dispatched_at->format('d/m/Y H:i') }} WIB</span>@endif</div><div>Penerima Produksi<span class="sig-slot">@if($delivInSig)<img src="{{ $delivInSig }}" alt="Tanda tangan Penerima Produksi">@endif</span><strong>{{ $spkReceivers->isNotEmpty() ? $spkReceivers->implode(', ') : '________________' }}</strong>@if($lastDelivRec)<span>{{ $lastDelivRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @elseif($kind === 'return')
 @php($srbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
 @php($lastSrbRec = $document->lines->flatMap->receipts->sortBy('id')->last())

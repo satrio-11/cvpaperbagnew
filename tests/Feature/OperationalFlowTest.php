@@ -931,9 +931,7 @@ class OperationalFlowTest extends TestCase
         $m = $w->materials->first();
         $this->invalid(fn () => $this->production()->close($w, 'Bahan belum selesai', $this->token()), 'masih berselisih 520');
         $this->pay($o, 1000000);
-        $this->actingAs($this->users['clerk'])->get(route('production.show', $w))->assertOk()
-            ->assertSee(route('orders.show', $o).'#pengiriman', false)
-            ->assertSee('500 pcs tersedia untuk diserahkan.');
+        $this->actingAs($this->users['clerk'])->get(route('production.show', $w))->assertForbidden();
         $this->get(route('orders.show', $o))->assertOk()->assertSee('id="pengiriman"', false)->assertSee('Catat barang keluar');
         $this->post(route('warehouse.ship', $o), $ship + ['operation_token' => $this->token()])->assertSessionHasNoErrors();
         $this->completeReceipt($o);
@@ -1196,7 +1194,8 @@ class OperationalFlowTest extends TestCase
         $this->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee($order->number)->assertDontSee($draft->number);
         $this->get(route('orders.show', $order))->assertOk()->assertSee('Ambil di pabrik')->assertDontSee('Alamat snapshot')
             ->assertSee('Menunggu pelunasan')->assertDontSee('BANK-TEST')->assertDontSee('Riwayat pembayaran');
-        $this->get(route('production.show', $work))->assertOk()->assertSee('Serahkan bahan')->assertDontSee('Tahap produksi & QC');
+        $this->get(route('production.show', $work))->assertForbidden();
+        $this->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee($work->number);
         $this->get(route('attachments.show', ['design', $work->agreement_id]))->assertForbidden();
         $this->get(route('documents.show', ['work', $work->id]))->assertForbidden();
     }
@@ -1313,7 +1312,8 @@ class OperationalFlowTest extends TestCase
         $this->assertSame(520.0, $plan()['suggested']);
         $this->assertSame($work->id, $plan()['work']->id);
         $this->actingAs($this->users['production'])->get(route('production.show', $work))->assertOk()->assertDontSee('Bebas 300 lembar');
-        $this->actingAs($this->users['warehouse'])->get(route('production.show', $work))->assertOk()->assertSee('Kurang 220 lembar untuk SPK ini');
+        $this->actingAs($this->users['warehouse'])->get(route('production.show', $work))->assertForbidden();
+        $this->actingAs($this->users['warehouse'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee('Kurang 220 lembar');
         $this->warehouse()->issueMaterial($work->materials()->firstOrFail(), 100, $this->token());
         $this->acceptTransfers();
         $this->assertSame(420.0, $plan()['demand']);

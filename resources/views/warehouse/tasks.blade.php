@@ -180,7 +180,7 @@
                                 <td>{{ $material->workOrder->number }}</td>
                                 <td>{{ $material->item->name }}</td>
                                 <td>{{ App\Support\Format::qty($material->unreconciled) }} {{ $material->item->unit }}</td>
-                                <td class="text-right"><a class="btn-link" href="{{ route('production.show', $material->workOrder) }}#realisasi-bahan">Buka penyelesaian SPK</a></td>
+                                <td class="text-right">@can('production.view')<a class="btn-link" href="{{ route('production.show', $material->workOrder) }}#realisasi-bahan">Buka penyelesaian SPK</a>@else <span class="subtext">Menunggu penyelesaian SPK Produksi</span>@endcan</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -216,314 +216,128 @@
     @endphp
     <nav class="tabs panel section-gap" aria-label="Kategori barang keluar">
         <a class="tab {{ $tab === 'pelanggan' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan']) }}">Pesanan pelanggan <span class="count-pill">{{ $orders->count() }}</span></a>
-        <a class="tab {{ $tab === 'bahan' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']) }}">Bahan ke Produksi <span class="count-pill">{{ $workGroups->count() }}</span></a>
+        <a class="tab {{ $tab === 'bahan' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']) }}">Bahan ke Produksi <span class="count-pill">{{ $workOverviews->count() }}</span></a>
     </nav>
 
     @if($tab === 'bahan')
         <section class="panel section-gap">
             <div class="panel-header">
-                <div><h2>Serahkan bahan ke Produksi</h2><p>Seluruh kebutuhan bahan per SPK diserahkan sekaligus dalam satu dokumen STB.</p></div>
-                <span class="count-pill">{{ $workGroups->count() }}</span>
-            </div>
-            <div class="table-wrap"><table class="wh-compact-table">
-                <thead><tr><th>Produk &amp; nomor SPK</th><th>Tanggal kebutuhan bahan</th><th>Kebutuhan bahan</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-                <tbody>
-                    @forelse($workGroups as $workId => $workMaterials)
-                        @php
-                            $work = $workMaterials->first()->workOrder;
-                            $matStart = $work->scheduleSlot?->start_date ?? $work->start_date;
-                            $matDue = $work->scheduleSlot?->material_due_date ?? $work->start_date;
-                            $showStartSeparately = $matStart && (! $matDue || $matStart->toDateString() !== $matDue->toDateString());
-
-                            $issueLines = collect();
-                            $totalNeeded = 0.0;
-                            $totalIssued = 0.0;
-                            $anyShort = false;
-                            foreach ($workMaterials as $m) {
-                                $totalNeeded += (float) $m->quantity;
-                                $totalIssued += (float) $m->issued;
-                                if ($m->initial_remaining > 0) {
-                                    $canQty = min((float) $m->initial_remaining, (float) $m->item->available);
-                                    if ($canQty < (float) $m->initial_remaining) {
-                                        $anyShort = true;
-                                    }
-                                    $issueLines->push([
-                                        'type' => 'initial',
-                                        'requirement' => $m,
-                                        'addition' => null,
-                                        'item' => $m->item,
-                                        'remaining' => (float) $m->initial_remaining,
-                                        'canIssue' => $canQty,
-                                        'short' => max(0, (float) $m->initial_remaining - (float) $m->item->available),
-                                        'label' => $m->item->name,
-                                    ]);
-                                }
-                                foreach ($m->additions->filter(fn ($a) => $a->remaining > 0) as $addition) {
-                                    $canQty = $m->initial_remaining > 0 ? 0.0 : min((float) $addition->remaining, (float) $m->item->available);
-                                    if ($m->initial_remaining <= 0 && $canQty < (float) $addition->remaining) {
-                                        $anyShort = true;
-                                    }
-                                    $issueLines->push([
-                                        'type' => 'addition',
-                                        'requirement' => $m,
-                                        'addition' => $addition,
-                                        'item' => $m->item,
-                                        'remaining' => (float) $addition->remaining,
-                                        'canIssue' => $canQty,
-                                        'short' => max(0, (float) $addition->remaining - (float) $m->item->available),
-                                        'label' => $m->item->name.' ('.App\Models\MaterialAddition::REASONS[$addition->reason].')',
-                                    ]);
-                                }
-                            }
-                            $canIssueAny = $issueLines->contains(fn ($l) => $l['canIssue'] > 0);
-                            $isSingleAdditionOnly = $issueLines->count() === 1 && $issueLines->first()['type'] === 'addition';
-                            if ($totalIssued > 0 && $totalIssued < $totalNeeded) {
-                                $workIssueStatus = ['Diserahkan sebagian', 'blue'];
-                            } elseif ($anyShort && ! $canIssueAny) {
-                                $workIssueStatus = ['Bahan kurang', 'red'];
-                            } elseif ($anyShort) {
-                                $workIssueStatus = ['Bahan kurang', 'red'];
-                            } elseif ($canIssueAny) {
-                                $workIssueStatus = ['Siap diserahkan', 'green'];
-                            } else {
-                                $workIssueStatus = ['Menunggu bahan', 'yellow'];
-                            }
-                        @endphp
-                        <tr>
-                            <td>
-                                <a class="document-link" href="{{ route('production.show', $work) }}">{{ $work->productionRequest?->item?->name ?? '—' }}</a>
-                                <span class="subtext">{{ $work->number }} · Operator: {{ $work->operator?->name ?? 'Produksi' }}</span>
-                            </td>
-                            <td class="tabular-nums">
-                                @if($matDue)
-                                    <strong>Tenggat: {{ $matDue->translatedFormat('d M Y') }}</strong>
-                                    @if($showStartSeparately)<span class="subtext">Mulai: {{ $matStart->translatedFormat('d M Y') }}</span>@endif
-                                @elseif($matStart)
-                                    <strong>Mulai: {{ $matStart->translatedFormat('d M Y') }}</strong>
-                                @else
-                                    <span class="subtext">—</span>
-                                @endif
-                            </td>
-                            <td>
-                                @foreach($workMaterials as $m)
-                                    @php
-                                        $mRem = max(0, (float) $m->quantity - (float) $m->issued);
-                                        $mShort = max(0, $mRem - (float) $m->item->available);
-                                        $mExtra = (float) $m->quantity - (float) $m->initial;
-                                    @endphp
-                                    <div style="margin-bottom:4px">
-                                        <strong>{{ $m->item->name }}</strong> · Sisa {{ App\Support\Format::qty($mRem) }} / {{ App\Support\Format::qty($m->quantity) }} {{ $m->item->unit }}
-                                        <span class="subtext">Stok Gudang: {{ App\Support\Format::qty($m->item->available) }} {{ $m->item->unit }}@if($mShort > 0) · <strong class="text-red">Kurang {{ App\Support\Format::qty($mShort) }} {{ $m->item->unit }}</strong>@endif @if($mExtra > 0) · tambahan {{ App\Support\Format::qty($mExtra) }}@endif</span>
-                                        @if($mShort > 0)
-                                            @if(($purchasePlans->get($m->item_id)['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
-                                                <a class="btn-link" href="{{ route('purchases.create',['item_id'=>$m->item_id,'recommendation'=>1]) }}">Ajukan pembelian <x-icon name="arrow"/></a>
-                                            @else
-                                                <a class="btn-link" href="{{ route('inventory.show',$m->item) }}#rencana-pasokan">Rencana pasokan <x-icon name="arrow"/></a>
-                                            @endif
-                                        @endif
-                                        @foreach($m->additions->filter(fn ($a) => $a->remaining > 0) as $addition)
-                                            <span class="subtext">{{ App\Models\MaterialAddition::REASONS[$addition->reason] }} · {{ App\Support\Format::qty($addition->remaining) }} {{ $m->item->unit }}</span>
-                                        @endforeach
-                                    </div>
-                                @endforeach
-                            </td>
-                            <td>
-                                <x-badge :value="$workIssueStatus[0]" :tone="$workIssueStatus[1]"/>
-                                <span class="subtext">{{ $workMaterials->count() }} jenis bahan</span>
-                            </td>
-                            <td class="text-right">
-                                @can('warehouse.execute')
-                                    @if($canIssueAny)
-                                        @if($isSingleAdditionOnly)
-                                            @php
-                                                $onlyAdd = $issueLines->first()['addition'];
-                                            @endphp
-                                            <button type="button" class="btn btn-primary btn-sm" data-dialog-open="wh-add-dialog-{{ $onlyAdd->id }}">Serahkan bahan</button>
-                                        @else
-                                            <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-issue-work-{{ $work->id }}">Serahkan bahan</button>
-                                        @endif
-                                    @else
-                                        <span class="subtext">{{ $anyShort ? 'Bahan kurang' : 'Menunggu bahan' }}</span>
-                                    @endif
-                                @else
-                                    <span class="subtext">Pelaksanaan Petugas Gudang</span>
-                                @endcan
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5"><x-empty title="Tidak ada bahan menunggu penyerahan" description="Kebutuhan bahan muncul dari SPK yang diterbitkan."/></td></tr>
-                    @endforelse
-                </tbody>
-            </table></div>
-            @can('warehouse.execute')
-                @php
-                    $sampleEnabled = App\Support\SampleMaterialProof::enabled();
-                @endphp
-                @foreach($workGroups as $workId => $workMaterials)
-                    @php
-                        $work = $workMaterials->first()->workOrder;
-                        $issueLines = collect();
-                        foreach ($workMaterials as $m) {
-                            if ($m->initial_remaining > 0) {
-                                $issueLines->push([
-                                    'type' => 'initial',
-                                    'requirement' => $m,
-                                    'addition' => null,
-                                    'item' => $m->item,
-                                    'remaining' => (float) $m->initial_remaining,
-                                    'canIssue' => min((float) $m->initial_remaining, (float) $m->item->available),
-                                    'label' => $m->item->name,
-                                ]);
-                            }
-                            foreach ($m->additions->filter(fn ($a) => $a->remaining > 0) as $addition) {
-                                $issueLines->push([
-                                    'type' => 'addition',
-                                    'requirement' => $m,
-                                    'addition' => $addition,
-                                    'item' => $m->item,
-                                    'remaining' => (float) $addition->remaining,
-                                    'canIssue' => $m->initial_remaining > 0 ? 0.0 : min((float) $addition->remaining, (float) $m->item->available),
-                                    'label' => $m->item->name.' ('.App\Models\MaterialAddition::REASONS[$addition->reason].')',
-                                ]);
-                            }
-                        }
-                        $canIssueAny = $issueLines->contains(fn ($l) => $l['canIssue'] > 0);
-                        $isSingleAdditionOnly = $issueLines->count() === 1 && $issueLines->first()['type'] === 'addition';
-                    @endphp
-                    @if($canIssueAny && $isSingleAdditionOnly)
-                        @php
-                            $onlyEntry = $issueLines->first();
-                            $addition = $onlyEntry['addition'];
-                            $m = $onlyEntry['requirement'];
-                            $addSummary = '<strong>'.e($m->item->name).'</strong> · '.e(App\Models\MaterialAddition::REASONS[$addition->reason]).' · '.e($addition->stage->name).($addition->qc_submission_id ? ' · QC #'.$addition->qc_submission_id : '').($addition->notes ? '<br>'.e($addition->notes) : '');
-                        @endphp
-                        <x-dialog :id="'wh-add-dialog-'.$addition->id" :title="'Serahkan bahan tambahan · '.$work->number" class="dialog-payment">
-                            @include('warehouse.material-issue', [
-                                'dialogId' => 'wh-add-dialog-'.$addition->id,
-                                'inputPrefix' => 'wh-add-'.$addition->id,
-                                'issueUrl' => route('warehouse.material.addition', $addition),
-                                'previewUrl' => route('warehouse.material.addition.preview', $addition),
-                                'sampleUrl' => route('warehouse.material.addition.sample-proof', $addition),
-                                'quantity' => $addition->remaining,
-                                'item' => $m->item,
-                                'addition' => $addition,
-                                'workOrder' => $work,
-                                'summaryNote' => $addSummary,
-                            ])
-                        </x-dialog>
-                    @elseif($canIssueAny)
-                        @php
-                            $workDialogId = 'dialog-issue-work-'.$work->id;
-                            $workSampleUrl = $sampleEnabled ? route('warehouse.work.sample-proof', $work) : null;
-                        @endphp
-                        <x-dialog :id="$workDialogId" :title="'Serahkan bahan · '.$work->number" class="dialog-payment">
-                            <form method="post" action="{{ route('warehouse.work.issue', $work) }}" enctype="multipart/form-data" class="payment-modal-form"
-                                data-proof-form="work-issue" @if($workSampleUrl) data-sample-url="{{ $workSampleUrl }}" @endif data-order-number="{{ $work->number }}"
-                                data-confirm="Konfirmasi seluruh bahan fisik yang diserahkan ke Produksi?">
-                                <x-token/>
-                                <input type="hidden" name="_dialog" value="{{ $workDialogId }}">
-                                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-
-                                <div class="payment-summary-strip" aria-label="Ringkasan penyerahan bahan SPK">
-                                    <div>
-                                        <span>Nomor SPK</span>
-                                        <strong>{{ $work->number }}</strong>
-                                    </div>
-                                    <div>
-                                        <span>Produk</span>
-                                        <strong>{{ $work->productionRequest?->item?->name ?? 'Produksi' }}</strong>
-                                    </div>
-                                    <div class="is-highlight">
-                                        <span>Operator tujuan</span>
-                                        <strong>{{ $work->operator?->name ?? 'Produksi' }}</strong>
-                                    </div>
-                                </div>
-
-                                <div class="form-grid payment-fields-grid">
-                                    @foreach($issueLines as $idx => $entry)
-                                        <input type="hidden" name="lines[{{ $idx }}][requirement_id]" value="{{ $entry['requirement']->id }}">
-                                        @if($entry['addition'])
-                                            <input type="hidden" name="lines[{{ $idx }}][addition_id]" value="{{ $entry['addition']->id }}">
-                                        @endif
-                                        <x-field
-                                            :dialog="$workDialogId"
-                                            :label="$entry['label'].' ('.$entry['item']->unit.')'"
-                                            :name="'lines['.$idx.'][quantity]'"
-                                            :input-id="'wh-work-qty-'.$work->id.'-'.$idx"
-                                            type="number"
-                                            step="0.001"
-                                            min="0"
-                                            :max="$entry['canIssue']"
-                                            :value="$entry['canIssue']"
-                                            :hint="'Kebutuhan '.App\Support\Format::qty($entry['requirement']->quantity).' · Sudah serah '.App\Support\Format::qty($entry['requirement']->issued).' · Sisa '.App\Support\Format::qty($entry['remaining']).' · Stok '.App\Support\Format::qty($entry['item']->available).' '.$entry['item']->unit"
-                                            :required="true"
-                                        />
-                                    @endforeach
-                                </div>
-
-                                <x-proof-field
-                                    name="bukti_keluar"
-                                    :input-id="'wh-work-proof-'.$work->id"
-                                    label="Bukti serah bahan (opsional)"
-                                    :sample-enabled="$sampleEnabled"
-                                    :dialog="$workDialogId"
-                                    alt="Pratinjau bukti serah bahan"
-                                />
-
-                                <x-field :dialog="$workDialogId" label="Catatan penyerahan (opsional)" name="notes" :input-id="'wh-work-notes-'.$work->id" type="textarea" rows="2" maxlength="2000" placeholder="Kondisi kemasan, lot bahan, atau catatan serah terima"/>
-
-                                @if(old('_dialog') === $workDialogId)
-                                    @error('operation')<p class="field-error">{{ $message }}</p>@enderror
-                                @endif
-
-                                <div class="form-actions dialog-actions">
-                                    <button type="button" class="btn btn-outline" data-dialog-close>Batal</button>
-                                    <button class="btn btn-outline" type="submit" formaction="{{ route('warehouse.work.preview', $work) }}" formtarget="_blank" data-print-preview><x-icon name="print"/>Cetak STB</button>
-                                    <button class="btn btn-primary" type="submit">Serahkan semua bahan</button>
-                                </div>
-                            </form>
-                        </x-dialog>
-                    @endif
-                @endforeach
-            @endcan
-        </section>
-
-        @if(($recentTransfers ?? collect())->isNotEmpty())
-            <section class="panel section-gap">
-                <div class="panel-header">
-                    <div><h2>Riwayat serah bahan ke Produksi (STB)</h2><p>Dokumen pengeluaran bahan beserta bukti serah dan status penerimaan Produksi.</p></div>
-                    <a class="btn-link" href="{{ route('transfers.index') }}">Semua dokumen STB <x-icon name="arrow"/></a>
+                <div>
+                    <h2>Bahan ke Produksi</h2>
+                    <p>Penjadwalan dan pelaksanaan pengiriman bahan baku secara kolektif per jadwal menuju Area Produksi.</p>
                 </div>
+                <div class="table-actions">
+                    @can('warehouse.manage')
+                        <button type="button" class="btn btn-primary" data-dialog-open="dialog-schedule-delivery">Jadwalkan pengiriman</button>
+                    @endcan
+                </div>
+            </div>
+
+            <nav class="tabs" style="margin-bottom:14px" aria-label="Submenu bahan ke produksi">
+                <a class="tab {{ $sub === 'kebutuhan' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'kebutuhan']) }}">Kebutuhan <span class="count-pill">{{ $workOverviews->count() }}</span></a>
+                <a class="tab {{ $sub === 'pengiriman' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman']) }}">Pengiriman <span class="count-pill">{{ $activeDeliveries->count() }}</span></a>
+                <a class="tab {{ $sub === 'riwayat' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'riwayat']) }}">Riwayat <span class="count-pill">{{ $historyDeliveries->count() + $legacyTransfers->count() }}</span></a>
+            </nav>
+
+            @if($sub === 'pengiriman')
                 <div class="table-wrap"><table class="wh-compact-table">
-                    <thead><tr><th>Dokumen STB / SPK</th><th>Penerima Produksi</th><th>Bahan diserahkan</th><th>Status fisik</th><th class="text-right">Bukti &amp; dokumen</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Tanggal &amp; waktu pengiriman</th>
+                            <th>Jumlah SPK</th>
+                            <th>Petugas Gudang</th>
+                            <th>Status</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        @foreach($recentTransfers as $transfer)
+                        @forelse($activeDeliveries as $delivery)
+                            <tr>
+                                <td>
+                                    <a class="document-link" href="{{ route('warehouse.deliveries.show', $delivery) }}">{{ $delivery->number }}</a>
+                                    <span class="subtext">{{ $delivery->scheduled_date->translatedFormat('d M Y') }} · {{ $delivery->scheduled_time }} WIB · {{ $delivery->time_remaining_label }}@if($delivery->is_additional) · Tambahan mendesak @endif</span>
+                                </td>
+                                <td>
+                                    <strong>{{ $delivery->spk_count }} SPK</strong>
+                                    <span class="subtext">{{ $delivery->material_kind_count }} jenis bahan</span>
+                                </td>
+                                <td>{{ $delivery->assignee?->name ?? 'Belum ditugaskan' }}</td>
+                                <td>
+                                    <x-badge :value="$delivery->label" :tone="$delivery->tone"/>
+                                    @if($delivery->has_transit_discrepancy)
+                                        <span class="subtext text-red">Terdapat selisih transit</span>
+                                    @endif
+                                </td>
+                                <td class="text-right">
+                                    <a class="btn btn-primary btn-sm" href="{{ route('warehouse.deliveries.show', $delivery) }}">Buka</a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5"><x-empty title="Belum ada pengiriman aktif" description="Kepala Gudang menjadwalkan pengiriman kolektif dari tab Kebutuhan atau tombol Jadwalkan pengiriman."/></td></tr>
+                        @endforelse
+                    </tbody>
+                </table></div>
+            @elseif($sub === 'riwayat')
+                <div class="table-wrap"><table class="wh-compact-table">
+                    <thead>
+                        <tr>
+                            <th>Dokumen / nomor pengiriman</th>
+                            <th>Tanggal</th>
+                            <th>Petugas Gudang</th>
+                            <th>Jumlah SPK</th>
+                            <th>Status penerimaan</th>
+                            <th class="text-right">Detail dokumen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($historyDeliveries as $delivery)
+                            <tr>
+                                <td>
+                                    <a class="document-link" href="{{ route('warehouse.deliveries.show', $delivery) }}">{{ $delivery->number }}</a>
+                                    @if($delivery->is_additional)
+                                        <span class="subtext">Pengiriman tambahan</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    {{ ($delivery->dispatched_at ?? $delivery->scheduled_date)->translatedFormat('d M Y') }}
+                                    <span class="subtext">{{ $delivery->scheduled_time }} WIB</span>
+                                </td>
+                                <td>{{ $delivery->dispatcher?->name ?? $delivery->assignee?->name ?? '—' }}</td>
+                                <td>
+                                    <strong>{{ $delivery->spk_count }} SPK</strong>
+                                    <span class="subtext">{{ $delivery->material_kind_count }} jenis bahan</span>
+                                </td>
+                                <td>
+                                    <x-badge :value="$delivery->label" :tone="$delivery->tone"/>
+                                    @if($delivery->has_transit_discrepancy)
+                                        <span class="subtext text-red">Ada selisih transit</span>
+                                    @endif
+                                </td>
+                                <td class="text-right">
+                                    <div class="table-actions" style="justify-content:flex-end">
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['material-delivery', $delivery->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ route('warehouse.deliveries.show', $delivery) }}">Detail</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                        @foreach($legacyTransfers as $transfer)
                             @php
                                 $hasTransit = $transfer->lines->contains(fn ($l) => $l->remaining > 0);
-                                $latestReceiptProof = $transfer->lines->flatMap->receipts->filter(fn ($r) => (bool) $r->bukti_terima_path)->sortByDesc('id')->first();
                             @endphp
                             <tr>
                                 <td>
                                     <a class="document-link" href="{{ route('transfers.show', $transfer) }}">{{ $transfer->number }}</a>
-                                    <span class="subtext">{{ $transfer->workOrder->number }} · {{ $transfer->issued_at?->format('d/m/Y H:i') }}</span>
+                                    <span class="subtext">Arsip STB langsung · {{ $transfer->workOrder->number }}</span>
                                 </td>
-                                <td>
-                                    <strong>{{ $transfer->workOrder->operator->name }}</strong>
-                                    <span class="subtext">Penyerah: {{ $transfer->issuer?->name ?? 'Gudang' }}</span>
-                                </td>
-                                <td>
-                                    @foreach($transfer->lines as $tLine)
-                                        <span class="subtext">{{ $tLine->requirement->item->name }} · {{ App\Support\Format::qty($tLine->quantity) }} {{ $tLine->requirement->item->unit }}</span>
-                                    @endforeach
-                                </td>
+                                <td>{{ $transfer->issued_at?->translatedFormat('d M Y H:i') }}</td>
+                                <td>{{ $transfer->issuer?->name ?? 'Gudang' }}</td>
+                                <td><strong>1 SPK</strong><span class="subtext">{{ $transfer->lines->count() }} jenis bahan</span></td>
                                 <td><x-badge :value="$transfer->label" :tone="$hasTransit ? 'yellow' : 'green'"/></td>
                                 <td class="text-right">
                                     <div class="table-actions" style="justify-content:flex-end">
                                         @if($transfer->bukti_keluar_path)
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a>
-                                        @endif
-                                        @if($latestReceiptProof)
-                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-proof', $latestReceiptProof->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti terima</a>
                                         @endif
                                         <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $transfer->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak STB</a>
                                         <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $transfer) }}">Detail</a>
@@ -531,10 +345,269 @@
                                 </td>
                             </tr>
                         @endforeach
+                        @if($historyDeliveries->isEmpty() && $legacyTransfers->isEmpty())
+                            <tr><td colspan="6"><x-empty title="Belum ada riwayat pengiriman" description="Pengiriman yang telah diterima lengkap atau dibatalkan tampil di sini."/></td></tr>
+                        @endif
                     </tbody>
                 </table></div>
-            </section>
-        @endif
+            @else
+                <div class="table-wrap"><table class="wh-compact-table">
+                    <thead>
+                        <tr>
+                            <th>Produk &amp; nomor SPK</th>
+                            <th>Jumlah jenis bahan</th>
+                            <th>Tenggat kebutuhan</th>
+                            <th>Status kesiapan</th>
+                            <th class="text-right">Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($workOverviews as $ov)
+                            @php
+                                $work = $ov['work'];
+                                $deadline = $ov['deadline_date'];
+                            @endphp
+                            <tr>
+                                <td>
+                                    <button type="button" class="spk-title-btn" data-dialog-open="dialog-spk-detail-{{ $work->id }}">{{ $work->productionRequest?->item?->name ?? '—' }}</button>
+                                    <span class="subtext">{{ $work->number }} · Operator: {{ $work->operator?->name ?? 'Produksi' }}</span>
+                                </td>
+                                <td>
+                                    <strong>{{ $ov['material_kind_count'] }} jenis bahan</strong>
+                                    @if($ov['addition_pending_count'] > 0)
+                                        <span class="subtext">+ {{ $ov['addition_pending_count'] }} tambahan bahan</span>
+                                    @endif
+                                </td>
+                                <td class="tabular-nums">
+                                    @if($deadline)
+                                        <strong>Tenggat: {{ $deadline->translatedFormat('d M Y') }}</strong>
+                                        <span class="subtext">Rek. kirim: {{ $ov['recommended_date']->translatedFormat('d M Y') }}</span>
+                                    @else
+                                        <span class="subtext">Rek. kirim: {{ $ov['recommended_date']->translatedFormat('d M Y') }}</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <x-badge :value="$ov['readiness_label']" :tone="$ov['readiness_tone']"/>
+                                    @if(! empty($ov['shortfall_labels']))
+                                        <span class="subtext text-red">{{ implode(' · ', $ov['shortfall_labels']) }}</span>
+                                    @endif
+                                </td>
+                                <td class="text-right">
+                                    <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-spk-detail-{{ $work->id }}">Detail</button>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5"><x-empty title="Tidak ada kebutuhan bahan aktif" description="Kebutuhan bahan muncul otomatis setelah Kepala Produksi menerbitkan SPK."/></td></tr>
+                        @endforelse
+                    </tbody>
+                </table></div>
+            @endif
+
+            @foreach($workOverviews as $ov)
+                @php
+                    $work = $ov['work'];
+                    $urgentAdditions = collect($ov['lines'])->filter(fn ($row) => $row['kind'] === 'addition' && $row['requirement']->initial_remaining <= 0 && $row['remaining'] > 0 && $row['free_stock'] > 0);
+                @endphp
+                <x-dialog :id="'dialog-spk-detail-'.$work->id" :title="'Rincian kebutuhan bahan · '.$work->number" class="dialog-wide">
+                    <div class="payment-summary-strip" style="margin-bottom:12px">
+                        <div>
+                            <span>Produk</span>
+                            <strong>{{ $work->productionRequest?->item?->name ?? 'Produksi' }}</strong>
+                        </div>
+                        <div>
+                            <span>Operator tujuan</span>
+                            <strong>{{ $work->operator?->name ?? 'Produksi' }}</strong>
+                        </div>
+                        <div class="is-highlight">
+                            <span>Kesiapan</span>
+                            <strong>{{ $ov['readiness_label'] }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap"><table class="wh-compact-table">
+                        <thead>
+                            <tr>
+                                <th>Bahan baku</th>
+                                <th class="text-right">Kebutuhan</th>
+                                <th class="text-right">Stok bebas</th>
+                                <th class="text-right">Sudah diserahkan</th>
+                                <th class="text-right">Sisa kebutuhan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($ov['lines'] as $row)
+                                @php
+                                    $item = $row['item'];
+                                    $short = max(0.0, round($row['unscheduled'] - $row['free_stock'], 3));
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <strong>{{ $row['name'] }}</strong>
+                                        @if($row['reason_label'])
+                                            <span class="subtext">{{ $row['reason_label'] }}</span>
+                                        @endif
+                                        @if($short > 0)
+                                            <span class="subtext text-red">Kurang {{ App\Support\Format::qty($short) }} {{ $row['unit'] }}</span>
+                                            @if(($purchasePlans->get($item->id)['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
+                                                <a class="btn-link" href="{{ route('purchases.create', ['item_id' => $item->id, 'recommendation' => 1]) }}">Ajukan pengadaan <x-icon name="arrow"/></a>
+                                            @else
+                                                <a class="btn-link" href="{{ route('inventory.show', $item) }}#rencana-pasokan">Rencana pasokan <x-icon name="arrow"/></a>
+                                            @endif
+                                        @endif
+                                    </td>
+                                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($row['need']) }} {{ $row['unit'] }}</td>
+                                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($row['free_stock']) }} {{ $row['unit'] }}</td>
+                                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($row['issued']) }} {{ $row['unit'] }}</td>
+                                    <td class="text-right tabular-nums">
+                                        {{ App\Support\Format::qty($row['remaining']) }} {{ $row['unit'] }}
+                                        @if($row['scheduled'] > 0)
+                                            <span class="subtext">Terjadwal: {{ App\Support\Format::qty($row['scheduled']) }} {{ $row['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table></div>
+
+                    @can('warehouse.execute')
+                        @if($urgentAdditions->isNotEmpty())
+                            @foreach($urgentAdditions as $uRow)
+                                @php
+                                    $addition = $uRow['addition'];
+                                    $uItem = $uRow['item'];
+                                    $uQty = min((float) $addition->remaining, (float) $uItem->available);
+                                @endphp
+                                <form method="post" action="{{ route('warehouse.material.addition', $addition) }}" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border, #e5e7eb)">
+                                    <x-token/>
+                                    <p style="margin-bottom:8px"><strong>Tambahan mendesak: {{ $uItem->name }}</strong> · {{ $uRow['reason_label'] }} ({{ App\Support\Format::qty($addition->remaining) }} {{ $uRow['unit'] }})</p>
+                                    <div class="form-grid">
+                                        <x-field :dialog="'dialog-spk-detail-'.$work->id" :label="'Serahkan tambahan ('.$uRow['unit'].')'" name="quantity" :input-id="'detail-add-'.$addition->id" type="number" step="0.001" min="0.001" :max="$uQty" :value="$uQty" required/>
+                                        <x-field :dialog="'dialog-spk-detail-'.$work->id" label="Catatan (opsional)" name="notes" :input-id="'detail-add-note-'.$addition->id" maxlength="2000"/>
+                                    </div>
+                                    <div class="form-actions" style="margin-top:8px">
+                                        <button class="btn btn-primary btn-sm" type="submit">Serahkan tambahan</button>
+                                    </div>
+                                </form>
+                            @endforeach
+                        @endif
+                    @endcan
+
+                    <div class="form-actions dialog-actions" style="margin-top:14px">
+                        <button type="button" class="btn btn-outline" data-dialog-close>Tutup</button>
+                        @can('production.view')
+                            <a class="btn btn-outline" href="{{ route('production.show', $work) }}">Buka halaman SPK</a>
+                        @endcan
+                    </div>
+                </x-dialog>
+            @endforeach
+
+            @can('warehouse.manage')
+                @php
+                    $hasSelectedPartial = collect($workOverviews)->contains(
+                        fn ($ov) => ! $ov['can_schedule_full'] && in_array($ov['work']->id, (array) old('work_order_ids', []))
+                    ) || (bool) old('allow_partial');
+                    $initialDateHasRoutine = in_array(old('scheduled_date', $defaultScheduleDate), $routineDates ?? [], true) || (bool) old('is_additional');
+                @endphp
+                <x-dialog id="dialog-schedule-delivery" title="Jadwalkan pengiriman bahan kolektif" class="dialog-wide">
+                    <form method="post" action="{{ route('warehouse.deliveries.schedule') }}" class="payment-modal-form delivery-modal-stack"
+                        data-schedule-delivery-form data-routine-dates='@json($routineDates ?? [])'>
+                        <x-token/>
+                        <input type="hidden" name="_dialog" value="dialog-schedule-delivery">
+
+                        <div class="delivery-date-row">
+                            <x-field dialog="dialog-schedule-delivery" label="Tanggal pengiriman" name="scheduled_date" input-id="sched-date" type="date" :value="$defaultScheduleDate" required/>
+                            <x-field dialog="dialog-schedule-delivery" label="Waktu" name="scheduled_time" input-id="sched-time" type="time" value="08:00" required/>
+                            <div class="field">
+                                <label for="sched-clerk">Petugas Gudang yang ditugaskan</label>
+                                <select id="sched-clerk" name="assigned_to" required>
+                                    @foreach($clerks as $clerk)
+                                        <option value="{{ $clerk->id }}" @selected(old('assigned_to') == $clerk->id)>{{ $clerk->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('assigned_to')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label>Pilih SPK untuk pengiriman ini</label>
+                            <div class="delivery-spk-scroll"><table class="wh-compact-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:36px"></th>
+                                        <th>SPK &amp; Produk</th>
+                                        <th>Jenis</th>
+                                        <th>Tenggat &amp; Rek. kirim</th>
+                                        <th>Kesiapan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($workOverviews as $ov)
+                                        @php
+                                            $work = $ov['work'];
+                                            $selectable = $ov['can_schedule_full'] || $ov['can_schedule_partial'];
+                                        @endphp
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" name="work_order_ids[]" value="{{ $work->id }}"
+                                                    data-needs-partial="{{ $ov['can_schedule_full'] ? '0' : '1' }}"
+                                                    @disabled(! $selectable)
+                                                    @checked(in_array($work->id, (array) old('work_order_ids', $ov['can_schedule_full'] ? [$work->id] : [])) )
+                                                    aria-label="Pilih {{ $work->number }}">
+                                            </td>
+                                            <td>
+                                                <strong>{{ $work->number }}</strong>
+                                                <span class="subtext">{{ $work->productionRequest?->item?->name ?? '—' }} · {{ $work->operator?->name ?? 'Operator' }}</span>
+                                            </td>
+                                            <td>{{ $ov['material_kind_count'] }} jenis</td>
+                                            <td class="tabular-nums">
+                                                <span>{{ $ov['deadline_date']?->translatedFormat('d M') ?? '—' }}</span>
+                                                <span class="subtext">Rek. {{ $ov['recommended_date']->translatedFormat('d M') }}</span>
+                                            </td>
+                                            <td>
+                                                <x-badge :value="$ov['readiness_label']" :tone="$ov['readiness_tone']"/>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="5"><span class="subtext">Tidak ada SPK dengan kebutuhan bahan yang siap dijadwalkan.</span></td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table></div>
+                            @error('work_order_ids')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+
+                        <div class="delivery-options-stack" data-delivery-options-stack @unless($hasSelectedPartial || $initialDateHasRoutine) hidden @endunless>
+                            <div data-partial-wrap @unless($hasSelectedPartial) hidden @endunless>
+                                <label class="checkbox-line">
+                                    <input type="checkbox" name="allow_partial" value="1" @checked(old('allow_partial'))>
+                                    <span>Izinkan penjadwalan sebagian untuk SPK yang stoknya belum penuh</span>
+                                </label>
+                            </div>
+                            <div data-additional-wrap @unless($initialDateHasRoutine) hidden @endunless>
+                                <label class="checkbox-line">
+                                    <input type="checkbox" name="is_additional" value="1" data-additional-toggle @checked(old('is_additional'))>
+                                    <span>Pengiriman tambahan mendesak (pada tanggal ini sudah terdapat jadwal pengiriman rutin)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div data-additional-reason-wrap @unless(old('is_additional')) hidden @endunless>
+                            <x-field dialog="dialog-schedule-delivery" label="Alasan pengiriman tambahan (wajib jika mendesak)" name="additional_reason" input-id="sched-add-reason" maxlength="500" placeholder="Contoh: Kebutuhan mendesak / pengiriman sisa setelah pasokan datang / rework"/>
+                        </div>
+
+                        <x-field dialog="dialog-schedule-delivery" label="Catatan pengiriman (opsional)" name="notes" input-id="sched-notes" type="textarea" rows="2" maxlength="2000" placeholder="Instruksi penyiapan atau pengantaran ke Area Produksi"/>
+
+                        @if(old('_dialog') === 'dialog-schedule-delivery')
+                            @error('operation')<p class="field-error">{{ $message }}</p>@enderror
+                        @endif
+
+                        <div class="form-actions dialog-actions">
+                            <button type="button" class="btn btn-outline" data-dialog-close>Batal</button>
+                            <button type="submit" class="btn btn-primary" @disabled($workOverviews->isEmpty() || $clerks->isEmpty())>Simpan jadwal pengiriman</button>
+                        </div>
+                    </form>
+                </x-dialog>
+            @endcan
+        </section>
     @else
         <section class="panel section-gap" id="pengiriman">
             <div class="panel-header">

@@ -298,7 +298,7 @@ class DashboardController extends Controller
                 ->when($user->cannot('sales.view'), fn ($query) => $query->whereIn('status', ['confirmed', 'completed']))->limit(12)->get();
             $results[] = ['label' => $user->can('sales.view') ? 'Pesanan' : 'Pemenuhan pesanan', 'rows' => $orders, 'route' => 'orders.show', 'icon' => 'bag'];
         }
-        if ($user->canAny(['production.view', 'warehouse.execute'])) {
+        if ($user->can('production.view')) {
             $works = WorkOrder::where('number', 'like', $q)
                 ->when($user->role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->limit(12)->get();
             $results[] = ['label' => 'SPK', 'rows' => $works, 'route' => 'production.show', 'icon' => 'factory'];

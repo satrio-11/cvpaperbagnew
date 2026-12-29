@@ -105,13 +105,12 @@ class MaterialHandoverProofTest extends TestCase
     {
         $material = $this->work->materials->firstOrFail();
 
-        $this->actingAs($this->users['clerk'])
+        $this->actingAs($this->users['warehouse'])
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
             ->assertOk()
-            ->assertSee('dialog-issue-work-'.$this->work->id, false)
-            ->assertSee('data-proof-form="work-issue"', false)
-            ->assertSee('Gunakan contoh bukti')
-            ->assertSee('Cetak STB');
+            ->assertSee('Jadwalkan pengiriman')
+            ->assertSee('dialog-spk-detail-'.$this->work->id, false)
+            ->assertSee('Siap dijadwalkan');
 
         // Unsigned STB print preview has blank signature slots ("berkas belum di-ttd")
         $previewResponse = $this->actingAs($this->users['clerk'])
@@ -156,9 +155,9 @@ class MaterialHandoverProofTest extends TestCase
         $this->actingAs($this->users['sales'])->get(route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]))->assertForbidden();
         $this->actingAs($this->users['qc'])->get(route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]))->assertForbidden();
 
-        // Warehouse tasks page now displays STB history & proof link
+        // Warehouse Riwayat sub-tab displays legacy STB history & proof link cleanly separated from active needs
         $this->actingAs($this->users['clerk'])
-            ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
+            ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'riwayat']))
             ->assertOk()
             ->assertSee($transfer->number)
             ->assertSee('Lihat bukti kirim')
@@ -202,7 +201,7 @@ class MaterialHandoverProofTest extends TestCase
         $this->assertNotNull($receipt->bukti_terima_path);
         Storage::disk('local')->assertExists($receipt->bukti_terima_path);
         $this->actingAs($this->users['clerk'])
-            ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
+            ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'riwayat']))
             ->assertOk()
             ->assertSee('Lihat bukti kirim');
     }
@@ -316,15 +315,16 @@ class MaterialHandoverProofTest extends TestCase
         ], (string) Str::uuid());
         $multiWork = WorkOrder::with('materials.item')->findOrFail($multiWorkId);
 
-        // Tasks page shows 1 grouped row for multiWork (plus 1 row for $this->work = 2 SPK groups)
-        $tasks = $this->actingAs($this->users['clerk'])
+        // Tasks page shows 1 compact SPK row in Kebutuhan and full materials in its Detail modal
+        $tasks = $this->actingAs($this->users['warehouse'])
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
             ->assertOk()
-            ->assertSee('dialog-issue-work-'.$multiWork->id, false)
-            ->assertSee('Serahkan semua bahan')
+            ->assertSee('dialog-spk-detail-'.$multiWork->id, false)
+            ->assertSee('3 jenis bahan')
             ->assertSee($paper->name)
             ->assertSee($rope->name);
-        $this->assertSame(1, substr_count($tasks->getContent(), 'data-dialog-open="dialog-issue-work-'.$multiWork->id.'"'));
+        $this->assertSame(2, substr_count($tasks->getContent(), 'data-dialog-open="dialog-spk-detail-'.$multiWork->id.'"'));
+        $tasks->assertDontSee(route('production.show', $multiWork), false);
 
         // Batch sample PNG & batch unsigned STB preview both work for all 3 lines
         $linesPayload = $multiWork->materials->map(fn ($m) => [

@@ -14,6 +14,11 @@ class MaterialTransfer extends Record
         return $this->belongsTo(WorkOrder::class);
     }
 
+    public function delivery()
+    {
+        return $this->belongsTo(MaterialDelivery::class, 'material_delivery_id');
+    }
+
     public function lines()
     {
         return $this->hasMany(MaterialTransferLine::class);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditEvent;
 use App\Models\Item;
 use App\Models\MaterialAddition;
+use App\Models\MaterialDelivery;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialReturn;
 use App\Models\MaterialTransfer;
@@ -16,7 +17,9 @@ use App\Models\PurchaseReceipt;
 use App\Models\ShipmentLine;
 use App\Models\Shipment;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Models\WorkOrder;
+use App\Services\MaterialDeliveryService;
 use App\Services\Warehouse;
 use App\Support\MaterialPurchasePlan;
 use App\Support\SampleDeliveryProof;
@@ -105,6 +108,7 @@ class WarehouseController extends Controller
         $filters = $request->validate([
             'group' => 'nullable|in:in,out,returns',
             'tab' => 'nullable|in:pembelian,produksi,sisa,retur,bahan,pelanggan',
+            'sub' => 'nullable|in:kebutuhan,pengiriman,riwayat',
             'q' => 'nullable|string|max:100',
         ]);
         $rawGroup = $filters['group'] ?? 'in';
@@ -112,6 +116,7 @@ class WarehouseController extends Controller
         $validTabs = $group === 'in' ? ['pembelian', 'produksi', 'sisa', 'retur'] : ['pelanggan', 'bahan'];
         $defaultTab = $rawGroup === 'returns' ? 'retur' : ($group === 'in' ? 'produksi' : 'pelanggan');
         $tab = in_array($filters['tab'] ?? null, $validTabs, true) ? $filters['tab'] : $defaultTab;
+        $sub = $filters['sub'] ?? 'kebutuhan';
 
         $materials = collect();
         $outputs = collect();
@@ -121,6 +126,13 @@ class WarehouseController extends Controller
         $purchases = collect();
         $purchasePlans = collect();
         $recentTransfers = collect();
+        $workOverviews = collect();
+        $activeDeliveries = collect();
+        $historyDeliveries = collect();
+        $legacyTransfers = collect();
+        $clerks = collect();
+        $routineDates = [];
+        $defaultScheduleDate = MaterialDeliveryService::nextWorkingDay(today())->toDateString();
 
         if ($group === 'in') {
             $purchases = \App\Models\PurchaseOrder::with(['supplier', 'lines.item'])
@@ -134,15 +146,66 @@ class WarehouseController extends Controller
                 ->whereNull('cancelled_at')->latest('id')->get()->filter(fn ($r) => $r->remaining > 0);
             $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         } else {
-            $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.operator', 'workOrder.productionRequest.item', 'additions.stage'])->awaitingIssue()->get();
+            $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.operator', 'workOrder.productionRequest.item', 'workOrder.materials.item', 'workOrder.materialAdditions.requirement.item', 'workOrder.materialAdditions.stage', 'workOrder.materialTransfers.lines.receipts', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
-            $recentTransfers = MaterialTransfer::with(['workOrder.operator', 'workOrder.productionRequest.item', 'issuer', 'lines.requirement.item', 'lines.receipts'])
+
+            $scheduledByItem = MaterialDeliveryService::scheduledReservedByItem();
+            $scheduledByReq = MaterialDeliveryService::scheduledByRequirement();
+            $scheduledByAdd = MaterialDeliveryService::scheduledByAddition();
+
+            $workOverviews = $materials->groupBy('work_order_id')
+                ->map(fn ($groupRows) => MaterialDeliveryService::workOrderMaterialOverview(
+                    $groupRows->first()->workOrder,
+                    $scheduledByItem,
+                    $scheduledByReq,
+                    $scheduledByAdd
+                ))
+                ->sortBy(fn ($ov) => $ov['deadline_date']?->timestamp ?? PHP_INT_MAX)
+                ->values();
+
+            $allDeliveries = MaterialDelivery::with([
+                'assignee',
+                'creator',
+                'dispatcher',
+                'items.workOrder.operator',
+                'items.workOrder.productionRequest.item',
+                'items.requirement.item',
+                'transfers.workOrder.operator',
+                'transfers.lines.receipts',
+            ])->latest('scheduled_date')->latest('id')->get();
+
+            $activeDeliveries = $allDeliveries
+                ->filter(fn ($d) => in_array($d->status_code, ['scheduled', 'in_delivery', 'partial'], true))
+                ->sortBy(fn ($d) => $d->scheduled_date->format('Y-m-d').' '.$d->scheduled_time)
+                ->values();
+
+            $historyDeliveries = $allDeliveries
+                ->filter(fn ($d) => in_array($d->status_code, ['completed', 'cancelled'], true))
+                ->values();
+
+            $legacyTransfers = MaterialTransfer::with(['workOrder.operator', 'workOrder.productionRequest.item', 'issuer', 'lines.requirement.item', 'lines.receipts'])
+                ->whereNull('material_delivery_id')
                 ->whereNotNull('issued_at')
                 ->whereNull('cancelled_at')
                 ->latest('issued_at')
                 ->latest('id')
-                ->take(10)
+                ->take(15)
                 ->get();
+
+            $clerks = User::where('role', 'clerk')->where('active', true)->orderBy('name')->get(['id', 'name']);
+
+            $routineDates = $allDeliveries
+                ->filter(fn ($d) => ! $d->cancelled_at && ! $d->is_additional)
+                ->map(fn ($d) => $d->scheduled_date->toDateString())
+                ->unique()
+                ->values()
+                ->all();
+
+            $firstReady = $workOverviews->first(fn ($ov) => $ov['can_schedule_full']);
+            if ($firstReady) {
+                $defaultScheduleDate = $firstReady['recommended_date']->toDateString();
+            }
+
             $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
@@ -150,7 +213,7 @@ class WarehouseController extends Controller
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
         }
 
-        return view('warehouse.tasks', compact('group', 'tab', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers'));
+        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'routineDates', 'defaultScheduleDate'));
     }
 
     public function sampleWorkOrderProof(Request $r, WorkOrder $work)

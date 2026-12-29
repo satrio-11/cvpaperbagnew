@@ -414,7 +414,13 @@ document.addEventListener('DOMContentLoaded', () => {
           if (addInput?.value) params.set(`lines[${idx}][addition_id]`, addInput.value);
           params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
         });
-      } else if (mode === 'stb-receipt') {
+      } else if (mode === 'delivery-dispatch') {
+        form.querySelectorAll('input[name^="lines["][name$="[delivery_item_id]"]').forEach((idInput, idx) => {
+          const qtyInput = form.querySelector(`[name="lines[${idx}][quantity]"]`);
+          params.set(`lines[${idx}][delivery_item_id]`, idInput.value);
+          params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
+        });
+      } else if (mode === 'stb-receipt' || mode === 'delivery-receipt') {
         form.querySelectorAll('input[name^="lines["][name$="[line_id]"]').forEach((idInput, idx) => {
           const qtyInput = form.querySelector(`[name="lines[${idx}][quantity]"]`);
           params.set(`lines[${idx}][line_id]`, idInput.value);
@@ -427,9 +433,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'contoh-serah-terima-'
         : (mode === 'agreement'
           ? 'contoh-kesepakatan-'
-          : (mode === 'material-issue' || mode === 'work-issue' || mode === 'stb-dispatch'
+          : (mode === 'material-issue' || mode === 'work-issue' || mode === 'stb-dispatch' || mode === 'delivery-dispatch'
             ? 'contoh-serah-bahan-'
-            : (mode === 'stb-receipt' ? 'contoh-terima-bahan-' : 'contoh-penerimaan-')));
+            : (mode === 'stb-receipt' || mode === 'delivery-receipt' ? 'contoh-terima-bahan-' : 'contoh-penerimaan-')));
       const filename = prefix + docNo + '.png';
       sampleBtn.disabled = true;
       try {
@@ -1847,3 +1853,58 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+(() => {
+  document.querySelectorAll('[data-schedule-delivery-form]').forEach((form) => {
+    const routineDates = JSON.parse(form.dataset.routineDates || '[]');
+    const dateInput = form.querySelector('#sched-date');
+    const spkChecks = Array.from(form.querySelectorAll('input[name="work_order_ids[]"]'));
+    const optionsStack = form.querySelector('[data-delivery-options-stack]');
+    const partialWrap = form.querySelector('[data-partial-wrap]');
+    const partialInput = partialWrap?.querySelector('input[type="checkbox"]');
+    const addWrap = form.querySelector('[data-additional-wrap]');
+    const toggle = form.querySelector('[data-additional-toggle]');
+    const reasonWrap = form.querySelector('[data-additional-reason-wrap]');
+    const reasonInput = reasonWrap?.querySelector('input, textarea');
+
+    const sync = () => {
+      const anyNeedsPartial = spkChecks.some((cb) => cb.checked && cb.dataset.needsPartial === '1');
+      if (partialWrap) {
+        partialWrap.hidden = !anyNeedsPartial;
+        if (!anyNeedsPartial && partialInput) partialInput.checked = false;
+      }
+
+      const dateHasRoutine = dateInput ? routineDates.includes(dateInput.value) : false;
+      if (addWrap) {
+        addWrap.hidden = !dateHasRoutine;
+        if (!dateHasRoutine && toggle) toggle.checked = false;
+      }
+
+      if (optionsStack) {
+        optionsStack.hidden = (!anyNeedsPartial) && (!dateHasRoutine);
+      }
+
+      const showReason = Boolean(toggle?.checked && dateHasRoutine);
+      if (reasonWrap) reasonWrap.hidden = !showReason;
+      if (reasonInput) reasonInput.required = showReason;
+    };
+
+    dateInput?.addEventListener('change', sync);
+    toggle?.addEventListener('change', sync);
+    spkChecks.forEach((cb) => cb.addEventListener('change', sync));
+    sync();
+  });
+
+  document.querySelectorAll('[data-standalone-additional-toggle]').forEach((toggle) => {
+    const form = toggle.closest('form');
+    const wrap = form?.querySelector('[data-additional-reason-wrap]');
+    const input = wrap?.querySelector('input, textarea');
+    const sync = () => {
+      if (!wrap) return;
+      wrap.hidden = !toggle.checked;
+      if (input) input.required = toggle.checked;
+    };
+    toggle.addEventListener('change', sync);
+    sync();
+  });
+})();

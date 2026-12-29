@@ -741,6 +741,15 @@ class SalesController extends Controller
         } elseif ($kind === 'shipment-receipt-proof') {
             Gate::authorize('sales.fulfillment');
             $path = Shipment::findOrFail($id)->bukti_penerimaan_path;
+        } elseif ($kind === 'delivery-dispatch-proof' || $kind === 'delivery-dispatch-sig') {
+            Gate::authorize('transfers.view');
+            $delivery = \App\Models\MaterialDelivery::with(['items.workOrder', 'transfers.workOrder'])->findOrFail($id);
+            if ($request->user()->role === 'operator') {
+                $allowed = $delivery->items->contains(fn ($r) => (int) ($r->workOrder?->operator_id) === (int) $request->user()->id)
+                    || $delivery->transfers->contains(fn ($t) => (int) ($t->workOrder?->operator_id) === (int) $request->user()->id);
+                abort_unless($allowed, 403);
+            }
+            $path = $kind === 'delivery-dispatch-sig' ? $delivery->ttd_pengirim_path : $delivery->bukti_keluar_path;
         } elseif ($kind === 'transfer-dispatch-proof') {
             Gate::authorize('transfers.view');
             $transfer = \App\Models\MaterialTransfer::with('workOrder')->findOrFail($id);
@@ -821,6 +830,8 @@ class SalesController extends Controller
             'shipment-dispatch-proof',
             'shipment-receipt-sig',
             'shipment-receipt-proof',
+            'delivery-dispatch-proof',
+            'delivery-dispatch-sig',
             'transfer-dispatch-proof',
             'transfer-sender-sig',
             'transfer-receipt-sig',

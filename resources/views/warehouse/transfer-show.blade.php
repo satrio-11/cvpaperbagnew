@@ -5,7 +5,7 @@
 <div class="page-heading">
     <div>
         <h1>{{ $transfer->number }}</h1>
-        <p>{{ $transfer->workOrder->number }} · {{ $transfer->workOrder->operator->name }}</p>
+        <p>{{ $transfer->workOrder->number }} · {{ $transfer->workOrder->operator->name }}@if($transfer->material_delivery_id && $transfer->delivery) · Pengiriman <a href="{{ auth()->user()->can('warehouse.view') ? route('warehouse.deliveries.show', $transfer->delivery) : route('transfers.delivery', $transfer->delivery) }}">{{ $transfer->delivery->number }}</a>@endif</p>
     </div>
     <div class="heading-actions">
         <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['transfer', $transfer->id]) }}"><x-icon name="print"/>Cetak STB</a>
@@ -50,9 +50,9 @@
                 @php
                     $pendingLines = $transfer->lines->where('remaining', '>', 0)->values();
                 @endphp
-                @if(auth()->user()->canAny(['production.manage', 'production.operate']))
+                @if(auth()->user()->can('production.operate') && (int) $transfer->workOrder->operator_id === (int) auth()->id())
                     <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-stb-receive-all">
-                        Konfirmasi terima bahan
+                        Terima bahan
                     </button>
                 @endif
                 @can('transfers.discrepancy')
@@ -71,7 +71,11 @@
     <div class="panel-body">
         <div class="heading-actions">
             <x-badge :value="$transfer->label" :tone="$transfer->cancelled_at ? 'gray' : ($transfer->issued_at ? ($totalRemaining > 0 ? 'yellow' : 'green') : 'blue')"/>
-            <a class="btn-link" href="{{ route('production.show', $transfer->workOrder) }}"><x-icon name="link"/>Buka SPK {{ $transfer->workOrder->number }}</a>
+            @can('production.view')
+                <a class="btn-link" href="{{ route('production.show', $transfer->workOrder) }}"><x-icon name="link"/>Buka SPK {{ $transfer->workOrder->number }}</a>
+            @else
+                <span class="badge badge-gray">SPK {{ $transfer->workOrder->number }}</span>
+            @endcan
             @if($transfer->bukti_keluar_path)
                 <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a>
             @endif
@@ -177,7 +181,7 @@
 @php
     $pendingReceiveLines = $transfer->lines->where('remaining', '>', 0)->values();
 @endphp
-@if($transfer->issued_at && ! $transfer->cancelled_at && $pendingReceiveLines->isNotEmpty() && $transfer->workOrder->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
+@if($transfer->issued_at && ! $transfer->cancelled_at && $pendingReceiveLines->isNotEmpty() && $transfer->workOrder->status !== 'closed' && auth()->user()->can('production.operate') && (int) $transfer->workOrder->operator_id === (int) auth()->id())
     @php
         $stbAllProofId = 'stb-proof-all-'.$transfer->id;
         $stbReceiveSampleEnabled = App\Support\SampleMaterialProof::enabled();

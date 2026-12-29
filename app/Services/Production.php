@@ -280,7 +280,7 @@ class Production extends Operation
                 'addition_requested',
                 'Permintaan bahan tambahan',
                 $work->number.' · '.$item->name.' ('.\App\Support\Format::qty($addition->quantity).' '.$item->unit.').',
-                route('production.show', $work).'#bahan-tambahan',
+                route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']),
                 'work',
                 $work->id,
                 $this->actor

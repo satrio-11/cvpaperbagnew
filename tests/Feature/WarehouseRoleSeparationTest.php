@@ -126,9 +126,7 @@ class WarehouseRoleSeparationTest extends TestCase
             ->assertDontSee('dialog-wh-sth-'.$this->work->id, false);
 
         $this->actingAs($head)->get(route('production.show', $this->work))
-            ->assertOk()
-            ->assertDontSee('Konfirmasi terima hasil')
-            ->assertDontSee('Konfirmasi Terima Hasil (STH)');
+            ->assertForbidden();
 
         // Head is STRICTLY FORBIDDEN on backend execution routes
         $this->actingAs($head)->post(route('warehouse.output', $this->work), [

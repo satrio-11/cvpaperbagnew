@@ -96,6 +96,37 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    material_deliveries {
+        integer id PK
+        varchar number
+        date scheduled_date
+        varchar scheduled_time
+        tinyint_1_ is_additional
+        text additional_reason
+        integer assigned_to FK
+        integer created_by FK
+        integer dispatched_by FK
+        datetime dispatched_at
+        integer cancelled_by FK
+        datetime cancelled_at
+        text cancel_reason
+        text notes
+        varchar bukti_keluar_path
+        varchar ttd_pengirim_path
+        datetime created_at
+        datetime updated_at
+    }
+    material_delivery_items {
+        integer id PK
+        integer material_delivery_id FK
+        integer work_order_id FK
+        integer material_requirement_id FK
+        integer material_addition_id FK
+        numeric planned_quantity
+        numeric dispatched_quantity
+        datetime created_at
+        datetime updated_at
+    }
     material_requirements {
         integer id PK
         integer work_order_id FK
@@ -183,6 +214,8 @@ erDiagram
         datetime cancelled_at
         integer cancelled_by FK
         varchar ttd_pengirim_path
+        varchar bukti_keluar_path
+        integer material_delivery_id FK
     }
     operations {
         varchar token PK
@@ -382,6 +415,7 @@ erDiagram
         integer inspected_by FK
         datetime created_at
         datetime updated_at
+        varchar bukti_qc_path
     }
     qc_submissions {
         integer id PK
@@ -568,6 +602,14 @@ erDiagram
     qc_submissions |o--o{ material_additions : "qc_submission_id"
     stages ||--o{ material_additions : "stage_id"
     material_requirements ||--o{ material_additions : "material_requirement_id"
+    users |o--o{ material_deliveries : "cancelled_by"
+    users |o--o{ material_deliveries : "dispatched_by"
+    users ||--o{ material_deliveries : "created_by"
+    users ||--o{ material_deliveries : "assigned_to"
+    material_additions |o--o{ material_delivery_items : "material_addition_id"
+    material_requirements ||--o{ material_delivery_items : "material_requirement_id"
+    work_orders ||--o{ material_delivery_items : "work_order_id"
+    material_deliveries ||--o{ material_delivery_items : "material_delivery_id"
     items ||--o{ material_requirements : "item_id"
     work_orders ||--o{ material_requirements : "work_order_id"
     material_requirements ||--o{ material_return_lines : "material_requirement_id"
@@ -583,10 +625,11 @@ erDiagram
     material_additions |o--o{ material_transfer_lines : "material_addition_id"
     users ||--o{ material_transfer_receipts : "received_by"
     material_transfer_lines ||--o{ material_transfer_receipts : "material_transfer_line_id"
-    users |o--o{ material_transfers : "cancelled_by"
-    work_orders ||--o{ material_transfers : "work_order_id"
-    users ||--o{ material_transfers : "created_by"
+    material_deliveries |o--o{ material_transfers : "material_delivery_id"
     users |o--o{ material_transfers : "issued_by"
+    users ||--o{ material_transfers : "created_by"
+    work_orders ||--o{ material_transfers : "work_order_id"
+    users |o--o{ material_transfers : "cancelled_by"
     users ||--o{ operations : "user_id"
     items ||--o{ order_lines : "item_id"
     orders ||--o{ order_lines : "order_id"

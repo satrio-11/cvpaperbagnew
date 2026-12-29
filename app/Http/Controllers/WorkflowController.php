@@ -45,12 +45,32 @@ class WorkflowController extends Controller
     public function transfers(Request $request)
     {
         Gate::authorize('transfers.view');
-        $transfers = MaterialTransfer::with(['workOrder.operator', 'lines.requirement.item', 'lines.receipts'])
-            ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
+        $user = $request->user();
+        $transferTab = in_array($request->query('tab'), ['pengiriman', 'stb'], true)
+            ? $request->query('tab')
+            : ($request->query('status') === 'pending' ? 'stb' : 'pengiriman');
+
+        $deliveries = \App\Models\MaterialDelivery::with([
+            'assignee',
+            'dispatcher',
+            'items.workOrder.productionRequest.item',
+            'items.workOrder.operator',
+            'transfers.workOrder',
+            'transfers.lines.receipts',
+        ])
+            ->whereNull('cancelled_at')
+            ->when($user->role === 'operator', fn ($q) => $q->whereHas('items.workOrder', fn ($w) => $w->where('operator_id', $user->id)))
+            ->latest('scheduled_date')
+            ->latest('id')
+            ->take(15)
+            ->get();
+
+        $transfers = MaterialTransfer::with(['workOrder.operator', 'delivery', 'lines.requirement.item', 'lines.receipts'])
+            ->when($user->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $user->id)))
             ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id)')))
             ->latest('id')->paginate(12)->withQueryString();
 
-        return view('warehouse.transfers', compact('transfers'));
+        return view('warehouse.transfers', compact('transfers', 'deliveries', 'transferTab'));
     }
 
     public function transfer(MaterialTransfer $transfer)

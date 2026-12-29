@@ -24,7 +24,7 @@
     $handoverAvailableGuide = max(0, $work->final_passed - max($submittedTotalGuide, $work->received));
     $pendingSthUnitsGuide = max(0, $work->final_passed - $work->received);
     $canOperateWork = auth()->user()->can('production.operate') && $work->operator_id === auth()->id();
-    $canReceiveStb = auth()->user()->can('production.manage') || $canOperateWork;
+    $canReceiveStb = $canOperateWork;
 
     $activeStage = null;
     if ($work->status !== 'closed' && $materialsReady && ! $held) {
@@ -170,21 +170,41 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
             <div>
-                <strong>Bahan dikirim Gudang ({{ $firstPendingStb->number }}) — konfirmasi penerimaan fisik.</strong>
+                <strong>Bahan dikirim Gudang ({{ $firstPendingStb->number }}@if($firstPendingStb->material_delivery_id && $firstPendingStb->delivery) · {{ $firstPendingStb->delivery->number }}@endif) — konfirmasi penerimaan fisik.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
             @if($canReceiveStb)
-                <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">Konfirmasi terima bahan</button>
+                @if($firstPendingStb->material_delivery_id && $firstPendingStb->delivery)
+                    <a class="btn btn-primary" href="{{ route('transfers.delivery', $firstPendingStb->delivery) }}#konfirmasi-penerimaan">Terima bahan</a>
+                @else
+                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">Terima bahan</button>
+                @endif
+            @else
+                <a class="btn btn-outline" href="{{ $firstPendingStb->material_delivery_id && $firstPendingStb->delivery ? route('transfers.delivery', $firstPendingStb->delivery) : route('transfers.show', $firstPendingStb) }}">Lihat detail</a>
             @endif
         </div>
     @elseif($work->status === 'materials')
+        @php
+            $scheduledDeliveryItem = App\Models\MaterialDeliveryItem::with('delivery')
+                ->where('work_order_id', $work->id)
+                ->whereHas('delivery', fn ($q) => $q->whereNull('dispatched_at')->whereNull('cancelled_at'))
+                ->first();
+        @endphp
         <div class="next-action-copy">
             <span class="stat-icon tone-yellow"><x-icon name="box"/></span>
             <div>
                 <strong>Menunggu pengiriman bahan dari Gudang.</strong>
+                @if($scheduledDeliveryItem?->delivery)
+                    <p>Terjadwal diantar: <strong>{{ $scheduledDeliveryItem->delivery->number }}</strong> pada {{ $scheduledDeliveryItem->delivery->scheduled_date->translatedFormat('d M Y') }} {{ $scheduledDeliveryItem->delivery->scheduled_time }} WIB.</p>
+                @endif
             </div>
         </div>
+        @if($scheduledDeliveryItem?->delivery)
+            <div class="next-action-buttons">
+                <a class="btn btn-outline" href="{{ route('transfers.delivery', $scheduledDeliveryItem->delivery) }}">Lihat jadwal {{ $scheduledDeliveryItem->delivery->number }}</a>
+            </div>
+        @endif
         @can('warehouse.execute')
             @if($work->materials->contains(fn ($m) => $m->initial_remaining > 0) || $transfersForGuide->contains(fn ($t) => ! $t->issued_at && ! $t->cancelled_at))
                 <div class="next-action-buttons">

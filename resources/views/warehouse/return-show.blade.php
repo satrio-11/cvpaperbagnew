@@ -44,9 +44,11 @@
             @endif
         </p>
         <div class="inline-note"><strong>Catatan pengajuan:</strong> {{ $materialReturn->notes }}</div>
-        <div class="heading-actions section-gap">
-            <a class="btn-link" href="{{ route('production.show', $materialReturn->workOrder) }}"><x-icon name="link"/>Buka SPK sumber {{ $materialReturn->workOrder->number }}</a>
-        </div>
+        @can('production.view')
+            <div class="heading-actions section-gap">
+                <a class="btn-link" href="{{ route('production.show', $materialReturn->workOrder) }}"><x-icon name="link"/>Buka SPK sumber {{ $materialReturn->workOrder->number }}</a>
+            </div>
+        @endcan
     </div>
 
     <div class="table-wrap">

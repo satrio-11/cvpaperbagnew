@@ -178,15 +178,16 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $this->assertSame(1, InterdivisionNotification::where('user_id', $this->users['clerk']->id)->where('event_key', 'spk_issued')->where('subject_id', $customWork->id)->count());
         $this->assertSame(1, InterdivisionNotification::where('user_id', $this->users['warehouse']->id)->where('event_key', 'spk_issued')->where('subject_id', $customWork->id)->count());
 
-        // Warehouse tasks page displays exact columns & "Siap diserahkan" status
-        $this->actingAs($this->users['clerk'])
+        // Warehouse tasks page displays exact redesigned Kebutuhan columns & readiness badge
+        $this->actingAs($this->users['warehouse'])
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
             ->assertOk()
             ->assertSee('Produk &amp; nomor SPK', false)
-            ->assertSee('Tanggal kebutuhan bahan')
-            ->assertSee('Kebutuhan bahan')
-            ->assertSee('Siap diserahkan')
-            ->assertSee('Serahkan bahan');
+            ->assertSee('Jumlah jenis bahan')
+            ->assertSee('Tenggat kebutuhan')
+            ->assertSee('Status kesiapan')
+            ->assertSee('Siap dijadwalkan')
+            ->assertSee('Jadwalkan pengiriman');
 
         // Operator CANNOT start production before materials are issued & received
         $firstStage = $customWork->stages->first();

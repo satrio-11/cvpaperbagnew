@@ -162,10 +162,30 @@ class ProductionController extends Controller
             }
         }
 
+        $indexUser = $r->user();
+        $pendingDeliveries = collect();
+        if ($indexUser->role === 'operator') {
+            $pendingDeliveries = \App\Models\MaterialDelivery::with([
+                'dispatcher',
+                'assignee',
+                'items.workOrder',
+                'transfers.workOrder',
+                'transfers.lines.receipts',
+            ])
+                ->whereNotNull('dispatched_at')
+                ->whereNull('cancelled_at')
+                ->whereHas('transfers', fn ($tq) => $tq->whereNull('cancelled_at')
+                    ->whereHas('workOrder', fn ($wq) => $wq->where('operator_id', $indexUser->id))
+                    ->whereHas('lines', fn ($lq) => $lq->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id) + COALESCE(discrepancy_quantity, 0)')))
+                ->latest('dispatched_at')
+                ->get()
+                ->values();
+        }
+
         return view('production.index', compact(
             'works', 'needs', 'needSlots', 'revisions', 'activeTab', 'status',
             'resources', 'primaryResource', 'capacitySettings', 'showLineColumn',
-            'calendarView', 'monthAnchor', 'weekStart', 'selectedDate', 'calendarDays', 'periodLabel'
+            'calendarView', 'monthAnchor', 'weekStart', 'selectedDate', 'calendarDays', 'periodLabel', 'pendingDeliveries'
         ));
     }
 
@@ -362,6 +382,7 @@ class ProductionController extends Controller
 
     public function show(WorkOrder $work)
     {
+        Gate::authorize('production.view');
         Gate::authorize('work.read', $work);
         $work->load(['productionRequest.item', 'productionRequest.orderLine.order', 'agreement', 'materials.item', 'bomProduct',
             'materialAdditions.stage', 'materialAdditions.requirement.item', 'operator', 'stages.submissions.inspections',

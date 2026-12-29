@@ -60,12 +60,11 @@ class MaterialHandover extends Operation
 
     public function receive(MaterialTransferLine $line, float $quantity, string $notes, string $token, array $evidence = []): int
     {
-        $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
-
-        return $this->run($permission, $token, 'transfer.receive.'.$line->id, function () use ($line, $quantity, $notes, $evidence) {
+        return $this->run('production.operate', $token, 'transfer.receive.'.$line->id, function () use ($line, $quantity, $notes, $evidence) {
             $line = $line->fresh(['transfer']);
             $work = WorkOrder::lockForUpdate()->findOrFail($line->transfer->work_order_id);
             Gate::forUser($this->actor)->authorize('work.read', $work);
+            $this->ensure((int) $work->operator_id === (int) $this->actor->id, 'Hanya Operator Produksi yang ditugaskan pada SPK ini yang dapat mengonfirmasi penerimaan bahan.');
             $line->load('receipts');
             $this->ensure($work->status !== 'closed' && $line->transfer->issued_at !== null, 'Barang belum dikeluarkan atau SPK ditutup.');
             $this->ensure($quantity > 0 && round($quantity, 3) === $quantity && $quantity <= $line->remaining, 'Penerimaan melebihi sisa barang keluar.');
@@ -90,12 +89,11 @@ class MaterialHandover extends Operation
 
     public function receiveAll(MaterialTransfer $transfer, array $entries, string $notes, string $token, array $evidence = []): int
     {
-        $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
-
-        return $this->run($permission, $token, 'transfer.receive-all.'.$transfer->id, function () use ($transfer, $entries, $notes, $evidence) {
+        return $this->run('production.operate', $token, 'transfer.receive-all.'.$transfer->id, function () use ($transfer, $entries, $notes, $evidence) {
             $transfer = MaterialTransfer::lockForUpdate()->findOrFail($transfer->id)->load(['lines.receipts', 'lines.requirement.item']);
             $work = WorkOrder::lockForUpdate()->findOrFail($transfer->work_order_id);
             Gate::forUser($this->actor)->authorize('work.read', $work);
+            $this->ensure((int) $work->operator_id === (int) $this->actor->id, 'Hanya Operator Produksi yang ditugaskan pada SPK ini yang dapat mengonfirmasi penerimaan bahan.');
             $this->ensure($work->status !== 'closed' && $transfer->issued_at !== null && ! $transfer->cancelled_at, 'Barang belum dikeluarkan, dibatalkan, atau SPK ditutup.');
             $this->ensure(mb_strlen(trim($notes)) >= 3, 'Catat kondisi fisik dan selisih yang ditemukan.');
 

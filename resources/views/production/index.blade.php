@@ -34,6 +34,32 @@
     </div>
 </div>
 
+@if($isOperator && ($pendingDeliveries ?? collect())->isNotEmpty())
+    <section class="panel section-gap" style="padding:14px 18px;border-color:#bfdbfe;background:#eff6ff">
+        <div class="panel-header" style="margin-bottom:8px">
+            <div>
+                <strong style="color:#1e3a8a">Pengiriman bahan dari Gudang menunggu penerimaan Anda</strong>
+                <p class="subtext">Konfirmasi seluruh bahan untuk SPK Anda dalam satu formulir penerimaan.</p>
+            </div>
+            <span class="count-pill">{{ $pendingDeliveries->count() }}</span>
+        </div>
+        <div class="table-actions" style="flex-wrap:wrap">
+            @foreach($pendingDeliveries as $pDeliv)
+                @php
+                    $opSpks = $pDeliv->transfers
+                        ->filter(fn ($t) => ! $t->cancelled_at && (int) ($t->workOrder?->operator_id) === (int) auth()->id() && $t->lines->contains(fn ($l) => $l->remaining > 0))
+                        ->map(fn ($t) => $t->workOrder->number)
+                        ->unique()
+                        ->values();
+                @endphp
+                <a class="btn btn-primary btn-sm" href="{{ route('transfers.delivery', $pDeliv) }}#konfirmasi-penerimaan">
+                    Terima bahan · {{ $pDeliv->number }} ({{ $opSpks->implode(', ') }})
+                </a>
+            @endforeach
+        </div>
+    </section>
+@endif
+
 <section class="panel" id="spk">
     @if($canManage)
         <nav class="tabs" aria-label="Tampilan produksi">
@@ -158,6 +184,32 @@
                     <span><i class="cap-dot is-full"></i>Penuh</span>
                     <span><i class="cap-dot is-overtime"></i>Lembur</span>
                     <span><i class="cap-dot is-holiday"></i>Libur</span>
+                </div>
+            </div>
+        @endif
+
+        @if($isOperator && ($pendingDeliveries ?? collect())->isNotEmpty())
+            <div class="panel section-gap" style="padding:14px 18px;border-color:#bfdbfe;background:#eff6ff;margin-bottom:14px">
+                <div class="panel-header" style="margin-bottom:8px">
+                    <div>
+                        <strong style="color:#1e3a8a">Pengiriman bahan dari Gudang menunggu penerimaan Anda</strong>
+                        <p class="subtext">Konfirmasi seluruh bahan untuk SPK Anda dalam satu formulir penerimaan.</p>
+                    </div>
+                    <span class="count-pill">{{ $pendingDeliveries->count() }}</span>
+                </div>
+                <div class="table-actions" style="flex-wrap:wrap">
+                    @foreach($pendingDeliveries as $pDeliv)
+                        @php
+                            $opSpks = $pDeliv->transfers
+                                ->filter(fn ($t) => ! $t->cancelled_at && (int) ($t->workOrder?->operator_id) === (int) auth()->id() && $t->lines->contains(fn ($l) => $l->remaining > 0))
+                                ->map(fn ($t) => $t->workOrder->number)
+                                ->unique()
+                                ->values();
+                        @endphp
+                        <a class="btn btn-primary btn-sm" href="{{ route('warehouse.deliveries.show', $pDeliv) }}#konfirmasi-penerimaan">
+                            Terima bahan · {{ $pDeliv->number }} ({{ $opSpks->implode(', ') }})
+                        </a>
+                    @endforeach
                 </div>
             </div>
         @endif

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\PurchaseOrder;
 use App\Models\Shipment;
 use App\Models\WorkOrder;
+use App\Models\MaterialDelivery;
 use App\Models\MaterialReturn;
 use App\Models\MaterialTransfer;
 use App\Models\OutputHandover;
@@ -27,6 +28,7 @@ class DocumentController extends Controller
             'pickup' => $this->pickup($id),
             'agreement' => $this->agreement($id),
             'transfer' => $this->transfer($id),
+            'material-delivery' => $this->materialDelivery($request, $id),
             'return' => $this->materialReturn($id),
             'output' => $this->output($id),
             default => abort(404),
@@ -40,7 +42,7 @@ class DocumentController extends Controller
                 $designImage = 'data:'.$mime.';base64,'.base64_encode($disk->get($path));
             }
         }
-        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'return', 'output']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
+        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'material-delivery', 'return', 'output']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
         if ($request->boolean('pdf')) {
             $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
             $pdf->setPaper('A4');
@@ -82,6 +84,30 @@ class DocumentController extends Controller
         Gate::authorize('work.read', $transfer->workOrder);
 
         return $transfer;
+    }
+
+    private function materialDelivery(Request $request, int $id)
+    {
+        Gate::authorize('transfers.view');
+        $delivery = MaterialDelivery::with([
+            'assignee',
+            'creator',
+            'dispatcher',
+            'items.workOrder.operator',
+            'items.workOrder.productionRequest.item',
+            'items.requirement.item',
+            'transfers.workOrder.operator',
+            'transfers.workOrder.productionRequest.item',
+            'transfers.lines.requirement.item',
+            'transfers.lines.receipts.receiver',
+        ])->findOrFail($id);
+        if ($request->user()->role === 'operator') {
+            $allowed = $delivery->items->contains(fn ($r) => (int) ($r->workOrder?->operator_id) === (int) $request->user()->id)
+                || $delivery->transfers->contains(fn ($t) => (int) ($t->workOrder?->operator_id) === (int) $request->user()->id);
+            abort_unless($allowed, 403);
+        }
+
+        return $delivery;
     }
 
     private function materialReturn(int $id)

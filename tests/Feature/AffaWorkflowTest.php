@@ -686,7 +686,7 @@ class AffaWorkflowTest extends TestCase
         $pdf = $this->actingAs($this->actors['production'])->get(route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]))->assertOk();
         $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
 
-        // Batch receive all 3 materials in ONE submit (idempotent)
+        // Kepala Produksi CANNOT confirm receipt on STB (only monitors); assigned Operator confirms
         $payload = [
             'operation_token' => $this->token(),
             'notes' => 'Ketiga bahan diterima sekaligus dalam kondisi baik.',
@@ -696,8 +696,10 @@ class AffaWorkflowTest extends TestCase
             ])->values()->all(),
         ];
         $this->actingAs($this->actors['production'])->post(route('transfers.receive-all', $transfer), $payload)
+            ->assertForbidden();
+        $this->actingAs($this->actors['operator'])->post(route('transfers.receive-all', $transfer), $payload)
             ->assertRedirect(route('transfers.show', $transfer));
-        $this->actingAs($this->actors['production'])->post(route('transfers.receive-all', $transfer), $payload)
+        $this->actingAs($this->actors['operator'])->post(route('transfers.receive-all', $transfer), $payload)
             ->assertRedirect(route('transfers.show', $transfer));
 
         $this->assertSame('ready', $work->fresh()->status);
