@@ -807,6 +807,7 @@ class SalesController extends Controller
 
         $previewable = [
             'payment',
+            'proof',
             'design',
             'draft-design',
             'design-reference',

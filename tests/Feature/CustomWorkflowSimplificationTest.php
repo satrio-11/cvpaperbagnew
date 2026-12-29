@@ -88,7 +88,7 @@ class CustomWorkflowSimplificationTest extends TestCase
         $res = $this->actingAs($actors['sales'])->get(route('orders.show', $order))->assertOk();
         $res->assertSee('Catat kesepakatan')
             ->assertDontSee('Unggah desain draf')
-            ->assertSee('Lembar persetujuan')
+            ->assertDontSee('Lembar persetujuan')
             ->assertDontSee('PDF persetujuan')
             ->assertSee('Revisi pesanan')
             ->assertDontSee('Revisi desain &amp; spesifikasi', false)
@@ -164,6 +164,12 @@ class CustomWorkflowSimplificationTest extends TestCase
         $this->assertNotSame($agreement->proof_path, $agreement->design_path);
         Storage::disk('local')->assertExists($agreement->proof_path);
         Storage::disk('local')->assertExists($agreement->design_path);
+
+        // Preview returns inline (not download attachment) when ?preview=1
+        $preview = $this->actingAs($actors['sales'])
+            ->get(route('attachments.show', ['proof', $agreement->id, 'preview' => 1]))
+            ->assertOk();
+        $this->assertStringStartsWith('inline', (string) $preview->headers->get('Content-Disposition'));
 
         // Button now reads "Catat pelunasan" for remaining Rp1.000.000!
         $this->actingAs($actors['sales'])->get(route('orders.show', $fresh))
