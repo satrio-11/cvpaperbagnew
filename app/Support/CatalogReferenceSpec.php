@@ -39,15 +39,15 @@ final class CatalogReferenceSpec
      * @var array<string, array<int, int>>
      */
     public const MATERIAL_GRAMMAGES = [
-        'Kraft cokelat' => [125, 150, 200, 250, 300],
-        'Kraft putih' => [125, 150, 200, 250],
-        'Ivory' => [210, 230, 250, 270, 300, 350],
-        'Art Carton' => [210, 230, 260, 310, 350],
-        'Art Paper' => [120, 150],
-        'Duplex' => [230, 250, 270, 310, 350, 400],
-        'Karton corrugated E-Flute (Box)' => [250, 300, 350, 400],
-        'Hardboard / Karton tebal (Box)' => [300, 350, 400, 500],
-        'Spunbond / Furing' => [60, 75, 100],
+        'Kraft cokelat' => [100, 120, 150, 200],
+        'Kraft putih' => [150, 200],
+        'Art Paper' => [120, 150, 160],
+        'Art Carton' => [190, 210, 230, 260, 310],
+        'Ivory' => [210, 230, 250, 300, 350],
+        'Duplex' => [230, 250, 270, 300, 350],
+        'Kardus gelombang' => [300, 350],
+        'Spunbond' => [50, 60, 75, 80, 100],
+        'Furing' => [75],
     ];
 
     public const DEFAULT_FINISHINGS = [
@@ -72,6 +72,15 @@ final class CatalogReferenceSpec
                 fn ($v) => $v !== null && trim((string) $v) !== ''
             )
         );
+        if (! empty($saved['material'])) {
+            if (empty($saved['grammage']) && preg_match('/(\d{2,3})\s*gsm/i', (string) $saved['material'], $m)) {
+                $saved['grammage'] = (int) $m[1];
+            }
+            $canonical = MaterialCatalog::resolveTypeAlias((string) $saved['material']);
+            if ($canonical) {
+                $saved['material'] = $canonical;
+            }
+        }
 
         $category = self::categoryFor($product);
         $usesHandle = self::usesHandle($product);

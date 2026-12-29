@@ -190,10 +190,10 @@ class ProductionAccessAndBomTest extends TestCase
             $this->assertSame('TPL-BOM-BOX', $fallback['bom']?->code);
         }
 
-        // SPK form opens pre-filled and renders cleanly without Ganti acuan switcher
+        // SPK form opens pre-filled and renders cleanly without Ganti acuan switcher or BOM category badge
         $this->actingAs($this->users['production'])->get(route('production.create', $boxNeed))
             ->assertOk()
-            ->assertSee('BOM kategori Box &amp; kemasan', false)
+            ->assertDontSee('BOM kategori Box &amp; kemasan', false)
             ->assertDontSee('Ganti acuan')
             ->assertDontSee('dialog-bom-ref')
             ->assertSee('Pembentukan &amp; perakitan', false)

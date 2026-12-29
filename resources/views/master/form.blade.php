@@ -109,7 +109,25 @@
                 </div>
                 <div class="{{ $kind === 'items' ? 'master-items-grid' : 'form-grid' }}">
                     @if($kind === 'products')
-                        <x-field label="Bahan" name="material" :value="$row->material" placeholder="Mis. Kraft Paper, Ivory, Spunbond"/>
+                        @php
+                            $selectedProdMat = old('material', $row->material);
+                            $flatProdMats = collect($primaryMaterials ?? [])->flatten(1)->pluck('name');
+                        @endphp
+                        <x-field label="Bahan" name="material" input-id="product-material">
+                            <select id="product-material" name="material">
+                                <option value="">Pilih bahan dari master Gudang</option>
+                                @foreach($primaryMaterials ?? [] as $groupLabel => $groupItems)
+                                    <optgroup label="{{ $groupLabel }}">
+                                        @foreach($groupItems as $matItem)
+                                            <option value="{{ $matItem->name }}" @selected($selectedProdMat === $matItem->name)>{{ $matItem->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                                @if(is_string($selectedProdMat) && $selectedProdMat !== '' && ! $flatProdMats->containsStrict($selectedProdMat))
+                                    <option value="{{ $selectedProdMat }}" selected>{{ $selectedProdMat }}</option>
+                                @endif
+                            </select>
+                        </x-field>
                         <x-field label="Warna" name="color"><select name="color">
                             @foreach(['kraft' => 'Kraft', 'cream' => 'Krem', 'navy' => 'Biru tua', 'white' => 'Putih'] as $v => $colorLabel)
                                 <option value="{{ $v }}" @selected(old('color', $row->color) === $v)>{{ $colorLabel }}</option>

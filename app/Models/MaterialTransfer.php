@@ -40,9 +40,12 @@ class MaterialTransfer extends Record
         if ($this->lines->every(fn ($l) => $l->remaining <= 0)) {
             return $this->lines->contains(fn ($l) => (float) $l->discrepancy_quantity > 0)
                 ? 'Selesai dengan selisih transit'
-                : 'Diterima Produksi';
+                : 'Bahan lengkap';
+        }
+        if ($this->lines->sum(fn ($l) => $l->accepted) > 0) {
+            return 'Diterima sebagian';
         }
 
-        return 'Menunggu penerimaan Produksi';
+        return 'Menunggu konfirmasi penerimaan';
     }
 }

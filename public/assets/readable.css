@@ -5779,6 +5779,59 @@ a.summary-kpi.schedule-kpi.is-active {
     }
 }
 
+.order-delivery-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    border: 1px solid #e6edf5;
+    border-radius: 10px;
+    background: #fbfcfe;
+}
+
+.order-delivery-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #eef3f9;
+    color: #36506c;
+    flex: none;
+}
+
+.order-delivery-icon .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.order-delivery-body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.order-delivery-label {
+    font-size: .78rem;
+    color: var(--muted);
+    line-height: 1.35;
+}
+
+.order-delivery-label strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.order-delivery-address {
+    margin: 2px 0 0;
+    font-size: .88rem;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
 
 
 

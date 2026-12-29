@@ -30,9 +30,9 @@ class MaterialHandover extends Operation
         });
     }
 
-    public function dispatch(MaterialTransfer $transfer, string $token, ?string $signaturePath = null): int
+    public function dispatch(MaterialTransfer $transfer, string $token, ?string $signaturePath = null, ?string $proofPath = null): int
     {
-        return $this->run('warehouse.execute', $token, 'transfer.dispatch.'.$transfer->id, function () use ($transfer, $token, $signaturePath) {
+        return $this->run('warehouse.execute', $token, 'transfer.dispatch.'.$transfer->id, function () use ($transfer, $token, $signaturePath, $proofPath) {
             $work = WorkOrder::lockForUpdate()->findOrFail($transfer->work_order_id);
             $transfer = $transfer->fresh(['lines.requirement.item']);
             $this->ensure(! $transfer->issued_at && ! $transfer->cancelled_at && $work->status !== 'closed' && ! $work->isHeld(), 'Dokumen sudah keluar, dibatalkan atau SPK tidak aktif.');
@@ -42,7 +42,12 @@ class MaterialHandover extends Operation
                 Ledger::move($this->actor, $material->item, -$line->quantity, 'Pengeluaran bahan', $transfer->number, $token.'-'.$line->id);
                 $material->increment('issued', $line->quantity);
             }
-            $transfer->update(['issued_at' => now(), 'issued_by' => $this->actor->id, 'ttd_pengirim_path' => $signaturePath]);
+            $transfer->update([
+                'issued_at' => now(),
+                'issued_by' => $this->actor->id,
+                'ttd_pengirim_path' => $signaturePath,
+                'bukti_keluar_path' => $proofPath,
+            ]);
             $this->audit('work', $work->id, 'Bahan keluar; menunggu Produksi', ['transfer_id' => $transfer->id]);
             $msg = $transfer->number.' untuk '.$work->number.' telah dikeluarkan Gudang dan menunggu konfirmasi penerimaan fisik.';
             $url = route('transfers.show', $transfer);
@@ -74,6 +79,7 @@ class MaterialHandover extends Operation
             ]);
             if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
+                $this->notifyMaterialsReady($work);
             }
             $this->audit('work', $work->id, 'Bahan diterima Produksi', ['transfer_id' => $line->transfer->id,
                 'line_id' => $line->id, 'quantity' => $quantity, 'notes' => $notes]);
@@ -124,6 +130,7 @@ class MaterialHandover extends Operation
 
             if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
+                $this->notifyMaterialsReady($work);
             }
             $this->audit('work', $work->id, 'Bahan diterima Produksi', [
                 'transfer_id' => $transfer->id,
@@ -133,6 +140,23 @@ class MaterialHandover extends Operation
 
             return $transfer->id;
         });
+    }
+
+    private function notifyMaterialsReady(WorkOrder $work): void
+    {
+        $work->loadMissing(['productionRequest.item', 'operator']);
+        $productName = $work->productionRequest?->item?->name ?? 'Produksi';
+        $operatorName = $work->operator?->name ?? 'Operator Produksi';
+        NotificationHub::notifyRoles(
+            ['production'],
+            'materials_ready',
+            'Bahan lengkap, SPK siap produksi',
+            $work->number.' · '.$productName.' telah diterima lengkap oleh '.$operatorName.' dan siap dilaksanakan.',
+            route('production.show', $work),
+            'work',
+            $work->id,
+            $this->actor
+        );
     }
 
     public function resolveDiscrepancy(MaterialTransferLine $line, array $data, string $token): int
@@ -169,6 +193,7 @@ class MaterialHandover extends Operation
 
             if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
+                $this->notifyMaterialsReady($work);
             }
 
             $this->audit('work', $work->id, 'Selisih transit STB diselesaikan', [

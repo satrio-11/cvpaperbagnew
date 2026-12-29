@@ -133,7 +133,6 @@
                 @elseif(! $schedule && $resources->count() === 1)
                     <input type="hidden" name="schedule_resource_id" value="{{ $resources->first()->id }}" data-spk-resource>
                 @endif
-                <x-field label="Standar mutu / catatan QC (opsional)" name="quality_standard" type="text" :value="old('quality_standard', $defaultQualityStandard)"/>
             </div>
 
             @php
@@ -190,16 +189,7 @@
                     </div>
                 </div>
 
-                <div class="spk-alloc-strip {{ $exceedsTarget ? 'is-warning' : '' }}" data-spk-plan-box>
-                    <div class="spk-alloc-row">
-                        <span class="muted">Alokasi harian</span>
-                        <div class="alloc-chips" data-plan-allocations>
-                            @foreach($capacityPlan['allocations'] as $alloc)
-                                <span class="alloc-chip">{{ \App\Support\Format::dateShort(\Carbon\Carbon::parse($alloc['date'])) }}: {{ number_format($alloc['quantity'], 0, ',', '.') }} pcs</span>
-                            @endforeach
-                        </div>
-                        <span class="muted">· Estimasi simulasi: {{ number_format($capacityPlan['daily_capacity'], 0, ',', '.') }} pcs/hari (dapat diubah di pengaturan lini)</span>
-                    </div>
+                <div class="spk-alloc-strip {{ $exceedsTarget ? 'is-warning' : '' }}" data-spk-plan-box @unless($exceedsTarget || $capacityPlan['needs_overtime']) hidden @endunless>
                     <p class="subtext text-red" data-plan-due-warning @unless($exceedsTarget) hidden @endunless>Estimasi produksi melewati target pelanggan.</p>
                     <div data-plan-overtime-wrap @unless($capacityPlan['needs_overtime']) hidden @endunless>
                         <p class="subtext" data-plan-overtime-note>
@@ -217,14 +207,18 @@
         </div>
 
         {{-- Bagian 2: Kebutuhan bahan --}}
+        @php
+            $rates = $applicableBomLines->keyBy('material_id');
+            $defaults = $rates->map(function ($line) use ($need) {
+                return ['item_id' => $line->material_id, 'quantity' => $line->quantityFor((int) old('quantity', $need->remaining)), 'automatic' => true];
+            })->values()->all();
+            $initialMaterials = old('materials', []);
+        @endphp
         <div class="spk-card-section" data-testid="bahan-rekomendasi">
             <div class="spk-section-head">
                 <div>
                     <div class="need-title-row">
                         <h2>Kebutuhan bahan</h2>
-                        @if(! empty($bomSourceLabel))
-                            <x-badge :value="$bomSourceLabel" :tone="$bomIsEstimate ? 'yellow' : 'green'"/>
-                        @endif
                     </div>
                     @if($bom && $applicableBomLines->isNotEmpty())
                         @if($bomSource !== 'category')
@@ -236,23 +230,13 @@
                         <p class="subtext">Standar bahan belum tersedia. Lengkapi kebutuhan bahan sesuai spesifikasi.</p>
                     @endif
                 </div>
+                @if($applicableBomLines->isNotEmpty())
+                    <button type="button" class="btn btn-outline btn-sm" data-use-recommendation>
+                        <x-icon name="clipboard"/>Rekomendasi bahan
+                    </button>
+                @endif
             </div>
 
-            @if(! empty($ambiguousMaterial))
-                <div class="inline-note section-gap">
-                    <strong>Spesifikasi bahan perlu dipastikan:</strong> {{ $specification['material'] ?? '—' }}.
-                </div>
-            @endif
-            @if(! empty($missingMaterials))
-                <div class="inline-note section-gap" data-testid="missing-material-warning">
-                    <strong>Bahan belum terdaftar di master:</strong>
-                    <ul>
-                        @foreach($missingMaterials as $msg)
-                            <li>{{ $msg }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
             @if($differences)
                 <div class="inline-note section-gap">
                     <strong>Periksa spesifikasi acuan</strong>
@@ -261,13 +245,6 @@
                     @error('tinjau_acuan')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
             @endif
-
-            @php
-                $rates = $applicableBomLines->keyBy('material_id');
-                $defaults = $rates->map(function ($line) use ($need) {
-                    return ['item_id' => $line->material_id, 'quantity' => $line->quantityFor((int) old('quantity', $need->remaining)), 'automatic' => true];
-                })->values()->all();
-            @endphp
 
             <div data-repeater class="section-gap">
                 <div class="table-wrap material-plan-wrap">
@@ -281,14 +258,33 @@
                             <th role="columnheader"><span class="visually-hidden">Aksi</span></th>
                         </tr></thead>
                         <tbody role="rowgroup" data-lines>
-                            @foreach(old('materials', $defaults ?: [[]]) as $i => $row)
+                            @foreach($initialMaterials as $i => $row)
                                 @include('production.material-plan-row')
                             @endforeach
+                        </tbody>
+                        <tbody>
+                            <tr data-empty-materials @if(count($initialMaterials) > 0) hidden @endif>
+                                <td colspan="6" class="subtext" style="padding:16px 12px;text-align:center;">
+                                    @if($applicableBomLines->isNotEmpty())
+                                        Belum ada bahan dipilih. Klik <strong>Rekomendasi bahan</strong> atau <strong>Tambah bahan</strong>.
+                                    @else
+                                        Belum ada bahan dipilih. Klik <strong>Tambah bahan</strong> untuk menambahkan bahan baku.
+                                    @endif
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
                 <button type="button" class="add-row" data-add-line><x-icon name="plus"/>Tambah bahan</button>
+                @error('materials')<p class="field-error">{{ $message }}</p>@enderror
                 <template>@include('production.material-plan-row', ['i' => 0, 'row' => []])</template>
+                @if($applicableBomLines->isNotEmpty())
+                    <template data-bom-recommendation-template>
+                        @foreach($defaults as $i => $row)
+                            @include('production.material-plan-row')
+                        @endforeach
+                    </template>
+                @endif
             </div>
         </div>
 
@@ -340,7 +336,6 @@
             <div class="week-strip-header">
                 <div>
                     <h3 class="spk-cal-month" data-spk-cal-label>{{ $calendarGrid['month_label'] }}</h3>
-                    <p class="subtext" style="margin:2px 0 0">Estimasi kapasitas simulasi: {{ number_format($capacityPlan['daily_capacity'] ?? 1000, 0, ',', '.') }} pcs/hari · bukan standar resmi pabrik.</p>
                 </div>
                 <div class="week-strip-nav">
                     <button type="button" class="btn btn-outline btn-sm" data-spk-cal-nav="{{ $calendarGrid['prev_month'] }}" aria-label="Bulan sebelumnya">‹</button>

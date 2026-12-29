@@ -225,7 +225,7 @@ class Production extends Operation
                 'spk_issued',
                 'SPK baru diterbitkan',
                 $work->number.' · '.$request->item->name.' membutuhkan penyiapan bahan.',
-                route('production.show', $work),
+                route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']),
                 'work',
                 $work->id,
                 $this->actor

@@ -56,7 +56,9 @@
 <body>
     <div class="print-controls">
         <a href="{{ route('dashboard') }}">Kembali ke aplikasi</a>
-        <a href="{{ request()->fullUrlWithQuery(['pdf' => 1]) }}">Unduh PDF</a>
+        @unless(request()->isMethod('post'))
+            <a href="{{ request()->fullUrlWithQuery(['pdf' => 1]) }}">Unduh PDF</a>
+        @endunless
         <button type="button" onclick="window.print()">Cetak / Simpan sebagai PDF</button>
     </div>
     <article class="sheet @yield('sheet-class')">

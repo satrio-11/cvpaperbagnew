@@ -244,30 +244,54 @@ final class MaterialCatalog
 
     /**
      * Strict lookup of active registered master material matching type + grammage.
-     * Never substitutes a different material type (e.g., never Duplex for Ivory).
+     * Never substitutes a different material type (e.g., never Duplex for Ivory),
+     * while normalizing known legacy synonyms ("Karton tebal" -> Duplex, "E-Flute" -> Kardus gelombang).
      */
-    public static function findPrimary(?string $materialText, ?int $grammage): ?Item
+    public static function resolveTypeAlias(?string $materialText): ?string
     {
         $needle = Str::lower(Str::squish((string) $materialText));
-        if ($needle === '' || str_contains($needle, '/')) {
+        if ($needle === '') {
             return null;
         }
-        $targetType = null;
+        if (str_contains($needle, '/') && ! Str::contains($needle, ['hardboard', 'karton tebal', 'spunbond / furing'])) {
+            return null;
+        }
         foreach (self::TYPES as $typeName => $def) {
             if (! $def['is_primary']) {
                 continue;
             }
             $lowerType = Str::lower($typeName);
             if ($needle === $lowerType || Str::contains($needle, $lowerType)) {
-                $targetType = $typeName;
-                break;
+                return $typeName;
             }
         }
-        if (! $targetType && Str::contains($needle, 'kraft')) {
-            $targetType = Str::contains($needle, 'putih') ? 'Kraft putih' : 'Kraft cokelat';
+
+        return match (true) {
+            Str::contains($needle, ['kraft putih']) => 'Kraft putih',
+            Str::contains($needle, ['kraft']) => 'Kraft cokelat',
+            Str::contains($needle, ['art carton']) => 'Art Carton',
+            Str::contains($needle, ['art paper']) => 'Art Paper',
+            Str::contains($needle, ['ivory', 'ivori']) => 'Ivory',
+            Str::contains($needle, ['kardus', 'corrugated', 'e-flute']) => 'Kardus gelombang',
+            Str::contains($needle, ['duplex', 'karton tebal', 'hardboard']) => 'Duplex',
+            Str::contains($needle, ['spunbond']) => 'Spunbond',
+            Str::contains($needle, ['furing']) => 'Furing',
+            default => null,
+        };
+    }
+
+    public static function findPrimary(?string $materialText, ?int $grammage): ?Item
+    {
+        $raw = trim((string) $materialText);
+        if ($raw === '') {
+            return null;
         }
+        $targetType = self::resolveTypeAlias($raw);
         if (! $targetType) {
             return null;
+        }
+        if (! $grammage && preg_match('/(\d{2,3})\s*gsm/i', $raw, $m)) {
+            $grammage = (int) $m[1];
         }
 
         $candidates = Item::where('kind', 'material')->where('active', true)->get()
@@ -280,6 +304,34 @@ final class MaterialCatalog
         }
 
         return $candidates->first();
+    }
+
+    /**
+     * Active registered primary materials grouped by Kertas/Karton and Kain for Product Master dropdown.
+     *
+     * @return array<string, Collection<int, Item>>
+     */
+    public static function primaryMaterialOptions(): array
+    {
+        $items = Item::where('kind', 'material')->where('active', true)->orderBy('name')->get()
+            ->filter(function (Item $item) {
+                if (self::isLegacyAmbiguous($item)) {
+                    return false;
+                }
+                $type = self::typeOf($item);
+
+                return $type && (self::TYPES[$type]['is_primary'] ?? false);
+            });
+
+        $grouped = [];
+        foreach (['kertas', 'kain'] as $gKey) {
+            $rows = $items->filter(fn (Item $item) => self::groupOf($item) === $gKey)->values();
+            if ($rows->isNotEmpty()) {
+                $grouped[self::GROUPS[$gKey]] = $rows;
+            }
+        }
+
+        return $grouped;
     }
 
     /**

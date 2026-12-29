@@ -78,7 +78,7 @@ class DocumentController extends Controller
     private function transfer(int $id)
     {
         Gate::authorize('transfers.view');
-        $transfer = MaterialTransfer::with(['workOrder', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver', 'lines.resolver'])->findOrFail($id);
+        $transfer = MaterialTransfer::with(['workOrder.operator', 'workOrder.productionRequest.item', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver', 'lines.resolver'])->findOrFail($id);
         Gate::authorize('work.read', $transfer->workOrder);
 
         return $transfer;

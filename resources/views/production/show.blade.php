@@ -175,7 +175,7 @@
         </div>
         <div class="next-action-buttons">
             @if($canReceiveStb)
-                <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">Terima bahan</button>
+                <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-receive-{{ $firstPendingStb->id }}">Konfirmasi terima bahan</button>
             @endif
         </div>
     @elseif($work->status === 'materials')
@@ -185,20 +185,18 @@
                 <strong>Menunggu pengiriman bahan dari Gudang.</strong>
             </div>
         </div>
-        <div class="next-action-buttons">
-            @can('warehouse.execute')
-                @if($work->materials->contains(fn ($m) => $m->initial_remaining > 0))
-                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-prepare-stb">Siapkan bahan (STB)</button>
-                @endif
-                @if($firstPrepared = $transfersForGuide->first(fn ($t) => ! $t->issued_at && ! $t->cancelled_at))
-                    <a class="btn btn-primary" href="{{ route('transfers.show', $firstPrepared) }}">Kirim {{ $firstPrepared->number }}</a>
-                @endif
-            @endcan
-            @can('production.manage')
-                <a class="btn btn-primary" href="#penerimaan-bahan">Pantau bahan</a>
-                <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Tambah bahan</button>
-            @endcan
-        </div>
+        @can('warehouse.execute')
+            @if($work->materials->contains(fn ($m) => $m->initial_remaining > 0) || $transfersForGuide->contains(fn ($t) => ! $t->issued_at && ! $t->cancelled_at))
+                <div class="next-action-buttons">
+                    @if($work->materials->contains(fn ($m) => $m->initial_remaining > 0))
+                        <button type="button" class="btn btn-primary" data-dialog-open="dialog-prepare-stb">Siapkan bahan (STB)</button>
+                    @endif
+                    @if($firstPrepared = $transfersForGuide->first(fn ($t) => ! $t->issued_at && ! $t->cancelled_at))
+                        <a class="btn btn-primary" href="{{ route('transfers.show', $firstPrepared) }}">Kirim {{ $firstPrepared->number }}</a>
+                    @endif
+                </div>
+            @endif
+        @endcan
     @elseif($handoverAvailableGuide > 0 && auth()->user()->can('production.manage'))
         <div class="next-action-copy">
             <span class="stat-icon tone-green"><x-icon name="check"/></span>
@@ -735,12 +733,21 @@
                         @endcan
                         @can('warehouse.execute')
                             @if(($m->initial_remaining > 0 && ! $held) || $m->unreconciled > 0)
-                                <x-dialog :id="'wh-mat-dialog-'.$m->id" :title="'Serah / Terima Sisa Langsung · '.$m->item->name">
+                                <x-dialog :id="'wh-mat-dialog-'.$m->id" :title="'Serah / Terima Sisa Langsung · '.$m->item->name" class="dialog-payment">
                                     <div class="form-stack">
                                         @if($m->initial_remaining > 0 && ! $held)
                                             <div>
-                                                <p class="subtext">Pengeluaran bahan awal langsung (sisa {{ App\Support\Format::qty($m->initial_remaining) }} {{ $m->item->unit }}):</p>
-                                                @include('warehouse.material-issue', ['issueUrl' => route('warehouse.material', [$m, 'issue']), 'quantity' => $m->initial_remaining, 'item' => $m->item])
+                                                <p class="subtext" style="margin-bottom:8px">Pengeluaran bahan awal langsung (sisa {{ App\Support\Format::qty($m->initial_remaining) }} {{ $m->item->unit }}):</p>
+                                                @include('warehouse.material-issue', [
+                                                    'inputPrefix' => 'spk-mat-'.$m->id,
+                                                    'issueUrl' => route('warehouse.material', [$m, 'issue']),
+                                                    'previewUrl' => route('warehouse.material.preview', $m),
+                                                    'sampleUrl' => route('warehouse.material.sample-proof', $m),
+                                                    'quantity' => $m->initial_remaining,
+                                                    'item' => $m->item,
+                                                    'requirement' => $m,
+                                                    'workOrder' => $work,
+                                                ])
                                             </div>
                                         @endif
                                         @if($m->unreconciled > 0)

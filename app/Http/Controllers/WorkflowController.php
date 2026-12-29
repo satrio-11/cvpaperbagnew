@@ -16,6 +16,7 @@ use App\Models\WorkOrder;
 use App\Services\CatalogImport;
 use App\Services\MaterialHandover;
 use App\Services\MaterialReturnService;
+use App\Support\SampleMaterialProof;
 use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,18 +178,69 @@ class WorkflowController extends Controller
         return redirect()->route('transfers.show', $id)->with('success', 'Dokumen persiapan dibuat. Stok belum berkurang.');
     }
 
+    public function sampleDispatchProof(Request $request, MaterialTransfer $transfer)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $png = SampleMaterialProof::forTransferDispatch($transfer, $request->user()->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('issue', $transfer->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function sampleReceiptProof(Request $request, MaterialTransfer $transfer)
+    {
+        Gate::authorize('transfers.view');
+        Gate::authorize('work.read', $transfer->workOrder);
+        abort_unless(auth()->user()->canAny(['production.manage', 'production.operate']), 403);
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $entries = is_array($request->query('lines')) ? $request->query('lines') : null;
+        $png = SampleMaterialProof::forTransferReceipt($transfer, $request->user()->name, $entries);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('receipt', $transfer->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function dispatch(Request $request, MaterialTransfer $transfer)
     {
         $data = $request->validate([
             'operation_token' => 'required|uuid',
             'signature_data' => 'nullable|string|max:3000000',
+            'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+        $proofFile = $request->file('bukti_keluar');
+        $proofPath = null;
+        if ($proofFile) {
+            $proofPath = $proofFile->store('stb-dispatch', 'local');
+            if (! $proofPath) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $proofPath = 'stb-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleMaterialProof::forTransferDispatch($transfer, $request->user()->name));
+        }
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-out');
         try {
-            (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token'], $signaturePath);
+            (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token'], $signaturePath, $proofPath);
         } finally {
             if ($signaturePath && ! MaterialTransfer::where('ttd_pengirim_path', $signaturePath)->exists()) {
                 Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialTransfer::where('bukti_keluar_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
             }
         }
 
@@ -211,9 +263,23 @@ class WorkflowController extends Controller
             'notes' => 'required|string|min:3|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
         $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
+        if (! $proofPath && $useSample) {
+            $line->loadMissing('transfer');
+            $proofPath = 'stb-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleMaterialProof::forTransferReceipt(
+                $line->transfer,
+                $request->user()->name,
+                [['line_id' => $line->id, 'quantity' => (float) $data['quantity']]]
+            ));
+        }
         try {
             $id = (new MaterialHandover($request->user()))->receive(
                 $line,
@@ -244,9 +310,22 @@ class WorkflowController extends Controller
             'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
         $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
+        if (! $proofPath && $useSample) {
+            $proofPath = 'stb-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleMaterialProof::forTransferReceipt(
+                $transfer,
+                $request->user()->name,
+                $data['lines']
+            ));
+        }
         try {
             $id = (new MaterialHandover($request->user()))->receiveAll(
                 $transfer,

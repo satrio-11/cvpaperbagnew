@@ -178,6 +178,9 @@
                     </td>
                     <td class="text-right">
                         <div class="table-actions">
+                            @if($transfer->bukti_keluar_path)
+                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Bukti kirim</a>
+                            @endif
                             <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $transfer) }}">
                                 {{ $pendingLine && auth()->user()->canAny(['production.manage', 'production.operate']) ? 'Detail & Selisih' : 'Detail' }}
                             </a>
@@ -251,6 +254,8 @@
     @if($pendingLines->isNotEmpty() && $work->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
         @php
             $stbInProofId = 'modal-stb-proof-all-'.$transfer->id;
+            $stbReceiveSampleEnabled = App\Support\SampleMaterialProof::enabled();
+            $stbReceiveSampleUrl = $stbReceiveSampleEnabled ? route('transfers.sample-receipt-proof', $transfer) : null;
             $stbPrev = [[
                 'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
                 'signer' => $transfer->issuer?->name,
@@ -259,30 +264,58 @@
                 'downloadUrl' => route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]),
                 'isPdf' => true,
             ]];
+            if ($transfer->bukti_keluar_path) {
+                array_unshift($stbPrev, [
+                    'label' => 'Bukti serah bahan Gudang ('.$transfer->number.')',
+                    'signer' => $transfer->issuer?->name,
+                    'time' => $transfer->issued_at?->format('d/m/Y H:i'),
+                    'url' => route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]),
+                    'downloadUrl' => route('attachments.show', ['transfer-dispatch-proof', $transfer->id]),
+                    'isPdf' => str_ends_with(strtolower($transfer->bukti_keluar_path), '.pdf'),
+                ]);
+            }
+            if ($transfer->ttd_pengirim_path) {
+                $stbPrev[] = [
+                    'label' => 'Tanda tangan penyerah Gudang',
+                    'signer' => $transfer->issuer?->name,
+                    'time' => $transfer->issued_at?->format('d/m/Y H:i'),
+                    'url' => route('attachments.show', ['transfer-sender-sig', $transfer->id, 'preview' => 1]),
+                    'downloadUrl' => route('attachments.show', ['transfer-sender-sig', $transfer->id]),
+                    'isPdf' => false,
+                ];
+            }
         @endphp
         <x-dialog :id="'dialog-stb-receive-'.$transfer->id" :title="'Terima bahan · '.$transfer->number" class="dialog-wide">
             <div class="evidence-split">
-                <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data">
+                <form class="evidence-main form-stack payment-modal-form" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data"
+                    data-proof-form="stb-receipt" @if($stbReceiveSampleUrl) data-sample-url="{{ $stbReceiveSampleUrl }}" @endif data-order-number="{{ $transfer->number }}">
                     <x-token/>
                     <input type="hidden" name="_dialog" value="dialog-stb-receive-{{ $transfer->id }}">
+                    <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
                     <p class="inline-note">Konfirmasi jumlah fisik yang diterima untuk seluruh bahan dalam transit pada {{ $transfer->number }}. Isi <strong>0</strong> bila belum tiba.</p>
-                    <div class="form-grid">
+                    <div class="form-grid payment-fields-grid">
                         @foreach($pendingLines as $idx => $pLine)
                             <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
                             <x-field :label="$pLine->requirement->item->name.' (sisa '.App\Support\Format::qty($pLine->remaining).' '.$pLine->requirement->item->unit.')'"
                                 :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
                         @endforeach
-                        <x-field class="full-width" label="Kondisi fisik / catatan" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
-                        <x-field class="full-width" label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbInProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
                     </div>
+                    <x-proof-field
+                        name="bukti_terima"
+                        :input-id="$stbInProofId"
+                        label="Bukti penerimaan bahan (opsional)"
+                        :sample-enabled="$stbReceiveSampleEnabled"
+                        :dialog="'dialog-stb-receive-'.$transfer->id"
+                        alt="Pratinjau bukti penerimaan bahan"
+                    />
+                    <x-field label="Kondisi fisik / catatan" name="notes" type="textarea" rows="2" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
                     <x-dialog-actions>
-                        <button class="btn btn-primary">{{ $pendingLines->count() > 1 ? 'Konfirmasi terima semua bahan' : 'Konfirmasi terima bahan' }}</button>
+                        <button class="btn btn-primary">Konfirmasi terima bahan</button>
                     </x-dialog-actions>
                 </form>
                 <x-evidence-panel
-                    title="Acuan STB &amp; contoh bukti"
+                    title="Acuan STB & contoh bukti"
                     :previous="$stbPrev"
-                    :liveUploadFor="$stbInProofId"
                     sampleKind="stb"
                 />
             </div>

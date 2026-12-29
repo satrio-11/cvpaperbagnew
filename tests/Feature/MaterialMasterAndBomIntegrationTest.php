@@ -282,4 +282,102 @@ class MaterialMasterAndBomIntegrationTest extends TestCase
             'target' => 200,
         ])->assertSessionHasErrors(['grammage']);
     }
+
+    public function test_warehouse_restock_flows_to_production_and_spk_form_is_clean_with_all_materials(): void
+    {
+        $this->seed(CategoryBomDemoSeeder::class);
+
+        // Product created via master form selects from registered master materials
+        $this->actingAs($this->users['sales'])->get(route('master.create', 'products'))
+            ->assertOk()
+            ->assertSee('Karton Duplex 350 gsm')
+            ->assertSee('Kertas Kraft 150 gsm');
+
+        $this->post(route('master.save', 'products'), [
+            'name' => 'Box Hampers Duplex 350',
+            'color' => 'kraft',
+            'material' => 'Karton Duplex 350 gsm',
+            'length_cm' => 24,
+            'width_cm' => 24,
+            'height_cm' => 10,
+            'active' => 1,
+        ])->assertRedirect(route('master.index', 'products'));
+
+        $product = Item::where('name', 'Box Hampers Duplex 350')->firstOrFail();
+
+        // Low stock threshold
+        $this->actingAs($this->users['warehouse'])->post(route('inventory.action', [$product, 'limits']), [
+            'operation_token' => (string) Str::uuid(),
+            'minimum' => 50,
+            'target' => 200,
+        ])->assertRedirect();
+
+        // Kepala Gudang requests restock -> creates ProductionRequest & notifies Kepala Produksi
+        $this->actingAs($this->users['warehouse'])->post(route('inventory.action', [$product, 'restock']), [
+            'operation_token' => (string) Str::uuid(),
+            'quantity' => 150,
+            'reason' => 'Stok menipis perlu restock',
+        ])->assertRedirect();
+
+        $need = \App\Models\ProductionRequest::where('item_id', $product->id)->where('type', 'restock')->sole();
+        $this->assertSame(150, $need->quantity);
+
+        $this->assertDatabaseHas('interdivision_notifications', [
+            'user_id' => $this->users['production']->id,
+            'event_key' => 'restock_requested',
+            'subject_id' => $need->id,
+        ]);
+
+        // Duplicate unplanned restock while pending SPK stays visible and shows clean validation error
+        $this->actingAs($this->users['warehouse'])->from(route('inventory.show', $product))
+            ->post(route('inventory.action', [$product, 'restock']), [
+                '_dialog' => 'dialog-restock',
+                'operation_token' => (string) Str::uuid(),
+                'quantity' => 50,
+                'reason' => 'Ulangi permintaan',
+            ])->assertSessionHasErrors('operation');
+
+        // Production sees the restock in SPK list, opens SPK form without removed clutter, and issues SPK cleanly
+        $this->actingAs($this->users['production'])->get(route('production.index'))
+            ->assertOk()
+            ->assertSee($need->number)
+            ->assertSee('Box Hampers Duplex 350');
+
+        $spkPage = $this->get(route('production.create', $need))
+            ->assertOk()
+            ->assertSee('data-use-recommendation', false)
+            ->assertSee('Rekomendasi bahan')
+            ->assertSee('Belum ada bahan dipilih')
+            ->assertSee('data-bom-recommendation-template', false)
+            ->assertSee('Karton Duplex 350 gsm')
+            ->assertSee('Lem box')
+            ->assertDontSee('BOM kategori Box &amp; kemasan', false)
+            ->assertDontSee('Bahan belum terdaftar di master')
+            ->assertDontSee('Standar mutu / catatan QC (opsional)');
+        // Verify visible tbody[data-lines] starts empty before clicking Rekomendasi bahan
+        $html = $spkPage->getContent();
+        $this->assertMatchesRegularExpression('/<tbody[^>]*data-lines[^>]*>\s*<\/tbody>/', $html);
+
+        $resolved = MaterialRecommendation::resolve($need->load('item'), collect());
+        $stagePlan = \App\Models\Stage::planFor($need, MaterialRecommendation::specification($need));
+
+        $this->post(route('production.store', $need), [
+            'operation_token' => (string) Str::uuid(),
+            'quantity' => 150,
+            'operator_id' => $this->users['operator']->id,
+            'start_date' => today()->toDateString(),
+            'due_date' => today()->addDays(2)->toDateString(),
+            'priority' => 'normal',
+            'bom_item_id' => $resolved['bom']?->id,
+            'bom_revision' => $resolved['bom'] ? MaterialRecommendation::fingerprint($resolved['bom']) : null,
+            'materials' => $resolved['applicable_lines']->map(fn ($l) => [
+                'item_id' => $l->material_id,
+                'quantity' => $l->quantityFor(150),
+                'cadangan_persen' => (float) $l->cadangan_persen,
+            ])->all(),
+            'stages' => $stagePlan['stages'],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('work_orders', ['production_request_id' => $need->id, 'quantity' => 150]);
+    }
 }

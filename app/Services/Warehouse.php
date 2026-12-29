@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialTransferLine;
 use App\Models\Order;
 use App\Models\ProductionRequest;
 use App\Models\PurchaseLine;
@@ -28,12 +29,22 @@ class Warehouse extends Operation
         return $this->run('warehouse.manage', $token, 'restock.'.$item->id, function () use ($item, $quantity, $reason) {
             $item = Item::lockForUpdate()->findOrFail($item->id);
             $this->ensure($item->kind === 'product' && $quantity > 0, 'Restock hanya untuk produk standar dengan jumlah positif.');
-            $exists = ProductionRequest::with('workOrders')->where('item_id', $item->id)->where('type', 'restock')->get()
-                ->contains(fn ($request) => $request->quantity > $request->workOrders->sum('received') || $request->workOrders->contains(fn ($work) => $work->status !== 'closed'));
-            $this->ensure(! $exists, 'Masih ada kebutuhan restock aktif. Lanjutkan melalui kebutuhan produksi yang sudah terbit.');
+            $pendingUnplanned = ProductionRequest::with('workOrders')->where('item_id', $item->id)->where('type', 'restock')->get()
+                ->first(fn ($request) => $request->remaining > 0);
+            $this->ensure(! $pendingUnplanned, 'Sudah ada permintaan restock '.$pendingUnplanned?->number.' ('.Format::qty($pendingUnplanned?->remaining ?? 0).' pcs) menunggu SPK di Produksi.');
             $id = ProductionRequest::create(['number' => self::number('RST'), 'type' => 'restock', 'item_id' => $item->id,
                 'quantity' => $quantity, 'due_date' => now()->addDays(7), 'reason' => $reason])->id;
             $this->audit('request', $id, 'Kebutuhan restock dibuat', ['quantity' => $quantity, 'reason' => $reason]);
+            NotificationHub::notifyRoles(
+                ['production'],
+                'restock_requested',
+                'Permintaan restock baru dari Gudang',
+                $item->name.' ('.$quantity.' pcs): '.$reason,
+                route('production.need', $id),
+                'production_request',
+                $id,
+                $this->actor
+            );
 
             return $id;
         });
@@ -175,42 +186,225 @@ class Warehouse extends Operation
         });
     }
 
-    public function issueMaterial(MaterialRequirement $requirement, float $quantity, string $token): int
+    public function issueMaterial(MaterialRequirement $requirement, float $quantity, string $token, array $evidence = []): int
     {
-        return $this->run('warehouse.execute', $token, 'material.issue.'.$requirement->id, function () use ($requirement, $quantity, $token) {
+        return $this->run('warehouse.execute', $token, 'material.issue.'.$requirement->id, function () use ($requirement, $quantity, $token, $evidence) {
             $work = WorkOrder::lockForUpdate()->findOrFail($requirement->work_order_id);
             $requirement = $requirement->fresh();
             $this->checkMaterialHandover($work, $quantity, $requirement->initial_remaining);
-            Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token);
+            Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan', $work->number, $token, $evidence['notes'] ?? null);
             $requirement->update(['issued' => round($requirement->issued + $quantity, 3)]);
-            $transfer = $this->recordMaterialTransfer($work, $requirement, $quantity);
+            $transfer = $this->recordMaterialTransfer($work, $requirement, $quantity, null, $evidence);
             if ($work->status === 'materials' && $work->hasInitialMaterials()) {
                 $work->update(['status' => 'ready']);
             }
-            $this->audit('work', $work->id, 'Bahan diserahkan', ['requirement_id' => $requirement->id, 'quantity' => $quantity]);
+            $this->audit('work', $work->id, 'Bahan diserahkan', [
+                'requirement_id' => $requirement->id,
+                'quantity' => $quantity,
+                'notes' => $evidence['notes'] ?? null,
+                'has_proof' => (bool) ($evidence['bukti_keluar_path'] ?? null),
+            ]);
             $this->notifyStbDispatched($work, $transfer);
 
             return $work->id;
         });
     }
 
-    public function issueAddition(MaterialAddition $addition, float $quantity, string $token): int
+    public function issueAddition(MaterialAddition $addition, float $quantity, string $token, array $evidence = []): int
     {
-        return $this->run('warehouse.execute', $token, 'material.addition-issue.'.$addition->id, function () use ($addition, $quantity, $token) {
+        return $this->run('warehouse.execute', $token, 'material.addition-issue.'.$addition->id, function () use ($addition, $quantity, $token, $evidence) {
             $work = WorkOrder::whereHas('materialAdditions', fn ($rows) => $rows->whereKey($addition->id))->lockForUpdate()->firstOrFail();
             $addition = $addition->fresh(['requirement.item']);
             $requirement = $addition->requirement;
             $this->checkMaterialHandover($work, $quantity, $addition->remaining);
             $this->ensure($requirement->initial_remaining <= 0, 'Serahkan sisa bahan awal ini sebelum memenuhi tambahan.');
-            Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token);
+            Ledger::move($this->actor, $requirement->item, -$quantity, 'Penyerahan bahan tambahan', $work->number, $token, $evidence['notes'] ?? null);
             $addition->increment('issued', $quantity);
             $requirement->increment('issued', $quantity);
-            $transfer = $this->recordMaterialTransfer($work, $requirement, $quantity, $addition->id);
-            $this->audit('work', $work->id, 'Bahan tambahan diserahkan', ['addition_id' => $addition->id, 'quantity' => $quantity]);
+            $transfer = $this->recordMaterialTransfer($work, $requirement, $quantity, $addition->id, $evidence);
+            $this->audit('work', $work->id, 'Bahan tambahan diserahkan', [
+                'addition_id' => $addition->id,
+                'quantity' => $quantity,
+                'notes' => $evidence['notes'] ?? null,
+                'has_proof' => (bool) ($evidence['bukti_keluar_path'] ?? null),
+            ]);
             $this->notifyStbDispatched($work, $transfer);
 
             return $work->id;
         });
+    }
+
+    public function issueWorkOrderMaterials(WorkOrder $work, array $entries, string $token, array $evidence = []): int
+    {
+        return $this->run('warehouse.execute', $token, 'work.issue-all.'.$work->id, function () use ($work, $entries, $token, $evidence) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id);
+            $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
+            $this->ensure(! $work->isHeld(), 'Pesanan sedang direvisi atau tidak aktif. Penyerahan bahan baru ditahan.');
+
+            $reqs = $work->materials()->with('item')->get()->keyBy('id');
+            $adds = $work->materialAdditions()->with('requirement.item')->whereNull('cancelled_at')->get()->keyBy('id');
+            $notes = trim((string) ($evidence['notes'] ?? '')) ?: null;
+            $proofPath = $evidence['bukti_keluar_path'] ?? null;
+            $signaturePath = $evidence['ttd_pengirim_path'] ?? null;
+
+            $linesToCreate = [];
+            $summary = [];
+
+            foreach ($entries as $entry) {
+                $qty = round((float) ($entry['quantity'] ?? 0), 3);
+                if ($qty <= 0) {
+                    $this->ensure($qty == 0.0, 'Jumlah diserahkan tidak boleh negatif.');
+
+                    continue;
+                }
+                $this->ensure($qty == (float) ($entry['quantity'] ?? 0), 'Presisi jumlah maksimal 3 desimal.');
+
+                if (! empty($entry['addition_id'])) {
+                    $addition = $adds->get((int) $entry['addition_id']);
+                    $this->ensure($addition !== null, 'Bahan tambahan tidak sesuai dengan SPK ini.');
+                    $requirement = $reqs->get($addition->material_requirement_id);
+                    $this->ensure($requirement !== null && $qty <= $addition->remaining, 'Jumlah melebihi sisa kebutuhan bahan tambahan.');
+                    $this->ensure($requirement->initial_remaining <= 0, 'Serahkan sisa bahan awal '.$requirement->item->name.' terlebih dahulu.');
+                    Ledger::move($this->actor, $requirement->item, -$qty, 'Penyerahan bahan tambahan', $work->number, $token.'-add-'.$addition->id, $notes);
+                    $addition->increment('issued', $qty);
+                    $requirement->increment('issued', $qty);
+                    $linesToCreate[] = [
+                        'material_requirement_id' => $requirement->id,
+                        'material_addition_id' => $addition->id,
+                        'quantity' => $qty,
+                    ];
+                    $summary[] = ['addition_id' => $addition->id, 'quantity' => $qty];
+                } else {
+                    $requirement = $reqs->get((int) ($entry['requirement_id'] ?? 0));
+                    $this->ensure($requirement !== null, 'Baris kebutuhan bahan tidak sesuai dengan SPK ini.');
+                    $this->ensure($qty <= $requirement->initial_remaining, 'Jumlah '.$requirement->item->name.' melebihi sisa kebutuhan awal.');
+                    Ledger::move($this->actor, $requirement->item, -$qty, 'Penyerahan bahan', $work->number, $token.'-req-'.$requirement->id, $notes);
+                    $requirement->update(['issued' => round($requirement->issued + $qty, 3)]);
+                    $linesToCreate[] = [
+                        'material_requirement_id' => $requirement->id,
+                        'material_addition_id' => null,
+                        'quantity' => $qty,
+                    ];
+                    $summary[] = ['requirement_id' => $requirement->id, 'quantity' => $qty];
+                }
+            }
+
+            $this->ensure(! empty($linesToCreate), 'Isi minimal satu jumlah bahan yang diserahkan.');
+
+            $transfer = MaterialTransfer::create([
+                'number' => self::number('STB'),
+                'work_order_id' => $work->id,
+                'created_by' => $this->actor->id,
+                'issued_by' => $this->actor->id,
+                'issued_at' => now(),
+                'notes' => $notes,
+                'ttd_pengirim_path' => $signaturePath,
+                'bukti_keluar_path' => $proofPath,
+            ]);
+            $transfer->lines()->createMany($linesToCreate);
+
+            if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
+                $work->update(['status' => 'ready']);
+            }
+            $this->audit('work', $work->id, 'Bahan diserahkan', [
+                'transfer_id' => $transfer->id,
+                'lines' => $summary,
+                'notes' => $notes,
+                'has_proof' => (bool) $proofPath,
+            ]);
+            $this->notifyStbDispatched($work, $transfer);
+
+            return $work->id;
+        });
+    }
+
+    public function previewWorkOrderStb(WorkOrder $work, array $entries, ?string $notes = null): MaterialTransfer
+    {
+        Gate::forUser($this->actor)->authorize('warehouse.execute');
+        $work->loadMissing(['productionRequest.item', 'operator', 'materials.item', 'materialAdditions.requirement.item']);
+        $reqs = $work->materials->keyBy('id');
+        $adds = $work->materialAdditions->keyBy('id');
+
+        $transfer = new MaterialTransfer([
+            'number' => self::number('STB'),
+            'work_order_id' => $work->id,
+            'created_by' => $this->actor->id,
+            'issued_by' => $this->actor->id,
+            'issued_at' => now(),
+            'notes' => $notes,
+        ]);
+        $transfer->created_at = now();
+
+        $previewLines = collect();
+        foreach ($entries as $entry) {
+            $qty = (float) ($entry['quantity'] ?? 0);
+            if ($qty <= 0) {
+                continue;
+            }
+            $req = ! empty($entry['addition_id'])
+                ? $adds->get((int) $entry['addition_id'])?->requirement
+                : $reqs->get((int) ($entry['requirement_id'] ?? 0));
+            if (! $req) {
+                continue;
+            }
+            $line = new MaterialTransferLine([
+                'material_requirement_id' => $req->id,
+                'material_addition_id' => ! empty($entry['addition_id']) ? (int) $entry['addition_id'] : null,
+                'quantity' => $qty,
+            ]);
+            $line->setRelation('requirement', $req);
+            $line->setRelation('receipts', collect());
+            $line->setRelation('resolver', null);
+            $previewLines->push($line);
+        }
+
+        if ($previewLines->isEmpty()) {
+            foreach ($reqs as $req) {
+                if ($req->initial_remaining > 0) {
+                    $line = new MaterialTransferLine(['material_requirement_id' => $req->id, 'quantity' => $req->initial_remaining]);
+                    $line->setRelation('requirement', $req);
+                    $line->setRelation('receipts', collect());
+                    $line->setRelation('resolver', null);
+                    $previewLines->push($line);
+                }
+            }
+        }
+
+        return $transfer
+            ->setRelation('workOrder', $work)
+            ->setRelation('creator', $this->actor)
+            ->setRelation('issuer', $this->actor)
+            ->setRelation('lines', $previewLines);
+    }
+
+    public function previewMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null, ?string $notes = null): MaterialTransfer
+    {
+        Gate::forUser($this->actor)->authorize('warehouse.execute');
+        $work->loadMissing(['productionRequest.item', 'operator']);
+        $requirement->loadMissing('item');
+        $transfer = new MaterialTransfer([
+            'number' => self::number('STB'),
+            'work_order_id' => $work->id,
+            'created_by' => $this->actor->id,
+            'issued_by' => $this->actor->id,
+            'issued_at' => now(),
+            'notes' => $notes,
+        ]);
+        $transfer->created_at = now();
+        $line = new MaterialTransferLine([
+            'material_requirement_id' => $requirement->id,
+            'material_addition_id' => $additionId,
+            'quantity' => $quantity,
+        ]);
+        $line->setRelation('requirement', $requirement);
+        $line->setRelation('receipts', collect());
+        $line->setRelation('resolver', null);
+
+        return $transfer
+            ->setRelation('workOrder', $work)
+            ->setRelation('creator', $this->actor)
+            ->setRelation('issuer', $this->actor)
+            ->setRelation('lines', collect([$line]));
     }
 
     private function checkMaterialHandover(WorkOrder $work, float $quantity, float $remaining): void
@@ -220,8 +414,12 @@ class Warehouse extends Operation
         $this->ensure($quantity > 0 && $quantity <= $remaining && round($quantity, 3) === $quantity, 'Jumlah melebihi sisa kebutuhan bahan atau presisinya tidak valid.');
     }
 
-    private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null): MaterialTransfer
+    private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null, array $evidence = []): MaterialTransfer
     {
+        $proofPath = $evidence['bukti_keluar_path'] ?? null;
+        $signaturePath = $evidence['ttd_pengirim_path'] ?? null;
+        $notes = trim((string) ($evidence['notes'] ?? '')) ?: null;
+
         if ($additionId === null) {
             $openBatch = MaterialTransfer::where('work_order_id', $work->id)
                 ->whereNotNull('issued_at')
@@ -233,11 +431,21 @@ class Warehouse extends Operation
                     ->orWhere('material_requirement_id', $requirement->id)
                     ->orWhere('discrepancy_quantity', '>', 0)
                     ->orWhereHas('receipts'))
+                ->when($proofPath !== null, fn ($q) => $q->whereNull('bukti_keluar_path'))
+                ->when($signaturePath !== null, fn ($q) => $q->whereNull('ttd_pengirim_path'))
                 ->latest('id')
                 ->lockForUpdate()
                 ->first();
 
             if ($openBatch) {
+                $updates = array_filter([
+                    'bukti_keluar_path' => $proofPath,
+                    'ttd_pengirim_path' => $signaturePath,
+                    'notes' => $notes ? ($openBatch->notes ? $openBatch->notes."\n".$notes : $notes) : null,
+                ], fn ($v) => $v !== null);
+                if (! empty($updates)) {
+                    $openBatch->update($updates);
+                }
                 $openBatch->lines()->create([
                     'material_requirement_id' => $requirement->id,
                     'material_addition_id' => null,
@@ -248,8 +456,16 @@ class Warehouse extends Operation
             }
         }
 
-        $transfer = MaterialTransfer::create(['number' => self::number('STB'), 'work_order_id' => $work->id,
-            'created_by' => $this->actor->id, 'issued_by' => $this->actor->id, 'issued_at' => now()]);
+        $transfer = MaterialTransfer::create([
+            'number' => self::number('STB'),
+            'work_order_id' => $work->id,
+            'created_by' => $this->actor->id,
+            'issued_by' => $this->actor->id,
+            'issued_at' => now(),
+            'notes' => $notes,
+            'ttd_pengirim_path' => $signaturePath,
+            'bukti_keluar_path' => $proofPath,
+        ]);
         $transfer->lines()->create(['material_requirement_id' => $requirement->id,
             'material_addition_id' => $additionId, 'quantity' => $quantity]);
 

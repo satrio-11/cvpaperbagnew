@@ -265,7 +265,7 @@ class ScheduleController extends Controller
             if ($primaryResource) {
                 $usage = DailyCapacity::dayUsage($primaryResource, $day);
                 $count = $usage['job_count'];
-                $usedQty = $usage['total_qty'];
+                $usedQty = (int) round($usage['used_load']);
                 $normalCap = $usage['daily_capacity'];
                 $tone = $usage['tone'];
                 $isWorking = $usage['is_working'];

@@ -465,10 +465,15 @@
                     <div id="retur-pelanggan">
                         <div class="order-tab-section-head">
                             <h3>Penyerahan &amp; retur</h3>
-                            <span class="order-hero-chip">
+                        </div>
+                        <div class="order-delivery-card">
+                            <span class="order-delivery-icon" aria-hidden="true">
                                 <x-icon :name="$order->delivery_method === 'pickup' ? 'bag' : 'truck'"/>
-                                <strong>{{ $order->delivery_label }}</strong> · {{ $order->delivery_method === 'pickup' ? 'Ambil di pabrik' : ($order->address ?: 'Alamat belum dicatat') }}
                             </span>
+                            <div class="order-delivery-body">
+                                <div class="order-delivery-label">{{ $order->delivery_method === 'pickup' ? 'Metode pengambilan' : 'Tujuan pengiriman' }} · <strong>{{ $order->delivery_label }}</strong></div>
+                                <p class="order-delivery-address">{{ $order->delivery_method === 'pickup' ? 'Ambil di pabrik' : ($order->address ?: 'Alamat belum dicatat') }}</p>
+                            </div>
                         </div>
                         @forelse($order->shipments as $shipment)
                             @php

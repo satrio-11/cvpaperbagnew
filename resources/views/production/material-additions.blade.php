@@ -18,6 +18,30 @@
     </div>
 
     @if($work->materialAdditions->isNotEmpty())
+        @can('warehouse.execute')
+            @foreach($work->materialAdditions as $addition)
+                @if($addition->remaining > 0 && $work->status !== 'closed' && ! $work->isHeld() && $addition->requirement->initial_remaining <= 0 && min($addition->remaining, $addition->requirement->item->available) > 0)
+                    @php
+                        $item = $addition->requirement->item;
+                        $addSummary = '<strong>'.e($item->name).'</strong> · '.e(App\Models\MaterialAddition::REASONS[$addition->reason]).' · '.e($addition->stage->name).($addition->qc_submission_id ? ' · QC #'.$addition->qc_submission_id : '').($addition->notes ? '<br>'.e($addition->notes) : '');
+                    @endphp
+                    <x-dialog :id="'dialog-issue-addition-'.$addition->id" :title="'Serahkan bahan tambahan · '.$work->number" class="dialog-payment">
+                        @include('warehouse.material-issue', [
+                            'dialogId' => 'dialog-issue-addition-'.$addition->id,
+                            'inputPrefix' => 'spk-add-'.$addition->id,
+                            'issueUrl' => route('warehouse.material.addition', $addition),
+                            'previewUrl' => route('warehouse.material.addition.preview', $addition),
+                            'sampleUrl' => route('warehouse.material.addition.sample-proof', $addition),
+                            'quantity' => $addition->remaining,
+                            'item' => $item,
+                            'addition' => $addition,
+                            'workOrder' => $work,
+                            'summaryNote' => $addSummary,
+                        ])
+                    </x-dialog>
+                @endif
+            @endforeach
+        @endcan
         <div class="table-wrap">
             <table class="work-table">
                 <thead>
@@ -49,7 +73,11 @@
                                 <div class="table-actions">
                                     @can('warehouse.execute')
                                         @if(! $work->isHeld() && $addition->requirement->initial_remaining <= 0)
-                                            @include('warehouse.material-issue', ['issueUrl' => route('warehouse.material.addition', $addition), 'quantity' => $addition->remaining, 'item' => $item])
+                                            @if(min($addition->remaining, $item->available) > 0)
+                                                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-issue-addition-{{ $addition->id }}">Serahkan bahan</button>
+                                            @else
+                                                <span class="subtext">Menunggu stok layak</span>
+                                            @endif
                                         @elseif($addition->requirement->initial_remaining > 0)
                                             <span class="subtext">Serahkan bahan awal dahulu</span>
                                         @endif

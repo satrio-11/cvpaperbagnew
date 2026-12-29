@@ -16,8 +16,18 @@
 @php($stbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
 @php($lastStbRec = $document->lines->flatMap->receipts->sortBy('id')->last())
 @php($stbInSig = App\Support\SignatureStorage::dataUri($lastStbRec?->ttd_penerima_path))
-<p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->label }}</p>
-<p>Disiapkan: {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Keluar: {{ $document->issuer?->name ?? 'Belum keluar' }} · {{ $document->issued_at?->format('d/m/Y H:i') ?? '—' }}</p>
+<div class="meta">
+    <div>
+        <span class="label">Penerima Produksi</span>
+        <strong>{{ $document->workOrder->operator?->name ?? 'Operator Produksi' }}</strong>
+        <span class="muted">SPK: {{ $document->workOrder->number }} · {{ $document->workOrder->productionRequest?->item?->name ?? 'Produksi' }}<br>Status: {{ $document->label }}</span>
+    </div>
+    <div>
+        <span class="label">Penyerah Gudang</span>
+        <strong>{{ $document->issuer?->name ?? $document->creator->name }}</strong>
+        <span class="muted">Disiapkan: {{ ($document->created_at ?? now())->format('d/m/Y H:i') }}<br>Keluar: {{ $document->issued_at ? $document->issued_at->format('d/m/Y H:i').' WIB' : 'Belum keluar' }}</span>
+    </div>
+</div>
 <table><thead><tr><th>Bahan</th><th>Satuan</th><th>Disiapkan</th><th>Keluar</th><th>Diterima</th><th>Selisih transit</th><th>Sisa transit</th></tr></thead><tbody>
 @foreach($document->lines as $line)<tr><td>{{ $line->requirement->item->name }}</td><td>{{ $line->requirement->item->unit }}</td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($document->issued_at ? $line->quantity : 0) }}</td><td>{{ App\Support\Format::qty($line->accepted) }}</td><td>{{ App\Support\Format::qty($line->discrepancy_quantity) }}</td><td>{{ App\Support\Format::qty($document->issued_at ? $line->remaining : 0) }}</td></tr>@endforeach
 </tbody></table>
@@ -27,7 +37,7 @@
         <p><strong>Selisih transit diselesaikan:</strong> {{ $line->resolver?->name ?? '—' }} · {{ $line->discrepancy_resolved_at?->format('d/m/Y H:i') ?? '—' }} · {{ App\Support\Format::qty($line->discrepancy_quantity) }} {{ $line->requirement->item->unit }} ({{ $line->discrepancy_label }}) · {{ $line->discrepancy_reason }}</p>
     @endif
 @endforeach
-<p>{{ $document->notes }}</p>
+<div class="note">{{ $document->notes ?: 'Fisik bahan baku diperiksa dan diserahterimakan antara Gudang dan Produksi.' }}</div>
 <div class="signatures"><div>Penyerah Gudang<span class="sig-slot">@if($stbOutSig)<img src="{{ $stbOutSig }}" alt="Tanda tangan Penyerah Gudang">@endif</span><strong>{{ $document->issuer?->name ?? '________________' }}</strong>@if($document->issued_at)<span>{{ $document->issued_at->format('d/m/Y H:i') }} WIB</span>@endif</div><div>Penerima Produksi<span class="sig-slot">@if($stbInSig)<img src="{{ $stbInSig }}" alt="Tanda tangan Penerima Produksi">@endif</span><strong>{{ $lastStbRec?->receiver->name ?? '________________' }}</strong>@if($lastStbRec)<span>{{ $lastStbRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @elseif($kind === 'return')
 @php($srbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))

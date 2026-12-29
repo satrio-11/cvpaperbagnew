@@ -741,6 +741,11 @@ class SalesController extends Controller
         } elseif ($kind === 'shipment-receipt-proof') {
             Gate::authorize('sales.fulfillment');
             $path = Shipment::findOrFail($id)->bukti_penerimaan_path;
+        } elseif ($kind === 'transfer-dispatch-proof') {
+            Gate::authorize('transfers.view');
+            $transfer = \App\Models\MaterialTransfer::with('workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $transfer->workOrder);
+            $path = $transfer->bukti_keluar_path;
         } elseif ($kind === 'transfer-sender-sig') {
             Gate::authorize('transfers.view');
             $transfer = \App\Models\MaterialTransfer::with('workOrder')->findOrFail($id);
@@ -816,6 +821,7 @@ class SalesController extends Controller
             'shipment-dispatch-proof',
             'shipment-receipt-sig',
             'shipment-receipt-proof',
+            'transfer-dispatch-proof',
             'transfer-sender-sig',
             'transfer-receipt-sig',
             'transfer-receipt-proof',

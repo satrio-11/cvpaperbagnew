@@ -197,7 +197,7 @@ class DailyCapacity
                 'is_working' => $usage['is_working'],
                 'daily_capacity' => $usage['daily_capacity'],
                 'overtime_limit' => $usage['overtime_limit'],
-                'used_qty' => $usage['total_qty'],
+                'used_qty' => (int) round($usage['used_load']),
                 'remaining_qty' => $remNormal,
                 'overtime_qty' => $usage['overtime_qty'],
                 'pct' => min(100, $usage['pct']),
@@ -499,7 +499,7 @@ class DailyCapacity
             $takeOt = 0;
             $remaining -= $takeNormal;
 
-            if ($remaining > 0 && $allowOvertime && $remOvertimeUnits > 0) {
+            if ($remaining > 0 && $allowOvertime && $remOvertimeUnits > 0 && $remaining <= $remOvertimeUnits) {
                 // Only use overtime on the final day or up to remaining shared overtime quota.
                 $takeOt = min($remaining, $remOvertimeUnits);
                 $remaining -= $takeOt;

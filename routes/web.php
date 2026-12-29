@@ -46,6 +46,8 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/serah-terima-bahan', [WorkflowController::class, 'transfers'])->can('transfers.view')->name('transfers.index');
     Route::get('/serah-terima-bahan/{transfer}', [WorkflowController::class, 'transfer'])->can('transfers.view')->name('transfers.show');
     Route::post('/serah-terima-bahan/siapkan/{material}', [WorkflowController::class, 'prepare'])->can('warehouse.execute')->name('transfers.prepare');
+    Route::get('/serah-terima-bahan/{transfer}/contoh-bukti-keluar', [WorkflowController::class, 'sampleDispatchProof'])->can('warehouse.execute')->name('transfers.sample-dispatch-proof');
+    Route::get('/serah-terima-bahan/{transfer}/contoh-bukti-terima', [WorkflowController::class, 'sampleReceiptProof'])->can('transfers.view')->name('transfers.sample-receipt-proof');
     Route::post('/serah-terima-bahan/{transfer}/keluar', [WorkflowController::class, 'dispatch'])->can('warehouse.execute')->name('transfers.dispatch');
     Route::post('/serah-terima-bahan/{transfer}/batalkan', [WorkflowController::class, 'cancel'])->can('warehouse.execute')->name('transfers.cancel');
     Route::post('/serah-terima-bahan/{transfer}/terima', [WorkflowController::class, 'receiveAll'])->name('transfers.receive-all');
@@ -95,7 +97,14 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/gudang/persediaan/{item}', [WarehouseController::class, 'item'])->name('inventory.show');
     Route::post('/gudang/persediaan/{item}/{action}', [WarehouseController::class, 'itemAction'])->can('warehouse.manage')->name('inventory.action');
     Route::get('/gudang/pekerjaan', [WarehouseController::class, 'tasks'])->name('warehouse.tasks');
+    Route::get('/gudang/spk/{work}/contoh-bukti', [WarehouseController::class, 'sampleWorkOrderProof'])->can('warehouse.execute')->name('warehouse.work.sample-proof');
+    Route::post('/gudang/spk/{work}/stb-preview', [WarehouseController::class, 'previewWorkOrderStb'])->can('warehouse.execute')->name('warehouse.work.preview');
+    Route::post('/gudang/spk/{work}/serahkan', [WarehouseController::class, 'issueWorkOrder'])->can('warehouse.execute')->name('warehouse.work.issue');
+    Route::get('/gudang/bahan/{material}/contoh-bukti', [WarehouseController::class, 'sampleMaterialProof'])->can('warehouse.execute')->name('warehouse.material.sample-proof');
+    Route::post('/gudang/bahan/{material}/stb-preview', [WarehouseController::class, 'previewMaterialStb'])->can('warehouse.execute')->name('warehouse.material.preview');
     Route::post('/gudang/bahan/{material}/{action}', [WarehouseController::class, 'material'])->can('warehouse.execute')->name('warehouse.material');
+    Route::get('/gudang/bahan-tambahan/{addition}/contoh-bukti', [WarehouseController::class, 'sampleAdditionProof'])->can('warehouse.execute')->name('warehouse.material.addition.sample-proof');
+    Route::post('/gudang/bahan-tambahan/{addition}/stb-preview', [WarehouseController::class, 'previewAdditionStb'])->can('warehouse.execute')->name('warehouse.material.addition.preview');
     Route::post('/gudang/bahan-tambahan/{addition}', [WarehouseController::class, 'issueAddition'])->can('warehouse.execute')->name('warehouse.material.addition');
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::get('/gudang/pengeluaran/{order}/contoh-bukti', [WarehouseController::class, 'sampleDispatchProof'])->can('sales.ship')->name('warehouse.ship.sample-proof');

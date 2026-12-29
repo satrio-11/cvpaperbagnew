@@ -146,6 +146,7 @@ class MasterController extends Controller
             'suppliers' => Supplier::all(),
             'materialTypes' => $kind === 'items' ? MaterialCatalog::TYPES : [],
             'materialGroups' => $kind === 'items' ? MaterialCatalog::GROUPS : [],
+            'primaryMaterials' => $kind === 'products' ? MaterialCatalog::primaryMaterialOptions() : [],
         ]);
     }
 
@@ -276,6 +277,21 @@ class MasterController extends Controller
                 }
             }
             unset($data['length_cm'], $data['width_cm'], $data['height_cm']);
+            if (! empty($data['material'])) {
+                $matchedMat = MaterialCatalog::findPrimary((string) $data['material'], null);
+                if ($matchedMat) {
+                    $matType = MaterialCatalog::typeOf($matchedMat);
+                    $matGsm = MaterialCatalog::grammageOf($matchedMat);
+                    if ($matType) {
+                        $specBom = $row->spesifikasi_bom ?? [];
+                        $specBom['material'] = $matType;
+                        if ($matGsm) {
+                            $specBom['grammage'] = $matGsm;
+                        }
+                        $data['spesifikasi_bom'] = $specBom;
+                    }
+                }
+            }
             if ($row->exists) {
                 unset($data['code']);
             }

@@ -51,14 +51,32 @@ class MaterialRecommendation
         $order = $need->orderLine?->order;
         $spec = $order?->current_agreement?->snapshot['specification'] ?? $order?->specification ?? [];
         if (empty($spec) && $need->item) {
+            $rawMat = $need->item->spesifikasi_bom['material'] ?? $need->item->material;
+            $rawGsm = $need->item->spesifikasi_bom['grammage'] ?? null;
+            if (! $rawGsm && is_string($rawMat) && preg_match('/(\d{2,3})\s*gsm/i', $rawMat, $m)) {
+                $rawGsm = (int) $m[1];
+            }
+            $canonicalMat = is_string($rawMat) ? (MaterialCatalog::resolveTypeAlias($rawMat) ?? $rawMat) : $rawMat;
+
             $spec = array_filter([
-                'material' => $need->item->spesifikasi_bom['material'] ?? $need->item->material,
-                'grammage' => $need->item->spesifikasi_bom['grammage'] ?? null,
+                'material' => $canonicalMat,
+                'grammage' => $rawGsm,
                 'dimensions' => $need->item->spesifikasi_bom['dimensions'] ?? $need->item->dimensions,
                 'print' => $need->item->spesifikasi_bom['print'] ?? null,
                 'handle' => $need->item->spesifikasi_bom['handle'] ?? null,
                 'finishing' => $need->item->spesifikasi_bom['finishing'] ?? null,
             ], fn ($v) => $v !== null && $v !== '');
+
+            if ((empty($spec['material']) || empty($spec['grammage'])) && $need->item->kind === 'product') {
+                $derived = CatalogReferenceSpec::forItem($need->item)['specification'];
+                $derivedPrimary = MaterialCatalog::findPrimary(
+                    $derived['material'] ?? null,
+                    isset($derived['grammage']) ? (int) $derived['grammage'] : null
+                );
+                if ($derivedPrimary) {
+                    $spec = array_replace($derived, $spec);
+                }
+            }
         }
 
         return $spec;

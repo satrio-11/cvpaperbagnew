@@ -42,12 +42,26 @@ class NotificationHub
 
         $now = now();
         $rows = [];
-        foreach (collect($userIds)->filter()->unique() as $uid) {
-            if ($actor && (int) $uid === (int) $actor->id) {
+        $candidateIds = collect($userIds)->filter()->unique()->map(fn ($id) => (int) $id)->values();
+        $existingUnread = $candidateIds->isEmpty()
+            ? collect()
+            : InterdivisionNotification::whereIn('user_id', $candidateIds)
+                ->where('event_key', mb_substr($eventKey, 0, 60))
+                ->where('subject_type', mb_substr($subjectType, 0, 40))
+                ->where('subject_id', $subjectId)
+                ->whereNull('read_at')
+                ->pluck('user_id')
+                ->flip();
+
+        foreach ($candidateIds as $uid) {
+            if ($actor && $uid === (int) $actor->id) {
+                continue;
+            }
+            if ($existingUnread->has($uid)) {
                 continue;
             }
             $rows[] = [
-                'user_id' => (int) $uid,
+                'user_id' => $uid,
                 'event_key' => mb_substr($eventKey, 0, 60),
                 'title' => mb_substr($title, 0, 160),
                 'message' => mb_substr($message, 0, 500),

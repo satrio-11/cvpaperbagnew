@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialReturn;
+use App\Models\MaterialTransfer;
 use App\Models\Order;
 use App\Models\OutputReceipt;
 use App\Models\PurchaseLine;
@@ -19,6 +20,7 @@ use App\Models\WorkOrder;
 use App\Services\Warehouse;
 use App\Support\MaterialPurchasePlan;
 use App\Support\SampleDeliveryProof;
+use App\Support\SampleMaterialProof;
 use App\Support\SignatureStorage;
 use App\Support\StockPlan;
 use Illuminate\Http\Request;
@@ -59,8 +61,17 @@ class WarehouseController extends Controller
         $item->load('supplier');
         $plan = StockPlan::forItems(collect([$item]))->get($item->id);
         $purchasePlan = MaterialPurchasePlan::forItems(collect([$item]))->get($item->id);
+        $activeRestocks = $item->kind === 'product'
+            ? \App\Models\ProductionRequest::with('workOrders')
+                ->where('item_id', $item->id)
+                ->where('type', 'restock')
+                ->latest('id')
+                ->get()
+                ->filter(fn ($req) => $req->remaining > 0 || $req->workOrders->contains(fn ($w) => $w->status !== 'closed'))
+                ->values()
+            : collect();
 
-        return view('warehouse.item', compact('item', 'movements', 'plan', 'purchasePlan'));
+        return view('warehouse.item', compact('item', 'movements', 'plan', 'purchasePlan', 'activeRestocks'));
     }
 
     public function itemAction(Request $r, Item $item, string $action)
@@ -109,6 +120,7 @@ class WarehouseController extends Controller
         $materialReturns = collect();
         $purchases = collect();
         $purchasePlans = collect();
+        $recentTransfers = collect();
 
         if ($group === 'in') {
             $purchases = \App\Models\PurchaseOrder::with(['supplier', 'lines.item'])
@@ -122,8 +134,15 @@ class WarehouseController extends Controller
                 ->whereNull('cancelled_at')->latest('id')->get()->filter(fn ($r) => $r->remaining > 0);
             $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
         } else {
-            $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.productionRequest.item', 'additions.stage'])->awaitingIssue()->get();
+            $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.operator', 'workOrder.productionRequest.item', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
+            $recentTransfers = MaterialTransfer::with(['workOrder.operator', 'workOrder.productionRequest.item', 'issuer', 'lines.requirement.item', 'lines.receipts'])
+                ->whereNotNull('issued_at')
+                ->whereNull('cancelled_at')
+                ->latest('issued_at')
+                ->latest('id')
+                ->take(10)
+                ->get();
             $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
@@ -131,23 +150,208 @@ class WarehouseController extends Controller
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
         }
 
-        return view('warehouse.tasks', compact('group', 'tab', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchases', 'purchasePlans'));
+        return view('warehouse.tasks', compact('group', 'tab', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers'));
+    }
+
+    public function sampleWorkOrderProof(Request $r, WorkOrder $work)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $entries = is_array($r->query('lines')) ? $r->query('lines') : [];
+        $png = SampleMaterialProof::forWorkOrderIssue($work, $entries, $r->user()->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('issue', $work->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function previewWorkOrderStb(Request $r, WorkOrder $work)
+    {
+        Gate::authorize('warehouse.execute');
+        $d = $r->validate([
+            'notes' => 'nullable|string|max:2000',
+            'lines' => 'nullable|array|max:30',
+            'lines.*.requirement_id' => 'nullable|integer',
+            'lines.*.addition_id' => 'nullable|integer',
+            'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+        ]);
+        $document = (new Warehouse($r->user()))->previewWorkOrderStb($work, $d['lines'] ?? [], $d['notes'] ?? null);
+
+        return response()->view('documents.operational', ['document' => $document, 'kind' => 'transfer'])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function issueWorkOrder(Request $r, WorkOrder $work)
+    {
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'notes' => 'nullable|string|max:2000',
+            'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+            'signature_data' => 'nullable|string|max:3000000',
+            'lines' => 'required|array|min:1|max:30',
+            'lines.*.requirement_id' => 'nullable|integer',
+            'lines.*.addition_id' => 'nullable|integer',
+            'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+        ]);
+        $useSample = $r->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+        $proof = $r->file('bukti_keluar');
+        $path = null;
+        if ($proof) {
+            $path = $proof->store('stb-dispatch', 'local');
+            if (! $path) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $path = 'stb-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($path, SampleMaterialProof::forWorkOrderIssue($work, $d['lines'], $r->user()->name));
+        }
+        $signaturePath = SignatureStorage::storeBase64Png($d['signature_data'] ?? null, 'signatures/stb-out');
+        try {
+            (new Warehouse($r->user()))->issueWorkOrderMaterials($work, $d['lines'], $d['operation_token'], [
+                'bukti_keluar_path' => $path,
+                'ttd_pengirim_path' => $signaturePath,
+                'notes' => $d['notes'] ?? null,
+            ]);
+        } finally {
+            if ($path && ! MaterialTransfer::where('bukti_keluar_path', $path)->exists()) {
+                Storage::disk('local')->delete($path);
+            }
+            if ($signaturePath && ! MaterialTransfer::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+        }
+
+        return back()->with('success', 'Seluruh bahan terpilih diserahkan ke Produksi dalam satu dokumen STB.');
+    }
+
+    public function sampleMaterialProof(Request $r, MaterialRequirement $material)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $material->loadMissing('workOrder');
+        $qty = is_numeric($r->query('quantity')) && (float) $r->query('quantity') > 0
+            ? (float) $r->query('quantity')
+            : (float) $material->initial_remaining;
+        $png = SampleMaterialProof::forMaterialIssue($material, $qty, $r->user()->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('issue', $material->workOrder->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function sampleAdditionProof(Request $r, MaterialAddition $addition)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $addition->loadMissing('requirement.workOrder');
+        $qty = is_numeric($r->query('quantity')) && (float) $r->query('quantity') > 0
+            ? (float) $r->query('quantity')
+            : (float) $addition->remaining;
+        $png = SampleMaterialProof::forMaterialIssue($addition->requirement, $qty, $r->user()->name, $addition);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('issue', $addition->requirement->workOrder->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function previewMaterialStb(Request $r, MaterialRequirement $material)
+    {
+        Gate::authorize('warehouse.execute');
+        $d = $r->validate([
+            'quantity' => 'nullable|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+        $qty = isset($d['quantity']) ? (float) $d['quantity'] : max(0.001, (float) $material->initial_remaining);
+        $document = (new Warehouse($r->user()))->previewMaterialTransfer($material->workOrder, $material, $qty, null, $d['notes'] ?? null);
+
+        return response()->view('documents.operational', ['document' => $document, 'kind' => 'transfer'])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function previewAdditionStb(Request $r, MaterialAddition $addition)
+    {
+        Gate::authorize('warehouse.execute');
+        $addition->loadMissing('requirement.workOrder');
+        $d = $r->validate([
+            'quantity' => 'nullable|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+        $qty = isset($d['quantity']) ? (float) $d['quantity'] : max(0.001, (float) $addition->remaining);
+        $document = (new Warehouse($r->user()))->previewMaterialTransfer($addition->requirement->workOrder, $addition->requirement, $qty, $addition->id, $d['notes'] ?? null);
+
+        return response()->view('documents.operational', ['document' => $document, 'kind' => 'transfer'])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function issueAddition(Request $r, MaterialAddition $addition)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000']);
-        (new Warehouse($r->user()))->issueAddition($addition, $d['quantity'], $d['operation_token']);
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'nullable|string|max:2000',
+            'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+            'signature_data' => 'nullable|string|max:3000000',
+        ]);
+        [$path, $signaturePath] = $this->storeMaterialDispatchEvidence($r, $addition->requirement, (float) $d['quantity'], $addition);
+        try {
+            (new Warehouse($r->user()))->issueAddition($addition, (float) $d['quantity'], $d['operation_token'], [
+                'bukti_keluar_path' => $path,
+                'ttd_pengirim_path' => $signaturePath,
+                'notes' => $d['notes'] ?? null,
+            ]);
+        } finally {
+            if ($path && ! MaterialTransfer::where('bukti_keluar_path', $path)->exists()) {
+                Storage::disk('local')->delete($path);
+            }
+            if ($signaturePath && ! MaterialTransfer::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+        }
 
         return back()->with('success', 'Penyerahan bahan tambahan tercatat.');
     }
 
     public function material(Request $r, MaterialRequirement $material, string $action)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'notes' => 'nullable|string|max:2000']);
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'nullable|string|max:2000',
+            'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+            'signature_data' => 'nullable|string|max:3000000',
+        ]);
         $service = new Warehouse($r->user());
         if ($action === 'issue') {
-            $service->issueMaterial($material, $d['quantity'], $d['operation_token']);
+            [$path, $signaturePath] = $this->storeMaterialDispatchEvidence($r, $material, (float) $d['quantity']);
+            try {
+                $service->issueMaterial($material, (float) $d['quantity'], $d['operation_token'], [
+                    'bukti_keluar_path' => $path,
+                    'ttd_pengirim_path' => $signaturePath,
+                    'notes' => $d['notes'] ?? null,
+                ]);
+            } finally {
+                if ($path && ! MaterialTransfer::where('bukti_keluar_path', $path)->exists()) {
+                    Storage::disk('local')->delete($path);
+                }
+                if ($signaturePath && ! MaterialTransfer::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                    Storage::disk('local')->delete($signaturePath);
+                }
+            }
         } elseif ($action === 'return') {
             $r->validate(['notes' => 'required|string|min:5|max:2000']);
             $service->returnMaterial($material, $d['quantity'], $d['notes'], $d['operation_token']);
@@ -156,6 +360,31 @@ class WarehouseController extends Controller
         }
 
         return back()->with('success', 'Pergerakan bahan dikonfirmasi.');
+    }
+
+    /**
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function storeMaterialDispatchEvidence(Request $r, MaterialRequirement $material, float $quantity, ?MaterialAddition $addition = null): array
+    {
+        $useSample = $r->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+        $proof = $r->file('bukti_keluar');
+        $path = null;
+        if ($proof) {
+            $path = $proof->store('stb-dispatch', 'local');
+            if (! $path) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $path = 'stb-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($path, SampleMaterialProof::forMaterialIssue($material, $quantity, $r->user()->name, $addition));
+        }
+        $signaturePath = SignatureStorage::storeBase64Png($r->input('signature_data'), 'signatures/stb-out');
+
+        return [$path, $signaturePath];
     }
 
     public function output(Request $r, WorkOrder $work)

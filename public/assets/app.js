@@ -351,8 +351,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const mode = form.dataset.proofForm;
     const docNo = (form.dataset.orderNumber || '').replace(/[^A-Za-z0-9-]/g, '');
     let objectUrl = null;
+    let syncingLivePreview = false;
 
-    const clearPreview = () => {
+    const notifyLivePreview = () => {
+      if (!fileInput) return;
+      syncingLivePreview = true;
+      try {
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      } finally {
+        syncingLivePreview = false;
+      }
+    };
+
+    const clearPreview = (notify = true) => {
       if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
       if (fileInput) fileInput.value = '';
       if (useSampleInput) useSampleInput.value = '0';
@@ -362,6 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (sampleBadge) sampleBadge.hidden = true;
       if (viewLink) viewLink.href = '#';
       if (previewName) previewName.textContent = '';
+      if (notify) notifyLivePreview();
     };
 
     const renderPreview = (url, name, isPdf, isSample) => {
@@ -391,10 +403,33 @@ document.addEventListener('DOMContentLoaded', () => {
           params.set(`lines[${idx}][line_id]`, idInput.value);
           params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
         });
-      } else {
+      } else if (mode === 'material-issue') {
+        const qty = form.querySelector('[name=quantity]')?.value || '';
+        if (qty) params.set('quantity', qty);
+      } else if (mode === 'work-issue') {
+        form.querySelectorAll('input[name^="lines["][name$="[requirement_id]"]').forEach((reqInput, idx) => {
+          const addInput = form.querySelector(`[name="lines[${idx}][addition_id]"]`);
+          const qtyInput = form.querySelector(`[name="lines[${idx}][quantity]"]`);
+          params.set(`lines[${idx}][requirement_id]`, reqInput.value);
+          if (addInput?.value) params.set(`lines[${idx}][addition_id]`, addInput.value);
+          params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
+        });
+      } else if (mode === 'stb-receipt') {
+        form.querySelectorAll('input[name^="lines["][name$="[line_id]"]').forEach((idInput, idx) => {
+          const qtyInput = form.querySelector(`[name="lines[${idx}][quantity]"]`);
+          params.set(`lines[${idx}][line_id]`, idInput.value);
+          params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
+        });
+      } else if (mode !== 'stb-dispatch') {
         params.set('receiver', form.querySelector('[name=diterima_oleh]')?.value || '');
       }
-      const prefix = mode === 'dispatch' ? 'contoh-serah-terima-' : (mode === 'agreement' ? 'contoh-kesepakatan-' : 'contoh-penerimaan-');
+      const prefix = mode === 'dispatch'
+        ? 'contoh-serah-terima-'
+        : (mode === 'agreement'
+          ? 'contoh-kesepakatan-'
+          : (mode === 'material-issue' || mode === 'work-issue' || mode === 'stb-dispatch'
+            ? 'contoh-serah-bahan-'
+            : (mode === 'stb-receipt' ? 'contoh-terima-bahan-' : 'contoh-penerimaan-')));
       const filename = prefix + docNo + '.png';
       sampleBtn.disabled = true;
       try {
@@ -410,14 +445,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (useSampleInput) useSampleInput.value = '1';
         renderPreview(objectUrl, filename, false, true);
+        notifyLivePreview();
       } finally {
         sampleBtn.disabled = false;
       }
     };
 
     fileInput?.addEventListener('change', () => {
+      if (syncingLivePreview) return;
       const file = fileInput.files?.[0];
-      if (!file) { clearPreview(); return; }
+      if (!file) { clearPreview(false); return; }
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = URL.createObjectURL(file);
       if (useSampleInput) useSampleInput.value = '0';
@@ -426,7 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     sampleBtn?.addEventListener('click', attachSample);
     replaceBtn?.addEventListener('click', () => fileInput?.click());
-    removeBtn?.addEventListener('click', clearPreview);
+    removeBtn?.addEventListener('click', () => clearPreview(true));
   });
 
   document.querySelectorAll('[data-live-upload-for]').forEach(box => {
@@ -685,9 +722,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
   };
   document.querySelectorAll('[data-repeater]').forEach(el => {
+    const syncEmpty = () => {
+      const empty = el.querySelector('[data-empty-materials]');
+      if (empty) empty.hidden = el.querySelectorAll('[data-line]').length > 0;
+    };
     el.addEventListener('click', e => {
       const remove = e.target.closest('[data-remove-line]');
-      if (remove && el.querySelectorAll('[data-line]').length > 1) { remove.closest('[data-line]').remove(); reindex(el); calculate(); }
+      const minLines = el.closest('[data-work-plan]') ? 0 : 1;
+      if (remove && el.querySelectorAll('[data-line]').length > minLines) {
+        remove.closest('[data-line]').remove();
+        reindex(el);
+        calculate();
+        syncEmpty();
+      }
       if (e.target.closest('[data-add-line]')) {
         const template = el.querySelector('template');
         const node = template.content.cloneNode(true);
@@ -695,9 +742,11 @@ document.addEventListener('DOMContentLoaded', () => {
         el.querySelector('[data-lines]').append(node);
         reindex(el);
         calculate();
+        syncEmpty();
         el.dispatchEvent(new Event('rows-added', { bubbles: true }));
       }
     });
+    syncEmpty();
   });
   const workPlan = document.querySelector('[data-work-plan]');
   if (workPlan) {
@@ -782,23 +831,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     workPlan.addEventListener('rows-added', refreshAll);
     workPlan.querySelector('[data-use-recommendation]')?.addEventListener('click', () => {
-      const options = template.content.querySelectorAll('[data-plan-item] option[data-rate]');
+      const recTemplate = workPlan.querySelector('template[data-bom-recommendation-template]');
       list.replaceChildren();
-      for (const option of options) {
-        const node = template.content.cloneNode(true);
-        const row = node.querySelector('[data-line]');
-        row.querySelector('[data-plan-item]').value = option.value;
-        const rateInput = row.querySelector('[data-plan-rate-input]');
-        if (rateInput) rateInput.value = option.dataset.rate;
-        row.querySelector('[data-plan-reserve]').value = option.dataset.reserve;
-        row.setAttribute('data-use-standard', '');
-        refresh(row);
-        useStandard(row);
-        refresh(row);
-        list.append(node);
+      if (recTemplate) {
+        const fragment = recTemplate.content.cloneNode(true);
+        addSelectSearch(fragment);
+        fragment.querySelectorAll('[data-line]').forEach(row => {
+          row.setAttribute('data-use-standard', '');
+          refresh(row);
+          useStandard(row);
+          refresh(row);
+        });
+        list.append(fragment);
+      } else {
+        const options = template.content.querySelectorAll('[data-plan-item] option[data-rate]');
+        for (const option of options) {
+          const node = template.content.cloneNode(true);
+          addSelectSearch(node);
+          const row = node.querySelector('[data-line]');
+          row.querySelector('[data-plan-item]').value = option.value;
+          const rateInput = row.querySelector('[data-plan-rate-input]');
+          if (rateInput) rateInput.value = option.dataset.rate;
+          row.querySelector('[data-plan-reserve]').value = option.dataset.reserve;
+          row.setAttribute('data-use-standard', '');
+          refresh(row);
+          useStandard(row);
+          refresh(row);
+          list.append(node);
+        }
       }
+      const empty = workPlan.querySelector('[data-empty-materials]');
+      if (empty) empty.hidden = list.querySelectorAll('[data-line]').length > 0;
       reindex(list);
     });
+    workPlan.addEventListener('submit', event => {
+      if (list.querySelectorAll('[data-line]').length === 0) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const empty = workPlan.querySelector('[data-empty-materials]');
+        empty?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        (workPlan.querySelector('[data-use-recommendation]') || workPlan.querySelector('[data-add-line]'))?.focus();
+      }
+    }, true);
     workPlan.querySelector('[data-adjust-materials]')?.addEventListener('click', () => list.querySelector('[data-plan-rate-input], [data-plan-quantity]')?.focus());
     refreshAll();
   }
@@ -1631,7 +1705,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
       if (planWarn) planWarn.hidden = !plan.exceeds_customer_due;
-      if (planBox) planBox.classList.toggle('is-warning', !!plan.exceeds_customer_due);
+      if (planBox) {
+        planBox.hidden = !plan.exceeds_customer_due && !plan.needs_overtime;
+        planBox.classList.toggle('is-warning', !!plan.exceeds_customer_due);
+      }
       if (otWrap) {
         const showOt = !!plan.needs_overtime;
         otWrap.hidden = !showOt;

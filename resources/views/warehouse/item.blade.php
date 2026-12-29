@@ -182,13 +182,22 @@
 
     @if($item->kind === 'product')
         <x-dialog id="dialog-restock" title="Permintaan Restock">
+            @php
+                $unplannedRestock = ($activeRestocks ?? collect())->first(fn ($req) => $req->remaining > 0);
+            @endphp
             <form method="post" action="{{ route('inventory.action', [$item, 'restock']) }}" class="form-stack">
                 <x-token/>
                 <input type="hidden" name="_dialog" value="dialog-restock">
                 <p class="inline-note">Terencana: <strong>{{ $plan['planned'] }} pcs</strong> · Menunggu: <strong>{{ $plan['waiting'] }} pcs</strong> · Saran: <strong>{{ $plan['suggested'] }} pcs</strong></p>
+                @if($unplannedRestock)
+                    <p class="inline-note is-warning">Kebutuhan restock <strong>{{ $unplannedRestock->number }}</strong> ({{ $unplannedRestock->remaining }} pcs) sudah masuk antrean Produksi dan menunggu SPK.</p>
+                @endif
                 <x-field label="Jumlah produksi (pcs)" name="quantity" type="number" min="1" :value="max(1, $plan['suggested'])" :required="true" dialog="dialog-restock"/>
                 <x-field label="Alasan kebutuhan" name="reason" value="Pengisian stok produk standar" :required="true" dialog="dialog-restock"/>
-                <x-dialog-actions><button class="btn btn-primary">Kirim kebutuhan produksi</button></x-dialog-actions>
+                @if(old('_dialog') === 'dialog-restock')
+                    @error('operation')<p class="field-error">{{ $message }}</p>@enderror
+                @endif
+                <x-dialog-actions><button class="btn btn-primary" @disabled((bool) $unplannedRestock)>Kirim kebutuhan produksi</button></x-dialog-actions>
             </form>
         </x-dialog>
     @endif

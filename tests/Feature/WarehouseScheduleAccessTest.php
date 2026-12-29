@@ -112,7 +112,7 @@ class WarehouseScheduleAccessTest extends TestCase
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
             ->assertOk()
             ->assertSee('Paperbag Kraft Test')
-            ->assertSee('Menunggu serah')
+            ->assertSee('Bahan kurang')
             ->assertSee('Kurang 70 lembar')
             ->assertSee('Tenggat:');
 
