@@ -6331,3 +6331,69 @@ a.summary-kpi.schedule-kpi.is-active {
         table-layout: auto;
     }
 }
+
+.addition-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.addition-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid #dfe6ed;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.addition-item-meta {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.addition-item-meta strong {
+    display: block;
+    font-size: 0.92rem;
+    color: var(--ink);
+    line-height: 1.35;
+}
+
+.addition-item-qty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 185px;
+}
+
+.addition-item-qty input[type="number"] {
+    width: 118px;
+    text-align: right;
+}
+
+.addition-item-unit {
+    min-width: 48px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+    .addition-item-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .addition-item-qty {
+        flex: 1 1 auto;
+    }
+
+    .addition-item-qty input[type="number"] {
+        flex: 1 1 auto;
+        width: auto;
+    }
+}

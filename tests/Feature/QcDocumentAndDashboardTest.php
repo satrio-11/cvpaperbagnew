@@ -870,6 +870,7 @@ class QcDocumentAndDashboardTest extends TestCase
             ->assertSee('Tinjau hasil QC')
             ->assertSee('Minta bahan tambahan')
             ->assertSee('items[0][quantity]', false)
+            ->assertDontSee('Rencana SPK')
             ->assertDontSee('Kebutuhan pengganti')
             ->assertDontSee('Hasil QC (opsional)')
             ->assertDontSee('Acuan untuk pengganti yang belum direncanakan')
