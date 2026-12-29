@@ -516,13 +516,14 @@ class ProductionRolesFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Belum ada SPK');
 
-        // Operator Produksi: only Ringkasan + Pekerjaan saya
+        // Operator Produksi: Ringkasan, Pekerjaan saya, dan Penerimaan bahan
         $this->actingAs($this->users['operator'])
             ->get('/')
             ->assertOk()
             ->assertSee('Pekerjaan saya')
+            ->assertSee('Penerimaan bahan')
+            ->assertSee('href="'.route('transfers.index').'"', false)
             ->assertDontSee('href="'.route('schedule.index').'"', false)
-            ->assertDontSee('href="'.route('transfers.index').'"', false)
             ->assertDontSee('href="'.route('returns.index').'"', false)
             ->assertDontSee('href="'.route('bom.index').'"', false);
 

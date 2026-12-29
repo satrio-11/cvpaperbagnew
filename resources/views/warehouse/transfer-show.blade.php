@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title','Detail serah terima bahan')
 @section('content')
-<a class="back-link" href="{{ route('transfers.index') }}"><x-icon name="arrow"/>Kembali ke serah terima bahan</a>
+<a class="back-link" href="{{ route('transfers.index') }}"><x-icon name="arrow"/>Kembali ke {{ auth()->user()->role === 'operator' ? 'Penerimaan bahan' : 'serah terima bahan' }}</a>
 <div class="page-heading">
     <div>
         <h1>{{ $transfer->number }}</h1>

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title','Serah terima bahan')
+@section('title', auth()->user()->role === 'operator' ? 'Penerimaan bahan' : 'Serah terima bahan')
 @section('content')
 @php
     $user = auth()->user();
@@ -8,7 +8,7 @@
 @endphp
 <div class="page-heading">
     <div>
-        <h1>Serah terima bahan</h1>
+        <h1>{{ $isOperator ? 'Penerimaan bahan' : 'Serah terima bahan' }}</h1>
         <p>{{ $isOperator ? 'Konfirmasi penerimaan fisik bahan baku dari Gudang untuk SPK Anda.' : 'Pantau jadwal pengiriman bahan, status penerimaan Operator, dokumen STB, dan selisih transit.' }}</p>
     </div>
 </div>
@@ -85,7 +85,9 @@
             <thead>
                 <tr>
                     <th>Dokumen / SPK</th>
-                    <th>Operator penerima</th>
+                    @unless($isOperator)
+                        <th>Operator penerima</th>
+                    @endunless
                     <th>Status fisik</th>
                     <th>Bahan</th>
                     <th class="text-right">Aksi</th>
@@ -107,7 +109,9 @@
                             <a class="document-link" href="{{ route('transfers.show', $transfer) }}">{{ $transfer->number }}</a>
                             <span class="subtext">{{ $transfer->workOrder->number }}@if($transfer->material_delivery_id && $transfer->delivery) · <a href="{{ $user->can('warehouse.view') ? route('warehouse.deliveries.show', $transfer->delivery) : route('transfers.delivery', $transfer->delivery) }}">{{ $transfer->delivery->number }}</a>@endif</span>
                         </td>
-                        <td>{{ $transfer->workOrder->operator?->name ?? '—' }}</td>
+                        @unless($isOperator)
+                            <td>{{ $transfer->workOrder->operator?->name ?? '—' }}</td>
+                        @endunless
                         <td><x-badge :value="$transfer->label" :tone="$hasTransit ? 'yellow' : 'green'"/></td>
                         <td>
                             @foreach($transfer->lines as $line)
@@ -123,7 +127,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><x-empty title="Belum ada dokumen STB" description="Dokumen STB per SPK terbit otomatis setelah Petugas Gudang mengonfirmasi pengiriman."/></td></tr>
+                    <tr><td colspan="{{ $isOperator ? 4 : 5 }}"><x-empty title="Belum ada dokumen STB" description="Dokumen STB per SPK terbit otomatis setelah Petugas Gudang mengonfirmasi pengiriman."/></td></tr>
                 @endforelse
             </tbody>
         </table></div>

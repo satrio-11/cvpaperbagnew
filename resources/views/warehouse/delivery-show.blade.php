@@ -7,10 +7,10 @@
     $isWarehouseView = ($isWarehouseContext ?? false) && $user->can('warehouse.view');
     $backUrl = $isWarehouseView
         ? route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => in_array($delivery->status_code, ['completed', 'cancelled'], true) ? 'riwayat' : 'pengiriman'])
-        : ($user->role === 'operator' ? route('production.index') : route('transfers.index'));
+        : route('transfers.index');
     $backLabel = $isWarehouseView
         ? 'Kembali ke Bahan ke Produksi'
-        : ($user->role === 'operator' ? 'Kembali ke Pekerjaan saya' : 'Kembali ke Serah terima bahan');
+        : ($user->role === 'operator' ? 'Kembali ke Penerimaan bahan' : 'Kembali ke Serah terima bahan');
     $showDispatchForm = $isWarehouseView
         && ! $delivery->dispatched_at
         && ! $delivery->cancelled_at
@@ -21,70 +21,73 @@
         && ! $delivery->cancelled_at
         && $user->can('production.operate')
         && $operatorPendingLines->isNotEmpty();
+    $deliveryStatusTone = $delivery->cancelled_at
+        ? 'gray'
+        : ($delivery->status_code === 'completed'
+            ? 'green'
+            : ($delivery->has_transit_discrepancy ? 'red' : ($delivery->dispatched_at ? 'yellow' : 'blue')));
 @endphp
 <a class="back-link" href="{{ $backUrl }}"><x-icon name="arrow"/>{{ $backLabel }}</a>
-<div class="page-heading">
-    <div>
-        <h1>{{ $delivery->number }}</h1>
-        <p>Pengiriman kolektif ke Area Produksi · {{ $delivery->spk_count }} SPK · {{ $delivery->material_kind_count }} jenis bahan</p>
-    </div>
-    <div class="heading-actions" style="flex-shrink:0">
-        @if($isWarehouseView && ! $delivery->dispatched_at && ! $delivery->cancelled_at)
-            @can('warehouse.manage')
-                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-reschedule-delivery">Ubah jadwal</button>
-                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-cancel-delivery">Batalkan jadwal</button>
-            @endcan
-        @endif
-        @unless($showDispatchForm)
-            <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['material-delivery', $delivery->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak daftar</a>
-        @endunless
-    </div>
-</div>
 
-<section class="panel section-gap">
-    <div class="payment-summary-strip cols-4" aria-label="Ringkasan jadwal pengiriman">
-        <div>
-            <span>Jadwal pengiriman</span>
-            <strong>{{ $delivery->scheduled_date->translatedFormat('d M Y') }} · {{ $delivery->scheduled_time }} WIB</strong>
-            <span class="subtext">{{ $delivery->time_remaining_label }}@if($delivery->is_additional) · Pengiriman tambahan @endif</span>
-        </div>
-        <div>
-            <span>Petugas Gudang</span>
-            <strong>{{ $delivery->assignee?->name ?? 'Belum ditugaskan' }}</strong>
-            <span class="subtext">Dijadwalkan oleh {{ $delivery->creator?->name ?? 'Kepala Gudang' }}</span>
-        </div>
-        <div>
-            <span>Cakupan &amp; tujuan</span>
-            <strong>{{ $delivery->spk_count }} SPK · {{ $delivery->material_kind_count }} jenis bahan</strong>
-            <span class="subtext">Tujuan: Area Produksi</span>
-        </div>
-        <div class="is-highlight">
-            <span>Status pengiriman</span>
-            <strong>{{ $delivery->label }}</strong>
-            @if($delivery->has_transit_discrepancy)
-                <span class="subtext text-red">Terdapat selisih transit STB</span>
-            @elseif($delivery->dispatched_at)
-                <span class="subtext">Keluar {{ $delivery->dispatched_at->format('d/m/Y H:i') }} WIB</span>
+<section class="panel order-hero-card section-gap" aria-label="Ringkasan jadwal pengiriman">
+    <div class="order-hero-top">
+        <div class="order-hero-title">
+            <div class="detail-title">
+                <h1>{{ $delivery->number }}</h1>
+                <x-badge :value="$delivery->label" :tone="$deliveryStatusTone"/>
+            </div>
+            <p class="order-hero-sub">Pengiriman kolektif ke Area Produksi · {{ $delivery->spk_count }} SPK · {{ $delivery->material_kind_count }} jenis bahan</p>
+            @if($delivery->cancelled_at)
+                <p class="order-hero-alert is-warning">Dibatalkan pada {{ $delivery->cancelled_at->format('d/m/Y H:i') }} oleh {{ $delivery->canceller?->name ?? 'Kepala Gudang' }}: {{ $delivery->cancel_reason }}</p>
+            @elseif($delivery->has_transit_discrepancy)
+                <p class="order-hero-alert is-warning">Terdapat selisih transit STB yang perlu ditindaklanjuti.</p>
+            @elseif($delivery->is_additional && $delivery->additional_reason)
+                <p class="order-hero-alert">Pengiriman tambahan: {{ $delivery->additional_reason }}</p>
             @endif
         </div>
+        <div class="next-action-buttons order-hero-actions">
+            @if($isWarehouseView && ! $delivery->dispatched_at && ! $delivery->cancelled_at)
+                @can('warehouse.manage')
+                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-reschedule-delivery">Ubah jadwal</button>
+                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-cancel-delivery">Batalkan jadwal</button>
+                @endcan
+            @endif
+            @unless($showDispatchForm)
+                <a class="btn btn-outline" href="{{ route('documents.show', ['material-delivery', $delivery->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak daftar</a>
+            @endunless
+        </div>
     </div>
 
-    @if($delivery->is_additional && $delivery->additional_reason)
-        <p class="subtext" style="margin-top:8px"><strong>Alasan pengiriman tambahan:</strong> {{ $delivery->additional_reason }}</p>
-    @endif
-    @if($delivery->cancelled_at)
-        <p class="field-error" style="margin-top:8px">Dibatalkan pada {{ $delivery->cancelled_at->format('d/m/Y H:i') }} oleh {{ $delivery->canceller?->name ?? 'Kepala Gudang' }}: {{ $delivery->cancel_reason }}</p>
-    @elseif($delivery->notes)
-        <p class="subtext" style="margin-top:8px"><strong>Catatan:</strong> {{ $delivery->notes }}</p>
-    @endif
+    <dl class="order-hero-kpis delivery-hero-kpis">
+        <div>
+            <dt>Jadwal pengiriman</dt>
+            <dd class="tabular-nums">
+                {{ $delivery->scheduled_date->translatedFormat('d M Y') }} · {{ $delivery->scheduled_time }} WIB
+                @if(! $delivery->dispatched_at && ! $delivery->cancelled_at)
+                    <span class="subtext">{{ $delivery->time_remaining_label }}@if($delivery->is_additional) · Pengiriman tambahan @endif</span>
+                @endif
+            </dd>
+        </div>
+        <div>
+            <dt>Petugas Gudang</dt>
+            <dd>{{ $delivery->assignee?->name ?? 'Belum ditugaskan' }}@if($isWarehouseView)<span class="subtext">Dijadwalkan oleh {{ $delivery->creator?->name ?? 'Kepala Gudang' }}</span>@endif</dd>
+        </div>
+        <div>
+            <dt>Pengiriman fisik</dt>
+            <dd class="tabular-nums">{{ $delivery->dispatched_at ? $delivery->dispatched_at->translatedFormat('d M Y · H:i').' WIB' : ($delivery->cancelled_at ? 'Dibatalkan' : 'Belum dikirim') }}</dd>
+        </div>
+    </dl>
 
-    @if($delivery->bukti_keluar_path || $delivery->ttd_pengirim_path)
-        <div class="table-actions" style="margin-top:10px">
+    @if($delivery->bukti_keluar_path || $delivery->ttd_pengirim_path || ($delivery->notes && ! $delivery->cancelled_at))
+        <div class="order-hero-meta">
             @if($delivery->bukti_keluar_path)
                 <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['delivery-dispatch-proof', $delivery->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti pengiriman Gudang</a>
             @endif
             @if($delivery->ttd_pengirim_path)
                 <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['delivery-dispatch-sig', $delivery->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Tanda tangan Petugas Gudang</a>
+            @endif
+            @if($delivery->notes && ! $delivery->cancelled_at)
+                <span class="subtext"><strong>Catatan:</strong> {{ $delivery->notes }}</span>
             @endif
         </div>
     @endif
@@ -343,79 +346,82 @@
                 </div>
 
                 @error('operation')<p class="field-error">{{ $message }}</p>@enderror
-                <div class="delivery-submit-row">
-                    <span class="subtext">Konfirmasi penerimaan mencatat fisik SPK Anda tanpa mengubah saldo stok Gudang.</span>
+                <div class="delivery-submit-row" style="justify-content:flex-end">
                     <button class="btn btn-primary" type="submit">Konfirmasi penerimaan</button>
                 </div>
             </div>
         </form>
     </section>
-@elseif(! $isWarehouseView && $delivery->dispatched_at && ! $delivery->cancelled_at && $user->can('production.operate') && $operatorTransfers->isNotEmpty())
-    <section class="panel section-gap">
-        <p><strong>Seluruh bahan SPK Anda pada pengiriman {{ $delivery->number }} telah dikonfirmasi penerimaannya.</strong></p>
-    </section>
 @endif
 
 @if(! $showDispatchForm && ! $showOperatorReceiveForm)
-<section class="panel section-gap">
+<section class="panel delivery-detail-panel section-gap">
     <div class="panel-header">
         <div>
             <h2>Rincian per SPK &amp; dokumen STB</h2>
-            <p>Setiap SPK memiliki dokumen STB tersendiri agar riwayat kebutuhan, selisih transit, dan pemakaian tidak tercampur.</p>
         </div>
         <span class="count-pill">{{ $spkGroups->count() }} SPK</span>
     </div>
 
-    @foreach($spkGroups as $group)
-        @php
-            $work = $group['work'];
-            $stb = $group['transfer'];
-        @endphp
-        <div class="panel" style="margin-bottom:12px;padding:14px;background:var(--surface-soft, #f8faf9)">
-            <div class="panel-header" style="margin-bottom:8px">
-                <div>
-                    <strong>@can('production.view')<a class="document-link" href="{{ route('production.show', $work) }}">{{ $work->number }}</a>@else {{ $work->number }}@endcan · {{ $work->productionRequest?->item?->name ?? 'Produksi' }}</strong>
-                    <span class="subtext">Operator: {{ $work->operator?->name ?? 'Belum ditentukan' }} · Target: {{ $work->quantity }} pcs</span>
+    <div class="panel-body delivery-spk-list">
+        @foreach($spkGroups as $group)
+            @php
+                $work = $group['work'];
+                $stb = $group['transfer'];
+            @endphp
+            <article class="delivery-spk-card">
+                <div class="delivery-spk-head">
+                    <div class="delivery-spk-title">
+                        <strong>@can('production.view')<a class="document-link" href="{{ route('production.show', $work) }}">{{ $work->number }}</a>@else {{ $work->number }}@endcan · {{ $work->productionRequest?->item?->name ?? 'Produksi' }}</strong>
+                        <span class="subtext">@if($user->role !== 'operator')Operator: {{ $work->operator?->name ?? 'Belum ditentukan' }} · @endif Target: {{ $work->quantity }} pcs</span>
+                    </div>
+                    <div class="delivery-spk-actions">
+                        @if($stb)
+                            <x-badge :value="$stb->label" :tone="$stb->lines->contains(fn ($l) => $l->remaining > 0) ? 'yellow' : 'green'"/>
+                            <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $stb) }}">Detail STB {{ $stb->number }}</a>
+                            <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $stb->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>STB</a>
+                        @else
+                            <x-badge value="Menunggu pengiriman Gudang" tone="blue"/>
+                        @endif
+                    </div>
                 </div>
-                <div class="table-actions">
-                    @if($stb)
-                        <x-badge :value="$stb->label" :tone="$stb->lines->contains(fn ($l) => $l->remaining > 0) ? 'yellow' : 'green'"/>
-                        <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $stb) }}">Detail STB {{ $stb->number }}</a>
-                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $stb->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>STB</a>
-                    @else
-                        <x-badge value="Menunggu pengiriman Gudang" tone="blue"/>
-                    @endif
-                </div>
-            </div>
-            <div class="table-wrap"><table class="wh-compact-table">
-                <thead>
-                    <tr>
-                        <th>Bahan baku</th>
-                        <th class="text-right">Rencana</th>
-                        <th class="text-right">Dikirim</th>
-                        <th class="text-right">Diterima</th>
-                        <th class="text-right">Sisa transit</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($group['items'] as $dItem)
-                        @php
-                            $item = $dItem->requirement->item;
-                            $unit = $item->unit ?: 'pcs';
-                            $stbLine = $stb?->lines->first(fn ($l) => (int) $l->material_requirement_id === (int) $dItem->material_requirement_id && (int) ($l->material_addition_id ?? 0) === (int) ($dItem->material_addition_id ?? 0));
-                        @endphp
+                <div class="table-wrap"><table class="wh-compact-table delivery-spk-table">
+                    <colgroup>
+                        <col>
+                        <col style="width:14%">
+                        <col style="width:14%">
+                        <col style="width:14%">
+                        <col style="width:15%">
+                    </colgroup>
+                    <thead>
                         <tr>
-                            <td>{{ $item->name }}@if($dItem->material_addition_id) <span class="subtext">(Tambahan)</span>@endif</td>
-                            <td class="text-right tabular-nums">{{ App\Support\Format::qty($dItem->planned_quantity) }} {{ $unit }}</td>
-                            <td class="text-right tabular-nums">{{ $delivery->dispatched_at ? App\Support\Format::qty($dItem->dispatched_quantity ?? 0).' '.$unit : '—' }}</td>
-                            <td class="text-right tabular-nums">{{ $stbLine ? App\Support\Format::qty($stbLine->accepted).' '.$unit : '0 '.$unit }}</td>
-                            <td class="text-right tabular-nums">{{ $stbLine ? App\Support\Format::qty($stbLine->remaining).' '.$unit : '0 '.$unit }}</td>
+                            <th>Bahan baku</th>
+                            <th class="text-right">Rencana</th>
+                            <th class="text-right">Dikirim</th>
+                            <th class="text-right">Diterima</th>
+                            <th class="text-right">Sisa transit</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table></div>
-        </div>
-    @endforeach
+                    </thead>
+                    <tbody>
+                        @foreach($group['items'] as $dItem)
+                            @php
+                                $item = $dItem->requirement->item;
+                                $unit = $item->unit ?: 'pcs';
+                                $stbLine = $stb?->lines->first(fn ($l) => (int) $l->material_requirement_id === (int) $dItem->material_requirement_id && (int) ($l->material_addition_id ?? 0) === (int) ($dItem->material_addition_id ?? 0));
+                            @endphp
+                            <tr>
+                                <td>{{ $item->name }}@if($dItem->material_addition_id) <span class="subtext">(Tambahan)</span>@endif</td>
+                                <td class="text-right tabular-nums">{{ App\Support\Format::qty($dItem->planned_quantity) }} {{ $unit }}</td>
+                                <td class="text-right tabular-nums">{{ $delivery->dispatched_at ? App\Support\Format::qty($dItem->dispatched_quantity ?? 0).' '.$unit : '—' }}</td>
+                                <td class="text-right tabular-nums">{{ $stbLine ? App\Support\Format::qty($stbLine->accepted).' '.$unit : '0 '.$unit }}</td>
+                                <td class="text-right tabular-nums">{{ $stbLine ? App\Support\Format::qty($stbLine->remaining).' '.$unit : '0 '.$unit }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+            </article>
+        @endforeach
+    </div>
 </section>
 @endif
 @endsection

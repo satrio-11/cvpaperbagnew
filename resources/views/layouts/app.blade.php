@@ -25,6 +25,7 @@
         <a class="nav-link {{ request()->routeIs('quality.*') && request()->boolean('history') ? 'active' : '' }}" href="{{ route('quality.index', ['history' => 1]) }}"><x-icon name="clipboard"/>Riwayat QC</a>
     @elseif(auth()->user()->role === 'operator')
         <a class="nav-link {{ request()->routeIs('production.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>Pekerjaan saya</a>
+        <a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Penerimaan bahan</a>
     @else
         <a class="nav-link {{ request()->routeIs('production.*', 'schedule.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>SPK &amp; pekerjaan</a>
         @can('transfers.view')

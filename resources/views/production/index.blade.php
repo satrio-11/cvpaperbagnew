@@ -188,32 +188,6 @@
             </div>
         @endif
 
-        @if($isOperator && ($pendingDeliveries ?? collect())->isNotEmpty())
-            <div class="panel section-gap" style="padding:14px 18px;border-color:#bfdbfe;background:#eff6ff;margin-bottom:14px">
-                <div class="panel-header" style="margin-bottom:8px">
-                    <div>
-                        <strong style="color:#1e3a8a">Pengiriman bahan dari Gudang menunggu penerimaan Anda</strong>
-                        <p class="subtext">Konfirmasi seluruh bahan untuk SPK Anda dalam satu formulir penerimaan.</p>
-                    </div>
-                    <span class="count-pill">{{ $pendingDeliveries->count() }}</span>
-                </div>
-                <div class="table-actions" style="flex-wrap:wrap">
-                    @foreach($pendingDeliveries as $pDeliv)
-                        @php
-                            $opSpks = $pDeliv->transfers
-                                ->filter(fn ($t) => ! $t->cancelled_at && (int) ($t->workOrder?->operator_id) === (int) auth()->id() && $t->lines->contains(fn ($l) => $l->remaining > 0))
-                                ->map(fn ($t) => $t->workOrder->number)
-                                ->unique()
-                                ->values();
-                        @endphp
-                        <a class="btn btn-primary btn-sm" href="{{ route('warehouse.deliveries.show', $pDeliv) }}#konfirmasi-penerimaan">
-                            Terima bahan · {{ $pDeliv->number }} ({{ $opSpks->implode(', ') }})
-                        </a>
-                    @endforeach
-                </div>
-            </div>
-        @endif
-
         @if($activeTab === 'spk')
             @php
                 $totalItems = $needs->count() + ($status === 'needs' ? 0 : $works->total());
