@@ -863,16 +863,38 @@ class QcDocumentAndDashboardTest extends TestCase
         $this->assertFalse($work->isReadyForOutputHandover());
         $this->assertSame(0, $work->handover_available);
 
-        // Kepala Produksi sees Minta bahan tambahan in top banner and NO warehouse stock ('tersedia') in dialog-request-addition
+        // Kepala Produksi sees Minta bahan tambahan in top banner and multi-material table without warehouse stock or clutter texts
         $this->actingAs($this->users['production'])
             ->get(route('production.show', $work))
             ->assertOk()
             ->assertSee('Tinjau hasil QC')
             ->assertSee('Minta bahan tambahan')
-            ->assertSee('Kebutuhan pengganti (2 pcs')
-            ->assertSee('rencana SPK 150')
+            ->assertSee('items[0][quantity]', false)
+            ->assertDontSee('Kebutuhan pengganti')
+            ->assertDontSee('Hasil QC (opsional)')
+            ->assertDontSee('Acuan untuk pengganti yang belum direncanakan')
             ->assertDontSee('Cari bahan tambahan')
             ->assertDontSee('· tersedia ');
+
+        // Multi-material batch submission works in one POST (skips 0 qty)
+        $extraMat = Item::create(['code' => 'BB-QC-02', 'name' => 'Lem Uji', 'kind' => 'material', 'unit' => 'kg']);
+        $this->actingAs($this->users['production'])
+            ->post(route('production.material.request', $work), [
+                'operation_token' => $this->tok(),
+                'stage_id' => $pelipat->id,
+                'reason' => 'scrap',
+                'notes' => 'Tambahan dua bahan sekaligus',
+                'items' => [
+                    ['item_id' => $this->material->id, 'quantity' => 2],
+                    ['item_id' => $extraMat->id, 'quantity' => 0],
+                ],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+        $this->assertDatabaseHas('material_additions', ['stage_id' => $pelipat->id, 'quantity' => 2, 'reason' => 'scrap']);
+        $this->assertDatabaseCount('material_additions', 1);
+        $addCreated = \App\Models\MaterialAddition::firstOrFail();
+        (new Production($this->users['production']))->cancelMaterial($addCreated, 'Batal agar lanjut skenario utama', $this->tok());
 
         // Operator CANNOT request STH pickup at 148/150 while 2 pcs are held
         $this->actingAs($this->users['operator'])

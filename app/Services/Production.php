@@ -256,8 +256,7 @@ class Production extends Operation
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id);
             $this->notHeld($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
-            $this->ensure(array_key_exists($data['reason'], MaterialAddition::REASONS)
-                && $data['quantity'] > 0 && round($data['quantity'], 3) == $data['quantity'], 'Alasan dan jumlah bahan tambahan harus valid.');
+            $this->ensure(array_key_exists($data['reason'], MaterialAddition::REASONS), 'Alasan bahan tambahan harus valid.');
             $stage = $work->stages()->whereKey($data['stage_id'])->first();
             $this->ensure($stage !== null, 'Tahap harus berasal dari SPK ini.');
             $reference = $data['qc_submission_id'] ?? null;
@@ -266,20 +265,40 @@ class Production extends Operation
                 $this->ensure($submission && $submission->failed > 0, 'Pilih hasil QC gagal dari SPK ini.');
                 $this->ensure($data['reason'] !== 'scrap' || $submission->scrapped > 0, 'Hasil QC tersebut belum ditetapkan rusak permanen.');
             }
-            $item = Item::where('kind', 'material')->findOrFail($data['item_id']);
-            $requirement = $work->materials()->firstOrCreate(['item_id' => $item->id], ['quantity' => 0, 'initial_quantity' => 0]);
-            $this->ensure(! $requirement->additions()->whereNull('cancelled_at')->whereColumn('issued', '<', 'quantity')->exists(),
-                'Bahan ini sudah memiliki permintaan tambahan yang belum terpenuhi.');
-            $addition = $requirement->additions()->create(['stage_id' => $stage->id, 'qc_submission_id' => $reference,
-                'quantity' => $data['quantity'], 'reason' => $data['reason'], 'notes' => $data['notes'] ?? null, 'created_by' => $this->actor->id]);
-            $requirement->update(['initial_quantity' => $requirement->initial, 'quantity' => round($requirement->quantity + $addition->quantity, 3)]);
-            $this->audit('work', $work->id, 'Bahan tambahan diminta', ['addition_id' => $addition->id, 'quantity' => $addition->quantity,
-                'stage' => $stage->name, 'reason' => MaterialAddition::REASONS[$addition->reason], 'submission_id' => $reference]);
+            $rows = $data['items'] ?? [['item_id' => $data['item_id'] ?? null, 'quantity' => $data['quantity'] ?? 0]];
+            $rows = collect($rows)->filter(fn ($row) => (float) ($row['quantity'] ?? 0) > 0)->values();
+            $this->ensure($rows->isNotEmpty(), 'Isi minimal satu bahan dengan jumlah lebih dari 0.');
+            $summaryParts = [];
+            foreach ($rows as $row) {
+                $qty = round((float) $row['quantity'], 3);
+                $this->ensure($qty > 0 && $qty == (float) $row['quantity'], 'Alasan dan jumlah bahan tambahan harus valid.');
+                $item = Item::where('kind', 'material')->findOrFail($row['item_id']);
+                $requirement = $work->materials()->firstOrCreate(['item_id' => $item->id], ['quantity' => 0, 'initial_quantity' => 0]);
+                $this->ensure(! $requirement->additions()->whereNull('cancelled_at')->whereColumn('issued', '<', 'quantity')->exists(),
+                    'Bahan '.$item->name.' sudah memiliki permintaan tambahan yang belum terpenuhi.');
+                $addition = $requirement->additions()->create([
+                    'stage_id' => $stage->id,
+                    'qc_submission_id' => $reference,
+                    'quantity' => $qty,
+                    'reason' => $data['reason'],
+                    'notes' => $data['notes'] ?? null,
+                    'created_by' => $this->actor->id,
+                ]);
+                $requirement->update(['initial_quantity' => $requirement->initial, 'quantity' => round($requirement->quantity + $addition->quantity, 3)]);
+                $this->audit('work', $work->id, 'Bahan tambahan diminta', [
+                    'addition_id' => $addition->id,
+                    'quantity' => $addition->quantity,
+                    'stage' => $stage->name,
+                    'reason' => MaterialAddition::REASONS[$addition->reason],
+                    'submission_id' => $reference,
+                ]);
+                $summaryParts[] = $item->name.' ('.\App\Support\Format::qty($addition->quantity).' '.$item->unit.')';
+            }
             NotificationHub::notifyRoles(
                 ['warehouse', 'clerk'],
                 'addition_requested',
                 'Permintaan bahan tambahan',
-                $work->number.' · '.$item->name.' ('.\App\Support\Format::qty($addition->quantity).' '.$item->unit.').',
+                $work->number.' · '.implode(', ', $summaryParts).'.',
                 route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']),
                 'work',
                 $work->id,

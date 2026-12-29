@@ -129,61 +129,14 @@
                 ?? $work->stages->first(fn ($s) => $s->rework > 0)
                 ?? $work->stages->first(fn ($s) => $s->submissions->where('failed', '>', 0)->isNotEmpty())
                 ?? $work->stages->first();
-            $heldSubAdd = $work->stages->flatMap->submissions->where('scrap_proposed', '>', 0)->last()
-                ?? $work->stages->flatMap->submissions->where('failed', '>', 0)->last();
             $shortUnitsAdd = max($work->unplanned_replacement, $work->scrapProposedCount(), $work->activeReworkCount());
             $defaultReasonAdd = ($work->scrapProposedCount() > 0 || $work->unplanned_replacement > 0) ? 'scrap' : 'shortage';
-            $firstSpkMat = $spkMaterials->first();
-            $defaultQtyAdd = null;
-            if ($firstSpkMat && $shortUnitsAdd > 0 && $work->quantity > 0) {
-                $unit = $firstSpkMat->item->unit;
-                $rawEst = (($firstSpkMat->standard_quantity ?? $firstSpkMat->initial) / $work->quantity) * $shortUnitsAdd;
-                $defaultQtyAdd = in_array($unit, ['lembar', 'buah', 'pcs'], true)
-                    ? (int) ceil(round($rawEst, 6))
-                    : round($rawEst, 3);
-            }
         @endphp
         <x-dialog id="dialog-request-addition" title="Ajukan Bahan Tambahan ke Gudang" class="dialog-wide">
-            <form method="post" action="{{ route('production.material.request', $work) }}" data-extra-material class="form-stack">
+            <form method="post" action="{{ route('production.material.request', $work) }}" class="form-stack">
                 <x-token/>
                 <input type="hidden" name="_dialog" value="dialog-request-addition">
-                @if($shortUnitsAdd > 0)
-                    <div class="inline-note">
-                        <strong>Kebutuhan pengganti ({{ $shortUnitsAdd }} pcs · {{ $work->final_passed }}/{{ $work->quantity }} pcs lolos final):</strong>
-                        @foreach($spkMaterials as $spkMat)
-                            @php
-                                $inProd = max(0, round($spkMat->issued - $spkMat->consumed - $spkMat->waste - $spkMat->returned, 3));
-                                $rawNeed = (($spkMat->standard_quantity ?? $spkMat->initial) / max(1, $work->quantity)) * $shortUnitsAdd;
-                                $estNeed = in_array($spkMat->item->unit, ['lembar', 'buah', 'pcs'], true)
-                                    ? (int) ceil(round($rawNeed, 6))
-                                    : round($rawNeed, 3);
-                            @endphp
-                            <br>{{ $spkMat->item->name }}: estimasi butuh <strong>{{ App\Support\Format::qty($estNeed) }} {{ $spkMat->item->unit }}</strong> (sisa di Produksi {{ App\Support\Format::qty($inProd) }} {{ $spkMat->item->unit }})
-                        @endforeach
-                    </div>
-                @endif
                 <div class="form-grid">
-                    <x-field label="Bahan dan satuan (sesuai SPK)" name="item_id" input-id="additional-item" dialog="dialog-request-addition" :required="true">
-                        <select name="item_id" id="additional-item" required>
-                            @if($spkMaterials->isEmpty())
-                                <option value="">Pilih bahan</option>
-                            @endif
-                            @foreach($spkMaterials as $spkMat)
-                                @php
-                                    $matItem = $spkMat->item;
-                                    $rawEst = (($spkMat->standard_quantity ?? $spkMat->initial) / max(1, $work->quantity)) * $shortUnitsAdd;
-                                    $est = $shortUnitsAdd > 0
-                                        ? (in_array($matItem->unit, ['lembar', 'buah', 'pcs'], true) ? (int) ceil(round($rawEst, 6)) : round($rawEst, 3))
-                                        : 0;
-                                    $selectedItemId = old('item_id') ?? $firstSpkMat?->item_id;
-                                @endphp
-                                <option value="{{ $matItem->id }}" data-estimate="{{ $est }}" @selected($selectedItemId == $matItem->id)>
-                                    {{ $matItem->name }} ({{ $matItem->unit }}) · rencana SPK {{ App\Support\Format::qty($spkMat->quantity) }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </x-field>
-                    <x-field label="Jumlah diminta" name="quantity" input-id="additional-quantity" type="number" step="0.001" min="0.001" :value="old('quantity', $defaultQtyAdd)" dialog="dialog-request-addition" :required="true"/>
                     <x-field label="Tahap penggunaan" name="stage_id" input-id="additional-stage" dialog="dialog-request-addition" :required="true">
                         <select name="stage_id" id="additional-stage" required>
                             @foreach($work->stages as $stage)<option value="{{ $stage->id }}" @selected((old('stage_id') ?? $heldStageAdd?->id) == $stage->id)>{{ $stage->name }}</option>@endforeach
@@ -194,19 +147,45 @@
                             @foreach(App\Models\MaterialAddition::REASONS as $key => $label)<option value="{{ $key }}" @selected((old('reason') ?? $defaultReasonAdd) === $key)>{{ $label }}</option>@endforeach
                         </select>
                     </x-field>
-                    <x-field label="Hasil QC (opsional)" name="qc_submission_id" input-id="additional-qc" dialog="dialog-request-addition">
-                        <select name="qc_submission_id" id="additional-qc">
-                            <option value="">Tanpa referensi QC</option>
-                            @foreach($work->stages as $stage)
-                                @foreach($stage->submissions->where('failed', '>', 0) as $submission)
-                                    <option value="{{ $submission->id }}" @selected((old('qc_submission_id') ?? ($defaultReasonAdd === 'scrap' ? $heldSubAdd?->id : null)) == $submission->id)>#{{ $submission->id }} · {{ $stage->name }} · {{ $submission->failed }} gagal</option>
-                                @endforeach
-                            @endforeach
-                        </select>
-                    </x-field>
-                    <x-field label="Catatan (opsional)" name="notes" input-id="additional-notes" maxlength="2000" dialog="dialog-request-addition"/>
                 </div>
-                <p class="inline-note" data-replacement-estimate hidden></p>
+                <div class="table-wrap">
+                    <table class="work-table" aria-label="Daftar bahan tambahan SPK">
+                        <thead>
+                            <tr>
+                                <th>Bahan</th>
+                                <th class="text-right">Rencana SPK</th>
+                                <th class="text-right" style="width:180px">Jumlah diminta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($spkMaterials as $idx => $spkMat)
+                                @php
+                                    $matItem = $spkMat->item;
+                                    $rawEst = (($spkMat->standard_quantity ?? $spkMat->initial) / max(1, $work->quantity)) * $shortUnitsAdd;
+                                    $estQty = $shortUnitsAdd > 0
+                                        ? (in_array($matItem->unit, ['lembar', 'buah', 'pcs'], true) ? (int) ceil(round($rawEst, 6)) : round($rawEst, 3))
+                                        : 0;
+                                    $val = old('items.'.$idx.'.quantity', $estQty > 0 ? $estQty : 0);
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <strong>{{ $matItem->name }}</strong>
+                                        <span class="subtext">{{ $matItem->unit }}</span>
+                                        <input type="hidden" name="items[{{ $idx }}][item_id]" value="{{ $matItem->id }}">
+                                    </td>
+                                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($spkMat->quantity) }} {{ $matItem->unit }}</td>
+                                    <td class="text-right">
+                                        <input type="number" name="items[{{ $idx }}][quantity]" step="0.001" min="0" max="10000000" value="{{ $val }}" aria-label="Jumlah {{ $matItem->name }}">
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if(old('_dialog') === 'dialog-request-addition')
+                    @error('items')<span class="field-error">{{ $message }}</span>@enderror
+                @endif
+                <x-field label="Catatan (opsional)" name="notes" input-id="additional-notes" maxlength="2000" dialog="dialog-request-addition"/>
                 <x-dialog-actions>
                     <button class="btn btn-primary">Kirim ke Gudang</button>
                 </x-dialog-actions>

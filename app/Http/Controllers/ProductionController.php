@@ -435,10 +435,34 @@ class ProductionController extends Controller
 
     public function requestMaterial(Request $r, WorkOrder $work)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'item_id' => ['required', Rule::exists('items', 'id')->where('kind', 'material')],
-            'stage_id' => 'required|integer|exists:stages,id', 'qc_submission_id' => 'nullable|integer|exists:qc_submissions,id',
-            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
-            'reason' => ['required', Rule::in(array_keys(MaterialAddition::REASONS))], 'notes' => 'nullable|string|max:2000']);
+        if ($r->has('items')) {
+            $d = $r->validate([
+                'operation_token' => 'required|uuid',
+                'stage_id' => 'required|integer|exists:stages,id',
+                'qc_submission_id' => 'nullable|integer|exists:qc_submissions,id',
+                'reason' => ['required', Rule::in(array_keys(MaterialAddition::REASONS))],
+                'notes' => 'nullable|string|max:2000',
+                'items' => 'required|array|min:1|max:30',
+                'items.*.item_id' => ['required', Rule::exists('items', 'id')->where('kind', 'material')],
+                'items.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+            ]);
+            $requested = collect($d['items'])
+                ->filter(fn ($row) => (float) ($row['quantity'] ?? 0) > 0)
+                ->map(fn ($row) => ['item_id' => (int) $row['item_id'], 'quantity' => round((float) $row['quantity'], 3)])
+                ->values()
+                ->all();
+            if ($requested === []) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items' => 'Isi minimal satu bahan dengan jumlah lebih dari 0.',
+                ]);
+            }
+            $d['items'] = $requested;
+        } else {
+            $d = $r->validate(['operation_token' => 'required|uuid', 'item_id' => ['required', Rule::exists('items', 'id')->where('kind', 'material')],
+                'stage_id' => 'required|integer|exists:stages,id', 'qc_submission_id' => 'nullable|integer|exists:qc_submissions,id',
+                'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+                'reason' => ['required', Rule::in(array_keys(MaterialAddition::REASONS))], 'notes' => 'nullable|string|max:2000']);
+        }
         (new Production($r->user()))->requestMaterial($work, $d, $d['operation_token']);
 
         return redirect(route('production.show', $work).'#bahan-tambahan')->with('success', 'Permintaan bahan tambahan diteruskan ke Gudang.');
