@@ -332,7 +332,7 @@ class Production extends Operation
                 'sth_issued',
                 'Serah hasil STH siap diterima',
                 $handover->number.' dari '.$work->number.' ('.$quantity.' pcs lolos final) menunggu konfirmasi fisik Gudang.',
-                route('production.show', $work).'#terima-hasil',
+                route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']),
                 'work',
                 $work->id,
                 $this->actor

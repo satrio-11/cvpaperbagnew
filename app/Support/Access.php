@@ -31,7 +31,7 @@ class Access
         'production.print' => ['production', 'operator'],
         'production.manage' => ['production'], 'production.operate' => ['operator'],
         'quality.manage' => ['qc'], 'warehouse.view' => ['warehouse', 'clerk'],
-        'warehouse.manage' => ['warehouse'], 'warehouse.execute' => ['warehouse', 'clerk'],
+        'warehouse.manage' => ['warehouse'], 'warehouse.execute' => ['clerk'],
         'purchase.view' => ['warehouse', 'clerk', 'assistant'],
         'purchase.financial' => ['warehouse', 'assistant'],
         'purchase.request' => ['warehouse'], 'purchase.approve' => ['assistant'],

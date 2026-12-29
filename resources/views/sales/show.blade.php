@@ -554,11 +554,10 @@
                                         @endforeach
                                     </div>
                                     <div class="payment-history-actions">
-                                        @if($shipment->bukti_keluar_path)
-                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti serah terima</a>
-                                        @endif
                                         @if($shipment->bukti_penerimaan_path)
-                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">{{ $order->delivery_method === 'delivery' ? 'Lihat dokumen ditandatangani' : 'Lihat bukti penerimaan' }}</a>
+                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti diterima</a>
+                                        @elseif($shipment->bukti_keluar_path)
+                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-proof',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a>
                                         @endif
                                         @if($shipment->ttd_gudang_path)
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-dispatch-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Tanda tangan Gudang</a>
@@ -566,8 +565,7 @@
                                         @if($shipment->ttd_penerima_path)
                                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show',['shipment-receipt-sig',$shipment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Tanda tangan penerima</a>
                                         @endif
-                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Cetak bukti' : 'Cetak' }}</a>
-                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id,'pdf'=>1]) }}" target="_blank">Unduh PDF</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show',['delivery',$shipment->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Bukti pengambilan' : 'Surat jalan' }}</a>
                                     </div>
                                 </div>
                             </details>

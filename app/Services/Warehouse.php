@@ -62,8 +62,12 @@ class Warehouse extends Operation
                 }
                 $total += (int) round($line['quantity'] * $line['unit_price']);
             }
+            $autoWorkId = $data['work_order_id'] ?? null;
+            if ($autoWorkId === null && $recommendation !== null && isset($plans[$recommendation])) {
+                $autoWorkId = $plans[$recommendation]['work']?->id;
+            }
             $po = PurchaseOrder::create(['number' => self::sequentialNumber('PO', 'purchase_orders'), 'supplier_id' => $data['supplier_id'],
-                'work_order_id' => $data['work_order_id'] ?? null, 'expected_date' => $data['expected_date'],
+                'work_order_id' => $autoWorkId, 'expected_date' => $data['expected_date'],
                 'total' => $total, 'reason' => $data['reason'], 'status' => 'requested',
                 'channel' => $data['channel'], 'created_by' => $this->actor->id]);
             $po->lines()->createMany($data['lines']);

@@ -90,7 +90,7 @@ class WarehouseController extends Controller
 
     public function tasks(Request $request)
     {
-        Gate::authorize('warehouse.execute');
+        Gate::authorize('warehouse.view');
         $filters = $request->validate([
             'group' => 'nullable|in:in,out,returns',
             'tab' => 'nullable|in:pembelian,produksi,sisa,retur,bahan,pelanggan',
@@ -113,7 +113,9 @@ class WarehouseController extends Controller
         if ($group === 'in') {
             $purchases = \App\Models\PurchaseOrder::with(['supplier', 'lines.item'])
                 ->whereIn('status', \App\Models\PurchaseOrder::OPEN_SENT)->latest('id')->get();
-            $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item', 'scheduleSlot'])->where('status', '!=', 'closed')->get()->filter(fn ($w) => $w->final_passed > $w->received);
+            $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item', 'scheduleSlot', 'outputHandovers.receipts'])
+                ->where('status', '!=', 'closed')->get()
+                ->filter(fn ($w) => $w->final_passed > $w->received || $w->outputHandovers->sum('remaining') > 0);
             $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
                 ->filter(fn ($material) => $material->unreconciled > 0);
             $materialReturns = MaterialReturn::with(['workOrder', 'creator', 'lines.requirement.item', 'lines.receipts'])
@@ -369,22 +371,45 @@ class WarehouseController extends Controller
             ? MaterialPurchasePlan::forItems(collect([$material]))->get($material->id) : null;
         $work = $selected['work_order_id'] ?? ($recommendation['work'] ?? null)?->id;
         $quantity = $recommendation ? ($recommendation['suggested'] ?: null) : ($selected['quantity'] ?? null);
-        $reason = $work || ($recommendation['shortage'] ?? 0) > 0
-            ? 'Kekurangan bahan untuk SPK'
-            : ($recommendation ? 'Proyeksi stok bahan di bawah minimum' : '');
 
-        return view('warehouse.purchase-create', ['suppliers' => Supplier::orderBy('name')->get(), 'materials' => $materials,
-            'works' => WorkOrder::where('status', '!=', 'closed')->get(), 'material' => $material,
-            'recommendation' => $recommendation, 'work' => $work, 'quantity' => $quantity, 'reason' => $reason]);
+        return view('warehouse.purchase-create', [
+            'suppliers' => Supplier::orderBy('name')->get(),
+            'materials' => $materials,
+            'material' => $material,
+            'recommendation' => $recommendation,
+            'work' => $work,
+            'quantity' => $quantity,
+        ]);
     }
 
     public function storePurchase(Request $r)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'supplier_id' => 'required|exists:suppliers,id', 'work_order_id' => 'nullable|exists:work_orders,id',
-            'recommendation_item_id' => 'nullable|integer|exists:items,id', 'supply_override' => 'nullable|string|min:10|max:2000',
-            'expected_date' => 'required|date|after_or_equal:today', 'reason' => 'required|string|min:5|max:2000', 'channel' => 'required|in:WhatsApp,Email,Tatap muka',
-            'lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id',
-            'lines.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'lines.*.unit_price' => 'required|integer|min:1|max:100000000']);
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'work_order_id' => 'nullable|exists:work_orders,id',
+            'recommendation_item_id' => 'nullable|integer|exists:items,id',
+            'supply_override' => 'nullable|string|min:10|max:2000',
+            'expected_date' => 'required|date|after_or_equal:today',
+            'reason' => 'nullable|string|max:2000',
+            'channel' => 'required|in:WhatsApp,Email,Tatap muka',
+            'lines' => 'required|array|min:1|max:20',
+            'lines.*.item_id' => 'required|distinct|exists:items,id',
+            'lines.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'lines.*.unit_price' => 'required|integer|min:1|max:100000000',
+        ]);
+
+        $note = trim((string) ($d['reason'] ?? ''));
+        if (empty($d['supply_override']) && mb_strlen($note) >= 10) {
+            $d['supply_override'] = $note;
+        }
+        if ($note === '') {
+            $recItem = ! empty($d['recommendation_item_id']) ? Item::find($d['recommendation_item_id']) : null;
+            $plan = $recItem ? MaterialPurchasePlan::forItems(collect([$recItem]))->get($recItem->id) : null;
+            $d['reason'] = ($plan['shortage'] ?? 0) > 0
+                ? 'Kekurangan bahan untuk kebutuhan produksi'
+                : ($plan ? 'Proyeksi stok bahan di bawah minimum' : 'Pengadaan persediaan bahan baku');
+        }
         $id = (new Warehouse($r->user()))->purchase($d, $d['operation_token']);
 
         return redirect()->route('purchases.show', $id)->with('success', 'Permintaan barang tersimpan dan masuk antrean pemeriksaan.');
@@ -394,9 +419,24 @@ class WarehouseController extends Controller
     {
         Gate::authorize('purchase.read', $purchase);
         $purchase->load(['supplier', 'lines.item', 'lines.receipts', 'workOrder']);
+        $relatedWorks = collect();
+        if (! $purchase->workOrder) {
+            $matIds = $purchase->lines->pluck('item_id')->filter()->values();
+            if ($matIds->isNotEmpty()) {
+                $relatedWorks = \App\Models\MaterialRequirement::with('workOrder')
+                    ->whereIn('item_id', $matIds)
+                    ->awaitingIssue()
+                    ->get()
+                    ->pluck('workOrder')
+                    ->filter()
+                    ->unique('id')
+                    ->sortBy('due_date')
+                    ->values();
+            }
+        }
         $events = AuditEvent::with('user')->where('subject_type', 'purchase')->where('subject_id', $purchase->id)->latest()->get();
 
-        return view('warehouse.purchase-show', compact('purchase', 'events'));
+        return view('warehouse.purchase-show', compact('purchase', 'relatedWorks', 'events'));
     }
 
     public function purchaseAction(Request $r, PurchaseOrder $purchase, string $action)

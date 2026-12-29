@@ -256,7 +256,7 @@ class CustomWorkflowSimplificationTest extends TestCase
                 ]);
             }
         }
-        (new Warehouse($actors['warehouse']))->receiveOutput($work->fresh(), 500, 'Diterima utuh', (string) Str::uuid());
+        (new Warehouse($actors['clerk']))->receiveOutput($work->fresh(), 500, 'Diterima utuh', (string) Str::uuid());
 
         $this->assertTrue(
             InterdivisionNotification::where('user_id', $actors['sales']->id)

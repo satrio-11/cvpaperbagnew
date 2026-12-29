@@ -12,7 +12,7 @@
 @if($role==='sales')
 @include('dashboard.sales-chart')
 @else
-<div class="panel-header"><div><h2>{{ auth()->user()->can('warehouse.execute') ? 'Penerimaan hasil produksi' : 'Progres pekerjaan' }}</h2><p>Hasil lolos QC final terhadap target SPK</p></div><a class="btn-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']) : route('production.index') }}">Lihat pekerjaan <x-icon name="arrow"/></a></div><div class="chart-work">
+<div class="panel-header"><div><h2>{{ auth()->user()->can('warehouse.view') ? 'Penerimaan hasil produksi' : 'Progres pekerjaan' }}</h2><p>Hasil lolos QC final terhadap target SPK</p></div><a class="btn-link" href="{{ auth()->user()->can('warehouse.view') ? route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']) : route('production.index') }}">Lihat pekerjaan <x-icon name="arrow"/></a></div><div class="chart-work">
 @forelse($works->take(4) as $work)<a class="chart-work-item" href="{{ route('production.show',$work) }}" style="display:block"><div><strong>{{ $work->number }}</strong><span>Lolos QC {{ $work->final_passed }} · Menunggu terima {{ max(0, $work->final_passed - $work->received) }} · Diterima {{ $work->received }} / {{ $work->quantity }} pcs</span></div><div class="progress-track"><div class="progress-fill" style="width:{{ min(100,$work->received/$work->quantity*100) }}%"></div></div></a>
 @empty<x-empty title="Belum ada SPK aktif" description="SPK yang diterbitkan akan muncul di sini."/>
 @endforelse</div>
