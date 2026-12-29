@@ -91,9 +91,12 @@ class DemoSeeder extends Seeder
             };
             $issue = function ($order, $material, $qty) use ($production, $users) {
                 $need = $order->lines()->first()->productionRequest;
+                $slot = \App\Models\ScheduleSlot::where('order_id', $order->id)->where('status', 'confirmed')->first();
 
                 return WorkOrder::find($production->issue($need, ['quantity' => $order->lines->sum('quantity'), 'operator_id' => $users['operator']->id,
-                    'start_date' => today()->toDateString(), 'due_date' => today()->addDays(8)->toDateString(), 'priority' => 'normal',
+                    'start_date' => $slot?->start_date->toDateString() ?? today()->toDateString(),
+                    'due_date' => $slot?->end_date->toDateString() ?? today()->addDays(8)->toDateString(),
+                    'priority' => 'normal',
                     'quality_standard' => 'Cetakan jelas; ukuran sesuai desain; lem kuat; tali tidak lepas; tidak sobek atau bernoda.',
                     'materials' => [['item_id' => $material->id, 'quantity' => $qty]]], (string) Str::uuid()));
             };
@@ -163,9 +166,20 @@ class DemoSeeder extends Seeder
         $actor = \App\Models\User::where('role', 'production')->firstOrFail();
         $resource = \App\Models\ScheduleResource::where('active', true)->orderBy('id')->first()
             ?? \App\Models\ScheduleResource::create(['name' => 'Lini Utama', 'notes' => 'Lini produksi utama.']);
+        $lastEnd = \App\Models\ScheduleSlot::active()
+            ->where('schedule_resource_id', $resource->id)
+            ->whereDoesntHave('workOrder', fn ($w) => $w->where('status', 'closed'))
+            ->max('end_date');
+        $start = $lastEnd && \Carbon\Carbon::parse($lastEnd)->gte(today())
+            ? \Carbon\Carbon::parse($lastEnd)->addDay()->startOfDay()
+            : today();
+        $end = $start->copy()->addDays($days);
+        if ($order->due_date && $end->gt($order->due_date)) {
+            $order->update(['due_date' => $end]);
+        }
         $service = new \App\Services\Scheduling($actor);
         $service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
-            'start_date' => today(), 'end_date' => today()->addDays($days), 'material_due_date' => today(), 'reason' => 'Penjadwalan produksi pesanan Custom.'], (string) Str::uuid());
+            'start_date' => $start, 'end_date' => $end, 'material_due_date' => $start, 'reason' => 'Penjadwalan produksi pesanan Custom.'], (string) Str::uuid());
     }
 
     public function acceptMaterials(WorkOrder $work): void

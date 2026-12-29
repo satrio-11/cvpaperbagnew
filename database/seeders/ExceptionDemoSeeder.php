@@ -43,8 +43,10 @@ class ExceptionDemoSeeder extends Seeder
                 'proof_path' => 'demo/agreement-'.$o->id.'.png', 'design_path' => 'demo/design-'.$o->id.'.png'], (string) Str::uuid());
             $sales->payment($o, ['kind' => 'receipt', 'amount' => 40000, 'method' => 'cash', 'reference' => 'NOTA-DP-RUSAK-1', 'notes' => 'Pembayaran DP Custom diterima Nadia Putri.'], (string) Str::uuid(), true);
             $sales->confirm($o, (string) Str::uuid());
-            $w = WorkOrder::find($production->issue($o->lines->first()->productionRequest, ['quantity' => 20, 'operator_id' => $u['operator']->id, 'start_date' => today(),
-                'due_date' => today()->addDays(5), 'priority' => 'normal', 'quality_standard' => 'Hasil final tidak sobek, ukuran sesuai, lem dan tali kuat.',
+            $slot = \App\Models\ScheduleSlot::where('order_id', $o->id)->where('status', 'confirmed')->first();
+            $w = WorkOrder::find($production->issue($o->lines->first()->productionRequest, ['quantity' => 20, 'operator_id' => $u['operator']->id,
+                'start_date' => $slot?->start_date->toDateString() ?? today()->toDateString(),
+                'due_date' => $slot?->end_date->toDateString() ?? today()->addDays(5)->toDateString(), 'priority' => 'normal', 'quality_standard' => 'Hasil final tidak sobek, ukuran sesuai, lem dan tali kuat.',
                 'materials' => [['item_id' => $material->id, 'quantity' => 20.8]],
                 'qc_workflow' => 'three_checkpoints', 'stages' => \App\Models\Stage::QC_CHECKPOINTS], (string) Str::uuid()));
             $warehouse->issueMaterial($w->materials->first(), 20.8, (string) Str::uuid());
