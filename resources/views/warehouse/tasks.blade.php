@@ -133,7 +133,7 @@
                     $whPrev = [];
                     if ($latestPendingWhSth) {
                         $whPrev[] = [
-                            'label' => 'Bukti selesai & minta jemput Produksi ('.$latestPendingWhSth->number.')',
+                            'label' => 'Bukti kesepakatan Produksi & Gudang ('.$latestPendingWhSth->number.')',
                             'signer' => $latestPendingWhSth->creator?->name,
                             'time' => $latestPendingWhSth->created_at->format('d/m/Y H:i'),
                             'url' => $latestPendingWhSth->bukti_serah_path ? route('attachments.show', ['handover-proof', $latestPendingWhSth->id, 'preview' => 1]) : null,
@@ -141,15 +141,16 @@
                             'isPdf' => $latestPendingWhSth->bukti_serah_path && str_ends_with(strtolower($latestPendingWhSth->bukti_serah_path), '.pdf'),
                             'empty' => 'Produksi belum melampirkan berkas bukti penjemputan pada STH ini.',
                         ];
-                        $whPrev[] = [
-                            'label' => 'Tanda tangan penyerah Produksi ('.$latestPendingWhSth->number.')',
-                            'signer' => $latestPendingWhSth->creator?->name,
-                            'time' => $latestPendingWhSth->created_at->format('d/m/Y H:i'),
-                            'url' => $latestPendingWhSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingWhSth->id, 'preview' => 1]) : null,
-                            'downloadUrl' => $latestPendingWhSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingWhSth->id]) : null,
-                            'isPdf' => false,
-                            'empty' => 'Penyerah Produksi belum melampirkan tanda tangan digital pada dokumen STH ini.',
-                        ];
+                        if ($latestPendingWhSth->ttd_pengirim_path) {
+                            $whPrev[] = [
+                                'label' => 'Tanda tangan penyerah Produksi ('.$latestPendingWhSth->number.')',
+                                'signer' => $latestPendingWhSth->creator?->name,
+                                'time' => $latestPendingWhSth->created_at->format('d/m/Y H:i'),
+                                'url' => route('attachments.show', ['handover-sender-sig', $latestPendingWhSth->id, 'preview' => 1]),
+                                'downloadUrl' => route('attachments.show', ['handover-sender-sig', $latestPendingWhSth->id]),
+                                'isPdf' => false,
+                            ];
+                        }
                     }
                 @endphp
                 @if($maxRecM > 0)

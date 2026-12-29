@@ -268,15 +268,15 @@ class FinalizationIterationTest extends TestCase
         $stages = $work->stages()->orderBy('position')->get();
         foreach ([$stages[0], $stages[1]] as $nonQc) {
             (new Production($this->users['operator']))->start($nonQc, $this->token());
-            (new Production($this->users['operator']))->submit($nonQc, 18, null, 'Selesai 18 pcs', $this->token());
+            (new Production($this->users['operator']))->submit($nonQc, 20, null, 'Selesai 20 pcs', $this->token());
         }
         foreach ([$stages[2], $stages[3], $stages[4]] as $qcStage) {
             (new Production($this->users['operator']))->start($qcStage, $this->token());
-            (new Production($this->users['operator']))->submit($qcStage, 18, null, 'Setoran QC', $this->token());
-            (new Production($this->users['qc']))->inspect($qcStage->submissions()->sole(), ['passed' => 18, 'failed' => 0], $this->token());
+            (new Production($this->users['operator']))->submit($qcStage, 20, null, 'Setoran QC', $this->token());
+            (new Production($this->users['qc']))->inspect($qcStage->submissions()->sole(), ['passed' => 20, 'failed' => 0], $this->token());
         }
-        (new Production($this->users['operator']))->handoverOutput($work->fresh(), 18, 'STH 18 pcs', $this->token());
-        (new Warehouse($this->users['clerk']))->receiveOutput($work->fresh(), 18, 'Diterima Gudang', $this->token());
+        (new Production($this->users['operator']))->handoverOutput($work->fresh(), 20, 'STH 20 pcs', $this->token());
+        (new Warehouse($this->users['clerk']))->receiveOutput($work->fresh(), 20, 'Diterima Gudang', $this->token());
         (new Production($this->users['operator']))->reconcile($mat->fresh(), 12, 0, $this->token());
 
         $this->assertEquals(8.0, $mat->fresh()->returnable);

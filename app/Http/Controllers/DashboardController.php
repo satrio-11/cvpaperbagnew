@@ -86,8 +86,8 @@ class DashboardController extends Controller
         $reworkSubmissionsCount = $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->submissions->filter(fn ($sub) => $sub->availableForRework() > 0)->count()));
         $reworkWorksCount = $works->filter(fn ($w) => $w->stages->sum(fn ($s) => $s->submissions->sum(fn ($sub) => $sub->availableForRework())) > 0)->count();
         $pendingQcUnits = $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->pending));
-        $readyHandoverSpks = $works->filter(fn ($w) => $w->final_passed > $w->received)->count();
-        $readyHandoverUnits = $works->sum(fn ($w) => max(0, $w->final_passed - $w->received));
+        $readyHandoverSpks = $works->filter(fn ($w) => ($w->isReadyForOutputHandover() && $w->final_passed > $w->received) || $w->outputHandovers->sum('remaining') > 0)->count();
+        $readyHandoverUnits = $works->sum(fn ($w) => ($w->isReadyForOutputHandover() || $w->outputHandovers->sum('remaining') > 0) ? max(0, $w->final_passed - $w->received) : 0);
         $revisionsPending = $user->can('production.manage') ? OrderRevision::where('status', 'pending')->count() : 0;
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
         $openPurchases = $user->can('warehouse.view') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
@@ -209,7 +209,7 @@ class DashboardController extends Controller
         $unplannedReplacementUnits = (int) $works->sum(fn ($w) => $w->unplanned_replacement);
         $unplannedReplacementSpks = $works->filter(fn ($w) => $w->unplanned_replacement > 0)->count();
         $operatorReadySthSpks = $role === 'operator'
-            ? $works->filter(fn ($w) => max(0, $w->final_passed - max((int) $w->outputHandovers->sum('quantity'), $w->received)) > 0)->values()
+            ? $works->filter(fn ($w) => $w->handover_available > 0)->values()
             : collect();
 
         $cards = match ($role) {

@@ -984,7 +984,7 @@ class OperationalFlowTest extends TestCase
         $this->qc()->proposeScrap($sub, 2, 'Tidak dapat direkat ulang', $this->token());
         $this->invalid(fn () => $this->operator()->submit($stage, 1, $sub->id, 'Sedang diusulkan rusak', $this->token()));
         $this->production()->decideScrap($sub, true, 'Sobek dan tidak layak dipakai', $this->token());
-        $this->production()->handoverOutput($w, 8, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
+        $this->production()->handoverOutput($w, 8, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token(), allowShortage: true);
         $this->warehouse()->receiveOutput($w, 8, '8 hasil baik diterima', $this->token());
         $this->operator()->reconcile($m, 8, 2, $this->token());
         $this->production()->close($w, 'Kurang 2 pcs akibat rusak permanen', $this->token(), allowShortage: true);
@@ -1539,8 +1539,8 @@ class OperationalFlowTest extends TestCase
         $this->qc()->inspect($failed, ['passed' => 195, 'failed' => 5, 'defect' => 'Sobek', 'cause' => 'proses'], $this->token());
         $this->qc()->proposeScrap($failed, 5, 'Sobek tidak dapat diperbaiki.', $this->token());
         $this->production()->decideScrap($failed, true, 'Lima unit rusak permanen.', $this->token());
-        $this->production()->handoverOutput($work, 195, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
-        $this->warehouse()->receiveOutput($work, 195, 'Batch awal diterima.', $this->token());
+        // Cannot request STH pickup before replacement completes the 200-pc target
+        $this->invalid(fn () => $this->production()->handoverOutput($work, 195, 'Belum lengkap 200 pcs', $this->token()));
         $this->assertSame(5, $work->fresh()->unplanned_replacement);
         $this->invalid(fn () => $this->operator()->submit($first, 5, null, 'Belum dibuka', $this->token()));
         $this->invalid(fn () => $this->production()->close($work, 'Target belum cukup', $this->token()), 'Target hasil belum tercapai');
@@ -1581,8 +1581,8 @@ class OperationalFlowTest extends TestCase
         $this->qc()->inspect($final->submissions()->latest('id')->firstOrFail(), ['passed' => 5, 'failed' => 0], $this->token());
         $this->assertSame(200, $work->fresh()->final_passed);
         $this->assertEquals(200, $work->fresh()->quantity);
-        $this->production()->handoverOutput($work, 5, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
-        $this->warehouse()->receiveOutput($work, 5, 'Pengganti diterima.', $this->token());
+        $this->production()->handoverOutput($work, 200, 'Hasil lengkap 200 pcs diajukan untuk penjemputan.', $this->token());
+        $this->warehouse()->receiveOutput($work, 200, 'Hasil lengkap diterima.', $this->token());
         $this->operator()->reconcile($requirement, 200, 5, $this->token());
         $this->production()->close($work, 'Target awal sudah terpenuhi.', $this->token());
         $this->assertSame('closed', $work->fresh()->status);

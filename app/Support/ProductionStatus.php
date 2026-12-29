@@ -27,14 +27,14 @@ class ProductionStatus
         if ($work->status === 'closed') {
             return ['code' => 'completed'] + self::NEED_LABELS['completed'];
         }
-        if ($work->final_passed > $work->received) {
-            return ['code' => 'handover'] + self::NEED_LABELS['handover'];
-        }
-        if ($work->stages->sum(fn ($s) => $s->pending) > 0) {
+        if ($work->stages->sum(fn ($s) => $s->pending) > 0 || $work->stages->sum(fn ($s) => $s->scrap_proposed) > 0) {
             return ['code' => 'qc'] + self::NEED_LABELS['qc'];
         }
         if ($work->stages->sum(fn ($s) => $s->rework) > 0) {
             return ['code' => 'rework'] + self::NEED_LABELS['rework'];
+        }
+        if (($work->isReadyForOutputHandover() && $work->final_passed > $work->received) || $work->outputHandovers->sum('remaining') > 0) {
+            return ['code' => 'handover'] + self::NEED_LABELS['handover'];
         }
         if ($work->received >= $work->quantity && $work->quantity > 0) {
             return ['code' => 'completed'] + self::NEED_LABELS['completed'];

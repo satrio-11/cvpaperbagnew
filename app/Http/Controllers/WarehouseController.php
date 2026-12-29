@@ -470,20 +470,35 @@ class WarehouseController extends Controller
 
     public function output(Request $r, WorkOrder $work)
     {
+        $useSample = $r->boolean('use_sample_proof');
+        if ($useSample && ! SampleHandoverProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'bukti_terima' => 'Contoh bukti terima hanya tersedia pada mode demo atau pengujian.',
+            ]);
+        }
         $d = $r->validate([
             'operation_token' => 'required|uuid',
             'quantity' => 'required|integer|min:1|max:1000000',
             'notes' => 'required|string|min:5|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
         $signaturePath = SignatureStorage::storeBase64Png($d['signature_data'] ?? null, 'signatures/sth-in');
-        $proofPath = $r->file('bukti_terima')?->store('sth-receipts', 'local');
-        if ($r->hasFile('bukti_terima') && ! $proofPath) {
-            if ($signaturePath) {
-                Storage::disk('local')->delete($signaturePath);
+        $proofPath = null;
+        if ($r->hasFile('bukti_terima')) {
+            $proofPath = $r->file('bukti_terima')->store('sth-receipts', 'local');
+            if (! $proofPath) {
+                if ($signaturePath) {
+                    Storage::disk('local')->delete($signaturePath);
+                }
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Bukti penerimaan gagal disimpan. Unggah kembali.']);
             }
-            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Bukti penerimaan gagal disimpan. Unggah kembali.']);
+        } elseif ($useSample) {
+            $work->loadMissing(['outputHandovers.receipts', 'outputHandovers.creator']);
+            $latestPendingSth = $work->outputHandovers->first(fn ($h) => $h->remaining > 0) ?? $work->outputHandovers->last();
+            $proofPath = 'sth-receipts/contoh-terima-'.$work->id.'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)).'.png';
+            Storage::disk('local')->put($proofPath, SampleHandoverProof::forWarehouseReceipt($work, (int) $d['quantity'], (string) $d['notes'], $r->user()->name, $latestPendingSth));
         }
         try {
             (new Warehouse($r->user()))->receiveOutput(

@@ -110,6 +110,48 @@ class WorkOrder extends Record
         return $this->stages->firstWhere('is_final', true)?->passed ?? 0;
     }
 
+    public function pendingQualityCount(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->pending);
+    }
+
+    public function activeReworkCount(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->rework);
+    }
+
+    public function scrapProposedCount(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->scrap_proposed);
+    }
+
+    public function hasHeldQualityUnits(): bool
+    {
+        return $this->pendingQualityCount() > 0
+            || $this->activeReworkCount() > 0
+            || $this->scrapProposedCount() > 0
+            || $this->unplanned_replacement > 0;
+    }
+
+    public function isReadyForOutputHandover(): bool
+    {
+        return $this->status !== 'closed'
+            && ! $this->isHeld()
+            && ! $this->hasHeldQualityUnits()
+            && $this->quantity > 0
+            && $this->final_passed >= $this->quantity;
+    }
+
+    public function getHandoverAvailableAttribute(): int
+    {
+        if (! $this->isReadyForOutputHandover()) {
+            return 0;
+        }
+        $submitted = (int) $this->outputHandovers->sum('quantity');
+
+        return max(0, $this->final_passed - max($submitted, $this->received));
+    }
+
     public function getLabelAttribute(): string
     {
         return \App\Support\ProductionStatus::forWorkOrder($this)['label'];

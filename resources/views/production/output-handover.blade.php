@@ -2,7 +2,7 @@
     $renderMode = $renderMode ?? 'all';
     $handovers = $work->outputHandovers->loadMissing('receipts', 'creator');
     $submittedTotal = (int) $handovers->sum('quantity');
-    $handoverAvailable = max(0, $work->final_passed - max($submittedTotal, $work->received));
+    $handoverAvailable = $work->handover_available;
     $canIssueSth = auth()->user()->can('production.manage') || (auth()->user()->can('production.operate') && $work->operator_id === auth()->id());
     $sthSampleEnabled = App\Support\SampleHandoverProof::enabled();
 @endphp
@@ -68,7 +68,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><x-empty title="Belum ada permintaan jemput (STH)" description="Barang lolos QC final berada di area Produksi hingga Produksi menyatakan selesai &amp; mengirim STH ke Gudang." icon="clipboard"/></td></tr>
+                    <tr><td colspan="6"><x-empty title="Belum ada permintaan jemput (STH)" description="{{ $work->final_passed > 0 && ! $work->isReadyForOutputHandover() ? 'Baru '.App\Support\Format::qty($work->final_passed).'/'.App\Support\Format::qty($work->quantity).' pcs lolos QC final. Pengajuan jemput Gudang dibuka setelah seluruh target lengkap dan tidak ada unit tertahan.' : 'Barang lolos QC final berada di area Produksi hingga target SPK lengkap dan diajukan jemput ke Gudang.' }}" icon="clipboard"/></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -81,37 +81,26 @@
     @php
         $pickupProofId = 'sth-pickup-proof-'.$work->id;
     @endphp
-    <x-dialog id="dialog-create-sth" title="Nyatakan Selesai & Minta Gudang Menjemput (STH)" class="dialog-wide">
-        <div class="evidence-split">
-            <form class="evidence-main form-stack" method="post" action="{{ route('production.output', $work) }}" enctype="multipart/form-data" data-proof-form="sth-handover" data-sample-url="{{ route('production.output.sample-proof', $work) }}" data-order-number="{{ $work->number }}">
-                <x-token/>
-                <input type="hidden" name="_dialog" value="dialog-create-sth">
-                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-                <p class="inline-note">Nyatakan produksi selesai setelah QC final dan lampirkan bukti permintaan jemput agar Petugas Gudang mengambil barang jadi dari area Produksi.</p>
-                <div class="form-grid">
-                    <x-field label="Jumlah hasil siap dijemput (pcs)" name="quantity" type="number" min="1" :max="$handoverAvailable" :value="$handoverAvailable" dialog="dialog-create-sth" :required="true"/>
-                    <x-field label="Lokasi barang / kondisi kemasan / catatan" name="notes" minlength="5" dialog="dialog-create-sth" :required="true"/>
-                </div>
-                <x-proof-field
-                    name="bukti_serah"
-                    :inputId="$pickupProofId"
-                    label="Bukti selesai & minta jemput Gudang"
-                    :required="true"
-                    :sampleEnabled="$sthSampleEnabled"
-                    dialog="dialog-create-sth"
-                    alt="Pratinjau bukti selesai produksi & permintaan jemput"
-                />
-                <x-signature-pad name="signature_data" :inputId="'sig-sth-out-'.$work->id" label="Tanda tangan penyerah Produksi" :previewTarget="'preview-sig-sth-out-'.$work->id"/>
-                <x-dialog-actions><button class="btn btn-primary">Kirim permintaan jemput (STH)</button></x-dialog-actions>
-            </form>
-            <x-evidence-panel
-                title="Pratinjau & contoh bukti STH"
-                :liveUploadFor="$pickupProofId"
-                :liveSigId="'preview-sig-sth-out-'.$work->id"
-                sampleKind="sth"
-                :previous="[['label' => 'Alur penjemputan hasil (STH)', 'empty' => 'Bukti selesai & tanda tangan Produksi akan tampil di halaman Petugas Gudang sebagai acuan penjemputan barang jadi.']]"
+    <x-dialog id="dialog-create-sth" title="Nyatakan Selesai & Minta Gudang Menjemput (STH)" class="dialog-payment">
+        <form class="payment-modal-form" method="post" action="{{ route('production.output', $work) }}" enctype="multipart/form-data" data-proof-form="sth-handover" data-sample-url="{{ route('production.output.sample-proof', $work) }}" data-order-number="{{ $work->number }}">
+            <x-token/>
+            <input type="hidden" name="_dialog" value="dialog-create-sth">
+            <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+            <div class="form-grid">
+                <x-field label="Jumlah hasil siap dijemput (pcs)" name="quantity" type="number" min="1" :max="$handoverAvailable" :value="$handoverAvailable" dialog="dialog-create-sth" :required="true"/>
+                <x-field label="Lokasi barang / kondisi kemasan / catatan" name="notes" minlength="5" dialog="dialog-create-sth" :required="true"/>
+            </div>
+            <x-proof-field
+                name="bukti_serah"
+                :inputId="$pickupProofId"
+                label="Bukti kesepakatan Produksi dan Gudang"
+                :required="true"
+                :sampleEnabled="$sthSampleEnabled"
+                dialog="dialog-create-sth"
+                alt="Pratinjau bukti kesepakatan Produksi dan Gudang"
             />
-        </div>
+            <x-dialog-actions><button class="btn btn-primary">Kirim permintaan jemput (STH)</button></x-dialog-actions>
+        </form>
     </x-dialog>
 @endif
 
@@ -125,7 +114,7 @@
             $sthPrev = [];
             if ($latestPendingSth) {
                 $sthPrev[] = [
-                    'label' => 'Bukti selesai & minta jemput Produksi ('.$latestPendingSth->number.')',
+                    'label' => 'Bukti kesepakatan Produksi & Gudang ('.$latestPendingSth->number.')',
                     'signer' => $latestPendingSth->creator?->name,
                     'time' => $latestPendingSth->created_at->format('d/m/Y H:i'),
                     'url' => $latestPendingSth->bukti_serah_path ? route('attachments.show', ['handover-proof', $latestPendingSth->id, 'preview' => 1]) : null,
@@ -133,19 +122,20 @@
                     'isPdf' => $latestPendingSth->bukti_serah_path && str_ends_with(strtolower($latestPendingSth->bukti_serah_path), '.pdf'),
                     'empty' => 'Produksi belum melampirkan berkas bukti penjemputan pada STH ini.',
                 ];
-                $sthPrev[] = [
-                    'label' => 'Tanda tangan penyerah Produksi ('.$latestPendingSth->number.')',
-                    'signer' => $latestPendingSth->creator?->name,
-                    'time' => $latestPendingSth->created_at->format('d/m/Y H:i'),
-                    'url' => $latestPendingSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingSth->id, 'preview' => 1]) : null,
-                    'downloadUrl' => $latestPendingSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingSth->id]) : null,
-                    'isPdf' => false,
-                    'empty' => 'Penyerah Produksi belum melampirkan tanda tangan digital pada dokumen STH ini.',
-                ];
+                if ($latestPendingSth->ttd_pengirim_path) {
+                    $sthPrev[] = [
+                        'label' => 'Tanda tangan penyerah Produksi ('.$latestPendingSth->number.')',
+                        'signer' => $latestPendingSth->creator?->name,
+                        'time' => $latestPendingSth->created_at->format('d/m/Y H:i'),
+                        'url' => route('attachments.show', ['handover-sender-sig', $latestPendingSth->id, 'preview' => 1]),
+                        'downloadUrl' => route('attachments.show', ['handover-sender-sig', $latestPendingSth->id]),
+                        'isPdf' => false,
+                    ];
+                }
             } else {
                 $sthPrev[] = [
                     'label' => 'Dokumen STH Produksi',
-                    'empty' => 'Belum ada dokumen STH aktif dengan tanda tangan Produksi.',
+                    'empty' => 'Belum ada dokumen STH aktif dengan bukti kesepakatan Produksi dan Gudang.',
                 ];
             }
         @endphp

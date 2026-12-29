@@ -18,8 +18,18 @@ class OrderTimeline
         $finalPassed = (int) $works->sum('final_passed');
         $submitted = (int) $works->sum(fn ($w) => $w->outputHandovers->sum('quantity'));
         $received = (int) $works->sum('received');
-        $pendingQc = (int) $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->pending));
-        $rework = (int) $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->rework));
+        $pendingQc = (int) $works->sum(fn ($w) => $w->pendingQualityCount());
+        $rework = (int) $works->sum(fn ($w) => $w->activeReworkCount());
+        $scrapProposed = (int) $works->sum(fn ($w) => $w->scrapProposedCount());
+        $unplannedReplacement = (int) $works->sum(fn ($w) => $w->unplanned_replacement);
+        $readyForHandover = $works->isNotEmpty()
+            && $finalPassed >= $targetTotal
+            && $targetTotal > 0
+            && $pendingQc === 0
+            && $rework === 0
+            && $scrapProposed === 0
+            && $unplannedReplacement === 0
+            && $works->contains(fn ($w) => $w->isReadyForOutputHandover() && $w->final_passed > $w->received);
         $anyStarted = $works->contains(fn ($w) => $w->stages->contains(fn ($s) => $s->started_at !== null));
         $materialsReady = $works->isNotEmpty() && $works->every(fn ($w) => $w->hasInitialMaterials());
         $orderReady = ! $order || $order->status === 'confirmed';
@@ -85,11 +95,13 @@ class OrderTimeline
         $s6 = [
             'key' => 'qc',
             'label' => '6. Pemeriksaan QC',
-            'state' => $finalPassed >= $targetTotal && $targetTotal > 0 && $pendingQc === 0 && $rework === 0 ? 'done'
-                : ($rework > 0 ? 'blocked' : ($pendingQc > 0 ? 'active' : 'waiting')),
+            'state' => $finalPassed >= $targetTotal && $targetTotal > 0 && $pendingQc === 0 && $rework === 0 && $scrapProposed === 0 && $unplannedReplacement === 0 ? 'done'
+                : (($rework > 0 || $scrapProposed > 0 || $unplannedReplacement > 0) ? 'blocked' : ($pendingQc > 0 ? 'active' : 'waiting')),
             'detail' => match (true) {
                 $works->isEmpty() => 'Menunggu produksi',
                 $rework > 0 => Format::qty($rework).' pcs perlu perbaikan',
+                $scrapProposed > 0 => Format::qty($scrapProposed).' pcs usulan rusak permanen',
+                $unplannedReplacement > 0 => Format::qty($unplannedReplacement).' pcs perlu produksi pengganti',
                 $pendingQc > 0 => Format::qty($pendingQc).' pcs antrean QC',
                 $finalPassed >= $targetTotal && $targetTotal > 0 => Format::qty($finalPassed).'/'.Format::qty($targetTotal).' pcs lolos final',
                 default => 'Belum ada antrean QC',
@@ -101,12 +113,13 @@ class OrderTimeline
             'key' => 'handover',
             'label' => '7. Serah hasil ke Gudang',
             'state' => $received >= $targetTotal && $targetTotal > 0 ? 'done'
-                : ($finalPassed > $received || $submitted > $received ? 'active' : 'waiting'),
+                : (($submitted > $received || $readyForHandover) ? 'active' : 'waiting'),
             'detail' => match (true) {
                 $works->isEmpty() => 'Menunggu hasil QC akhir',
                 $received >= $targetTotal && $targetTotal > 0 => Format::qty($received).'/'.Format::qty($targetTotal).' pcs diterima Gudang',
                 $submitted > $received => 'STH diajukan · Menunggu Gudang jemput ('.Format::qty($received).'/'.Format::qty($targetTotal).' pcs)',
-                $finalPassed > 0 => 'Di area Produksi · Ajukan jemput (STH)',
+                $readyForHandover => 'Di area Produksi · Ajukan jemput (STH)',
+                $finalPassed > 0 => 'Menunggu target lengkap ('.Format::qty($finalPassed).'/'.Format::qty($targetTotal).' pcs)',
                 default => 'Belum ada serah hasil',
             },
             'time' => null,

@@ -107,9 +107,9 @@ class WarehouseRoleSeparationTest extends TestCase
         $stage->submissions()->create([
             'quantity' => 20,
             'reviewed' => 20,
-            'passed' => 18,
-            'failed' => 2,
-            'notes' => 'Hasil QC uji',
+            'passed' => 20,
+            'failed' => 0,
+            'notes' => 'Hasil QC uji lengkap',
             'submitted_by' => $this->users['operator']->id,
         ]);
     }

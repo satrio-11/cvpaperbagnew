@@ -83,6 +83,11 @@ class Stage extends Record
 
     public function getReworkAttribute(): int
     {
-        return (int) $this->submissions->sum(fn ($q) => $q->failed - $q->scrapped - $this->submissions->where('parent_id', $q->id)->sum('quantity'));
+        return (int) $this->submissions->sum(fn ($q) => max(0, $q->failed - $q->scrapped - $q->scrap_proposed - $this->submissions->where('parent_id', $q->id)->sum('quantity')));
+    }
+
+    public function getScrapProposedAttribute(): int
+    {
+        return (int) $this->submissions->sum('scrap_proposed');
     }
 }

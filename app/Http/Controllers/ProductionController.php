@@ -87,7 +87,15 @@ class ProductionController extends Controller
                 ->orWhereRaw('replacement_quantity < COALESCE((SELECT SUM(qs.scrapped) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id), 0)')
                 ->orWhereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)
                     ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)'))))
-            ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)'));
+            ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')
+                ->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)')
+                ->where(fn ($h) => $h
+                    ->whereHas('outputHandovers', fn ($oh) => $oh->whereRaw('quantity > COALESCE((SELECT SUM(r.quantity) FROM output_receipts r WHERE r.output_handover_id = output_handovers.id), 0)'))
+                    ->orWhere(fn ($complete) => $complete
+                        ->whereRaw('quantity <= COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)')
+                        ->whereDoesntHave('stages.submissions', fn ($sub) => $sub->whereColumn('quantity', '>', 'reviewed')
+                            ->orWhere('scrap_proposed', '>', 0)
+                            ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))));
 
         $works = ($activeTab === 'jadwal' ? $worksQuery->orderBy('start_date')->orderBy('due_date') : $worksQuery->latest())
             ->paginate(10)->withQueryString();

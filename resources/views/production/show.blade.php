@@ -21,10 +21,10 @@
     $transitShortfallsGuide = $work->materials->filter(fn ($m) => $m->transit_shortfall > 0);
     $handoversForGuide = $work->outputHandovers->loadMissing('receipts');
     $submittedTotalGuide = (int) $handoversForGuide->sum('quantity');
-    $handoverAvailableGuide = max(0, $work->final_passed - max($submittedTotalGuide, $work->received));
+    $handoverAvailableGuide = $work->handover_available;
     $issuedPendingSthUnitsGuide = max(0, (int) $handoversForGuide->sum('remaining'));
     $latestPendingSthGuide = $handoversForGuide->first(fn ($h) => $h->remaining > 0);
-    $pendingSthUnitsGuide = max(0, $work->final_passed - $work->received);
+    $pendingSthUnitsGuide = $work->isReadyForOutputHandover() ? max(0, $work->final_passed - $work->received) : 0;
     $canOperateWork = auth()->user()->can('production.operate') && $work->operator_id === auth()->id();
     $canIssueSthGuide = auth()->user()->can('production.manage') || $canOperateWork;
     $canReceiveStb = $canOperateWork;
@@ -271,15 +271,15 @@
         <div class="next-action-buttons">
             <a class="btn btn-outline" href="#serah-hasil">Lihat dokumen STH</a>
         </div>
-    @elseif($pendingSthUnitsGuide > 0)
+    @elseif($work->isReadyForOutputHandover() && $pendingSthUnitsGuide > 0)
         <div class="next-action-copy">
             <span class="stat-icon tone-yellow"><x-icon name="factory"/></span>
             <div>
-                <strong>{{ $pendingSthUnitsGuide }} pcs lolos QC final masih di area Produksi.</strong>
+                <strong>{{ $pendingSthUnitsGuide }} pcs lolos QC final siap di area Produksi.</strong>
                 <p>Menunggu Produksi menyatakan selesai &amp; mengirim permintaan jemput (STH) sebelum diterima Gudang.</p>
             </div>
         </div>
-    @elseif($work->final_passed > 0 && $work->final_passed == $work->received && $unreconciledCount === 0 && $openSrbCount === 0 && $pendingQcTotal === 0 && $reworkTotal === 0 && $scrapProposedTotal === 0 && auth()->user()->can('production.manage'))
+    @elseif($work->final_passed >= $work->quantity && $work->final_passed > 0 && $work->final_passed == $work->received && $unreconciledCount === 0 && $openSrbCount === 0 && $pendingQcTotal === 0 && $reworkTotal === 0 && $scrapProposedTotal === 0 && auth()->user()->can('production.manage'))
         <div class="next-action-copy">
             <span class="stat-icon tone-green"><x-icon name="check"/></span>
             <div>
@@ -306,7 +306,7 @@
                     @if(! $activeStage->started_at)
                         Siap dimulai oleh {{ $work->operator->name }}.
                     @elseif($activeStage->submissions->sum('scrap_proposed') > 0)
-                        {{ $activeStage->submissions->sum('scrap_proposed') }} pcs usulan rusak permanen menunggu keputusan Kepala Produksi.
+                        {{ $activeStage->submissions->sum('scrap_proposed') }} pcs usulan rusak permanen menunggu keputusan Kepala Produksi. Pengajuan jemput Gudang (STH) menunggu seluruh {{ $work->quantity }} pcs lengkap.
                     @elseif($activeStage->pending > 0)
                         {{ $activeStage->pending }} pcs dalam antrean pemeriksaan Staf QC.
                     @elseif($actReworks->isNotEmpty())
@@ -328,11 +328,29 @@
                 <a class="btn btn-primary" href="{{ route('quality.index') }}">Periksa antrean QC</a>
             @elseif(auth()->user()->can('production.manage') && $scrapProposedTotal > 0)
                 <a class="btn btn-danger" href="#tahap-{{ $activeStage->id }}">Tinjau hasil QC</a>
+                <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Minta bahan tambahan</button>
             @elseif(auth()->user()->can('production.manage'))
                 <a class="btn btn-primary" href="#tahap-{{ $activeStage->id }}">Pantau pekerjaan</a>
+                @if($work->final_passed < $work->quantity)
+                    <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Minta bahan tambahan</button>
+                @endif
             @else
                 <a class="btn btn-outline" href="#tahap-{{ $activeStage->id }}">Buka tahap aktif</a>
             @endif
+        </div>
+    @elseif($work->final_passed < $work->quantity && $work->status !== 'closed')
+        <div class="next-action-copy">
+            <span class="stat-icon tone-yellow"><x-icon name="clock"/></span>
+            <div>
+                <strong>Baru {{ $work->final_passed }} / {{ $work->quantity }} pcs lolos QC final.</strong>
+                <p>Selesaikan unit yang tertahan hingga seluruh {{ $work->quantity }} pcs lolos QC final sebelum mengajukan jemput Gudang (STH).</p>
+            </div>
+        </div>
+        <div class="next-action-buttons">
+            <a class="btn btn-outline" href="#tahap-{{ $work->stages->last()?->id ?? '' }}">Lihat tahap produksi</a>
+            @can('production.manage')
+                <button type="button" class="btn btn-primary" data-dialog-open="dialog-request-addition">Minta bahan tambahan</button>
+            @endcan
         </div>
     @else
         <div class="next-action-copy">

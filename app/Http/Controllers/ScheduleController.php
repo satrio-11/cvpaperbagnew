@@ -463,20 +463,33 @@ class ScheduleController extends Controller
 
     public function output(Request $request, WorkOrder $work)
     {
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleHandoverProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'bukti_serah' => 'Contoh bukti STH hanya tersedia pada mode demo atau pengujian.',
+            ]);
+        }
         $data = $request->validate([
             'operation_token' => 'required|uuid',
             'quantity' => 'required|integer|min:1|max:1000000',
             'notes' => 'required|string|min:5|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_serah' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/sth-out');
-        $proofPath = $request->file('bukti_serah')?->store('sth-handovers', 'local');
-        if ($request->hasFile('bukti_serah') && ! $proofPath) {
-            if ($signaturePath) {
-                Storage::disk('local')->delete($signaturePath);
+        $proofPath = null;
+        if ($request->hasFile('bukti_serah')) {
+            $proofPath = $request->file('bukti_serah')->store('sth-handovers', 'local');
+            if (! $proofPath) {
+                if ($signaturePath) {
+                    Storage::disk('local')->delete($signaturePath);
+                }
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_serah' => 'Bukti selesai & penjemputan gagal disimpan. Unggah kembali.']);
             }
-            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_serah' => 'Bukti selesai & penjemputan gagal disimpan. Unggah kembali.']);
+        } elseif ($useSample) {
+            $proofPath = 'sth-handovers/contoh-sth-'.$work->id.'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)).'.png';
+            Storage::disk('local')->put($proofPath, SampleHandoverProof::forPickupRequest($work, (int) $data['quantity'], (string) $data['notes'], $request->user()->name));
         }
         try {
             $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath, $proofPath);

@@ -627,7 +627,7 @@ class ProductionWorkflowScenariosTest extends TestCase
         $this->operator()->start($shortStage, $this->token());
         $this->operator()->submit($shortStage, 8, null, 'Hanya 8 pcs selesai', $this->token());
         $this->qc()->inspect($shortStage->submissions()->sole(), ['passed' => 8, 'failed' => 0], $this->token());
-        $this->operator()->handoverOutput($shortWork->fresh(), 8, 'STH 8 pcs', $this->token());
+        $this->production()->handoverOutput($shortWork->fresh(), 8, 'STH 8 pcs', $this->token(), allowShortage: true);
         $this->warehouse()->receiveOutput($shortWork->fresh(), 8, 'Masuk 8 pcs', $this->token());
         foreach ($shortWork->materials()->get() as $reqMat) {
             $reqMat = $reqMat->fresh();

@@ -554,6 +554,11 @@ class QcDocumentAndDashboardTest extends TestCase
             ->get(route('production.show', $work))
             ->assertOk()
             ->assertSee('Ajukan jemput Gudang')
+            ->assertSee('Bukti kesepakatan Produksi dan Gudang')
+            ->assertDontSee('Tanda tangan penyerah Produksi')
+            ->assertDontSee('Pratinjau &amp; contoh bukti STH', false)
+            ->assertDontSee('Alur penjemputan hasil (STH)')
+            ->assertDontSee('Pratinjau langsung input Anda')
             ->assertDontSee('Terbitkan STH');
 
         $this->actingAs($this->users['clerk'])
@@ -564,30 +569,43 @@ class QcDocumentAndDashboardTest extends TestCase
 
         // Demo sample handover proofs enabled vs rejected in non-demo env
         config(['app.demo_mode' => true]);
-        $this->actingAs($this->users['operator'])
+        $pickupSamplePng = $this->actingAs($this->users['operator'])
             ->get(route('production.output.sample-proof', $work).'?quantity=50')
             ->assertOk()
-            ->assertHeader('Content-Type', 'image/png');
-        $this->actingAs($this->users['clerk'])
+            ->assertHeader('Content-Type', 'image/png')
+            ->getContent();
+        $this->assertSame("\x89PNG\r\n\x1a\n", substr($pickupSamplePng, 0, 8));
+        $receiptSamplePng = $this->actingAs($this->users['clerk'])
             ->get(route('warehouse.output.sample-proof', $work).'?quantity=50')
             ->assertOk()
-            ->assertHeader('Content-Type', 'image/png');
+            ->assertHeader('Content-Type', 'image/png')
+            ->getContent();
+        $this->assertSame("\x89PNG\r\n\x1a\n", substr($receiptSamplePng, 0, 8));
 
         config(['app.demo_mode' => false, 'app.expo_quick_login' => false]);
         $this->actingAs($this->users['operator'])
             ->get(route('production.output.sample-proof', $work))
             ->assertForbidden();
-        $this->actingAs($this->users['clerk'])
-            ->get(route('warehouse.output.sample-proof', $work))
-            ->assertForbidden();
-
-        // Operator / Production submits completion & pickup proof (STH)
         $this->actingAs($this->users['operator'])
             ->post(route('production.output', $work), [
                 'operation_token' => $this->tok(),
                 'quantity' => 50,
                 'notes' => 'Rak Produksi Zona B · 50 pcs dikemas rapi siap jemput.',
-                'bukti_serah' => UploadedFile::fake()->image('bukti-jemput-produksi.png', 240, 160),
+                'use_sample_proof' => 1,
+            ])
+            ->assertSessionHasErrors('bukti_serah');
+        $this->actingAs($this->users['clerk'])
+            ->get(route('warehouse.output.sample-proof', $work))
+            ->assertForbidden();
+
+        // Operator / Production submits completion & pickup proof (STH) using demo sample proof (two-party agreement)
+        config(['app.demo_mode' => true]);
+        $this->actingAs($this->users['operator'])
+            ->post(route('production.output', $work), [
+                'operation_token' => $this->tok(),
+                'quantity' => 50,
+                'notes' => 'Rak Produksi Zona B · 50 pcs dikemas rapi siap jemput.',
+                'use_sample_proof' => 1,
             ])
             ->assertSessionHasNoErrors()
             ->assertRedirect();
@@ -794,5 +812,131 @@ class QcDocumentAndDashboardTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame(3, $work->fresh()->replacement_quantity);
         $this->assertSame(0, $work->fresh()->unplanned_replacement);
+    }
+
+    public function test_sth_pickup_is_blocked_while_units_are_held_or_below_target_until_exact_target_passes(): void
+    {
+        $work = $this->createWorkOrder($this->paperbag, 150);
+        $stages = $work->stages->sortBy('position')->values();
+        $op = new Production($this->users['operator']);
+
+        // Potong & Cetak: 150 pcs
+        foreach ([$stages[0], $stages[1]] as $nonQc) {
+            $op->start($nonQc->fresh(), $this->tok());
+            $op->submit($nonQc->fresh(), 150, null, 'Selesai '.$nonQc->name, $this->tok());
+        }
+
+        // Finishing pelipat: 150 submitted -> 148 passed, 2 failed & proposed scrap (held!)
+        $pelipat = $stages[2]->fresh();
+        $op->start($pelipat, $this->tok());
+        $op->submit($pelipat, 150, null, 'Setor 150 pcs pelipat', $this->tok());
+        $pelipatSub = \App\Models\QcSubmission::where('stage_id', $pelipat->id)->sole();
+        $this->actingAs($this->users['qc'])
+            ->post(route('quality.action', [$pelipatSub, 'inspect']), [
+                'operation_token' => $this->tok(),
+                'checked_qty' => 150,
+                'failed' => 2,
+                'defect_choices' => ['Kertas sobek.'],
+                'cause' => 'mesin',
+                'propose_scrap_qty' => 2,
+                'use_sample_proof' => 1,
+            ])
+            ->assertSessionHasNoErrors();
+
+        // Finishing penali & Sebelum packing: 148 pcs pass final QC (while 2 are still held in stage 3!)
+        foreach ([$stages[3], $stages[4]] as $nextQc) {
+            $op->start($nextQc->fresh(), $this->tok());
+            $op->submit($nextQc->fresh(), 148, null, 'Setor 148 pcs', $this->tok());
+            $sub = \App\Models\QcSubmission::where('stage_id', $nextQc->id)->latest('id')->firstOrFail();
+            $this->actingAs($this->users['qc'])
+                ->post(route('quality.action', [$sub, 'inspect']), [
+                    'operation_token' => $this->tok(),
+                    'checked_qty' => 148,
+                    'failed' => 0,
+                    'use_sample_proof' => 1,
+                ])
+                ->assertSessionHasNoErrors();
+        }
+
+        $work->refresh();
+        $this->assertSame(148, $work->final_passed);
+        $this->assertFalse($work->isReadyForOutputHandover());
+        $this->assertSame(0, $work->handover_available);
+
+        // Kepala Produksi sees Minta bahan tambahan in top banner and NO warehouse stock ('tersedia') in dialog-request-addition
+        $this->actingAs($this->users['production'])
+            ->get(route('production.show', $work))
+            ->assertOk()
+            ->assertSee('Tinjau hasil QC')
+            ->assertSee('Minta bahan tambahan')
+            ->assertSee('Kebutuhan pengganti (2 pcs')
+            ->assertSee('rencana SPK 150')
+            ->assertDontSee('Cari bahan tambahan')
+            ->assertDontSee('· tersedia ');
+
+        // Operator CANNOT request STH pickup at 148/150 while 2 pcs are held
+        $this->actingAs($this->users['operator'])
+            ->get(route('production.show', $work))
+            ->assertOk()
+            ->assertDontSee('dialog-create-sth')
+            ->assertDontSee('Ajukan jemput Gudang');
+
+        $timelineHeld = OrderTimeline::forProduction($work->productionRequest->loadMissing(['workOrders.stages.submissions', 'workOrders.materials.transferLines.receipts', 'workOrders.outputHandovers.receipts', 'orderLine.order']));
+        $this->assertSame('blocked', $timelineHeld[5]['state']);
+        $this->assertSame('2 pcs usulan rusak permanen', $timelineHeld[5]['detail']);
+        $this->assertSame('waiting', $timelineHeld[6]['state']);
+        $this->assertSame('Menunggu target lengkap (148/150 pcs)', $timelineHeld[6]['detail']);
+
+        $this->actingAs($this->users['operator'])
+            ->post(route('production.output', $work), [
+                'operation_token' => $this->tok(),
+                'quantity' => 148,
+                'notes' => 'Mencoba kirim 148 pcs sebelum lengkap.',
+                'use_sample_proof' => 1,
+            ])
+            ->assertSessionHasErrors('operation');
+
+        // Resolve held 2 pcs: Kepala Produksi accepts scrap -> authorizes 2 replacements -> completes all 5 stages -> 150/150
+        $this->actingAs($this->users['production'])
+            ->post(route('quality.action', [$pelipatSub->fresh(), 'decide']), [
+                'operation_token' => $this->tok(),
+                'decision' => 'accept',
+                'reason' => 'Dua unit robek mesin, diganti.',
+            ])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->users['production'])
+            ->post(route('production.replacement', $work->fresh()), [
+                'operation_token' => $this->tok(),
+                'quantity' => 2,
+                'reason' => 'Gunakan sisa lembar cadangan di produksi.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        foreach ($stages as $st) {
+            $op->submit($st->fresh(), 2, null, 'Pengganti 2 pcs', $this->tok());
+            if ($st->requires_qc) {
+                $sub = \App\Models\QcSubmission::where('stage_id', $st->id)->whereNull('parent_id')->latest('id')->firstOrFail();
+                $this->actingAs($this->users['qc'])
+                    ->post(route('quality.action', [$sub, 'inspect']), [
+                        'operation_token' => $this->tok(),
+                        'checked_qty' => 2,
+                        'failed' => 0,
+                        'use_sample_proof' => 1,
+                    ])
+                    ->assertSessionHasNoErrors();
+            }
+        }
+
+        $work->refresh();
+        $this->assertSame(150, $work->final_passed);
+        $this->assertTrue($work->isReadyForOutputHandover());
+        $this->assertSame(150, $work->handover_available);
+
+        // Now STH pickup unlocks for exact 150 pcs
+        $this->actingAs($this->users['operator'])
+            ->get(route('production.show', $work))
+            ->assertOk()
+            ->assertSee('Ajukan jemput Gudang')
+            ->assertSee('dialog-create-sth');
     }
 }

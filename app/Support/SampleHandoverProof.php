@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\OutputHandover;
+use App\Models\User;
 use App\Models\WorkOrder;
 
 final class SampleHandoverProof
@@ -27,28 +28,37 @@ final class SampleHandoverProof
         $work->loadMissing(['productionRequest.item', 'stages.submissions', 'outputHandovers']);
         $need = $work->productionRequest;
         $product = $need?->item?->name ?? 'Produk';
-        $submitted = (int) $work->outputHandovers->sum('quantity');
-        $available = max(0, $work->final_passed - max($submitted, $work->received));
+        $available = $work->handover_available;
+        if ($available <= 0) {
+            $submitted = (int) $work->outputHandovers->sum('quantity');
+            $available = max(0, $work->final_passed - max($submitted, $work->received));
+        }
         $qty = $quantity > 0 ? min($quantity, max(1, $available)) : max(1, $available);
         $cleanNotes = trim($notes) !== '' ? trim($notes) : 'Hasil lolos QC final dikemas rapi di area Produksi, siap dijemput Gudang.';
+        $warehouseName = User::where('role', 'clerk')->where('active', true)->orderBy('id')->value('name')
+            ?? User::where('role', 'warehouse')->where('active', true)->orderBy('id')->value('name')
+            ?? 'Petugas Gudang';
 
         return self::render(
-            title: 'SERAH TERIMA HASIL (STH) · PERMINTAAN JEMPUT',
+            title: 'SERAH TERIMA HASIL PRODUKSI (STH)',
             docNo: 'CONTOH-STH-'.$work->number,
-            statusBanner: 'Produksi menyatakan pekerjaan selesai · '.Format::qty($qty).' pcs siap dijemput Gudang',
+            statusBanner: 'Kesepakatan serah terima Produksi & Gudang · '.Format::qty($qty).' pcs siap dijemput',
             rows: [
                 ['Nomor SPK', $work->number.' ('.($need?->type === 'custom' ? 'Custom' : 'Restock').')'],
                 ['Nama produk', mb_strimwidth($product, 0, 54, '...')],
                 ['Lolos QC final', Format::qty($work->final_passed).' / '.Format::qty($work->quantity).' pcs'],
-                ['Jumlah diminta jemput', Format::qty($qty).' pcs'],
-                ['Penyerah / Pemohon Produksi', $senderName],
-                ['Tanggal pengajuan', now()->format('d/m/Y H:i').' WIB'],
-                ['Lokasi & catatan kemasan', mb_strimwidth($cleanNotes, 0, 54, '...')],
-                ['Status barang', 'Siap dijemput Petugas Gudang di area Produksi'],
+                ['Jumlah diserahkan & dijemput', Format::qty($qty).' pcs'],
+                ['Penyerah (Pihak Produksi)', $senderName],
+                ['Penerima / Penjemput (Pihak Gudang)', $warehouseName],
+                ['Tanggal kesepakatan', now()->format('d/m/Y H:i').' WIB'],
+                ['Lokasi & kondisi kemasan', mb_strimwidth($cleanNotes, 0, 54, '...')],
+                ['Status kesepakatan', 'Disepakati bersama Produksi & Gudang untuk penjemputan'],
             ],
-            signerTitle: 'Penyerah Produksi',
-            signerName: $senderName,
-            footerNote: 'Bukti simulasi selesai produksi & permintaan penjemputan barang oleh Gudang.',
+            sigBlocks: [
+                ['Penyerah Produksi', $senderName],
+                ['Penerima / Persetujuan Gudang', $warehouseName],
+            ],
+            footerNote: 'Bukti simulasi kesepakatan serah terima hasil produksi antara Pihak Produksi dan Pihak Gudang.',
         );
     }
 
@@ -59,44 +69,47 @@ final class SampleHandoverProof
         string $receiverName,
         ?OutputHandover $handover = null
     ): string {
-        $work->loadMissing(['productionRequest.item', 'stages.submissions', 'outputHandovers.receipts']);
+        $work->loadMissing(['productionRequest.item', 'stages.submissions', 'outputHandovers.receipts', 'outputHandovers.creator', 'operator']);
         $need = $work->productionRequest;
         $product = $need?->item?->name ?? 'Produk';
         $sthRem = (int) $work->outputHandovers->sum('remaining');
         $maxRec = $sthRem > 0 ? min($sthRem, max(0, $work->final_passed - $work->received)) : max(0, $work->final_passed - $work->received);
         $qty = $quantity > 0 ? min($quantity, max(1, $maxRec)) : max(1, $maxRec);
         $cleanNotes = trim($notes) !== '' ? trim($notes) : 'Jumlah dan kondisi fisik hasil produksi sesuai STH, diterima baik di Gudang.';
+        $senderName = $handover?->creator?->name ?? ($work->operator?->name ?? 'Produksi');
 
         return self::render(
             title: 'BUKTI TERIMA FISIK HASIL PRODUKSI (STH)',
             docNo: $handover?->number ?? ('CONTOH-TERIMA-'.$work->number),
-            statusBanner: 'Diterima fisik oleh Petugas Gudang · '.Format::qty($qty).' pcs masuk persediaan',
+            statusBanner: 'Kesepakatan Produksi & Gudang · '.Format::qty($qty).' pcs masuk persediaan',
             rows: [
                 ['Nomor SPK & Referensi STH', $work->number.($handover ? ' · '.$handover->number : '')],
                 ['Nama produk', mb_strimwidth($product, 0, 54, '...')],
                 ['Jenis alokasi', $need?->type === 'custom' ? 'Custom (alokasi pesanan)' : 'Restock (Ready Stock)'],
                 ['Jumlah dijemput & diterima', Format::qty($qty).' pcs'],
-                ['Penyerah Produksi', $handover?->creator?->name ?? ($work->operator?->name ?? 'Produksi')],
-                ['Penerima Petugas Gudang', $receiverName],
+                ['Penyerah (Pihak Produksi)', $senderName],
+                ['Penerima (Pihak Gudang)', $receiverName],
                 ['Tanggal penerimaan', now()->format('d/m/Y H:i').' WIB'],
                 ['Pemeriksaan fisik Gudang', mb_strimwidth($cleanNotes, 0, 54, '...')],
             ],
-            signerTitle: 'Penerima Petugas Gudang',
-            signerName: $receiverName,
-            footerNote: 'Bukti simulasi penjemputan dan penerimaan fisik hasil produksi oleh Gudang.',
+            sigBlocks: [
+                ['Penyerah Produksi', $senderName],
+                ['Penerima Petugas Gudang', $receiverName],
+            ],
+            footerNote: 'Bukti simulasi kesepakatan penjemputan dan penerimaan fisik hasil produksi antara Produksi dan Gudang.',
         );
     }
 
     /**
      * @param  array<int, array{0: string, 1: string}>  $rows
+     * @param  array<int, array{0: string, 1: string}>  $sigBlocks
      */
     private static function render(
         string $title,
         string $docNo,
         string $statusBanner,
         array $rows,
-        string $signerTitle,
-        string $signerName,
+        array $sigBlocks,
         string $footerNote
     ): string {
         $scale = 3;
@@ -211,26 +224,39 @@ final class SampleHandoverProof
         $rect(48, $noteY, 51, $noteY + 34, $green);
         $draw(9, 64, $noteY + 21, $slate, $footerNote, false);
 
-        $bx = $w - 380;
-        $bw = 332;
-        $rect($bx, $sigY, $bx + $bw, $sigY + 26, $sage);
-        $box($bx, $sigY, $bx + $bw, $sigY + 26, $line);
-        $box($bx, $sigY + 26, $bx + $bw, $sigY + 114, $line);
-        $draw(9.2, $bx + 14, $sigY + 17, $ink, $signerTitle, true);
+        $count = max(1, count($sigBlocks));
+        $gap = 20;
+        $totalW = $w - 96;
+        $bw = (int) floor(($totalW - ($gap * ($count - 1))) / $count);
+        foreach ($sigBlocks as $idx => [$signerTitle, $signerName]) {
+            $bx = 48 + $idx * ($bw + $gap);
+            if ($idx === $count - 1) {
+                $bw = ($w - 48) - $bx;
+            }
+            $rect($bx, $sigY, $bx + $bw, $sigY + 26, $sage);
+            $box($bx, $sigY, $bx + $bw, $sigY + 26, $line);
+            $box($bx, $sigY + 26, $bx + $bw, $sigY + 114, $line);
+            $draw(9.2, $bx + 14, $sigY + 17, $ink, $signerTitle, true);
 
-        imagesetthickness($img, 2 * $scale);
-        $sx = $bx + 90;
-        $pts = [
-            [$sx, $sigY + 66], [$sx + 18, $sigY + 46], [$sx + 36, $sigY + 68],
-            [$sx + 58, $sigY + 48], [$sx + 80, $sigY + 64], [$sx + 108, $sigY + 50],
-        ];
-        for ($i = 0; $i < count($pts) - 1; $i++) {
-            imageline($img, $pts[$i][0] * $scale, $pts[$i][1] * $scale, $pts[$i + 1][0] * $scale, $pts[$i + 1][1] * $scale, $inkSig);
+            imagesetthickness($img, 2 * $scale);
+            $sx = $bx + (int) (($bw - 108) / 2);
+            $pts = $idx % 2 === 0
+                ? [
+                    [$sx, $sigY + 66], [$sx + 18, $sigY + 46], [$sx + 36, $sigY + 68],
+                    [$sx + 58, $sigY + 48], [$sx + 80, $sigY + 64], [$sx + 108, $sigY + 50],
+                ]
+                : [
+                    [$sx, $sigY + 54], [$sx + 20, $sigY + 70], [$sx + 42, $sigY + 46],
+                    [$sx + 66, $sigY + 66], [$sx + 86, $sigY + 48], [$sx + 108, $sigY + 62],
+                ];
+            for ($i = 0; $i < count($pts) - 1; $i++) {
+                imageline($img, $pts[$i][0] * $scale, $pts[$i][1] * $scale, $pts[$i + 1][0] * $scale, $pts[$i + 1][1] * $scale, $inkSig);
+            }
+            imagesetthickness($img, 1);
+            $draw(7.8, $bx + 14, $sigY + 84, $muted, '(tanda tangan simulasi)', false);
+            $hline($bx + 14, $sigY + 90, $bx + $bw - 14, $headLine);
+            $draw(9.2, $bx + 14, $sigY + 106, $ink, mb_strimwidth($signerName, 0, 34, '...'), true);
         }
-        imagesetthickness($img, 1);
-        $draw(7.8, $bx + 14, $sigY + 84, $muted, '(tanda tangan simulasi)', false);
-        $hline($bx + 14, $sigY + 90, $bx + $bw - 14, $headLine);
-        $draw(9.2, $bx + 14, $sigY + 106, $ink, mb_strimwidth($signerName, 0, 34, '...'), true);
 
         if ($hasTtf) {
             imagettftext($img, 38 * $scale, 20, 185 * $scale, (int) ($h * 0.56) * $scale, $watermark, $fontBold, 'CONTOH - SIMULASI');

@@ -363,16 +363,26 @@ class Production extends Operation
         });
     }
 
-    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token, ?string $signaturePath = null, ?string $proofPath = null): int
+    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token, ?string $signaturePath = null, ?string $proofPath = null, bool $allowShortage = false): int
     {
         $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
 
-        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes, $signaturePath, $proofPath) {
-            $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load('stages.submissions');
+        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes, $signaturePath, $proofPath, $allowShortage) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load('stages.submissions', 'productionRequest.orderLine.order');
             if ($this->actor->role === 'operator') {
                 $this->operator($work);
             }
             $this->notHeld($work);
+            $this->ensure(
+                $work->pendingQualityCount() === 0 && $work->activeReworkCount() === 0 && $work->scrapProposedCount() === 0,
+                'Masih ada antrean QC, perbaikan, atau usulan rusak yang tertahan sebelum serah hasil ke Gudang.'
+            );
+            if (! ($allowShortage && $this->actor->role === 'production')) {
+                $this->ensure(
+                    $work->unplanned_replacement === 0 && $work->final_passed >= $work->quantity,
+                    'Hasil lolos QC final harus genap memenuhi target SPK ('.$work->final_passed.'/'.$work->quantity.' pcs) sebelum mengajukan jemput Gudang.'
+                );
+            }
             $submitted = OutputHandover::where('work_order_id', $work->id)->sum('quantity');
             $this->ensure($work->status !== 'closed' && $quantity > 0 && $quantity <= $work->final_passed - max($submitted, $work->received), 'Jumlah melebihi hasil lolos final yang belum diajukan.');
             $handover = OutputHandover::create(['number' => self::number('STH'), 'work_order_id' => $work->id,
@@ -584,6 +594,8 @@ class Production extends Operation
         return $this->run('production.manage', $token, 'work.close.'.$work->id, function () use ($work, $reason, $allowShortage) {
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load(['materials.item', 'materialAdditions', 'stages.submissions']);
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
+            $this->ensure($work->final_passed >= $work->quantity || $allowShortage || $work->isHeld(),
+                'Target hasil belum tercapai. Selesaikan pengganti atau catat penutupan dengan kekurangan.');
             $this->ensure($work->final_passed == $work->received, 'Masih ada hasil baik yang belum diterima Gudang.');
             $this->ensure($work->received >= $work->quantity || $allowShortage || $work->isHeld(),
                 'Target hasil belum tercapai. Selesaikan pengganti atau catat penutupan dengan kekurangan.');
