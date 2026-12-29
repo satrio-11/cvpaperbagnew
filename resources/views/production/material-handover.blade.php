@@ -244,11 +244,13 @@
 {{-- Modals untuk STB Receive, Prepare STB, dan Request SRB --}}
 @foreach($transfers as $transfer)
     @php
-        $pendingLine = $transfer->issued_at && ! $transfer->cancelled_at ? $transfer->lines->first(fn ($line) => $line->remaining > 0) : null;
+        $pendingLines = $transfer->issued_at && ! $transfer->cancelled_at
+            ? $transfer->lines->filter(fn ($line) => $line->remaining > 0)->values()
+            : collect();
     @endphp
-    @if($pendingLine && $work->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
+    @if($pendingLines->isNotEmpty() && $work->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
         @php
-            $stbInProofId = 'modal-stb-proof-'.$pendingLine->id;
+            $stbInProofId = 'modal-stb-proof-all-'.$transfer->id;
             $stbPrev = [[
                 'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
                 'signer' => $transfer->issuer?->name,
@@ -260,19 +262,21 @@
         @endphp
         <x-dialog :id="'dialog-stb-receive-'.$transfer->id" :title="'Terima bahan · '.$transfer->number" class="dialog-wide">
             <div class="evidence-split">
-                <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive', $pendingLine) }}" enctype="multipart/form-data">
+                <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data">
                     <x-token/>
                     <input type="hidden" name="_dialog" value="dialog-stb-receive-{{ $transfer->id }}">
-                    <div class="inline-note receipt-summary">
-                        <strong>{{ $pendingLine->requirement->item->name }}</strong> · Sisa transit: {{ App\Support\Format::qty($pendingLine->remaining) }} {{ $pendingLine->requirement->item->unit }}.
-                    </div>
+                    <p class="inline-note">Konfirmasi jumlah fisik yang diterima untuk seluruh bahan dalam transit pada {{ $transfer->number }}. Isi <strong>0</strong> bila belum tiba.</p>
                     <div class="form-grid">
-                        <x-field label="Jumlah diterima fisik ({{ $pendingLine->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$pendingLine->remaining" :value="$pendingLine->remaining" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
-                        <x-field label="Kondisi fisik / catatan" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
+                        @foreach($pendingLines as $idx => $pLine)
+                            <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
+                            <x-field :label="$pLine->requirement->item->name.' (sisa '.App\Support\Format::qty($pLine->remaining).' '.$pLine->requirement->item->unit.')'"
+                                :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
+                        @endforeach
+                        <x-field class="full-width" label="Kondisi fisik / catatan" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
                         <x-field class="full-width" label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbInProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
                     </div>
                     <x-dialog-actions>
-                        <button class="btn btn-primary">Konfirmasi terima bahan</button>
+                        <button class="btn btn-primary">{{ $pendingLines->count() > 1 ? 'Konfirmasi terima semua bahan' : 'Konfirmasi terima bahan' }}</button>
                     </x-dialog-actions>
                 </form>
                 <x-evidence-panel
@@ -317,15 +321,13 @@
                             name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->returnable" dialog="dialog-request-srb"/>
                     @endforeach
                 </div>
-                <x-field label="Kondisi sisa bahan &amp; alasan pengembalian" name="notes" type="textarea" minlength="5" dialog="dialog-request-srb" :required="true"/>
-                <x-signature-pad name="signature_data" :inputId="'sig-srb-out-'.$work->id" label="Tanda tangan pengaju Produksi" :previewTarget="'preview-sig-srb-out-'.$work->id"/>
+                <x-field label="Kondisi sisa bahan & alasan pengembalian" name="notes" type="textarea" minlength="5" dialog="dialog-request-srb" :required="true"/>
                 <x-dialog-actions><button class="btn btn-primary">Terbitkan dokumen SRB</button></x-dialog-actions>
             </form>
             <x-evidence-panel
                 title="Pratinjau & contoh SRB"
-                :liveSigId="'preview-sig-srb-out-'.$work->id"
                 sampleKind="srb"
-                :previous="[['label' => 'Alur persetujuan SRB', 'empty' => 'Tanda tangan pengaju akan tampil di dokumen cetak SRB dan menjadi acuan petugas Gudang sebelum konfirmasi fisik.']]"
+                :previous="[['label' => 'Alur persetujuan SRB', 'empty' => 'Tidak perlu tanda tangan pada form ini. Tanda tangan pengaju dan penerima tercantum pada dokumen bukti SRB cetak/PDF.']]"
             />
         </div>
     </x-dialog>

@@ -222,6 +222,32 @@ class Warehouse extends Operation
 
     private function recordMaterialTransfer(WorkOrder $work, MaterialRequirement $requirement, float $quantity, ?int $additionId = null): MaterialTransfer
     {
+        if ($additionId === null) {
+            $openBatch = MaterialTransfer::where('work_order_id', $work->id)
+                ->whereNotNull('issued_at')
+                ->whereNull('cancelled_at')
+                ->where('issued_by', $this->actor->id)
+                ->whereDate('issued_at', today())
+                ->whereHas('lines')
+                ->whereDoesntHave('lines', fn ($q) => $q->whereNotNull('material_addition_id')
+                    ->orWhere('material_requirement_id', $requirement->id)
+                    ->orWhere('discrepancy_quantity', '>', 0)
+                    ->orWhereHas('receipts'))
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($openBatch) {
+                $openBatch->lines()->create([
+                    'material_requirement_id' => $requirement->id,
+                    'material_addition_id' => null,
+                    'quantity' => $quantity,
+                ]);
+
+                return $openBatch->fresh('lines');
+            }
+        }
+
         $transfer = MaterialTransfer::create(['number' => self::number('STB'), 'work_order_id' => $work->id,
             'created_by' => $this->actor->id, 'issued_by' => $this->actor->id, 'issued_at' => now()]);
         $transfer->lines()->create(['material_requirement_id' => $requirement->id,
@@ -232,10 +258,19 @@ class Warehouse extends Operation
 
     private function notifyStbDispatched(WorkOrder $work, MaterialTransfer $transfer): void
     {
-        $msg = $transfer->number.' untuk '.$work->number.' telah dikeluarkan Gudang dan menunggu konfirmasi penerimaan fisik.';
+        $lineCount = $transfer->lines()->count();
+        $detail = $lineCount > 1 ? " ({$lineCount} bahan)" : '';
+        $msg = $transfer->number.' untuk '.$work->number.$detail.' telah dikeluarkan Gudang dan menunggu konfirmasi penerimaan fisik.';
         $url = route('transfers.show', $transfer);
-        NotificationHub::notifyUsers([$work->operator_id], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
-        NotificationHub::notifyRoles(['production'], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+        $updated = \App\Models\InterdivisionNotification::where('subject_type', 'transfer')
+            ->where('subject_id', $transfer->id)
+            ->where('event_key', 'stb_dispatched')
+            ->whereNull('read_at')
+            ->update(['message' => $msg]);
+        if ($updated === 0) {
+            NotificationHub::notifyUsers([$work->operator_id], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+            NotificationHub::notifyRoles(['production'], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+        }
     }
 
     public function returnMaterial(MaterialRequirement $requirement, float $quantity, string $notes, string $token): int

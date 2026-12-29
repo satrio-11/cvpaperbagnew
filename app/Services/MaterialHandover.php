@@ -82,6 +82,59 @@ class MaterialHandover extends Operation
         });
     }
 
+    public function receiveAll(MaterialTransfer $transfer, array $entries, string $notes, string $token, array $evidence = []): int
+    {
+        $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
+
+        return $this->run($permission, $token, 'transfer.receive-all.'.$transfer->id, function () use ($transfer, $entries, $notes, $evidence) {
+            $transfer = MaterialTransfer::lockForUpdate()->findOrFail($transfer->id)->load(['lines.receipts', 'lines.requirement.item']);
+            $work = WorkOrder::lockForUpdate()->findOrFail($transfer->work_order_id);
+            Gate::forUser($this->actor)->authorize('work.read', $work);
+            $this->ensure($work->status !== 'closed' && $transfer->issued_at !== null && ! $transfer->cancelled_at, 'Barang belum dikeluarkan, dibatalkan, atau SPK ditutup.');
+            $this->ensure(mb_strlen(trim($notes)) >= 3, 'Catat kondisi fisik dan selisih yang ditemukan.');
+
+            $linesById = $transfer->lines->keyBy('id');
+            $acceptedCount = 0;
+            $receivedSummary = [];
+
+            foreach ($entries as $entry) {
+                $qty = round((float) ($entry['quantity'] ?? 0), 3);
+                if ($qty <= 0) {
+                    $this->ensure($qty == 0.0, 'Jumlah diterima tidak boleh negatif.');
+
+                    continue;
+                }
+                $lineId = (int) ($entry['line_id'] ?? 0);
+                $line = $linesById->get($lineId);
+                $this->ensure($line !== null, 'Baris barang tidak sesuai dengan dokumen STB ini.');
+                $this->ensure($qty == (float) ($entry['quantity'] ?? 0) && $qty <= $line->remaining, 'Penerimaan '.$line->requirement->item->name.' melebihi sisa transit.');
+
+                $line->receipts()->create([
+                    'quantity' => $qty,
+                    'received_by' => $this->actor->id,
+                    'notes' => $notes,
+                    'ttd_penerima_path' => $evidence['ttd_penerima_path'] ?? null,
+                    'bukti_terima_path' => $evidence['bukti_terima_path'] ?? null,
+                ]);
+                $receivedSummary[] = ['line_id' => $line->id, 'quantity' => $qty];
+                $acceptedCount++;
+            }
+
+            $this->ensure($acceptedCount > 0, 'Isi minimal satu jumlah barang yang diterima.');
+
+            if ($work->status === 'materials' && $work->fresh()->hasInitialMaterials()) {
+                $work->update(['status' => 'ready']);
+            }
+            $this->audit('work', $work->id, 'Bahan diterima Produksi', [
+                'transfer_id' => $transfer->id,
+                'lines' => $receivedSummary,
+                'notes' => $notes,
+            ]);
+
+            return $transfer->id;
+        });
+    }
+
     public function resolveDiscrepancy(MaterialTransferLine $line, array $data, string $token): int
     {
         return $this->run('transfers.discrepancy', $token, 'transfer.discrepancy.'.$line->id, function () use ($line, $data) {

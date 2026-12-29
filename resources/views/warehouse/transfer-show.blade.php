@@ -47,14 +47,19 @@
                 </div>
             </div>
             <div class="next-action-buttons">
-                @foreach($transfer->lines->where('remaining', '>', 0) as $pendingLine)
-                    @if(auth()->user()->canAny(['production.manage', 'production.operate']))
-                        <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-stb-receive-line-{{ $pendingLine->id }}">Terima · {{ $pendingLine->requirement->item->name }}</button>
-                    @endif
-                    @can('transfers.discrepancy')
-                        <button type="button" class="btn btn-danger btn-sm" data-dialog-open="discrepancy-dialog-{{ $pendingLine->id }}">Catat selisih / hilang transit</button>
-                    @endcan
-                @endforeach
+                @php($pendingLines = $transfer->lines->where('remaining', '>', 0)->values())
+                @if(auth()->user()->canAny(['production.manage', 'production.operate']))
+                    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-stb-receive-all">
+                        {{ $pendingLines->count() > 1 ? 'Terima semua bahan ('.$pendingLines->count().')' : 'Terima bahan' }}
+                    </button>
+                @endif
+                @can('transfers.discrepancy')
+                    @foreach($pendingLines as $pendingLine)
+                        <button type="button" class="btn btn-danger btn-sm" data-dialog-open="discrepancy-dialog-{{ $pendingLine->id }}">
+                            {{ $pendingLines->count() > 1 ? 'Selisih · '.$pendingLine->requirement->item->name : 'Catat selisih / hilang transit' }}
+                        </button>
+                    @endforeach
+                @endcan
             </div>
         </section>
     @endif
@@ -145,41 +150,46 @@
     @endcan
 @endif
 
+@php($pendingReceiveLines = $transfer->lines->where('remaining', '>', 0)->values())
+@if($transfer->issued_at && ! $transfer->cancelled_at && $pendingReceiveLines->isNotEmpty() && $transfer->workOrder->status !== 'closed' && auth()->user()->canAny(['production.manage', 'production.operate']))
+    @php($stbAllProofId = 'stb-proof-all-'.$transfer->id)
+    @php($stbPrev = [[
+        'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
+        'signer' => $transfer->issuer?->name,
+        'time' => $transfer->issued_at?->format('d/m/Y H:i'),
+        'url' => route('documents.show', ['transfer', $transfer->id]),
+        'downloadUrl' => route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]),
+        'isPdf' => true,
+    ]])
+    <x-dialog id="dialog-stb-receive-all" :title="'Terima bahan · '.$transfer->number" class="dialog-wide">
+        <div class="evidence-split">
+            <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-stb-receive-all">
+                <p class="inline-note">Konfirmasi jumlah fisik yang diterima di Produksi untuk semua bahan yang masih dalam transit. Isi <strong>0</strong> jika ada barang yang belum tiba.</p>
+                <div class="form-grid">
+                    @foreach($pendingReceiveLines as $idx => $pLine)
+                        <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
+                        <x-field :label="$pLine->requirement->item->name.' (sisa '.App\Support\Format::qty($pLine->remaining).' '.$pLine->requirement->item->unit.')'"
+                            :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" dialog="dialog-stb-receive-all" :required="true"/>
+                    @endforeach
+                    <x-field class="full-width" label="Kondisi fisik / catatan" name="notes" maxlength="2000" dialog="dialog-stb-receive-all" :required="true"/>
+                    <x-field class="full-width" label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbAllProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
+                </div>
+                <x-dialog-actions><button class="btn btn-primary">{{ $pendingReceiveLines->count() > 1 ? 'Konfirmasi terima semua bahan' : 'Konfirmasi terima bahan' }}</button></x-dialog-actions>
+            </form>
+            <x-evidence-panel
+                title="Acuan STB &amp; contoh bukti"
+                :previous="$stbPrev"
+                :liveUploadFor="$stbAllProofId"
+                sampleKind="stb"
+            />
+        </div>
+    </x-dialog>
+@endif
+
 @foreach($transfer->lines as $line)
     @if($transfer->issued_at && ! $transfer->cancelled_at && $line->remaining > 0 && $transfer->workOrder->status !== 'closed')
-        @if(auth()->user()->canAny(['production.manage', 'production.operate']))
-            @php($stbProofId = 'stb-proof-'.$line->id)
-            @php($stbPrev = [[
-                'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
-                'signer' => $transfer->issuer?->name,
-                'time' => $transfer->issued_at?->format('d/m/Y H:i'),
-                'url' => route('documents.show', ['transfer', $transfer->id]),
-                'downloadUrl' => route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]),
-                'isPdf' => true,
-            ]])
-            <x-dialog :id="'dialog-stb-receive-line-'.$line->id" :title="'Terima bahan · '.$line->requirement->item->name" class="dialog-wide">
-                <div class="evidence-split">
-                    <form class="evidence-main form-stack" method="post" action="{{ route('transfers.receive', $line) }}" enctype="multipart/form-data">
-                        <x-token/>
-                        <input type="hidden" name="_dialog" value="dialog-stb-receive-line-{{ $line->id }}">
-                        <p class="inline-note">Sisa transit {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Masukkan jumlah yang benar-benar diterima di Produksi.</p>
-                        <div class="form-grid">
-                            <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
-                            <x-field label="Kondisi fisik / catatan" name="notes" maxlength="2000" :dialog="'dialog-stb-receive-line-'.$line->id" :required="true"/>
-                            <x-field class="full-width" label="Bukti foto / berita acara (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$stbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
-                        </div>
-                        <x-dialog-actions><button class="btn btn-primary">Konfirmasi terima bahan</button></x-dialog-actions>
-                    </form>
-                    <x-evidence-panel
-                        title="Acuan STB &amp; contoh bukti"
-                        :previous="$stbPrev"
-                        :liveUploadFor="$stbProofId"
-                        sampleKind="stb"
-                    />
-                </div>
-            </x-dialog>
-        @endif
-
         @can('transfers.discrepancy')
             @php($discDialogId = 'discrepancy-dialog-'.$line->id)
             <x-dialog :id="$discDialogId" title="Selesaikan selisih transit · {{ $line->requirement->item->name }}">

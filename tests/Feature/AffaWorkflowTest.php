@@ -635,4 +635,72 @@ class AffaWorkflowTest extends TestCase
         $this->assertDatabaseCount('material_transfers', 2);
         $this->assertDatabaseCount('stock_movements', 2);
     }
+
+    public function test_issuing_multiple_initial_materials_groups_them_into_one_stb_and_pdf(): void
+    {
+        $extraA = Item::create(['code' => 'LEM-GRP', 'name' => 'Lem box uji', 'kind' => 'material', 'unit' => 'kg', 'minimum' => 1, 'target' => 10]);
+        $extraB = Item::create(['code' => 'TNT-GRP', 'name' => 'Tinta cetak uji', 'kind' => 'material', 'unit' => 'liter', 'minimum' => 1, 'target' => 10]);
+        Ledger::move($this->actors['warehouse'], $extraA, 10, 'Saldo awal', 'INIT-LEM', $this->token());
+        Ledger::move($this->actors['warehouse'], $extraB, 10, 'Saldo awal', 'INIT-TNT', $this->token());
+
+        $order = $this->order(true);
+        $this->schedule($order);
+        $this->agree($order);
+        $this->pay($order);
+        $this->sales()->confirm($order, $this->token());
+
+        $work = WorkOrder::findOrFail($this->production()->issue($order->lines()->sole()->productionRequest, [
+            'quantity' => 50,
+            'operator_id' => $this->actors['operator']->id,
+            'start_date' => today(),
+            'due_date' => today()->addDays(2),
+            'priority' => 'normal',
+            'quality_standard' => 'Ukuran, cetak dan kekuatan diperiksa.',
+            'materials' => [
+                ['item_id' => $this->material->id, 'quantity' => 50],
+                ['item_id' => $extraA->id, 'quantity' => 1.25],
+                ['item_id' => $extraB->id, 'quantity' => 0.5],
+            ],
+            'stages' => ['QC final'],
+        ], $this->token()));
+
+        foreach ($work->materials as $req) {
+            $this->warehouse()->issueMaterial($req, (float) $req->quantity, $this->token());
+        }
+
+        $transfer = MaterialTransfer::where('work_order_id', $work->id)->sole();
+        $this->assertCount(3, $transfer->lines);
+
+        $this->actingAs($this->actors['production'])->get(route('transfers.show', $transfer))
+            ->assertOk()
+            ->assertSee($this->material->name)
+            ->assertSee('Lem box uji')
+            ->assertSee('Tinta cetak uji');
+
+        $this->actingAs($this->actors['production'])->get(route('documents.show', ['transfer', $transfer->id]))
+            ->assertOk()
+            ->assertSee($this->material->name)
+            ->assertSee('Lem box uji')
+            ->assertSee('Tinta cetak uji');
+
+        $pdf = $this->actingAs($this->actors['production'])->get(route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]))->assertOk();
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+
+        // Batch receive all 3 materials in ONE submit (idempotent)
+        $payload = [
+            'operation_token' => $this->token(),
+            'notes' => 'Ketiga bahan diterima sekaligus dalam kondisi baik.',
+            'lines' => $transfer->fresh('lines')->lines->map(fn ($l) => [
+                'line_id' => $l->id,
+                'quantity' => (float) $l->remaining,
+            ])->values()->all(),
+        ];
+        $this->actingAs($this->actors['production'])->post(route('transfers.receive-all', $transfer), $payload)
+            ->assertRedirect(route('transfers.show', $transfer));
+        $this->actingAs($this->actors['production'])->post(route('transfers.receive-all', $transfer), $payload)
+            ->assertRedirect(route('transfers.show', $transfer));
+
+        $this->assertSame('ready', $work->fresh()->status);
+        $this->assertDatabaseCount('material_transfer_receipts', 3);
+    }
 }

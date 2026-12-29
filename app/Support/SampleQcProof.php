@@ -27,8 +27,9 @@ class SampleQcProof
         $passed = (int) ($data['passed'] ?? max(0, $checked - $failed));
 
         $w = 1200;
-        $h = 760;
+        $h = 870;
         $img = imagecreatetruecolor($w, $h);
+        imagealphablending($img, true);
         $white = imagecolorallocate($img, 255, 255, 255);
         $ink = imagecolorallocate($img, 24, 42, 66);
         $muted = imagecolorallocate($img, 88, 108, 128);
@@ -78,10 +79,24 @@ class SampleQcProof
             $y += 46;
         }
 
+        // Signature block for Staf QC
+        $sigX = $w - 390;
+        $sigY = max($y + 12, 638);
+        imagestring($img, 3, $sigX, $sigY, $ascii('Tanda tangan Staf QC'), $muted);
+        $sigBytes = SignatureStorage::generateHandwrittenPng($inspector);
+        $sigImg = @imagecreatefromstring($sigBytes);
+        if ($sigImg !== false) {
+            imagecopyresampled($img, $sigImg, $sigX - 18, $sigY + 14, 0, 0, 290, 72, imagesx($sigImg), max(1, imagesy($sigImg) - 20));
+            imagedestroy($sigImg);
+        }
+        imageline($img, $sigX, $sigY + 90, $w - 60, $sigY + 90, $line);
+        imagestring($img, 4, $sigX, $sigY + 98, $ascii($inspector), $ink);
+        imagestring($img, 2, $sigX, $sigY + 118, $ascii(now()->format('d/m/Y H:i').' WIB'), $muted);
+
         // Footer note + gentle simulation watermark
-        imageline($img, 56, $h - 104, $w - 56, $h - 104, $line);
-        imagestring($img, 3, 56, $h - 82, $ascii('Dokumen contoh simulasi untuk demonstrasi operasional - '.$inspector), $muted);
-        imagestring($img, 5, $w - 280, $h - 84, $ascii($failed > 0 ? 'STATUS: ADA CACAT' : 'STATUS: LOLOS QC'), $failed > 0 ? $red : $green);
+        imageline($img, 56, $h - 86, $w - 56, $h - 86, $line);
+        imagestring($img, 3, 56, $h - 62, $ascii('Dokumen contoh simulasi untuk demonstrasi operasional - '.$inspector), $muted);
+        imagestring($img, 5, $w - 280, $h - 64, $ascii($failed > 0 ? 'STATUS: ADA CACAT' : 'STATUS: LOLOS QC'), $failed > 0 ? $red : $green);
         imagestring($img, 5, 440, (int) ($h / 2) - 10, 'CONTOH - SIMULASI', $watermark);
 
         ob_start();

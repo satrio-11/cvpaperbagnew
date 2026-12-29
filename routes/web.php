@@ -48,6 +48,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/serah-terima-bahan/siapkan/{material}', [WorkflowController::class, 'prepare'])->can('warehouse.execute')->name('transfers.prepare');
     Route::post('/serah-terima-bahan/{transfer}/keluar', [WorkflowController::class, 'dispatch'])->can('warehouse.execute')->name('transfers.dispatch');
     Route::post('/serah-terima-bahan/{transfer}/batalkan', [WorkflowController::class, 'cancel'])->can('warehouse.execute')->name('transfers.cancel');
+    Route::post('/serah-terima-bahan/{transfer}/terima', [WorkflowController::class, 'receiveAll'])->name('transfers.receive-all');
     Route::post('/serah-terima-bahan/baris/{line}/terima', [WorkflowController::class, 'receive'])->name('transfers.receive');
     Route::post('/serah-terima-bahan/baris/{line}/selisih', [WorkflowController::class, 'resolveDiscrepancy'])->can('transfers.discrepancy')->name('transfers.discrepancy');
     Route::get('/pengembalian-bahan', [WorkflowController::class, 'returns'])->can('transfers.view')->name('returns.index');

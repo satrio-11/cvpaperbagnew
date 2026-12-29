@@ -234,6 +234,39 @@ class WorkflowController extends Controller
         return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
     }
 
+    public function receiveAll(Request $request, MaterialTransfer $transfer)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'notes' => 'required|string|min:3|max:2000',
+            'lines' => 'required|array|min:1|max:30',
+            'lines.*.line_id' => 'required|integer|distinct',
+            'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
+        $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
+        try {
+            $id = (new MaterialHandover($request->user()))->receiveAll(
+                $transfer,
+                $data['lines'],
+                $data['notes'],
+                $data['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! MaterialTransferReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialTransferReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
+
+        return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik bahan STB dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
+    }
+
     public function design(Request $request, Order $order)
     {
         Gate::authorize('sales.manage');
