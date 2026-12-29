@@ -1,24 +1,68 @@
 @extends('layouts.app')
 @section('title','Detail serah terima bahan')
 @section('content')
-<a class="back-link" href="{{ route('transfers.index') }}"><x-icon name="arrow"/>Kembali ke {{ auth()->user()->role === 'operator' ? 'Penerimaan bahan' : 'serah terima bahan' }}</a>
-<div class="page-heading">
-    <div>
-        <h1>{{ $transfer->number }}</h1>
-        <p>{{ $transfer->workOrder->number }} · {{ $transfer->workOrder->operator->name }}@if($transfer->material_delivery_id && $transfer->delivery) · Pengiriman <a href="{{ auth()->user()->can('warehouse.view') ? route('warehouse.deliveries.show', $transfer->delivery) : route('transfers.delivery', $transfer->delivery) }}">{{ $transfer->delivery->number }}</a>@endif</p>
-    </div>
-    <div class="heading-actions">
-        <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['transfer', $transfer->id]) }}"><x-icon name="print"/>Cetak STB</a>
-        <a class="btn btn-outline" href="{{ route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]) }}"><x-icon name="download"/>PDF</a>
-    </div>
-</div>
-
 @php
+    $user = auth()->user();
+    $isOperator = $user->role === 'operator';
     $totalOut = round((float) ($transfer->issued_at ? $transfer->lines->sum('quantity') : 0), 3);
     $totalAccepted = round((float) $transfer->lines->sum('accepted'), 3);
     $totalDiscrepancy = round((float) $transfer->lines->sum('discrepancy_quantity'), 3);
     $totalRemaining = round((float) ($transfer->issued_at ? $transfer->lines->sum('remaining') : 0), 3);
+    $pendingLineCount = $transfer->issued_at ? $transfer->lines->filter(fn ($l) => $l->remaining > 0)->count() : 0;
+    $stbBadgeTone = $transfer->cancelled_at ? 'gray' : ($transfer->issued_at ? ($totalRemaining > 0 ? 'yellow' : 'green') : 'blue');
 @endphp
+<a class="back-link" href="{{ route('transfers.index') }}"><x-icon name="arrow"/>Kembali ke {{ $isOperator ? 'Penerimaan bahan' : 'serah terima bahan' }}</a>
+
+<section class="panel order-hero-card section-gap" aria-label="Ringkasan dokumen STB">
+    <div class="order-hero-top">
+        <div class="order-hero-title">
+            <div class="detail-title">
+                <h1>{{ $transfer->number }}</h1>
+                <x-badge :value="$transfer->label" :tone="$stbBadgeTone"/>
+            </div>
+            <p class="order-hero-sub">{{ $transfer->workOrder->number }} · {{ $transfer->workOrder->productionRequest?->item?->name ?? 'Produksi' }}@if($transfer->material_delivery_id && $transfer->delivery) · Pengiriman {{ $transfer->delivery->number }}@endif</p>
+        </div>
+        <div class="next-action-buttons order-hero-actions">
+            <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['transfer', $transfer->id]) }}"><x-icon name="print"/>Cetak STB</a>
+            <a class="btn btn-outline" href="{{ route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]) }}"><x-icon name="download"/>PDF</a>
+        </div>
+    </div>
+
+    <dl class="order-hero-kpis delivery-hero-kpis">
+        <div>
+            <dt>Penerima Produksi</dt>
+            <dd>{{ $transfer->workOrder->operator->name }}</dd>
+        </div>
+        <div>
+            <dt>Petugas Gudang</dt>
+            <dd>{{ $transfer->issuer?->name ?? $transfer->creator->name }}<span class="subtext">{{ $transfer->issued_at ? 'Keluar '.$transfer->issued_at->translatedFormat('d M Y · H:i').' WIB' : 'Disiapkan '.$transfer->created_at->translatedFormat('d M Y · H:i').' WIB' }}</span></dd>
+        </div>
+        <div>
+            <dt>Rincian bahan</dt>
+            <dd class="tabular-nums">{{ $transfer->lines->count() }} jenis bahan<span class="subtext {{ $pendingLineCount > 0 ? 'text-red' : '' }}">@if($transfer->cancelled_at)Dibatalkan @elseif(! $transfer->issued_at)Belum keluar Gudang @elseif($pendingLineCount > 0){{ $pendingLineCount }} jenis dalam transit @else Semua diterima lengkap @endif</span></dd>
+        </div>
+    </dl>
+
+    @if(auth()->user()->can('production.view') || ($transfer->material_delivery_id && $transfer->delivery) || $transfer->bukti_keluar_path || $transfer->ttd_pengirim_path || $transfer->notes)
+        <div class="order-hero-meta">
+            @can('production.view')
+                <a class="btn btn-outline btn-sm" href="{{ route('production.show', $transfer->workOrder) }}"><x-icon name="link"/>Buka SPK {{ $transfer->workOrder->number }}</a>
+            @endcan
+            @if($transfer->material_delivery_id && $transfer->delivery)
+                <a class="btn btn-outline btn-sm" href="{{ $user->can('warehouse.view') ? route('warehouse.deliveries.show', $transfer->delivery) : route('transfers.delivery', $transfer->delivery) }}">Pengiriman {{ $transfer->delivery->number }}</a>
+            @endif
+            @if($transfer->bukti_keluar_path)
+                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a>
+            @endif
+            @if($transfer->ttd_pengirim_path)
+                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-sender-sig', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Tanda tangan Gudang</a>
+            @endif
+            @if($transfer->notes)
+                <span class="subtext"><strong>Catatan:</strong> {{ $transfer->notes }}</span>
+            @endif
+        </div>
+    @endif
+</section>
 
 @if(! $transfer->cancelled_at && $transfer->workOrder->status !== 'closed')
     @if(! $transfer->issued_at)
@@ -42,7 +86,7 @@
             <div class="next-action-copy">
                 <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
                 <div>
-                    <strong>Menunggu konfirmasi terima fisik Produksi ({{ App\Support\Format::qty($totalRemaining) }} dalam transit)</strong>
+                    <strong>Menunggu konfirmasi terima fisik Produksi ({{ $pendingLineCount }} jenis dalam transit)</strong>
                     <p>Produksi mengonfirmasi barang tiba atau Kepala Produksi/Gudang mencatat selisih/hilang transit.</p>
                 </div>
             </div>
@@ -67,63 +111,38 @@
     @endif
 @endif
 
-<section class="panel section-gap">
-    <div class="panel-body">
-        <div class="heading-actions">
-            <x-badge :value="$transfer->label" :tone="$transfer->cancelled_at ? 'gray' : ($transfer->issued_at ? ($totalRemaining > 0 ? 'yellow' : 'green') : 'blue')"/>
-            @can('production.view')
-                <a class="btn-link" href="{{ route('production.show', $transfer->workOrder) }}"><x-icon name="link"/>Buka SPK {{ $transfer->workOrder->number }}</a>
-            @else
-                <span class="badge badge-gray">SPK {{ $transfer->workOrder->number }}</span>
-            @endcan
-            @if($transfer->bukti_keluar_path)
-                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a>
-            @endif
-            @if($transfer->ttd_pengirim_path)
-                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-sender-sig', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Tanda tangan Gudang</a>
-            @endif
+<section class="panel delivery-detail-panel section-gap">
+    <div class="panel-header">
+        <div>
+            <h2>Daftar bahan STB</h2>
         </div>
-        <p class="section-gap">
-            Disiapkan oleh {{ $transfer->creator->name }} · {{ $transfer->created_at->format('d/m/Y H:i') }}.<br>
-            {{ $transfer->issued_at ? 'Keluar oleh '.$transfer->issuer->name.' · '.$transfer->issued_at->format('d/m/Y H:i') : 'Belum keluar. Persiapan tidak mengurangi stok Gudang.' }}
-        </p>
-        <p>{{ $transfer->notes }}</p>
-        @if($transfer->issued_at)
-            <div class="flow-meter section-gap" aria-label="Progres fisik transit STB">
-                <div class="flow-meter-stats">
-                    <span>Keluar Gudang: <strong>{{ App\Support\Format::qty($totalOut) }}</strong></span>
-                    <span>Diterima Produksi: <strong>{{ App\Support\Format::qty($totalAccepted) }}</strong></span>
-                    <span>Selisih selesai: <strong>{{ App\Support\Format::qty($totalDiscrepancy) }}</strong></span>
-                    <span class="{{ $totalRemaining > 0 ? 'text-red' : '' }}">Sisa transit: <strong>{{ App\Support\Format::qty($totalRemaining) }}</strong></span>
-                </div>
-                <div class="progress-track">
-                    <div class="progress-fill {{ $totalRemaining <= 0 ? 'complete' : '' }}" style="width:{{ $totalOut > 0 ? min(100, ($totalAccepted + $totalDiscrepancy) / $totalOut * 100) : 0 }}%"></div>
-                </div>
-            </div>
-        @endif
+        <span class="count-pill">{{ $transfer->lines->count() }} jenis</span>
     </div>
 
     <div class="table-wrap">
-        <table class="work-table">
+        <table class="wh-compact-table">
             <thead>
                 <tr>
-                    <th>Bahan</th>
-                    <th>Disiapkan</th>
-                    <th>Keluar</th>
-                    <th>Diterima</th>
-                    <th>Selisih selesai</th>
-                    <th>Sisa / transit</th>
+                    <th>Bahan baku</th>
+                    <th class="text-right">Disiapkan</th>
+                    <th class="text-right">Keluar</th>
+                    <th class="text-right">Diterima</th>
+                    <th class="text-right">Selisih selesai</th>
+                    <th class="text-right">Sisa transit</th>
                 </tr>
             </thead>
             <tbody>
             @foreach($transfer->lines as $line)
+                @php
+                    $unit = $line->requirement->item->unit ?: 'pcs';
+                @endphp
                 <tr>
-                    <td><strong>{{ $line->requirement->item->name }}</strong><span class="subtext">{{ $line->requirement->item->unit }}</span></td>
-                    <td>{{ App\Support\Format::qty($line->quantity) }}</td>
-                    <td>{{ App\Support\Format::qty($transfer->issued_at ? $line->quantity : 0) }}</td>
-                    <td><strong>{{ App\Support\Format::qty($line->accepted) }}</strong></td>
-                    <td>{{ App\Support\Format::qty($line->discrepancy_quantity) }}</td>
-                    <td><strong class="{{ $transfer->issued_at && $line->remaining > 0 ? 'text-red' : '' }}">{{ App\Support\Format::qty($transfer->issued_at ? $line->remaining : 0) }}</strong></td>
+                    <td><strong>{{ $line->requirement->item->name }}</strong></td>
+                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($line->quantity) }} {{ $unit }}</td>
+                    <td class="text-right tabular-nums">{{ $transfer->issued_at ? App\Support\Format::qty($line->quantity).' '.$unit : '—' }}</td>
+                    <td class="text-right tabular-nums"><strong>{{ App\Support\Format::qty($line->accepted) }} {{ $unit }}</strong></td>
+                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($line->discrepancy_quantity) }} {{ $unit }}</td>
+                    <td class="text-right tabular-nums"><strong class="{{ $transfer->issued_at && $line->remaining > 0 ? 'text-red' : '' }}">{{ App\Support\Format::qty($transfer->issued_at ? $line->remaining : 0) }} {{ $unit }}</strong></td>
                 </tr>
             @endforeach
             </tbody>
@@ -278,41 +297,56 @@
             </x-dialog>
         @endcan
     @endif
+@endforeach
 
-    <section class="panel section-gap">
-        <div class="panel-header"><h2>Riwayat penerimaan &amp; selisih · {{ $line->requirement->item->name }}</h2></div>
-        <div class="panel-body">
-            @forelse($line->receipts as $receipt)
-                <div class="evidence-card section-gap">
-                    <p><strong>{{ $receipt->receiver->name }}</strong> · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->created_at->format('d/m/Y H:i') }}<br>{{ $receipt->notes }}</p>
-                    @if($receipt->ttd_penerima_path || $receipt->bukti_terima_path)
-                        <div class="heading-actions">
-                            @if($receipt->ttd_penerima_path)
-                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-sig', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat tanda tangan</a>
-                            @endif
-                            @if($receipt->bukti_terima_path)
-                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-proof', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti terima</a>
-                            @endif
+<section class="panel delivery-detail-panel section-gap">
+    <div class="panel-header">
+        <div>
+            <h2>Riwayat penerimaan &amp; selisih</h2>
+        </div>
+        <span class="count-pill">{{ $transfer->lines->sum(fn ($l) => $l->receipts->count() + ((float) $l->discrepancy_quantity > 0 ? 1 : 0)) }} catatan</span>
+    </div>
+    <div class="panel-body delivery-spk-list">
+        @foreach($transfer->lines as $line)
+            @php
+                $unit = $line->requirement->item->unit ?: 'pcs';
+            @endphp
+            @foreach($line->receipts as $receipt)
+                <div class="delivery-spk-card" style="padding:14px 18px">
+                    <div class="delivery-spk-head" style="padding:0;background:transparent;border-bottom:0">
+                        <div class="delivery-spk-title">
+                            <strong>{{ $line->requirement->item->name }} · {{ App\Support\Format::qty($receipt->quantity) }} {{ $unit }}</strong>
+                            <span class="subtext">Diterima oleh {{ $receipt->receiver->name }} · {{ $receipt->created_at->translatedFormat('d M Y · H:i') }} WIB @if($receipt->notes) · {{ $receipt->notes }}@endif</span>
                         </div>
-                    @endif
+                        @if($receipt->ttd_penerima_path || $receipt->bukti_terima_path)
+                            <div class="delivery-spk-actions">
+                                @if($receipt->ttd_penerima_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-sig', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Tanda tangan</a>
+                                @endif
+                                @if($receipt->bukti_terima_path)
+                                    <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-receipt-proof', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti terima</a>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
                 </div>
-            @empty
-                <p class="subtext">Belum ada penerimaan fisik di Produksi.</p>
-            @endforelse
+            @endforeach
             @if((float) $line->discrepancy_quantity > 0)
-                <div class="inline-note section-gap">
-                    <strong>Selisih transit diselesaikan ({{ App\Support\Format::qty($line->discrepancy_quantity) }} {{ $line->requirement->item->unit }}):</strong>
-                    {{ $line->discrepancy_label }} oleh {{ $line->resolver?->name ?? '—' }} pada {{ $line->discrepancy_resolved_at?->format('d/m/Y H:i') ?? '—' }}.<br>
-                    {{ $line->discrepancy_reason }}
+                <div class="inline-note">
+                    <strong>Selisih transit · {{ $line->requirement->item->name }} ({{ App\Support\Format::qty($line->discrepancy_quantity) }} {{ $unit }}):</strong>
+                    {{ $line->discrepancy_label }} oleh {{ $line->resolver?->name ?? '—' }} pada {{ $line->discrepancy_resolved_at?->format('d/m/Y H:i') ?? '—' }}. @if($line->discrepancy_reason) {{ $line->discrepancy_reason }}@endif
                     @if($line->discrepancy_proof_path)
-                        <div class="heading-actions section-gap">
+                        <div class="heading-actions" style="margin-top:8px">
                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['discrepancy', $line->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti</a>
                             <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['discrepancy', $line->id]) }}">Unduh bukti</a>
                         </div>
                     @endif
                 </div>
             @endif
-        </div>
-    </section>
-@endforeach
+        @endforeach
+        @if($transfer->lines->sum(fn ($l) => $l->receipts->count() + ((float) $l->discrepancy_quantity > 0 ? 1 : 0)) === 0)
+            <p class="subtext">Belum ada penerimaan fisik di Produksi.</p>
+        @endif
+    </div>
+</section>
 @endsection

@@ -6063,6 +6063,14 @@ a.summary-kpi.schedule-kpi.is-active {
 .delivery-detail-panel > .panel-header {
     padding: 18px 21px 16px;
 }
+.delivery-detail-panel > .table-wrap .wh-compact-table th:first-child,
+.delivery-detail-panel > .table-wrap .wh-compact-table td:first-child {
+    padding-left: 21px;
+}
+.delivery-detail-panel > .table-wrap .wh-compact-table th:last-child,
+.delivery-detail-panel > .table-wrap .wh-compact-table td:last-child {
+    padding-right: 21px;
+}
 .delivery-spk-list {
     display: flex;
     flex-direction: column;

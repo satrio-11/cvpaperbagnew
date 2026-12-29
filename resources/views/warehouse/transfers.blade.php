@@ -114,9 +114,13 @@
                         @endunless
                         <td><x-badge :value="$transfer->label" :tone="$hasTransit ? 'yellow' : 'green'"/></td>
                         <td>
-                            @foreach($transfer->lines as $line)
-                                <span class="subtext">{{ $line->requirement->item->name }} · {{ App\Support\Format::qty($line->accepted) }}/{{ App\Support\Format::qty($line->quantity) }} {{ $line->requirement->item->unit }} diterima</span>
-                            @endforeach
+                            @php
+                                $pendingLineCount = $transfer->lines->filter(fn ($l) => $l->remaining > 0)->count();
+                            @endphp
+                            <strong>{{ $transfer->lines->count() }} jenis bahan</strong>
+                            @if($pendingLineCount > 0)
+                                <span class="subtext text-red">{{ $pendingLineCount }} jenis belum lengkap</span>
+                            @endif
                         </td>
                         <td class="text-right">
                             @if($canOperatorReceiveStb)
