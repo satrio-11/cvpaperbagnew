@@ -3,17 +3,25 @@
 @section('content')
 @php
     $canManage = auth()->user()->can('production.manage');
+    $isMonthView = $calendarView === 'month';
+    $prevMonth = $monthAnchor->copy()->subMonth()->format('Y-m');
+    $nextMonth = $monthAnchor->copy()->addMonth()->format('Y-m');
+    $thisMonth = today()->format('Y-m');
+    $isCurrentMonth = $monthAnchor->format('Y-m') === $thisMonth;
+
     $prevWeek = $weekStart->copy()->subWeek()->toDateString();
     $nextWeek = $weekStart->copy()->addWeek()->toDateString();
     $thisWeek = today()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString();
     $isCurrentWeek = $weekStart->isSameDay(today()->startOfWeek(\Carbon\Carbon::MONDAY));
+
     $baseQuery = array_filter([
         'filter' => $activeFilter !== 'active' ? $activeFilter : null,
         'state' => $stateFilter,
-        'from' => request('from'),
-        'to' => request('to'),
     ]);
-    $hasAnyFilter = $activeFilter !== 'active' || $stateFilter !== null || $selectedDate !== null || request()->anyFilled(['from', 'to']);
+    $navContext = $isMonthView
+        ? ['view' => 'month', 'month' => $monthAnchor->format('Y-m')]
+        : ['view' => 'week', 'week' => $weekStart->toDateString()];
+    $hasAnyFilter = $activeFilter !== 'active' || $stateFilter !== null || $selectedDate !== null;
     $filterOptions = ['active' => 'Jadwal aktif', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan', 'all' => 'Semua riwayat'];
     if ($tentativeCount > 0 || $activeFilter === 'tentative') {
         $filterOptions = ['active' => 'Jadwal aktif', 'completed' => 'Selesai', 'tentative' => 'Tentatif (lama)', 'cancelled' => 'Dibatalkan', 'all' => 'Semua riwayat'];
@@ -23,11 +31,13 @@
 <div class="page-heading">
     <div>
         <h1>Jadwal produksi</h1>
-        <p>{{ $canManage ? 'Rencana pelaksanaan SPK aktif dan pantauan mingguan.' : 'Pantau rencana pelaksanaan pekerjaan yang aktif.' }}</p>
+        <p>Kapasitas normal {{ number_format($capacitySettings['daily_capacity'], 0, ',', '.') }} pcs/hari · lembur maks. +{{ number_format($capacitySettings['overtime_limit'], 0, ',', '.') }} pcs.</p>
     </div>
     @if($canManage)
         <div class="heading-actions">
-            <button type="button" class="btn btn-outline" data-dialog-open="dialog-new-resource"><x-icon name="plus"/>Lini produksi</button>
+            @if($primaryResource)
+                <button type="button" class="btn btn-outline" data-dialog-open="dialog-capacity-settings">Kapasitas</button>
+            @endif
             <button type="button" class="btn btn-primary" data-dialog-open="dialog-set-schedule"><x-icon name="plus"/>Tetapkan jadwal</button>
         </div>
     @endif
@@ -35,89 +45,168 @@
 
 <nav class="summary-strip is-three section-gap" aria-label="Ringkasan jadwal aktif">
     <a class="summary-kpi schedule-kpi {{ $stateFilter === 'waiting' ? 'is-active' : '' }}"
-        href="{{ route('schedule.index', array_filter($baseQuery + ['week' => request('week'), 'date' => $selectedDate?->toDateString(), 'state' => $stateFilter === 'waiting' ? null : 'waiting'])) }}"
+        href="{{ route('schedule.index', array_filter($baseQuery + $navContext + ['date' => $selectedDate?->toDateString(), 'state' => $stateFilter === 'waiting' ? null : 'waiting'])) }}"
         @if($stateFilter === 'waiting') aria-current="true" @endif>
         <small>Menunggu mulai</small>
         <strong>{{ $kpis['waiting'] }}</strong>
     </a>
     <a class="summary-kpi schedule-kpi {{ $stateFilter === 'running' ? 'is-active' : '' }}"
-        href="{{ route('schedule.index', array_filter($baseQuery + ['week' => request('week'), 'date' => $selectedDate?->toDateString(), 'state' => $stateFilter === 'running' ? null : 'running'])) }}"
+        href="{{ route('schedule.index', array_filter($baseQuery + $navContext + ['date' => $selectedDate?->toDateString(), 'state' => $stateFilter === 'running' ? null : 'running'])) }}"
         @if($stateFilter === 'running') aria-current="true" @endif>
         <small>Dalam produksi</small>
         <strong>{{ $kpis['running'] }}</strong>
     </a>
     <a class="summary-kpi schedule-kpi {{ $kpis['overdue'] > 0 ? 'is-alert' : '' }} {{ $stateFilter === 'overdue' ? 'is-active' : '' }}"
-        href="{{ route('schedule.index', array_filter($baseQuery + ['week' => request('week'), 'date' => $selectedDate?->toDateString(), 'state' => $stateFilter === 'overdue' ? null : 'overdue'])) }}"
+        href="{{ route('schedule.index', array_filter($baseQuery + $navContext + ['date' => $selectedDate?->toDateString(), 'state' => $stateFilter === 'overdue' ? null : 'overdue'])) }}"
         @if($stateFilter === 'overdue') aria-current="true" @endif>
         <small>Melewati tenggat</small>
         <strong>{{ $kpis['overdue'] }}</strong>
     </a>
 </nav>
 
-<section class="panel section-gap week-strip-panel" aria-label="Kalender ringkas 7 hari">
+<section class="panel section-gap week-strip-panel" aria-label="Kalender kapasitas produksi">
     <div class="week-strip-header">
         <div class="week-strip-title">
-            <h2>{{ $weekPeriodLabel }}</h2>
+            <h2>{{ $periodLabel }}</h2>
             @if($selectedDate)
-                <a class="week-date-chip" href="{{ route('schedule.index', array_filter($baseQuery + ['week' => $weekStart->toDateString()])) }}" title="Hapus filter tanggal">
+                <a class="week-date-chip" href="{{ route('schedule.index', array_filter($baseQuery + $navContext)) }}" title="Hapus filter tanggal">
                     {{ \App\Support\Format::dateShort($selectedDate, true) }} ×
                 </a>
             @endif
         </div>
         <div class="week-strip-nav">
-            <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['week' => $prevWeek])) }}" aria-label="Minggu sebelumnya">‹ Sebelumnya</a>
-            @if(! $isCurrentWeek)
-                <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['week' => $thisWeek])) }}">Hari ini</a>
+            <div class="cal-view-switch" role="group" aria-label="Mode kalender">
+                <a class="cal-view-btn {{ ! $isMonthView ? 'is-active' : '' }}" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'week', 'week' => $weekStart->toDateString(), 'date' => $selectedDate?->toDateString()])) }}">Minggu</a>
+                <a class="cal-view-btn {{ $isMonthView ? 'is-active' : '' }}" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'month', 'month' => $monthAnchor->format('Y-m'), 'date' => $selectedDate?->toDateString()])) }}">Bulan</a>
+            </div>
+            @if($isMonthView)
+                <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'month', 'month' => $prevMonth])) }}" aria-label="Bulan sebelumnya">‹</a>
+                @if(! $isCurrentMonth)
+                    <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'month', 'month' => $thisMonth])) }}">Bulan ini</a>
+                @endif
+                <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'month', 'month' => $nextMonth])) }}" aria-label="Bulan berikutnya">›</a>
+            @else
+                <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'week', 'week' => $prevWeek])) }}" aria-label="Minggu sebelumnya">‹</a>
+                @if(! $isCurrentWeek)
+                    <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'week', 'week' => $thisWeek])) }}">Hari ini</a>
+                @endif
+                <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['view' => 'week', 'week' => $nextWeek])) }}" aria-label="Minggu berikutnya">›</a>
             @endif
-            <a class="btn btn-outline btn-sm" href="{{ route('schedule.index', array_filter($baseQuery + ['week' => $nextWeek])) }}" aria-label="Minggu berikutnya">Berikutnya ›</a>
         </div>
     </div>
-    <div class="week-strip-grid">
-        @foreach($weekDays as $day)
-            @php
-                $dayQuery = array_filter($baseQuery + [
-                    'week' => $weekStart->toDateString(),
-                    'date' => $day->is_selected ? null : $day->date_string,
-                ]);
-            @endphp
-            <a href="{{ route('schedule.index', $dayQuery) }}"
-                class="week-day-card is-{{ $day->tone }} {{ $day->is_today ? 'is-today' : '' }} {{ $day->is_selected ? 'is-selected' : '' }}"
-                @if($day->is_selected) aria-current="date" @endif>
-                <div class="week-day-top">
-                    <span class="week-day-name">{{ $day->day_short }}</span>
-                    @if($day->is_today)
-                        <span class="week-today-dot" title="Hari ini">Hari ini</span>
-                    @endif
-                </div>
-                <strong class="week-day-num">{{ $day->day_num }}</strong>
-                <span class="week-day-meta">
-                    @if($day->count > 0)
-                        {{ $day->count }} SPK{{ $day->has_alert ? ' · Kendala' : '' }}
+
+    @if($isMonthView)
+        <div class="month-weekdays" aria-hidden="true">
+            @foreach(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $wd)
+                <span>{{ $wd }}</span>
+            @endforeach
+        </div>
+        <div class="month-cal-grid">
+            @foreach($calendarDays as $day)
+                @php
+                    $dayQuery = array_filter($baseQuery + [
+                        'view' => 'month',
+                        'month' => $day->date->format('Y-m'),
+                        'date' => $day->is_selected ? null : $day->date_string,
+                    ]);
+                @endphp
+                <a href="{{ route('schedule.index', $dayQuery) }}"
+                    class="month-day-cell is-{{ $day->tone }} {{ ! $day->in_month ? 'is-outside' : '' }} {{ $day->is_today ? 'is-today' : '' }} {{ $day->is_selected ? 'is-selected' : '' }}"
+                    @if($day->is_selected) aria-current="date" @endif>
+                    <div class="week-day-top">
+                        <span class="month-day-num">{{ $day->day_num }}</span>
+                        @if($day->is_today)
+                            <span class="week-today-dot">Hari ini</span>
+                        @elseif($day->count > 0)
+                            <span class="month-spk-dot">{{ $day->count }} SPK</span>
+                        @endif
+                    </div>
+                    @if(! $day->is_working)
+                        <span class="month-cap-text is-holiday">Libur</span>
                     @else
-                        Belum ada jadwal
+                        <strong class="month-cap-text tabular-nums">{{ number_format($day->used_qty, 0, ',', '.') }} / {{ number_format($day->daily_capacity, 0, ',', '.') }}</strong>
                     @endif
-                </span>
-            </a>
-        @endforeach
+                </a>
+            @endforeach
+        </div>
+    @else
+        <div class="week-strip-grid">
+            @foreach($calendarDays as $day)
+                @php
+                    $dayQuery = array_filter($baseQuery + [
+                        'view' => 'week',
+                        'week' => $weekStart->toDateString(),
+                        'date' => $day->is_selected ? null : $day->date_string,
+                    ]);
+                @endphp
+                <a href="{{ route('schedule.index', $dayQuery) }}"
+                    class="week-day-card is-{{ $day->tone }} {{ $day->is_today ? 'is-today' : '' }} {{ $day->is_selected ? 'is-selected' : '' }}"
+                    @if($day->is_selected) aria-current="date" @endif>
+                    <div class="week-day-top">
+                        <span class="week-day-name">{{ $day->day_short }}</span>
+                        @if($day->is_today)
+                            <span class="week-today-dot" title="Hari ini">Hari ini</span>
+                        @elseif($day->count > 0)
+                            <span class="week-spk-pill">{{ $day->count }} SPK</span>
+                        @endif
+                    </div>
+                    <div class="week-day-date">
+                        <strong>{{ $day->day_num }}</strong>
+                        <span>{{ $day->month_short }}</span>
+                    </div>
+                    @if(! $day->is_working)
+                        <div class="week-cap-bar" aria-hidden="true"></div>
+                        <span class="week-day-meta">Libur</span>
+                    @else
+                        <div class="week-cap-bar" aria-hidden="true">
+                            <span class="week-cap-fill is-{{ $day->tone }}" style="width:{{ $day->pct }}%"></span>
+                        </div>
+                        <span class="week-cap-foot tabular-nums">
+                            {{ number_format($day->used_qty, 0, ',', '.') }} / {{ number_format($day->daily_capacity, 0, ',', '.') }}
+                        </span>
+                    @endif
+                </a>
+            @endforeach
+        </div>
+    @endif
+
+    <div class="cap-legend" aria-label="Keterangan warna kapasitas">
+        <span><i class="cap-dot is-available"></i>Tersedia</span>
+        <span><i class="cap-dot is-busy"></i>Padat ≥80%</span>
+        <span><i class="cap-dot is-full"></i>Penuh</span>
+        <span><i class="cap-dot is-overtime"></i>Lembur</span>
+        <span><i class="cap-dot is-holiday"></i>Libur</span>
     </div>
 </section>
 
 <section class="panel section-gap schedule-panel">
-    <x-filter-bar :action="route('schedule.index')" :reset="$hasAnyFilter ? route('schedule.index') : null" :count="$slots->total().' jadwal'">
-        @if($selectedDate)
-            <input type="hidden" name="date" value="{{ $selectedDate->toDateString() }}">
-        @endif
-        @if(request('week'))
-            <input type="hidden" name="week" value="{{ request('week') }}">
-        @endif
-        <select name="filter" aria-label="Tampilan jadwal">
-            @foreach($filterOptions as $key => $label)
-                <option value="{{ $key }}" @selected($activeFilter === $key)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <label>Dari <input type="date" name="from" value="{{ request('from') }}"></label>
-        <label>Sampai <input type="date" name="to" value="{{ request('to') }}"></label>
-    </x-filter-bar>
+    <div class="schedule-list-bar">
+        <div class="schedule-list-title">
+            <h2>{{ $selectedDate ? 'Jadwal · '.\App\Support\Format::dateShort($selectedDate, true) : 'Daftar jadwal' }}</h2>
+            <span class="count-pill">{{ $slots->total() }}</span>
+        </div>
+        <div class="schedule-list-controls">
+            @if($hasAnyFilter)
+                <a class="btn-link" href="{{ route('schedule.index', $navContext) }}">Tampilkan semua</a>
+            @endif
+            <form method="get" action="{{ route('schedule.index') }}">
+                <input type="hidden" name="view" value="{{ $calendarView }}">
+                @if($isMonthView)
+                    <input type="hidden" name="month" value="{{ $monthAnchor->format('Y-m') }}">
+                @else
+                    <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+                @endif
+                @if($selectedDate)
+                    <input type="hidden" name="date" value="{{ $selectedDate->toDateString() }}">
+                @endif
+                <select name="filter" aria-label="Tampilan jadwal" onchange="this.form.submit()">
+                    @foreach($filterOptions as $key => $label)
+                        <option value="{{ $key }}" @selected($activeFilter === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </form>
+        </div>
+    </div>
 
     <div class="table-wrap">
         <table class="schedule-table work-table {{ $showLineColumn ? 'has-line' : '' }}" role="table" aria-label="Jadwal produksi">
@@ -138,7 +227,12 @@
                     <tr role="row">
                         <td role="cell">
                             <strong class="schedule-product-name" title="{{ $entry->product_name }}">{{ $entry->product_name }}</strong>
-                            <span class="subtext">{{ $entry->kind_label }} · {{ $entry->ref_code }}</span>
+                            <span class="subtext">
+                                {{ $entry->kind_label }} · {{ $entry->ref_code }}
+                                @if($entry->total_qty > 0)
+                                    · {{ number_format($entry->total_qty, 0, ',', '.') }} pcs
+                                @endif
+                            </span>
                         </td>
                         @if($showLineColumn)
                             <td role="cell">
@@ -148,13 +242,27 @@
                         @endif
                         <td role="cell">
                             <span class="schedule-cell-label" aria-hidden="true">Jadwal</span>
-                            <strong class="tabular-nums schedule-date-range" title="{{ $entry->date_full }}">{{ $entry->date_short }}</strong>
-                            @if($entry->is_overdue)
-                                <span class="subtext text-red">Lewat tenggat</span>
-                            @elseif($entry->material_note)
-                                <span class="subtext {{ $entry->is_material_late ? 'text-red' : '' }}">{{ $entry->material_note }}</span>
-                            @elseif($entry->reschedule_count > 0)
-                                <span class="subtext">Diubah {{ $entry->reschedule_count }}×</span>
+                            @if($selectedDate && $entry->day_qty !== null)
+                                <strong class="tabular-nums schedule-date-range">{{ number_format($entry->day_qty, 0, ',', '.') }} pcs</strong>
+                                <span class="subtext">
+                                    {{ $entry->date_short }}
+                                    @if($entry->day_overtime_qty > 0)
+                                        · Lembur +{{ number_format($entry->day_overtime_qty, 0, ',', '.') }}
+                                    @endif
+                                </span>
+                            @else
+                                <strong class="tabular-nums schedule-date-range" title="{{ $entry->date_full }}">{{ $entry->date_short }}</strong>
+                                @if($entry->shortfall)
+                                    <span class="subtext text-red">Kurang {{ number_format($entry->shortfall['shortfall'], 0, ',', '.') }} pcs</span>
+                                @elseif($entry->is_overdue)
+                                    <span class="subtext text-red">Lewat tenggat</span>
+                                @elseif($entry->has_overtime)
+                                    <span class="subtext">Lembur +{{ number_format($entry->overtime_qty, 0, ',', '.') }} pcs</span>
+                                @elseif($entry->material_note)
+                                    <span class="subtext {{ $entry->is_material_late ? 'text-red' : '' }}">{{ $entry->material_note }}</span>
+                                @elseif($entry->reschedule_count > 0)
+                                    <span class="subtext">Diubah {{ $entry->reschedule_count }}×</span>
+                                @endif
                             @endif
                         </td>
                         <td role="cell">
@@ -179,7 +287,7 @@
                 @empty
                     <tr role="row">
                         <td role="cell" colspan="{{ $showLineColumn ? 6 : 5 }}">
-                            <x-empty title="Tidak ada jadwal yang cocok" description="{{ $selectedDate ? 'Tidak ada SPK aktif yang dijadwalkan pada tanggal ini.' : 'Jadwal otomatis tercatat saat SPK diterbitkan atau ditetapkan.' }}"/>
+                            <x-empty title="Tidak ada jadwal yang cocok" description="{{ $selectedDate ? 'Tidak ada SPK aktif yang dialokasikan pada tanggal ini.' : 'Jadwal otomatis tercatat saat SPK diterbitkan atau ditetapkan.' }}"/>
                         </td>
                     </tr>
                 @endforelse
@@ -190,6 +298,39 @@
 {{ $slots->links() }}
 
 @if($canManage)
+    {{-- Modal Pengaturan Kapasitas Harian --}}
+    @if($primaryResource)
+        <x-dialog id="dialog-capacity-settings" title="Kapasitas produksi harian">
+            <form class="form-stack" method="post" action="{{ route('schedule.capacity', $primaryResource) }}">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-capacity-settings">
+                <div class="form-grid">
+                    <x-field label="Kapasitas normal (pcs/hari)" name="daily_capacity" type="number" min="1" :value="$capacitySettings['daily_capacity']" dialog="dialog-capacity-settings" :required="true"/>
+                    <x-field label="Batas lembur (pcs/hari)" name="overtime_limit" type="number" min="0" :value="$capacitySettings['overtime_limit']" dialog="dialog-capacity-settings" :required="true"/>
+                </div>
+                <div class="field">
+                    <label>Hari kerja</label>
+                    <div class="weekday-checks">
+                        @foreach(\App\Services\DailyCapacity::WEEKDAY_LABELS as $iso => $label)
+                            <label class="weekday-check">
+                                <input type="checkbox" name="work_days[]" value="{{ $iso }}" @checked(in_array($iso, $capacitySettings['work_days'], true))>
+                                <span>{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="form-grid three">
+                    <x-field label="Paperbag / hari" name="category_capacities[paperbag]" type="number" min="1" :value="$capacitySettings['category_capacities']['paperbag']" dialog="dialog-capacity-settings"/>
+                    <x-field label="Box / hari" name="category_capacities[box]" type="number" min="1" :value="$capacitySettings['category_capacities']['box']" dialog="dialog-capacity-settings"/>
+                    <x-field label="Spunbond / hari" name="category_capacities[spunbond]" type="number" min="1" :value="$capacitySettings['category_capacities']['spunbond']" dialog="dialog-capacity-settings"/>
+                </div>
+                <x-dialog-actions>
+                    <button type="submit" class="btn btn-primary">Simpan kapasitas</button>
+                </x-dialog-actions>
+            </form>
+        </x-dialog>
+    @endif
+
     {{-- Modal Ubah Jadwal SPK --}}
     @foreach($slots as $entry)
         @if($entry->can_edit)
@@ -218,6 +359,27 @@
                             @endif
                         </div>
                     @endif
+                    @if($entry->shortfall)
+                        <div class="inline-note is-warning">
+                            <strong>Sisa belum selesai: {{ number_format($entry->shortfall['shortfall'], 0, ',', '.') }} pcs.</strong>
+                            Rekomendasi selesai: {{ \App\Support\Format::dateShort($entry->shortfall['plan_normal']['end_date'], true) }}
+                            @if($entry->shortfall['suggest_overtime'])
+                                (atau {{ \App\Support\Format::dateShort($entry->shortfall['plan_overtime']['end_date'], true) }} dengan lembur)
+                            @endif.
+                        </div>
+                    @endif
+                    @if($entry->allocations->isNotEmpty())
+                        <div class="alloc-chips" aria-label="Pembagian alokasi harian">
+                            @foreach($entry->allocations as $a)
+                                <span class="alloc-chip {{ $a->overtime_qty > 0 ? 'is-overtime' : '' }}">
+                                    {{ \App\Support\Format::dateShort($a->work_date) }}: {{ number_format($a->quantity, 0, ',', '.') }} pcs
+                                    @if($a->overtime_qty > 0)
+                                        (+{{ number_format($a->overtime_qty, 0, ',', '.') }} OT)
+                                    @endif
+                                </span>
+                            @endforeach
+                        </div>
+                    @endif
                     @if($showLineColumn)
                         <x-field label="Lini produksi" name="schedule_resource_id" :dialog="$editDialogId" :required="true">
                             <select name="schedule_resource_id" id="edit-res-{{ $slot->id }}" required>
@@ -231,6 +393,10 @@
                         <x-field label="Rencana mulai" name="start_date" type="date" :value="$slot->start_date->toDateString()" :dialog="$editDialogId" :required="true"/>
                         <x-field label="Rencana selesai" name="end_date" type="date" :value="$slot->end_date->toDateString()" :dialog="$editDialogId" :required="true"/>
                     </div>
+                    <label class="checkbox-inline">
+                        <input type="checkbox" name="allow_overtime" value="1" @checked($entry->has_overtime)>
+                        <span>Setujui lembur jika diperlukan (maks. +{{ number_format($capacitySettings['overtime_limit'], 0, ',', '.') }} pcs/hari)</span>
+                    </label>
                     <x-field label="Alasan perubahan" name="reason" type="textarea" rows="3" minlength="5" :dialog="$editDialogId" :required="true"/>
                     <x-dialog-actions>
                         <button type="submit" class="btn btn-primary">Simpan perubahan</button>
@@ -283,22 +449,13 @@
                 <x-field label="Rencana mulai" name="start_date" type="date" :min="today()->toDateString()" :value="today()->toDateString()" dialog="dialog-set-schedule" :required="true"/>
                 <x-field label="Rencana selesai" name="end_date" type="date" :min="today()->toDateString()" :value="today()->addDays(3)->toDateString()" dialog="dialog-set-schedule" :required="true"/>
             </div>
+            <label class="checkbox-inline">
+                <input type="checkbox" name="allow_overtime" value="1">
+                <span>Setujui lembur jika diperlukan (maks. +{{ number_format($capacitySettings['overtime_limit'], 0, ',', '.') }} pcs/hari)</span>
+            </label>
             <x-field label="Catatan jadwal" name="reason" minlength="5" dialog="dialog-set-schedule" :required="true"/>
             <x-dialog-actions>
                 <button type="submit" class="btn btn-primary">Simpan jadwal</button>
-            </x-dialog-actions>
-        </form>
-    </x-dialog>
-
-    {{-- Modal Tambah Lini Produksi --}}
-    <x-dialog id="dialog-new-resource" title="Tambah lini produksi">
-        <form class="form-stack" method="post" action="{{ route('schedule.resource') }}">
-            <x-token/>
-            <input type="hidden" name="_dialog" value="dialog-new-resource">
-            <x-field label="Nama lini" name="name" placeholder="Contoh: Lini 2" maxlength="100" dialog="dialog-new-resource" :required="true"/>
-            <x-field label="Keterangan kapasitas" name="notes" type="textarea" rows="3" dialog="dialog-new-resource" :required="true"/>
-            <x-dialog-actions>
-                <button type="submit" class="btn btn-primary">Simpan lini</button>
             </x-dialog-actions>
         </form>
     </x-dialog>

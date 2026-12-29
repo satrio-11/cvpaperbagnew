@@ -732,24 +732,10 @@
                 <input type="hidden" name="_dialog" value="kesepakatan-pelanggan">
                 <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
 
-                <div class="agreement-spec-strip">
-                    <div>
-                        <span>Jumlah &amp; harga</span>
-                        <strong>{{ App\Support\Format::qty($order->lines->sum('quantity')) }} pcs · {{ App\Support\Format::money((int) ($order->lines->first()?->unit_price ?? 0)) }}/pcs</strong>
-                    </div>
-                    <div>
-                        <span>Total tagihan</span>
-                        <strong>{{ App\Support\Format::money($order->total) }}</strong>
-                    </div>
-                    <div>
-                        <span>Target selesai</span>
-                        <strong>{{ $order->due_date?->translatedFormat('d M Y') ?? 'Belum ditentukan' }}</strong>
-                    </div>
-                    @if(! empty($specSummary))
-                        <div class="is-full">
-                            <span>Spesifikasi</span>
-                            <strong>{{ implode(' · ', array_filter([$specSummary['material'] ?? null, ! empty($specSummary['grammage']) ? $specSummary['grammage'].' gsm' : null, $specSummary['dimensions'] ?? null, $specSummary['print'] ?? null, $specSummary['handle'] ?? null, $specSummary['finishing'] ?? null])) }}</strong>
-                        </div>
+                <div class="agreement-spec-strip is-compact">
+                    <strong>{{ App\Support\Format::qty($order->lines->sum('quantity')) }} pcs · {{ App\Support\Format::money($order->total) }}</strong>
+                    @if($order->due_date)
+                        <span>Target {{ $order->due_date->locale('id')->translatedFormat('j M Y') }}</span>
                     @endif
                 </div>
 

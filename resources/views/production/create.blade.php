@@ -61,7 +61,16 @@
     @endif
     @if($need->orderLine)<input type="hidden" name="versi_desain" value="{{ $need->orderLine->order->version }}">@endif
 
-    <section class="form-panel">
+    <section class="form-panel"
+        @if(! $schedule && $capacityPlan)
+            data-spk-scheduler
+            data-preview-url="{{ route('production.schedule.preview') }}"
+            data-order-type="{{ $need->type }}"
+            data-category="{{ $capCategory }}"
+            data-customer-due="{{ $need->type === 'custom' && $need->due_date ? \Carbon\Carbon::parse($need->due_date)->toDateString() : '' }}"
+            data-current-month="{{ $calendarGrid['month'] ?? today()->format('Y-m') }}"
+        @endif
+    >
         <div class="form-section-heading"><div><h2>Rencana kerja</h2></div></div>
         @if($need->type !== 'custom')
             <dl class="spk-meta-strip">
@@ -75,17 +84,21 @@
                 </div>
                 @if($schedule)
                     <div>
-                        <dt>Slot jadwal · {{ $schedule->resource?->name ?? 'Antrean produksi' }}</dt>
-                        <dd class="tabular-nums">{{ $schedule->start_date->translatedFormat('d M Y') }} – {{ $schedule->end_date->translatedFormat('d M Y') }}</dd>
-                    </div>
-                    <div>
-                        <dt>Bahan siap</dt>
-                        <dd class="tabular-nums">{{ $schedule->material_due_date->translatedFormat('d M Y') }}</dd>
+                        <dt>Jadwal disepakati</dt>
+                        <dd class="tabular-nums">{{ \App\Support\Format::dateRange($schedule->start_date, $schedule->end_date, true) }}</dd>
                     </div>
                 @endif
             </dl>
         @endif
+        @php
+            $initStart = old('start_date', $schedule?->start_date->toDateString() ?? ($capacityPlan['start_date']->toDateString() ?? today()->toDateString()));
+            $initReady = old('due_date', $schedule?->end_date->toDateString() ?? ($capacityPlan['ready_estimate']->toDateString() ?? \Carbon\Carbon::parse($need->due_date)->toDateString()));
+            $minReadyDate = $schedule?->end_date->toDateString() ?? ($capacityPlan['ready_estimate']->toDateString() ?? $initStart);
+            $custDue = $need->type === 'custom' && $need->due_date ? \Carbon\Carbon::parse($need->due_date)->startOfDay() : null;
+            $exceedsTarget = $custDue && $capacityPlan && $capacityPlan['ready_estimate']->gt($custDue);
+        @endphp
         <div class="form-grid">
+            {{-- Baris 1: Target produksi & Operator --}}
             <x-field label="Target produksi (pcs)" name="quantity" type="number" :value="$need->remaining" min="1" :max="$need->remaining" :required="true"/>
             <x-field label="Operator penanggung jawab" name="operator_id" :required="true">
                 <select id="operator_id" name="operator_id" required>
@@ -94,16 +107,30 @@
                     @endforeach
                 </select>
             </x-field>
-            <x-field label="Rencana mulai" name="start_date" type="date"
-                :value="$schedule?->start_date->toDateString() ?? today()->toDateString()"
-                :hint="$schedule ? 'Terkunci mengikuti tanggal mulai slot.' : null"
-                :readonly="(bool) $schedule"
-                :required="true"/>
-            <x-field label="Target selesai" name="due_date" type="date"
-                :value="$schedule?->end_date->toDateString() ?? \Carbon\Carbon::parse($need->due_date)->toDateString()"
-                :hint="$schedule ? 'Terkunci mengikuti tanggal selesai slot.' : null"
-                :readonly="(bool) $schedule"
-                :required="true"/>
+
+            {{-- Baris 2: Rencana mulai (kalender kapasitas) & Estimasi siap otomatis --}}
+            @if($schedule)
+                <x-field label="Rencana mulai" name="start_date" type="date" :value="$initStart" hint="Mengikuti jadwal disepakati." :readonly="true" :required="true"/>
+                <x-field label="Estimasi siap" name="due_date" type="date" :value="$initReady" hint="Mengikuti jadwal disepakati." :readonly="true" :required="true"/>
+            @else
+                <div class="field">
+                    <label for="spk-start-trigger">Rencana mulai <span class="required">*</span></label>
+                    <input type="hidden" name="start_date" value="{{ $initStart }}" data-spk-start-input>
+                    <input type="hidden" name="material_due_date" value="{{ old('material_due_date', $initStart) }}" data-spk-mat-due>
+                    <button type="button" id="spk-start-trigger" class="date-picker-trigger" data-spk-cal-open>
+                        <span data-spk-start-label>{{ \App\Support\Format::dateShort(\Carbon\Carbon::parse($initStart), true) }}</span>
+                        <x-icon name="calendar"/>
+                    </button>
+                    @error('start_date')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+                <div class="field">
+                    <label for="due_date">Estimasi siap <span class="required">*</span></label>
+                    <input id="due_date" name="due_date" type="date" value="{{ $initReady }}" min="{{ $minReadyDate }}" data-spk-ready-input required>
+                    @error('due_date')<small class="field-error">{{ $message }}</small>@enderror
+                </div>
+            @endif
+
+            {{-- Baris 3: Prioritas & Instruksi QC --}}
             <x-field label="Prioritas" name="priority">
                 <select name="priority">
                     <option value="normal">Normal</option>
@@ -112,20 +139,49 @@
             </x-field>
             @if(! $schedule && $resources->count() > 1)
                 <x-field label="Lini produksi" name="schedule_resource_id" :required="true">
-                    <select id="schedule_resource_id" name="schedule_resource_id" required>
+                    <select id="schedule_resource_id" name="schedule_resource_id" data-spk-resource required>
                         @foreach($resources as $resource)
                             <option value="{{ $resource->id }}" @selected(old('schedule_resource_id', $resources->first()->id) == $resource->id)>{{ $resource->name }}</option>
                         @endforeach
                     </select>
                 </x-field>
             @elseif(! $schedule && $resources->count() === 1)
-                <input type="hidden" name="schedule_resource_id" value="{{ $resources->first()->id }}">
+                <input type="hidden" name="schedule_resource_id" value="{{ $resources->first()->id }}" data-spk-resource>
             @endif
-            @if(! $schedule)
-                <input type="hidden" name="material_due_date" value="{{ old('material_due_date', old('start_date', today()->toDateString())) }}">
-            @endif
+            <x-field label="Standar mutu / instruksi tambahan QC (opsional)" name="quality_standard" type="text" :value="old('quality_standard', $defaultQualityStandard)"/>
         </div>
-        <x-field label="Standar mutu / instruksi QC" name="quality_standard" type="textarea" value="Ukuran sesuai spesifikasi; cetak jelas dan tidak luntur; lipatan rapi; lem kuat; tali terpasang kokoh; tidak sobek atau bernoda." :required="true"/>
+
+        @if(! $schedule && $capacityPlan)
+            <div class="cap-plan-box {{ $exceedsTarget ? 'is-warning' : '' }}" data-spk-plan-box>
+                <div class="cap-plan-meta">
+                    <span>Rencana mulai: <strong data-plan-start>{{ \App\Support\Format::dateShort($capacityPlan['start_date'], true) }}</strong></span>
+                    <span>Estimasi siap: <strong data-plan-ready>{{ \App\Support\Format::dateShort($capacityPlan['ready_estimate'], true) }}</strong></span>
+                    @if($need->type === 'custom')
+                        <span>Durasi minimal Custom: <strong>3 hari kerja</strong></span>
+                    @endif
+                    @if($custDue)
+                        <span>Target pelanggan: <strong>{{ \App\Support\Format::dateShort($custDue, true) }}</strong></span>
+                    @endif
+                </div>
+                <div class="alloc-chips" data-plan-allocations>
+                    @foreach($capacityPlan['allocations'] as $alloc)
+                        <span class="alloc-chip">{{ \App\Support\Format::dateShort(\Carbon\Carbon::parse($alloc['date'])) }}: {{ number_format($alloc['quantity'], 0, ',', '.') }} pcs</span>
+                    @endforeach
+                </div>
+                <p class="subtext text-red" data-plan-due-warning @unless($exceedsTarget) hidden @endunless>Estimasi produksi melewati target pelanggan.</p>
+                <div data-plan-overtime-wrap @unless($capacityPlan['needs_overtime']) hidden @endunless>
+                    <p class="subtext" data-plan-overtime-note>
+                        @if($capacityPlan['overtime_recommendation'])
+                            Rekomendasi lembur opsional: +{{ number_format($capacityPlan['overtime_recommendation']['overtime_qty'], 0, ',', '.') }} pcs pada {{ \App\Support\Format::dateShort(\Carbon\Carbon::parse($capacityPlan['overtime_recommendation']['date'])) }}.
+                        @endif
+                    </p>
+                    <label class="checkbox-inline">
+                        <input type="checkbox" name="allow_overtime" value="1" data-spk-overtime @checked(old('allow_overtime'))>
+                        <span>Setujui lembur jika diperlukan</span>
+                    </label>
+                </div>
+            </div>
+        @endif
     </section>
 
     <section class="form-panel" data-testid="bahan-rekomendasi">
@@ -241,4 +297,52 @@
         </div>
     </section>
 </form>
+
+@if(! $schedule && $calendarGrid)
+    <x-dialog id="dialog-spk-calendar" title="Pilih tanggal mulai produksi" class="dialog-wide spk-cal-dialog">
+        <div class="spk-cal-wrap" data-spk-cal-modal>
+            <div class="week-strip-header">
+                <h3 class="spk-cal-month" data-spk-cal-label>{{ $calendarGrid['month_label'] }}</h3>
+                <div class="week-strip-nav">
+                    <button type="button" class="btn btn-outline btn-sm" data-spk-cal-nav="{{ $calendarGrid['prev_month'] }}" aria-label="Bulan sebelumnya">‹</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-spk-cal-nav="{{ $calendarGrid['next_month'] }}" aria-label="Bulan berikutnya">›</button>
+                </div>
+            </div>
+            <div class="month-weekdays" aria-hidden="true">
+                @foreach(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $wd)
+                    <span>{{ $wd }}</span>
+                @endforeach
+            </div>
+            <div class="month-cal-grid" data-spk-cal-grid>
+                @foreach($calendarGrid['days'] as $day)
+                    <button type="button"
+                        class="month-day-cell spk-cal-day is-{{ $day['tone'] }} {{ ! $day['in_month'] ? 'is-outside' : '' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['is_selected'] ? 'is-selected' : '' }}"
+                        data-pick-date="{{ $day['date_string'] }}"
+                        @disabled(! $day['selectable'])>
+                        <div class="week-day-top">
+                            <span class="month-day-num">{{ $day['day_num'] }}</span>
+                            @if($day['is_today'])
+                                <span class="week-today-dot">Hari ini</span>
+                            @elseif($day['selectable'] && $day['used_qty'] > 0)
+                                <span class="month-spk-dot">Sisa {{ number_format($day['remaining_qty'], 0, ',', '.') }}</span>
+                            @endif
+                        </div>
+                        @if(! $day['is_working'])
+                            <span class="month-cap-text is-holiday">Libur</span>
+                        @else
+                            <strong class="month-cap-text tabular-nums">{{ number_format($day['used_qty'], 0, ',', '.') }} / {{ number_format($day['daily_capacity'], 0, ',', '.') }}</strong>
+                        @endif
+                    </button>
+                @endforeach
+            </div>
+            <div class="cap-legend" aria-label="Keterangan warna kapasitas">
+                <span><i class="cap-dot is-available"></i>Tersedia</span>
+                <span><i class="cap-dot is-busy"></i>Padat ≥80%</span>
+                <span><i class="cap-dot is-full"></i>Penuh</span>
+                <span><i class="cap-dot is-overtime"></i>Lembur</span>
+                <span><i class="cap-dot is-holiday"></i>Libur / Lewat</span>
+            </div>
+        </div>
+    </x-dialog>
+@endif
 @endsection

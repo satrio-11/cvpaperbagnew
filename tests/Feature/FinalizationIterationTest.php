@@ -378,7 +378,8 @@ class FinalizationIterationTest extends TestCase
         $this->assertSame('confirmed', $slotA->status);
         $this->assertSame($this->resourceA->id, $slotA->schedule_resource_id);
 
-        // Attempting to issue overlapping Restock SPK on resourceA with explicit schedule_resource_id is rejected
+        // Under capacity-based scheduling, issuing SPK exceeding remaining daily capacity on resourceA is rejected
+        $this->resourceA->update(['daily_capacity' => 25, 'overtime_limit' => 0, 'work_days' => [1, 2, 3, 4, 5, 6, 7]]);
         $reqConflict = ProductionRequest::create([
             'number' => 'RST-CONF',
             'type' => 'restock',
@@ -390,18 +391,19 @@ class FinalizationIterationTest extends TestCase
             (new Production($this->users['production']))->issue($reqConflict, [
                 'quantity' => 15,
                 'operator_id' => $this->users['operator']->id,
-                'start_date' => today()->addDay()->toDateString(),
-                'due_date' => today()->addDays(4)->toDateString(),
+                'start_date' => $slotA->start_date->toDateString(),
+                'due_date' => $slotA->start_date->toDateString(),
                 'schedule_resource_id' => $this->resourceA->id,
-                'material_due_date' => today()->addDay()->toDateString(),
+                'material_due_date' => $slotA->start_date->toDateString(),
                 'priority' => 'normal',
-                'quality_standard' => 'Cek bentrok antrean restock.',
+                'quality_standard' => 'Cek batas kapasitas harian restock.',
                 'materials' => [['item_id' => $this->sheet->id, 'quantity' => 15]],
             ], $this->token());
-            $this->fail('SPK Restock baru tidak boleh bentrok pada antrean resource eksklusif.');
+            $this->fail('SPK Restock baru tidak boleh melebihi kapasitas harian lini.');
         } catch (ValidationException $e) {
             $this->assertNotEmpty($e->errors());
         }
+        $this->resourceA->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
 
         // Issue Restock SPK B on resourceB (today+5 .. today+7) cleanly
         $reqB = ProductionRequest::create([
@@ -436,16 +438,18 @@ class FinalizationIterationTest extends TestCase
                 'reason' => 'Operator tidak boleh reschedule sendiri',
             ])->assertForbidden();
 
-        // Rescheduling slotB onto resourceA with overlapping dates of slotA (today .. today+3) must be REJECTED
+        // Rescheduling slotB onto resourceA when resourceA's target day is full must be REJECTED
+        $this->resourceA->update(['daily_capacity' => 25, 'overtime_limit' => 0, 'work_days' => [1, 2, 3, 4, 5, 6, 7]]);
         $this->actingAs($this->users['production'])
             ->post(route('schedule.reschedule', $slotB), [
                 'operation_token' => $this->token(),
                 'schedule_resource_id' => $this->resourceA->id,
-                'start_date' => today()->addDays(2)->toDateString(),
-                'end_date' => today()->addDays(6)->toDateString(),
-                'material_due_date' => today()->addDays(2)->toDateString(),
-                'reason' => 'Coba geser slot B ke antrean A bentrok',
+                'start_date' => $slotA->start_date->toDateString(),
+                'end_date' => $slotA->start_date->toDateString(),
+                'material_due_date' => $slotA->start_date->toDateString(),
+                'reason' => 'Coba geser slot B melebihi kapasitas harian A',
             ])->assertSessionHasErrors('operation');
+        $this->resourceA->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
 
         // Put workA into 'running' status with recorded daily log progress today
         (new Warehouse($this->users['clerk']))->issueMaterial($workA->materials()->sole(), 20, $this->token());
@@ -499,7 +503,7 @@ class FinalizationIterationTest extends TestCase
         $this->assertSame(1, (int) $slotA->reschedule_count);
         $this->assertSame(today()->addDays(4)->toDateString(), $slotA->end_date->toDateString());
         $this->assertSame(today()->addDays(4)->toDateString(), $workA->due_date->toDateString());
-        $this->assertTrue(AuditEvent::where('subject_type', 'schedule')->where('subject_id', $slotA->id)->where('action', 'Slot dijadwalkan ulang Kepala Produksi')->exists());
+        $this->assertTrue(AuditEvent::where('subject_type', 'schedule')->where('subject_id', $slotA->id)->where('action', 'Jadwal diubah Kepala Produksi')->exists());
         $this->assertTrue(AuditEvent::where('subject_type', 'work')->where('subject_id', $workA->id)->where('action', 'Jadwal SPK diubah (reschedule)')->exists());
 
         // Schedule UI renders cleanly with running warning

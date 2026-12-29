@@ -74,59 +74,73 @@ class Production extends Operation
                 ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
                 ->when(! $order, fn ($q) => $q->where('production_request_id', $request->id))->lockForUpdate()->first();
             if ($slot) {
-                $this->ensure(Carbon::parse($data['start_date'])->isSameDay($slot->start_date) && Carbon::parse($data['due_date'])->isSameDay($slot->end_date), 'Tanggal SPK harus mengikuti slot yang disepakati.');
+                $spkStart = Carbon::parse($data['start_date'])->startOfDay();
+                $spkEnd = Carbon::parse($data['due_date'])->startOfDay();
+                $this->ensure($spkStart->isSameDay($slot->start_date) && $spkEnd->gte($slot->end_date), 'Tanggal SPK harus mencakup alokasi jadwal yang disepakati.');
             }
             $explicitResource = ! empty($data['schedule_resource_id']) ? (int) $data['schedule_resource_id'] : null;
-            if (! $slot && $explicitResource) {
-                ScheduleResource::where('active', true)->lockForUpdate()->findOrFail($explicitResource);
-                $conflict = ScheduleSlot::active()
-                    ->where('schedule_resource_id', $explicitResource)
-                    ->whereDoesntHave('workOrder', fn ($w) => $w->where('status', 'closed'))
-                    ->whereDate('start_date', '<=', Carbon::parse($data['due_date'])->toDateString())
-                    ->whereDate('end_date', '>=', Carbon::parse($data['start_date'])->toDateString())
-                    ->exists();
-                $this->ensure(! $conflict, 'Jadwal bentrok dengan Custom atau Restock lain pada antrean ini.');
+            $allowOvertime = ! empty($data['allow_overtime']);
+            $category = DailyCapacity::categoryFor($request);
+            $plannedAllocations = null;
+            $targetResourceId = $explicitResource;
+
+            if (! $slot) {
+                $startDate = Carbon::parse($data['start_date'])->startOfDay();
+                $dueDate = Carbon::parse($data['due_date'])->startOfDay();
+                $resource = $explicitResource
+                    ? ScheduleResource::where('active', true)->lockForUpdate()->findOrFail($explicitResource)
+                    : ScheduleResource::where('active', true)->orderBy('id')->lockForUpdate()->first();
+                if ($resource) {
+                    $targetResourceId = $resource->id;
+                    $this->ensure(DailyCapacity::isWorkingDay($resource, $startDate), 'Tanggal rencana mulai jatuh pada hari libur. Pilih hari kerja yang tersedia.');
+                    $startUsage = DailyCapacity::dayUsage($resource, $startDate);
+                    $this->ensure($startUsage['remaining_normal_load'] > 0, 'Kapasitas normal pada tanggal rencana mulai sudah penuh. Pilih tanggal kerja lain.');
+                    $check = DailyCapacity::validateSpan($resource, (int) $data['quantity'], $startDate, $dueDate, $category, $allowOvertime);
+                    $this->ensure($check['ok'], 'Kapasitas harian tidak mencukupi pada rentang tanggal ini (kurang '.number_format($check['unallocated'], 0, ',', '.').' pcs). Perpanjang estimasi siap atau setujui lembur bila masih dalam batas.');
+                    $plannedAllocations = $check['allocations'];
+                    if ($request->type === 'custom') {
+                        $allocStart = Carbon::parse($plannedAllocations[0]['date'])->startOfDay();
+                        $minCustomReady = DailyCapacity::addWorkingDays($resource, $allocStart, 3);
+                        $this->ensure($dueDate->gte($minCustomReady), 'Estimasi siap produksi Custom minimal 3 hari kerja (paling cepat '.$minCustomReady->copy()->locale('id')->translatedFormat('j M Y').').');
+                    }
+                }
             }
             $materialDue = Carbon::parse($data['material_due_date'] ?? $data['start_date'])->startOfDay();
             $this->ensure($materialDue->lte(Carbon::parse($data['start_date'])->startOfDay()), 'Tanggal bahan siap tidak boleh melewati tanggal mulai SPK.');
+            $qualityStandard = trim((string) ($data['quality_standard'] ?? ''));
+            if ($qualityStandard === '') {
+                $qualityStandard = DailyCapacity::defaultQualityStandard($category, $specForPlan['handle'] ?? null);
+            }
             $work = WorkOrder::create(['number' => self::sequentialNumber('SPK', 'work_orders'), 'production_request_id' => $request->id,
                 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
-                'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $data['quality_standard'],
+                'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $qualityStandard,
                 'priority' => $data['priority'], 'created_by' => $this->actor->id, 'requires_material_receipt' => true]);
             // One capacity reservation covers the complete source quantity, including partial SPKs.
             if ($slot && ! $slot->work_order_id) {
                 $slot->update(['work_order_id' => $work->id]);
-            } elseif (! $slot) {
-                $startDate = Carbon::parse($data['start_date'])->startOfDay();
-                $dueDate = Carbon::parse($data['due_date'])->startOfDay();
-                $targetResource = $explicitResource ?: ScheduleResource::where('active', true)->get()->first(function ($res) use ($startDate, $dueDate) {
-                    return ! ScheduleSlot::active()
-                        ->where('schedule_resource_id', $res->id)
-                        ->whereDoesntHave('workOrder', fn ($w) => $w->where('status', 'closed'))
-                        ->whereDate('start_date', '<=', $dueDate)
-                        ->whereDate('end_date', '>=', $startDate)
-                        ->exists();
-                })?->id;
-                if ($targetResource) {
-                    ScheduleSlot::query()
-                        ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
-                        ->when(! $order, fn ($q) => $q->where('production_request_id', $request->id))
-                        ->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
-                    ScheduleSlot::create([
-                        'schedule_resource_id' => $targetResource,
-                        'order_id' => $order?->id,
-                        'order_version' => $order?->version,
-                        'production_request_id' => $request->id,
-                        'work_order_id' => $work->id,
-                        'start_date' => $startDate,
-                        'end_date' => $dueDate,
-                        'material_due_date' => $materialDue,
-                        'status' => 'confirmed',
-                        'created_by' => $this->actor->id,
-                        'confirmed_by' => $this->actor->id,
-                        'reason' => $order ? 'Jadwal penerbitan SPK Custom' : 'Jadwal penerbitan SPK Restock',
-                    ]);
-                }
+                $slot->allocations()->update(['work_order_id' => $work->id]);
+            } elseif (! $slot && $targetResourceId && $plannedAllocations) {
+                $allocStart = Carbon::parse($plannedAllocations[0]['date'])->startOfDay();
+                $effectiveEnd = Carbon::parse($data['due_date'])->startOfDay();
+                ScheduleSlot::query()
+                    ->when($order, fn ($q) => $q->where('order_id', $order->id)->where('order_version', $order->version))
+                    ->when(! $order, fn ($q) => $q->where('production_request_id', $request->id))
+                    ->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
+                $newSlot = ScheduleSlot::create([
+                    'schedule_resource_id' => $targetResourceId,
+                    'order_id' => $order?->id,
+                    'order_version' => $order?->version,
+                    'production_request_id' => $request->id,
+                    'work_order_id' => $work->id,
+                    'start_date' => $allocStart,
+                    'end_date' => $effectiveEnd,
+                    'material_due_date' => $materialDue->lte($allocStart) ? $materialDue : $allocStart,
+                    'status' => 'confirmed',
+                    'created_by' => $this->actor->id,
+                    'confirmed_by' => $this->actor->id,
+                    'reason' => $order ? 'Jadwal penerbitan SPK Custom' : 'Jadwal penerbitan SPK Restock',
+                ]);
+                DailyCapacity::syncSlotAllocations($newSlot, $plannedAllocations);
             }
             foreach ($itemIds as $itemId) {
                 $item = $items[$itemId];

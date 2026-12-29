@@ -11,55 +11,20 @@ class ProductionQueueSummary
     public static function current(?int $defaultLeadDays = 7): array
     {
         $today = today();
-        $resources = ScheduleResource::where('active', true)->pluck('id');
-        $resourceCount = $resources->count();
-
-        // Only aggregate active non-cancelled slots whose SPK is not closed.
-        // Intentionally excludes operator names, materials, SPK priority, and cancelled history.
-        $activeSlots = ScheduleSlot::active()
+        $resourceCount = ScheduleResource::where('active', true)->count();
+        $activeCount = ScheduleSlot::active()
             ->whereDoesntHave('workOrder', fn ($w) => $w->where('status', 'closed'))
             ->whereDate('end_date', '>=', $today->toDateString())
-            ->get(['schedule_resource_id', 'start_date', 'end_date']);
+            ->count();
 
-        $activeCount = $activeSlots->count();
-        $earliestStart = $today->copy();
-
-        if ($resourceCount > 0) {
-            $candidateDates = [];
-            foreach ($resources as $resourceId) {
-                $slots = $activeSlots->where('schedule_resource_id', $resourceId)->sortBy('start_date')->values();
-                $cursor = $today->copy();
-                foreach ($slots as $slot) {
-                    $start = Carbon::parse($slot->start_date->toDateString())->startOfDay();
-                    $end = Carbon::parse($slot->end_date->toDateString())->startOfDay();
-                    if ($end->lt($cursor)) {
-                        continue;
-                    }
-                    if ($start->gt($cursor)) {
-                        break;
-                    }
-                    $cursor = $end->copy()->addDay();
-                }
-                $candidateDates[] = $cursor;
-            }
-            $earliestStart = collect($candidateDates)->sort()->first() ?? $today->copy();
-        }
-
-        // Baseline estimated completion is the later of H+7 from today or earliest start + 4 working days
-        $estimatedFinish = $earliestStart->copy()->addDays(4);
-        $baseline = $today->copy()->addDays($defaultLeadDays ?? 7);
-        if ($estimatedFinish->lt($baseline)) {
-            $estimatedFinish = $baseline;
-        }
-
-        $isBusy = $earliestStart->gt($today->copy()->addDays(2));
+        $window = \App\Services\DailyCapacity::nextAvailableWindow(100, 'paperbag', $defaultLeadDays ?? 7);
 
         return [
             'active_slots' => $activeCount,
             'active_resources' => $resourceCount,
-            'earliest_start' => $earliestStart,
-            'estimated_finish' => $estimatedFinish,
-            'is_busy' => $isBusy,
+            'earliest_start' => $window['earliest_start'],
+            'estimated_finish' => $window['estimated_finish'],
+            'is_busy' => $window['is_busy'],
         ];
     }
 

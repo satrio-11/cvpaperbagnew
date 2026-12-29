@@ -8,6 +8,7 @@ use App\Models\ProductionRequest;
 use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
 use App\Models\WorkOrder;
+use App\Services\DailyCapacity;
 use App\Services\Production;
 use App\Services\Scheduling;
 use App\Support\Format;
@@ -29,6 +30,24 @@ class ScheduleController extends Controller
         return back()->with('success', 'Lini produksi ditambahkan.');
     }
 
+    public function capacity(Request $request, ScheduleResource $resource)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'daily_capacity' => 'required|integer|min:1|max:1000000',
+            'overtime_limit' => 'required|integer|min:0|max:1000000',
+            'work_days' => 'required|array|min:1',
+            'work_days.*' => 'integer|min:1|max:7',
+            'category_capacities' => 'nullable|array',
+            'category_capacities.paperbag' => 'nullable|integer|min:1|max:1000000',
+            'category_capacities.box' => 'nullable|integer|min:1|max:1000000',
+            'category_capacities.spunbond' => 'nullable|integer|min:1|max:1000000',
+        ]);
+        (new Scheduling($request->user()))->updateCapacity($resource, $data, $data['operation_token']);
+
+        return back()->with('success', 'Pengaturan kapasitas harian disimpan.');
+    }
+
     public function index(Request $request)
     {
         Gate::authorize('schedule.view');
@@ -36,13 +55,16 @@ class ScheduleController extends Controller
             'filter' => 'nullable|in:active,completed,cancelled,tentative,all',
             'status' => 'nullable|in:tentative,confirmed,cancelled',
             'state' => 'nullable|in:waiting,running,overdue',
+            'view' => 'nullable|in:month,week',
+            'month' => 'nullable|date_format:Y-m',
             'date' => 'nullable|date',
             'week' => 'nullable|date',
             'from' => 'nullable|date',
             'to' => 'nullable|date|after_or_equal:from',
         ]);
 
-        // Keep legacy ?status= working while defaulting to active schedules only.
+        $calendarView = $filters['view'] ?? (isset($filters['month']) ? 'month' : 'week');
+
         $activeFilter = $filters['filter'] ?? match ($filters['status'] ?? null) {
             'cancelled' => 'cancelled',
             'tentative' => 'tentative',
@@ -55,10 +77,16 @@ class ScheduleController extends Controller
         $userId = $request->user()->id;
 
         $resources = ScheduleResource::where('active', true)->orderBy('id')->get();
+        $primaryResource = $resources->first();
+        $capacitySettings = $primaryResource ? DailyCapacity::settings($primaryResource) : [
+            'daily_capacity' => 1000, 'overtime_limit' => 200, 'max_capacity' => 1200,
+            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+        ];
         $showLineColumn = $resources->count() > 1;
 
         $rawSlots = ScheduleSlot::with([
             'resource',
+            'allocations',
             'order.lines.item',
             'order.lines.productionRequest',
             'productionRequest.item',
@@ -77,7 +105,6 @@ class ScheduleController extends Controller
 
         $tentativeCount = $rawSlots->where('status', 'tentative')->count();
 
-        // Include legacy active SPKs that have no ScheduleSlot row so no active job is hidden.
         $unslottedWorks = WorkOrder::with([
             'operator',
             'stages.submissions',
@@ -93,7 +120,7 @@ class ScheduleController extends Controller
             ->orderBy('due_date')
             ->get();
 
-        $buildEntry = function (?ScheduleSlot $slot, ?WorkOrder $work) use ($today, $request) {
+        $buildEntry = function (?ScheduleSlot $slot, ?WorkOrder $work) use ($today, $request, $selectedDate) {
             $order = $slot?->order ?? $work?->productionRequest?->orderLine?->order ?? $slot?->productionRequest?->orderLine?->order;
             $need = $slot?->productionRequest ?? $work?->productionRequest;
             $firstLine = $order?->lines?->first();
@@ -109,6 +136,14 @@ class ScheduleController extends Controller
             $startDate = $slot?->start_date ?? $work?->start_date ?? $today;
             $endDate = $slot?->end_date ?? $work?->due_date ?? $startDate;
             $materialDue = $slot?->material_due_date ?? $startDate;
+            $totalQty = (int) ($work?->quantity ?? $need?->quantity ?? $order?->lines?->sum('quantity') ?? 0);
+
+            $allocs = $slot?->allocations ?? collect();
+            $dayAlloc = $selectedDate && $allocs->isNotEmpty()
+                ? $allocs->first(fn ($a) => $a->work_date->isSameDay($selectedDate))
+                : null;
+            $hasOvertime = $allocs->sum('overtime_qty') > 0;
+            $overtimeQty = (int) $allocs->sum('overtime_qty');
 
             $isClosed = $work && $work->status === 'closed';
             $isCancelled = $slot && $slot->status === 'cancelled';
@@ -144,6 +179,10 @@ class ScheduleController extends Controller
             } elseif ($isActive && ! $materialDue->isSameDay($startDate)) {
                 $materialNote = 'Bahan siap '.Format::dateShort($materialDue);
             }
+
+            $shortfall = ($isActive && $work && $slot && $request->user()->can('production.manage'))
+                ? DailyCapacity::shortfallForWork($work)
+                : null;
 
             $stateGroup = match (true) {
                 ! $isActive => 'other',
@@ -186,6 +225,13 @@ class ScheduleController extends Controller
                 'date_short' => Format::dateRange($startDate, $endDate),
                 'date_full' => Format::dateRange($startDate, $endDate, true),
                 'material_note' => $materialNote,
+                'total_qty' => $totalQty,
+                'day_qty' => $dayAlloc ? (int) $dayAlloc->quantity : null,
+                'day_overtime_qty' => $dayAlloc ? (int) $dayAlloc->overtime_qty : 0,
+                'allocations' => $allocs,
+                'has_overtime' => $hasOvertime,
+                'overtime_qty' => $overtimeQty,
+                'shortfall' => $shortfall,
                 'operator_name' => $work?->operator?->name ?? 'Belum ditetapkan',
                 'status_code' => $status['code'],
                 'status_label' => $status['label'],
@@ -207,7 +253,6 @@ class ScheduleController extends Controller
         $entries = $rawSlots->map(fn ($slot) => $buildEntry($slot, $slot->workOrder))
             ->concat($unslottedWorks->map(fn ($work) => $buildEntry(null, $work)));
 
-        // 3 summary KPIs strictly from active schedules
         $activeEntries = $entries->where('is_active', true);
         $kpis = [
             'waiting' => $activeEntries->where('state_group', 'waiting')->count(),
@@ -215,19 +260,25 @@ class ScheduleController extends Controller
             'overdue' => $activeEntries->where('is_overdue', true)->count(),
         ];
 
-        // 7-day compact weekly calendar strip
-        $weekAnchor = isset($filters['week'])
-            ? Carbon::parse($filters['week'])->startOfDay()
-            : ($selectedDate?->copy() ?? $today->copy());
-        $weekStart = $weekAnchor->copy()->startOfWeek(Carbon::MONDAY);
-        $weekEnd = $weekStart->copy()->addDays(6);
-        $weekPeriodLabel = Format::dateRange($weekStart, $weekEnd, true);
-
-        $weekDays = collect(range(0, 6))->map(function (int $offset) use ($weekStart, $activeEntries, $today, $selectedDate) {
-            $day = $weekStart->copy()->addDays($offset);
-            $dayEntries = $activeEntries->filter(fn ($e) => $e->start_date->lte($day) && $e->end_date->gte($day));
-            $count = $dayEntries->count();
-            $hasAlert = $dayEntries->contains(fn ($e) => $e->is_overdue || $e->is_material_late);
+        // Calendar builder (supports full-month grid & 7-day weekly strip)
+        $buildDayTile = function (Carbon $day, bool $inMonth = true) use ($primaryResource, $today, $selectedDate, $activeEntries) {
+            if ($primaryResource) {
+                $usage = DailyCapacity::dayUsage($primaryResource, $day);
+                $count = $usage['job_count'];
+                $usedQty = $usage['total_qty'];
+                $normalCap = $usage['daily_capacity'];
+                $tone = $usage['tone'];
+                $isWorking = $usage['is_working'];
+                $otQty = $usage['overtime_qty'];
+            } else {
+                $dayEntries = $activeEntries->filter(fn ($e) => $e->start_date->lte($day) && $e->end_date->gte($day));
+                $count = $dayEntries->count();
+                $usedQty = 0;
+                $normalCap = 1000;
+                $tone = $count > 0 ? 'busy' : 'available';
+                $isWorking = true;
+                $otQty = 0;
+            }
 
             return (object) [
                 'date' => $day,
@@ -235,13 +286,48 @@ class ScheduleController extends Controller
                 'day_short' => $day->copy()->locale('id')->translatedFormat('D'),
                 'day_num' => $day->day,
                 'month_short' => $day->copy()->locale('id')->translatedFormat('M'),
+                'in_month' => $inMonth,
+                'used_qty' => $usedQty,
+                'daily_capacity' => $normalCap,
+                'pct' => $primaryResource ? min(100, (int) ($usage['pct'] ?? 0)) : 0,
+                'overtime_qty' => $otQty,
                 'count' => $count,
-                'has_alert' => $hasAlert,
+                'is_working' => $isWorking,
                 'is_today' => $day->isSameDay($today),
                 'is_selected' => $selectedDate !== null && $day->isSameDay($selectedDate),
-                'tone' => $hasAlert ? 'alert' : ($count > 0 ? 'busy' : 'idle'),
+                'tone' => $tone,
             ];
-        });
+        };
+
+        $monthAnchor = isset($filters['month'])
+            ? Carbon::createFromFormat('Y-m', $filters['month'])->startOfMonth()
+            : ($selectedDate?->copy()->startOfMonth() ?? $today->copy()->startOfMonth());
+        $weekAnchor = isset($filters['week'])
+            ? Carbon::parse($filters['week'])->startOfDay()
+            : ($selectedDate?->copy() ?? $today->copy());
+        $weekStart = $weekAnchor->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->addDays(6);
+
+        if ($calendarView === 'month') {
+            if ($primaryResource) {
+                $grid = DailyCapacity::monthGrid($primaryResource, $monthAnchor, $selectedDate);
+                $calendarDays = collect($grid['days'])->map(fn ($d) => (object) ($d + ['tone' => $d['raw_tone']]));
+                $periodLabel = $grid['month_label'];
+            } else {
+                $gridStart = $monthAnchor->copy()->startOfMonth()->startOfWeek(Carbon::MONDAY);
+                $gridEnd = $monthAnchor->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
+                $calendarDays = collect();
+                $cursor = $gridStart->copy();
+                while ($cursor->lte($gridEnd)) {
+                    $calendarDays->push($buildDayTile($cursor->copy(), $cursor->month === $monthAnchor->month));
+                    $cursor->addDay();
+                }
+                $periodLabel = ucfirst($monthAnchor->copy()->locale('id')->translatedFormat('F Y'));
+            }
+        } else {
+            $calendarDays = collect(range(0, 6))->map(fn (int $offset) => $buildDayTile($weekStart->copy()->addDays($offset), true));
+            $periodLabel = Format::dateRange($weekStart, $weekEnd, true);
+        }
 
         // Apply view filters
         $filtered = $entries->filter(function ($e) use ($activeFilter, $stateFilter, $selectedDate, $filters) {
@@ -264,8 +350,14 @@ class ScheduleController extends Controller
             if ($stateFilter === 'overdue' && ! $e->is_overdue) {
                 return false;
             }
-            if ($selectedDate && ! ($e->start_date->lte($selectedDate) && $e->end_date->gte($selectedDate))) {
-                return false;
+            if ($selectedDate) {
+                if ($e->allocations->isNotEmpty()) {
+                    if (! $e->allocations->contains(fn ($a) => $a->work_date->isSameDay($selectedDate))) {
+                        return false;
+                    }
+                } elseif (! ($e->start_date->lte($selectedDate) && $e->end_date->gte($selectedDate))) {
+                    return false;
+                }
             }
             if (! empty($filters['from']) && $e->end_date->lt(Carbon::parse($filters['from'])->startOfDay())) {
                 return false;
@@ -295,9 +387,9 @@ class ScheduleController extends Controller
         $restocks = $request->user()->can('production.manage') ? ProductionRequest::where('type', 'restock')->with('item')->get()->filter(fn ($r) => $r->remaining > 0) : collect();
 
         return view('production.schedule', compact(
-            'slots', 'orders', 'restocks', 'resources', 'showLineColumn',
-            'kpis', 'weekDays', 'weekStart', 'weekPeriodLabel', 'selectedDate',
-            'activeFilter', 'stateFilter', 'tentativeCount'
+            'slots', 'orders', 'restocks', 'resources', 'primaryResource', 'capacitySettings',
+            'showLineColumn', 'kpis', 'calendarView', 'calendarDays', 'monthAnchor', 'weekStart',
+            'periodLabel', 'selectedDate', 'activeFilter', 'stateFilter', 'tentativeCount'
         ));
     }
 
@@ -311,10 +403,12 @@ class ScheduleController extends Controller
             'start_date' => 'required|date|after_or_equal:today',
             'end_date' => 'required|date|after_or_equal:start_date',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',
+            'allow_overtime' => 'nullable|boolean',
             'reason' => 'required|string|min:5|max:2000',
         ]);
         $data['schedule_resource_id'] = $data['schedule_resource_id'] ?? ScheduleResource::where('active', true)->orderBy('id')->value('id');
         $data['material_due_date'] = $data['material_due_date'] ?? $data['start_date'];
+        $data['allow_overtime'] = $request->boolean('allow_overtime');
         (new Scheduling($request->user()))->propose($data, $data['operation_token']);
 
         return redirect()->route('schedule.index')->with('success', 'Jadwal produksi ditetapkan.');
@@ -336,10 +430,12 @@ class ScheduleController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',
+            'allow_overtime' => 'nullable|boolean',
             'reason' => 'required|string|min:5|max:2000',
         ]);
         $data['schedule_resource_id'] = $data['schedule_resource_id'] ?? $slot->schedule_resource_id;
         $data['material_due_date'] = $data['material_due_date'] ?? $data['start_date'];
+        $data['allow_overtime'] = $request->boolean('allow_overtime');
         (new Scheduling($request->user()))->reschedule($slot, $data, $data['operation_token']);
 
         return back()->with('success', 'Jadwal SPK berhasil diperbarui.');

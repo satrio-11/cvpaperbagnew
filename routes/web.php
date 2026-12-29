@@ -36,6 +36,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/jadwal-produksi', [ScheduleController::class, 'index'])->can('schedule.view')->name('schedule.index');
     Route::post('/jadwal-produksi', [ScheduleController::class, 'store'])->can('schedule.request')->name('schedule.store');
     Route::post('/jadwal-produksi/antrean', [ScheduleController::class, 'resource'])->can('production.manage')->name('schedule.resource');
+    Route::post('/jadwal-produksi/kapasitas/{resource}', [ScheduleController::class, 'capacity'])->can('production.manage')->name('schedule.capacity');
     Route::post('/jadwal-produksi/{slot}/keputusan', [ScheduleController::class, 'decide'])->can('production.manage')->name('schedule.decide');
     Route::post('/jadwal-produksi/{slot}/reschedule', [ScheduleController::class, 'reschedule'])->can('production.manage')->name('schedule.reschedule');
     Route::post('/produksi/serah-hasil/{work}', [ScheduleController::class, 'output'])->name('production.output');
@@ -74,6 +75,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/penjualan/katalog/pdf', [MasterController::class, 'catalogPdf'])->can('sales.manage')->name('catalog.pdf');
     Route::get('/penjualan/katalog/foto/{item}', [MasterController::class, 'productPhoto'])->name('catalog.photo');
     Route::get('/produksi', [ProductionController::class, 'index'])->name('production.index');
+    Route::get('/produksi/jadwal-preview', [ProductionController::class, 'schedulePreview'])->can('production.manage')->name('production.schedule.preview');
     Route::get('/produksi/kebutuhan/{need}', [ProductionController::class, 'showNeed'])->name('production.need');
     Route::get('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'create'])->name('production.create');
     Route::post('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'store'])->can('production.manage')->name('production.store');

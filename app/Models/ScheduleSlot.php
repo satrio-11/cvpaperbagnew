@@ -65,6 +65,11 @@ class ScheduleSlot extends Record
         return $this->belongsTo(WorkOrder::class);
     }
 
+    public function allocations()
+    {
+        return $this->hasMany(ScheduleAllocation::class)->orderBy('work_date');
+    }
+
     public function getLabelAttribute(): string
     {
         return ['tentative' => 'Tentatif', 'confirmed' => 'Dikonfirmasi', 'cancelled' => 'Dibatalkan'][$this->status] ?? $this->status;

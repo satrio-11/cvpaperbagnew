@@ -1522,4 +1522,174 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     recalcPo();
   }
+
+  const spkSched = document.querySelector('[data-spk-scheduler]');
+  if (spkSched) {
+    const form = spkSched.closest('form');
+    const previewUrl = spkSched.dataset.previewUrl;
+    const orderType = spkSched.dataset.orderType || 'restock';
+    const category = spkSched.dataset.category || 'paperbag';
+    const customerDue = spkSched.dataset.customerDue || '';
+    const qtyInput = form?.querySelector('[name="quantity"]');
+    const startInput = spkSched.querySelector('[data-spk-start-input]');
+    const startLabel = spkSched.querySelector('[data-spk-start-label]');
+    const matDueInput = spkSched.querySelector('[data-spk-mat-due]');
+    const readyInput = spkSched.querySelector('[data-spk-ready-input]');
+    const resInput = spkSched.querySelector('[data-spk-resource]');
+    const otInput = spkSched.querySelector('[data-spk-overtime]');
+    const openBtn = spkSched.querySelector('[data-spk-cal-open]');
+    const planBox = spkSched.querySelector('[data-spk-plan-box]');
+    const planStart = spkSched.querySelector('[data-plan-start]');
+    const planReady = spkSched.querySelector('[data-plan-ready]');
+    const planAllocs = spkSched.querySelector('[data-plan-allocations]');
+    const planWarn = spkSched.querySelector('[data-plan-due-warning]');
+    const otWrap = spkSched.querySelector('[data-plan-overtime-wrap]');
+    const otNote = spkSched.querySelector('[data-plan-overtime-note]');
+
+    const dlg = document.getElementById('dialog-spk-calendar');
+    const calLabel = dlg?.querySelector('[data-spk-cal-label]');
+    const calGrid = dlg?.querySelector('[data-spk-cal-grid]');
+    const navBtns = dlg ? [...dlg.querySelectorAll('[data-spk-cal-nav]')] : [];
+
+    let currentMonth = spkSched.dataset.currentMonth || '';
+    let reqSeq = 0;
+
+    const fmtNum = n => Math.round(Number(n) || 0).toLocaleString('id-ID');
+
+    const renderCalendar = data => {
+      if (!calGrid || !data?.days) return;
+      currentMonth = data.month;
+      if (calLabel) calLabel.textContent = data.month_label;
+      if (navBtns[0]) navBtns[0].dataset.spkCalNav = data.prev_month;
+      if (navBtns[1]) navBtns[1].dataset.spkCalNav = data.next_month;
+
+      calGrid.innerHTML = '';
+      data.days.forEach(d => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `month-day-cell spk-cal-day is-${d.tone}${d.in_month ? '' : ' is-outside'}${d.is_today ? ' is-today' : ''}${d.date === startInput?.value ? ' is-selected' : ''}`;
+        btn.dataset.pickDate = d.date;
+        btn.disabled = !d.selectable;
+
+        const top = document.createElement('div');
+        top.className = 'week-day-top';
+        const num = document.createElement('span');
+        num.className = 'month-day-num';
+        num.textContent = d.day_num;
+        top.append(num);
+        if (d.is_today) {
+          const dot = document.createElement('span');
+          dot.className = 'week-today-dot';
+          dot.textContent = 'Hari ini';
+          top.append(dot);
+        } else if (d.selectable && d.used_qty > 0) {
+          const rem = document.createElement('span');
+          rem.className = 'month-spk-dot';
+          rem.textContent = 'Sisa ' + fmtNum(d.remaining_qty);
+          top.append(rem);
+        }
+        btn.append(top);
+
+        if (!d.is_working) {
+          const txt = document.createElement('span');
+          txt.className = 'month-cap-text is-holiday';
+          txt.textContent = 'Libur';
+          btn.append(txt);
+        } else {
+          const txt = document.createElement('strong');
+          txt.className = 'month-cap-text tabular-nums';
+          txt.textContent = `${fmtNum(d.used_qty)} / ${fmtNum(d.daily_capacity)}`;
+          btn.append(txt);
+        }
+        calGrid.append(btn);
+      });
+    };
+
+    const applyPlan = plan => {
+      if (!plan) return;
+      if (startInput) startInput.value = plan.start_date;
+      if (matDueInput) matDueInput.value = plan.start_date;
+      if (startLabel) startLabel.textContent = plan.start_label;
+      if (readyInput) {
+        readyInput.min = plan.ready_date;
+        readyInput.value = plan.ready_date;
+      }
+      if (planStart) planStart.textContent = plan.start_label;
+      if (planReady) planReady.textContent = plan.ready_label;
+      if (planAllocs) {
+        planAllocs.innerHTML = '';
+        (plan.allocations || []).forEach(a => {
+          const chip = document.createElement('span');
+          chip.className = 'alloc-chip' + (a.overtime_qty > 0 ? ' is-overtime' : '');
+          chip.textContent = `${a.label}: ${fmtNum(a.quantity)} pcs` + (a.overtime_qty > 0 ? ` (+${fmtNum(a.overtime_qty)} OT)` : '');
+          planAllocs.append(chip);
+        });
+      }
+      if (planWarn) planWarn.hidden = !plan.exceeds_customer_due;
+      if (planBox) planBox.classList.toggle('is-warning', !!plan.exceeds_customer_due);
+      if (otWrap) {
+        const showOt = !!plan.needs_overtime;
+        otWrap.hidden = !showOt;
+        if (!showOt && otInput) otInput.checked = false;
+        if (otNote) {
+          otNote.textContent = plan.overtime_recommendation
+            ? `Rekomendasi lembur opsional: +${fmtNum(plan.overtime_recommendation.overtime_qty)} pcs pada ${plan.overtime_recommendation.date_label}.`
+            : (plan.uses_overtime ? `Lembur disetujui: +${fmtNum(plan.total_overtime_qty)} pcs.` : '');
+        }
+      }
+    };
+
+    const fetchPreview = async (monthOverride = null, keepReady = false) => {
+      if (!previewUrl) return;
+      const mySeq = ++reqSeq;
+      const params = new URLSearchParams({
+        quantity: String(Math.max(1, parseInt(qtyInput?.value || '1', 10) || 1)),
+        start_date: startInput?.value || '',
+        category,
+        type: orderType,
+        allow_overtime: otInput?.checked ? '1' : '0',
+      });
+      if (resInput?.value) params.set('resource_id', resInput.value);
+      if (customerDue) params.set('customer_due_date', customerDue);
+      if (monthOverride || currentMonth) params.set('month', monthOverride || currentMonth);
+
+      try {
+        const res = await fetch(`${previewUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (!res.ok || mySeq !== reqSeq) return;
+        const data = await res.json();
+        renderCalendar(data);
+        if (!keepReady) applyPlan(data.plan);
+      } catch {}
+    };
+
+    openBtn?.addEventListener('click', () => {
+      if (!dlg) return;
+      if (!dlg.open) dlg.showModal();
+      fetchPreview(currentMonth, true);
+    });
+
+    navBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.spkCalNav;
+        if (target) fetchPreview(target, true);
+      });
+    });
+
+    calGrid?.addEventListener('click', e => {
+      const cell = e.target.closest('button[data-pick-date]');
+      if (!cell || cell.disabled) return;
+      if (startInput) startInput.value = cell.dataset.pickDate;
+      currentMonth = cell.dataset.pickDate.slice(0, 7);
+      dlg?.close();
+      fetchPreview(currentMonth, false);
+    });
+
+    let qtyTimer;
+    qtyInput?.addEventListener('input', () => {
+      clearTimeout(qtyTimer);
+      qtyTimer = setTimeout(() => fetchPreview(currentMonth, false), 180);
+    });
+    resInput?.addEventListener('change', () => fetchPreview(currentMonth, false));
+    otInput?.addEventListener('change', () => fetchPreview(currentMonth, false));
+  }
 });

@@ -125,17 +125,108 @@ class ProductionController extends Controller
         $specification = MaterialRecommendation::specification($need);
         $stagePlan = Stage::planFor($need, $specification);
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
-        $schedule = ScheduleSlot::with('resource')->where('status', 'confirmed')
+        $schedule = ScheduleSlot::with(['resource', 'allocations'])->where('status', 'confirmed')
             ->when($need->type === 'custom', fn ($q) => $q->where('order_id', $need->orderLine->order_id)->where('order_version', $need->orderLine->order->version))
             ->when($need->type !== 'custom', fn ($q) => $q->where('production_request_id', $need->id))->first();
+        $resources = ScheduleResource::where('active', true)->orderBy('id')->get();
+        $capCategory = \App\Services\DailyCapacity::categoryFor($need);
+        $defaultQualityStandard = \App\Services\DailyCapacity::defaultQualityStandard($capCategory, $specification['handle'] ?? null);
+        $capacityPlan = null;
+        $calendarGrid = null;
+        if (! $schedule && $resources->isNotEmpty()) {
+            $primaryRes = $resources->first();
+            $capacityPlan = \App\Services\DailyCapacity::plan($primaryRes, (int) $need->remaining, today(), $capCategory, false, null, $need->type);
+            $calendarGrid = \App\Services\DailyCapacity::monthGrid($primaryRes, $capacityPlan['start_date']->copy()->startOfMonth(), $capacityPlan['start_date']);
+        }
 
         return view('production.create', compact(
             'need', 'bom', 'bomProducts', 'categoryTemplates', 'bomSource', 'bomSourceLabel', 'bomIsEstimate',
             'applicableBomLines', 'ambiguousMaterial', 'missingMaterials', 'stagePlan', 'materials', 'manual', 'specification',
-            'differences', 'schedule'
+            'differences', 'schedule', 'capacityPlan', 'calendarGrid', 'capCategory', 'defaultQualityStandard'
         ) + [
             'operators' => User::where('role', 'operator')->where('active', true)->get(),
-            'resources' => ScheduleResource::where('active', true)->orderBy('id')->get(),
+            'resources' => $resources,
+        ]);
+    }
+
+    public function schedulePreview(Request $r)
+    {
+        Gate::authorize('production.manage');
+        $d = $r->validate([
+            'resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'quantity' => 'required|integer|min:1|max:1000000',
+            'start_date' => 'nullable|date',
+            'month' => 'nullable|date_format:Y-m',
+            'category' => 'nullable|in:paperbag,box,spunbond',
+            'type' => 'nullable|in:custom,restock',
+            'allow_overtime' => 'nullable|boolean',
+            'customer_due_date' => 'nullable|date',
+        ]);
+
+        $resource = ! empty($d['resource_id'])
+            ? ScheduleResource::where('active', true)->findOrFail($d['resource_id'])
+            : ScheduleResource::where('active', true)->orderBy('id')->firstOrFail();
+
+        $fromDate = ! empty($d['start_date']) ? \Carbon\Carbon::parse($d['start_date'])->startOfDay() : today();
+        if ($fromDate->lt(today())) {
+            $fromDate = today();
+        }
+        $category = $d['category'] ?? 'paperbag';
+        $type = $d['type'] ?? 'restock';
+        $allowOvertime = $r->boolean('allow_overtime');
+
+        $plan = \App\Services\DailyCapacity::plan($resource, (int) $d['quantity'], $fromDate, $category, $allowOvertime, null, $type);
+        $monthAnchor = ! empty($d['month'])
+            ? \Carbon\Carbon::createFromFormat('Y-m', $d['month'])->startOfMonth()
+            : $plan['start_date']->copy()->startOfMonth();
+        $grid = \App\Services\DailyCapacity::monthGrid($resource, $monthAnchor, $plan['start_date']);
+
+        $customerDue = ! empty($d['customer_due_date']) ? \Carbon\Carbon::parse($d['customer_due_date'])->startOfDay() : null;
+        $exceedsCustomerDue = $type === 'custom' && $customerDue && $plan['ready_estimate']->gt($customerDue);
+
+        return response()->json([
+            'month' => $grid['month'],
+            'month_label' => $grid['month_label'],
+            'prev_month' => $grid['prev_month'],
+            'next_month' => $grid['next_month'],
+            'days' => array_map(fn ($day) => [
+                'date' => $day['date_string'],
+                'day_num' => $day['day_num'],
+                'in_month' => $day['in_month'],
+                'is_today' => $day['is_today'],
+                'is_selected' => $day['is_selected'],
+                'is_working' => $day['is_working'],
+                'used_qty' => $day['used_qty'],
+                'daily_capacity' => $day['daily_capacity'],
+                'remaining_qty' => $day['remaining_qty'],
+                'overtime_qty' => $day['overtime_qty'],
+                'count' => $day['count'],
+                'tone' => $day['tone'],
+                'selectable' => $day['selectable'],
+            ], $grid['days']),
+            'plan' => [
+                'start_date' => $plan['start_date']->toDateString(),
+                'start_label' => \App\Support\Format::dateShort($plan['start_date'], true),
+                'ready_date' => $plan['ready_estimate']->toDateString(),
+                'ready_label' => \App\Support\Format::dateShort($plan['ready_estimate'], true),
+                'min_working_days' => $plan['min_working_days'],
+                'needs_overtime' => $plan['needs_overtime'],
+                'uses_overtime' => $plan['uses_overtime'],
+                'total_overtime_qty' => $plan['total_overtime_qty'],
+                'overtime_recommendation' => $plan['overtime_recommendation'] ? [
+                    'date_label' => \App\Support\Format::dateShort(\Carbon\Carbon::parse($plan['overtime_recommendation']['date'])),
+                    'overtime_qty' => $plan['overtime_recommendation']['overtime_qty'],
+                ] : null,
+                'exceeds_customer_due' => $exceedsCustomerDue,
+                'customer_due_label' => $customerDue ? \App\Support\Format::dateShort($customerDue, true) : null,
+                'allocations' => array_map(fn ($a) => [
+                    'date' => $a['date'],
+                    'label' => \App\Support\Format::dateShort(\Carbon\Carbon::parse($a['date'])),
+                    'quantity' => $a['quantity'],
+                    'normal_qty' => $a['normal_qty'],
+                    'overtime_qty' => $a['overtime_qty'],
+                ], $plan['allocations']),
+            ],
         ]);
     }
 
@@ -145,7 +236,8 @@ class ProductionController extends Controller
             'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
             'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',
-            'priority' => 'required|in:normal,high', 'quality_standard' => 'required|string|min:10|max:3000',
+            'allow_overtime' => 'nullable|boolean',
+            'priority' => 'required|in:normal,high', 'quality_standard' => 'nullable|string|max:3000',
             'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->whereIn('kind', ['product', 'bom_template'])],
             'bom_revision' => 'nullable|string|size:64',
             'versi_desain' => 'nullable|integer|min:1',
@@ -156,6 +248,7 @@ class ProductionController extends Controller
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
             'stages' => 'required|array|min:2|max:5', 'stages.*' => ['required', 'string', 'distinct', Rule::in(Stage::PRODUCTION_STAGES)]]);
         $d['qc_workflow'] = 'three_checkpoints';
+        $d['allow_overtime'] = $r->boolean('allow_overtime');
         $id = (new Production($r->user()))->issue($need, $d, $d['operation_token']);
 
         return redirect()->route('production.show', $id)->with('success', 'SPK diterbitkan. Gudang dapat melihat kebutuhan bahan.');

@@ -67,7 +67,7 @@
         @if($order)
             @can('order.read', $order)
                 @if(auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private'))
-                    <a class="btn btn-outline" href="{{ route('production.need', $work->productionRequest) }}"><x-icon name="link"/>Kebutuhan {{ $work->productionRequest->number }}</a>
+                    <a class="btn btn-outline" href="{{ route('production.need', $work->productionRequest) }}"><x-icon name="link"/>Detail kebutuhan</a>
                 @else
                     <a class="btn btn-outline" href="{{ route('orders.show', $order) }}"><x-icon name="link"/>Pesanan {{ $order->number }}</a>
                 @endif
@@ -75,7 +75,6 @@
         @endif
         @can('production.print')
             <a class="btn btn-outline" href="{{ route('documents.show', ['work', $work->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak SPK</a>
-            <a class="btn btn-outline" href="{{ route('documents.show', ['work', $work->id, 'pdf' => 1]) }}"><x-icon name="download"/>Unduh PDF</a>
         @endcan
     </div>
 </div>
@@ -83,7 +82,7 @@
 {{-- Kartu Ringkasan Horizontal --}}
 <div class="summary-strip section-gap" aria-label="Ringkasan SPK">
     <div class="summary-kpi">
-        <small>Target SPK</small>
+        <small>Target</small>
         <strong>{{ $work->quantity }} pcs</strong>
         @if($work->replacement_quantity > 0)<span class="subtext">+{{ $work->replacement_quantity }} pengganti</span>@endif
     </div>
@@ -91,29 +90,27 @@
         <small>Lolos QC</small>
         <strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs</strong>
         @if($pendingQcTotal > 0 || $reworkTotal > 0)
-            <span class="subtext">{{ $pendingQcTotal }} antrean QC · {{ $reworkTotal }} rework</span>
+            <span class="subtext">{{ $pendingQcTotal }} antrean · {{ $reworkTotal }} rework</span>
         @elseif($work->scrapped > 0)
-            <span class="subtext text-red">{{ $work->scrapped }} rusak permanen</span>
-        @else
-            <span class="subtext">QC final</span>
+            <span class="subtext text-red">{{ $work->scrapped }} rusak</span>
         @endif
     </div>
     <div class="summary-kpi">
         <small>Diterima Gudang</small>
         <strong>{{ $work->received }} pcs</strong>
-        <span class="subtext">Sisa serah {{ max(0, $work->final_passed - $work->received) }} pcs</span>
+        @if($work->final_passed > $work->received)
+            <span class="subtext">Sisa {{ $work->final_passed - $work->received }} pcs</span>
+        @endif
     </div>
     <div class="summary-kpi">
         <small>Jadwal</small>
-        <strong>{{ $work->start_date->translatedFormat('d M') }} – {{ $work->due_date->translatedFormat('d M Y') }}</strong>
-        @if($work->scheduleSlot?->resource)<span class="subtext">{{ $work->scheduleSlot->resource->name }}</span>@endif
-        @if($workDueAlert)<span class="subtext"><x-badge :value="$workDueAlert['text']" :tone="$workDueAlert['tone']"/></span>@endif
-        @if($matDueAlert)<span class="subtext"><x-badge :value="$matDueAlert['text']" :tone="$matDueAlert['tone']"/></span>@endif
+        <strong class="tabular-nums" title="{{ App\Support\Format::dateRange($work->start_date, $work->due_date, true) }}">{{ App\Support\Format::dateRange($work->start_date, $work->due_date) }}</strong>
+        @if($workDueAlert)<span class="subtext {{ $workDueAlert['tone'] === 'red' ? 'text-red' : '' }}">{{ $workDueAlert['text'] }}</span>@elseif($matDueAlert)<span class="subtext {{ $matDueAlert['tone'] === 'red' ? 'text-red' : '' }}">{{ $matDueAlert['text'] }}</span>@endif
     </div>
     <div class="summary-kpi">
         <small>Operator</small>
         <strong>{{ $work->operator->name }}</strong>
-        <span class="subtext">{{ $unreconciledCount > 0 ? $unreconciledCount.' bahan berselisih' : 'Rekonsiliasi seimbang' }}</span>
+        @if($unreconciledCount > 0)<span class="subtext text-red">{{ $unreconciledCount }} berselisih</span>@endif
     </div>
 </div>
 
@@ -189,23 +186,21 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-yellow"><x-icon name="box"/></span>
             <div>
-                <strong>Kebutuhan bahan awal sudah otomatis masuk ke antrean Gudang saat SPK terbit. Menunggu Gudang mengirim bahan (STB).</strong>
-                <p>Setelah Gudang mengeluarkan dokumen STB, konfirmasi terima fisik dilakukan di tab Bahan &amp; Gudang.</p>
+                <strong>Menunggu pengiriman bahan dari Gudang.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
             @can('warehouse.execute')
                 @if($work->materials->contains(fn ($m) => $m->initial_remaining > 0))
-                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-prepare-stb">Siapkan Bahan Awal (STB)</button>
+                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-prepare-stb">Siapkan bahan (STB)</button>
                 @endif
                 @if($firstPrepared = $transfersForGuide->first(fn ($t) => ! $t->issued_at && ! $t->cancelled_at))
-                    <a class="btn btn-primary" href="{{ route('transfers.show', $firstPrepared) }}">Kirim STB {{ $firstPrepared->number }}</a>
+                    <a class="btn btn-primary" href="{{ route('transfers.show', $firstPrepared) }}">Kirim {{ $firstPrepared->number }}</a>
                 @endif
             @endcan
             @can('production.manage')
-                <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Ajukan Bahan Tambahan ke Gudang</button>
+                <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Tambah bahan</button>
             @endcan
-            <a class="btn btn-outline" href="#penerimaan-bahan">Lihat Status Bahan</a>
         </div>
     @elseif($handoverAvailableGuide > 0 && auth()->user()->canAny(['production.manage', 'production.operate']))
         <div class="next-action-copy">

@@ -6,7 +6,6 @@
         <h1>Pengembalian sisa bahan (SRB)</h1>
         <p>Pengembalian dua pihak: Produksi mengajukan sisa bahan layak, stok Gudang bertambah hanya saat Gudang mengonfirmasi penerimaan fisik.</p>
     </div>
-    <a class="btn btn-outline" href="{{ route('transfers.index') }}">Serah terima bahan (STB)</a>
 </div>
 
 <section class="panel">

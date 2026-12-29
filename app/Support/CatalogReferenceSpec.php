@@ -108,10 +108,10 @@ final class CatalogReferenceSpec
 
         if (in_array('box-custom', $categories, true)
             || in_array('box-ready-stock', $categories, true)
-            || str_contains($name, 'kotak')
-            || str_contains($name, 'box')
-            || str_contains($name, 'keranjang')
-            || str_contains($name, 'parsel')) {
+            || (! str_contains($name, 'tas kertas') && (str_contains($name, 'kotak')
+                || str_contains($name, 'box')
+                || str_contains($name, 'keranjang')
+                || str_contains($name, 'parsel')))) {
             return 'box';
         }
 
@@ -206,24 +206,18 @@ final class CatalogReferenceSpec
     {
         $name = mb_strtolower($product->name);
         $categories = $product->catalog_metadata['categories'] ?? [];
-        $isBox = in_array('box-custom', $categories, true)
-            || in_array('box-ready-stock', $categories, true)
-            || str_contains($name, 'kotak')
-            || str_contains($name, 'box')
-            || str_contains($name, 'keranjang');
-        $isSpunbond = in_array('spunbond-ready-stock', $categories, true)
-            || str_contains($name, 'spunbond')
-            || str_contains($name, 'furing');
+        $isBox = self::categoryFor($product) === 'box';
+        $isSpunbond = self::categoryFor($product) === 'spunbond';
 
         if ($isBox) {
             if (str_contains($name, 'pizza')) {
                 return [
-                    'material' => 'Karton corrugated E-Flute',
+                    'material' => 'Kardus gelombang',
                     'grammage' => 300,
                     'dimensions' => '25 × 25 × 5 cm',
                     'print' => 'Cetak logo 1 warna',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Die-cut lipat kunci (tanpa laminasi)',
+                    'finishing' => 'Die-cut & lem rapi',
                 ];
             }
             if (str_contains($name, 'parfum')) {
@@ -233,7 +227,7 @@ final class CatalogReferenceSpec
                     'dimensions' => '8 × 8 × 14 cm',
                     'print' => 'Cetak custom full color',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Laminasi doff & lem samping',
+                    'finishing' => 'Laminasi doff',
                 ];
             }
             if (str_contains($name, 'bakpia')) {
@@ -244,12 +238,12 @@ final class CatalogReferenceSpec
                 };
 
                 return [
-                    'material' => 'Duplex / Ivory',
+                    'material' => 'Duplex',
                     'grammage' => 270,
                     'dimensions' => $dims,
-                    'print' => 'Cetak motif / custom 1 warna',
+                    'print' => 'Motif / tematik — 1 warna',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Lipat kunci tanpa laminasi',
+                    'finishing' => 'Die-cut & lem rapi',
                 ];
             }
             if (str_contains($name, 'parsel') || str_contains($name, 'keranjang')) {
@@ -260,84 +254,84 @@ final class CatalogReferenceSpec
                 };
 
                 return [
-                    'material' => 'Karton tebal',
+                    'material' => 'Duplex',
                     'grammage' => 350,
                     'dimensions' => $dims,
-                    'print' => 'Polos / motif custom',
+                    'print' => 'Polos',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Die-cut rakit & tekuk rapi',
+                    'finishing' => 'Die-cut & lem rapi',
                 ];
             }
             if (str_contains($name, 'mika')) {
                 return [
-                    'material' => 'Ivory kombinasi mika bening',
+                    'material' => 'Ivory',
                     'grammage' => 300,
                     'dimensions' => '20 × 12 × 10 cm',
-                    'print' => 'Cetak custom 1 warna',
+                    'print' => 'Cetak custom — 1 warna',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Jendela mika & lem samping',
+                    'finishing' => 'Die-cut & lem rapi',
                 ];
             }
             if (str_contains($name, 'e-flute')) {
                 return [
-                    'material' => 'Karton corrugated E-Flute',
+                    'material' => 'Kardus gelombang',
                     'grammage' => 350,
                     'dimensions' => '22 × 15 × 10 cm',
-                    'print' => 'Cetak custom 1 warna',
+                    'print' => 'Cetak custom — 1 warna',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Die-cut lipat standar',
+                    'finishing' => 'Die-cut & lem rapi',
                 ];
             }
             if (str_contains($name, 'kraft')) {
                 return [
-                    'material' => 'Kraft Paper',
-                    'grammage' => 275,
+                    'material' => 'Kraft cokelat',
+                    'grammage' => 200,
                     'dimensions' => '20 × 12 × 8 cm',
-                    'print' => 'Polos / cetak logo 1 warna',
+                    'print' => 'Polos',
                     'handle' => 'Tanpa tali',
-                    'finishing' => 'Die-cut lipat kunci',
+                    'finishing' => 'Die-cut & lem rapi',
                 ];
             }
 
             return [
-                'material' => 'Karton Kraft / Duplex',
-                'grammage' => 310,
+                'material' => 'Duplex',
+                'grammage' => 300,
                 'dimensions' => '20 × 15 × 10 cm',
-                'print' => 'Polos / cetak 1 warna',
+                'print' => 'Polos',
                 'handle' => 'Tanpa tali',
-                'finishing' => 'Die-cut lipat kunci',
+                'finishing' => 'Die-cut & lem rapi',
             ];
         }
 
         if ($isSpunbond) {
             if (str_contains($name, 'serut')) {
                 return [
-                    'material' => 'Spunbond / furing',
+                    'material' => 'Spunbond',
                     'grammage' => 75,
                     'dimensions' => '25 × 10 × 32 cm',
-                    'print' => 'Sablon 1 warna',
+                    'print' => 'Sablon — 1 warna',
                     'handle' => 'Tali serut',
-                    'finishing' => 'Jahit press / obras rapi',
+                    'finishing' => 'Jahit / press spunbond',
                 ];
             }
             if (str_contains($name, 'nasi')) {
                 return [
-                    'material' => 'Spunbond / furing',
+                    'material' => 'Spunbond',
                     'grammage' => 75,
                     'dimensions' => '22 × 22 × 25 cm',
-                    'print' => 'Sablon 1 warna',
+                    'print' => 'Sablon — 1 warna',
                     'handle' => 'Tali spunbond / pegangan furing',
-                    'finishing' => 'Press rapi & alas lebar',
+                    'finishing' => 'Jahit / press spunbond',
                 ];
             }
 
             return [
-                'material' => 'Spunbond / furing',
+                'material' => 'Spunbond',
                 'grammage' => 75,
                 'dimensions' => '25 × 10 × 35 cm',
-                'print' => 'Polos (opsi sablon 1 warna)',
+                'print' => 'Polos',
                 'handle' => 'Tali spunbond / pegangan furing',
-                'finishing' => 'Jahit press rapi',
+                'finishing' => 'Jahit / press spunbond',
             ];
         }
 
@@ -366,12 +360,12 @@ final class CatalogReferenceSpec
         $needsCord = $isArtOrLaminated || str_contains($name, 'model tutup');
 
         return [
-            'material' => $isArtOrLaminated ? 'Art Paper / Ivory' : 'Kraft Paper',
+            'material' => $isArtOrLaminated ? 'Ivory' : 'Kraft cokelat',
             'grammage' => $isArtOrLaminated ? 210 : 150,
             'dimensions' => $dims,
             'print' => $print,
             'handle' => $needsCord ? 'Tali kur' : 'Tali kertas pilin',
-            'finishing' => $isArtOrLaminated ? 'Laminasi glossy / doff' : 'Lipat & lem standar (tanpa laminasi)',
+            'finishing' => $isArtOrLaminated ? 'Laminasi glossy' : 'Tanpa laminasi',
         ];
     }
 }

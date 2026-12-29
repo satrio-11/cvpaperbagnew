@@ -2137,7 +2137,7 @@
                 "cid": 9,
                 "name": "due_date",
                 "type": "date",
-                "notnull": 1,
+                "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
             },
@@ -2274,8 +2274,8 @@
             {
                 "id": 0,
                 "seq": 0,
-                "table": "items",
-                "from": "produk_acuan_id",
+                "table": "users",
+                "from": "created_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -2294,8 +2294,8 @@
             {
                 "id": 2,
                 "seq": 0,
-                "table": "users",
-                "from": "created_by",
+                "table": "items",
+                "from": "produk_acuan_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3881,6 +3881,145 @@
             }
         ]
     },
+    "schedule_allocations": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "schedule_slot_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "work_order_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "work_date",
+                "type": "date",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "category",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": "'paperbag'",
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "normal_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "overtime_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "quantity",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "completed_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "notes",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "work_orders",
+                "from": "work_order_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "SET NULL",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "schedule_slots",
+                "from": "schedule_slot_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "CASCADE",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "schedule_allocations_work_date_index",
+                "unique": false,
+                "columns": [
+                    "work_date"
+                ]
+            },
+            {
+                "name": "schedule_allocations_schedule_slot_id_work_date_unique",
+                "unique": true,
+                "columns": [
+                    "schedule_slot_id",
+                    "work_date"
+                ]
+            }
+        ]
+    },
     "schedule_resources": {
         "columns": [
             {
@@ -3927,6 +4066,38 @@
                 "cid": 5,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "daily_capacity",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'1000'",
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "overtime_limit",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'200'",
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "work_days",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "category_capacities",
+                "type": "TEXT",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0

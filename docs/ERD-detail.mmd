@@ -406,6 +406,20 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    schedule_allocations {
+        integer id PK
+        integer schedule_slot_id FK
+        integer work_order_id FK
+        date work_date
+        varchar category
+        integer normal_qty
+        integer overtime_qty
+        integer quantity
+        integer completed_qty
+        varchar notes
+        datetime created_at
+        datetime updated_at
+    }
     schedule_resources {
         integer id PK
         varchar name
@@ -413,6 +427,10 @@ erDiagram
         tinyint_1_ active
         datetime created_at
         datetime updated_at
+        integer daily_capacity
+        integer overtime_limit
+        text work_days
+        text category_capacities
     }
     schedule_slots {
         integer id PK
@@ -575,9 +593,9 @@ erDiagram
     users |o--o{ order_revisions : "decided_by"
     users ||--o{ order_revisions : "requested_by"
     orders ||--o{ order_revisions : "order_id"
-    items |o--o{ orders : "produk_acuan_id"
-    customers ||--o{ orders : "customer_id"
     users ||--o{ orders : "created_by"
+    customers ||--o{ orders : "customer_id"
+    items |o--o{ orders : "produk_acuan_id"
     users ||--o{ output_handovers : "created_by"
     work_orders ||--o{ output_handovers : "work_order_id"
     users ||--o{ output_receipts : "received_by"
@@ -610,6 +628,8 @@ erDiagram
     stages ||--o{ qc_submissions : "stage_id"
     items ||--o{ reservations : "item_id"
     order_lines ||--o| reservations : "order_line_id"
+    work_orders |o--o{ schedule_allocations : "work_order_id"
+    schedule_slots ||--o{ schedule_allocations : "schedule_slot_id"
     users |o--o{ schedule_slots : "rescheduled_by"
     schedule_resources ||--o{ schedule_slots : "schedule_resource_id"
     orders |o--o{ schedule_slots : "order_id"

@@ -81,8 +81,8 @@ class SalesScheduleAccessTest extends TestCase
 
     public function test_custom_create_shows_queue_summary_without_sensitive_production_details(): void
     {
-        // Add a confirmed slot occupying today through +5 days
-        ScheduleSlot::create([
+        // Add a confirmed slot whose daily allocations fill today through +5 days (1,000 pcs/day)
+        $busySlot = ScheduleSlot::create([
             'schedule_resource_id' => $this->resource->id,
             'start_date' => today(),
             'end_date' => today()->addDays(5),
@@ -92,6 +92,16 @@ class SalesScheduleAccessTest extends TestCase
             'confirmed_by' => $this->users['production']->id,
             'reason' => 'Slot rahasia internal',
         ]);
+        for ($d = 0; $d <= 5; $d++) {
+            $busySlot->allocations()->create([
+                'work_date' => today()->addDays($d)->toDateString(),
+                'category' => 'paperbag',
+                'normal_qty' => 1000,
+                'overtime_qty' => 0,
+                'quantity' => 1000,
+            ]);
+        }
+        $this->resource->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
         // Add a cancelled slot that must NOT appear or affect count
         ScheduleSlot::create([
             'schedule_resource_id' => $this->resource->id,

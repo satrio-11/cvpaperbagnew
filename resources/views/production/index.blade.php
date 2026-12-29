@@ -95,14 +95,14 @@
         </select>
     </x-filter-bar>
     <div class="table-wrap">
-        <table class="work-table" aria-label="Daftar SPK produksi">
+        <table class="work-table spk-list-table" aria-label="Daftar SPK produksi">
             <thead>
                 <tr>
-                    <th>SPK &amp; Produk</th>
-                    <th>Status &amp; Prioritas</th>
-                    <th>Jadwal &amp; Operator</th>
-                    <th>Progres Mutu &amp; Serah</th>
-                    <th class="text-right">Tindakan</th>
+                    <th>Produk</th>
+                    <th>Jadwal</th>
+                    <th>Progres</th>
+                    <th>Status</th>
+                    <th class="text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -113,15 +113,25 @@
                     $scrapProposed = $work->stages->sum(fn ($s) => $s->submissions->sum('scrap_proposed'));
                     $listQuery = request()->only(['q', 'status', 'page']);
                     $showUrl = route('production.show', ['work' => $work, 'list' => $listQuery]);
+                    $workDueAlert = App\Support\DeadlineAlert::forDate($work->due_date, $work->status === 'closed');
+                    $matDueAlert = $work->status === 'materials' ? App\Support\DeadlineAlert::forDate($work->scheduleSlot?->material_due_date, false, 'Bahan') : null;
                 @endphp
                 <tr>
                     <td>
-                        <a class="document-link" href="{{ $showUrl }}">{{ $work->number }}</a>
-                        @if($work->priority === 'high')
-                            <x-badge value="Prioritas tinggi" tone="red"/>
-                        @endif
-                        <div class="work-table-title">{{ \Illuminate\Support\Str::limit($work->productionRequest->item->name, 42) }}</div>
+                        <a class="schedule-product-name" href="{{ $showUrl }}" title="{{ $work->productionRequest->item->name }}">{{ $work->productionRequest->item->name }}</a>
+                        <span class="subtext">{{ $work->number }}@if($work->priority === 'high') · <span class="text-red">Prioritas tinggi</span>@endif</span>
                     </td>
+                    <td>
+                        <span class="tabular-nums schedule-date-range" title="{{ App\Support\Format::dateRange($work->start_date, $work->due_date, true) }}">{{ App\Support\Format::dateRange($work->start_date, $work->due_date) }}</span>
+                        @php
+                            $scheduleAlerts = array_filter([$workDueAlert, $matDueAlert]);
+                            $alertIsRed = collect($scheduleAlerts)->contains(fn ($a) => $a['tone'] === 'red');
+                        @endphp
+                        @if($scheduleAlerts)
+                            <span class="subtext {{ $alertIsRed ? 'text-red' : '' }}">{{ collect($scheduleAlerts)->pluck('text')->join(' · ') }}</span>
+                        @endif
+                    </td>
+                    <td class="tabular-nums">{{ $work->final_passed }} / {{ $work->quantity }} pcs</td>
                     <td>
                         <x-badge :value="$work->label" :tone="match(true) {
                             $work->status === 'closed' => 'gray',
@@ -131,22 +141,8 @@
                             default => 'blue',
                         }"/>
                     </td>
-                    <td>
-                        @php
-                            $workDueAlert = App\Support\DeadlineAlert::forDate($work->due_date, $work->status === 'closed');
-                            $matDueAlert = $work->status === 'materials' ? App\Support\DeadlineAlert::forDate($work->scheduleSlot?->material_due_date, false, 'Bahan') : null;
-                        @endphp
-                        <strong>{{ $work->operator->name }}</strong>
-                        <span class="subtext">{{ $work->start_date->format('d/m') }} – {{ $work->due_date->format('d/m/Y') }}</span>
-                        @if($workDueAlert)<span class="subtext"><x-badge :value="$workDueAlert['text']" :tone="$workDueAlert['tone']"/></span>@endif
-                        @if($matDueAlert)<span class="subtext"><x-badge :value="$matDueAlert['text']" :tone="$matDueAlert['tone']"/></span>@endif
-                    </td>
-                    <td>
-                        <strong>{{ $work->final_passed }} / {{ $work->quantity }} pcs</strong>
-                        <div class="progress-track table-progress"><div class="progress-fill {{ $work->received >= $work->quantity ? 'complete' : '' }}" style="width:{{ min(100, $work->quantity > 0 ? $work->received / $work->quantity * 100 : 0) }}%"></div></div>
-                    </td>
                     <td class="text-right">
-                        <a class="btn btn-outline btn-sm" style="white-space:nowrap" href="{{ $showUrl }}">Buka <x-icon name="arrow"/></a>
+                        <a class="btn btn-outline btn-sm" style="white-space:nowrap" href="{{ $showUrl }}">Buka</a>
                     </td>
                 </tr>
             @empty

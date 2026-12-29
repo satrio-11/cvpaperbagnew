@@ -20,14 +20,13 @@
 {{-- BLOK 1: Keterangan & Aksi Bahan ke/dari Gudang --}}
 <section class="action-strip" id="aksi-bahan-gudang" aria-label="Aksi bahan ke dan dari Gudang">
     <div>
-        <strong>Kebutuhan bahan awal otomatis diteruskan ke antrean Gudang saat SPK terbit.</strong>
-        <p class="subtext">Gunakan tombol tindakan sejajar untuk meminta tambahan bahan, mengonfirmasi terima STB, atau mengembalikan sisa bahan layak (SRB).</p>
+        <strong>Pengiriman &amp; penerimaan bahan (STB)</strong>
     </div>
     <div class="action-strip-buttons">
         @can('production.manage')
-            @if($work->status !== 'closed' && ! $work->isHeld())
+            @if($work->status !== 'closed' && ! $work->isHeld() && $work->status !== 'materials')
                 <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">
-                    <x-icon name="plus"/>Ajukan Bahan Tambahan ke Gudang
+                    <x-icon name="plus"/>Tambah bahan
                 </button>
             @endif
         @endcan
@@ -61,14 +60,13 @@
     </div>
 </section>
 
-{{-- BLOK 2: Tabel Lebar Penuh Kebutuhan Bahan SPK --}}
+{{-- BLOK 2: Tabel Ringkas Kebutuhan Bahan SPK --}}
 <section class="panel" id="kebutuhan-bahan-spk">
     <div class="panel-header">
         <div>
-            <h2>Kebutuhan &amp; Status Penerimaan Bahan SPK</h2>
-            <p>Perbandingan kebutuhan awal, tambahan, pengeluaran Gudang, penerimaan fisik Produksi, dan kekurangan aktif.</p>
+            <h2>Kebutuhan bahan SPK</h2>
         </div>
-        <span class="count-pill">{{ $work->materials->count() }} jenis bahan</span>
+        <span class="count-pill">{{ $work->materials->count() }} bahan</span>
     </div>
 
     @if($transitShortfalls->isNotEmpty())
@@ -84,15 +82,14 @@
     @endif
 
     <div class="table-wrap">
-        <table class="work-table">
+        <table class="work-table spk-mat-table">
             <thead>
                 <tr>
-                    <th>Nama Bahan</th>
-                    <th class="text-right">Kebutuhan Awal</th>
-                    <th class="text-right">Tambahan</th>
-                    <th class="text-right">Dikirim Gudang</th>
-                    <th class="text-right">Diterima Produksi</th>
-                    <th>Kurang / Status</th>
+                    <th>Bahan</th>
+                    <th class="text-right">Kebutuhan</th>
+                    <th class="text-right">Dikirim</th>
+                    <th class="text-right">Diterima</th>
+                    <th>Status</th>
                 </tr>
             </thead>
             <tbody>
@@ -106,21 +103,27 @@
                 <tr>
                     <td>
                         <strong>{{ $m->item->name }}</strong>
-                        <span class="subtext">Stok bebas Gudang: {{ App\Support\Format::qty($m->item->available) }} {{ $m->item->unit }}</span>
+                        @can('warehouse.view')
+                            <span class="subtext">Stok bebas: {{ App\Support\Format::qty($m->item->available) }} {{ $m->item->unit }}</span>
+                        @endcan
                     </td>
-                    <td class="text-right">{{ App\Support\Format::qty($m->initial) }} {{ $m->item->unit }}</td>
-                    <td class="text-right">{{ App\Support\Format::qty($additionalQty) }} {{ $m->item->unit }}</td>
-                    <td class="text-right"><strong>{{ App\Support\Format::qty($m->issued) }}</strong> {{ $m->item->unit }}</td>
-                    <td class="text-right"><strong>{{ App\Support\Format::qty($receivedQty) }}</strong> {{ $m->item->unit }}</td>
+                    <td class="text-right tabular-nums">
+                        <strong>{{ App\Support\Format::qty($m->quantity) }}</strong> {{ $m->item->unit }}
+                        @if($additionalQty > 0)
+                            <span class="subtext">+{{ App\Support\Format::qty($additionalQty) }} tambahan</span>
+                        @endif
+                    </td>
+                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($m->issued) }} {{ $m->item->unit }}</td>
+                    <td class="text-right tabular-nums">{{ App\Support\Format::qty($receivedQty) }} {{ $m->item->unit }}</td>
                     <td>
                         @if($m->transit_shortfall > 0)
-                            <x-badge :value="'Kurang transit '.App\Support\Format::qty($m->transit_shortfall).' '.$m->item->unit" tone="red"/>
+                            <x-badge :value="'Kurang '.App\Support\Format::qty($m->transit_shortfall)" tone="red"/>
                         @elseif($pendingTransitQty > 0)
-                            <x-badge :value="App\Support\Format::qty($pendingTransitQty).' '.$m->item->unit.' dalam transit'" tone="yellow"/>
+                            <x-badge value="Dalam transit" tone="yellow"/>
                         @elseif($shortQty > 0)
-                            <x-badge :value="'Belum dikirim '.App\Support\Format::qty($shortQty).' '.$m->item->unit" tone="yellow"/>
+                            <x-badge value="Menunggu dikirim" tone="yellow"/>
                         @else
-                            <x-badge value="Terpenuhi di Produksi" tone="green"/>
+                            <x-badge value="Lengkap" tone="green"/>
                         @endif
                     </td>
                 </tr>
@@ -130,14 +133,14 @@
     </div>
 </section>
 
-{{-- BLOK 3: Riwayat Dokumen STB & SRB --}}
+{{-- BLOK 3: Riwayat Dokumen STB & SRB (hanya tampil bila sudah ada dokumen untuk SPK ini; riwayat global ada di menu sidebar) --}}
+@if($transfers->isNotEmpty())
 <section class="panel" id="penerimaan-bahan">
     <div class="panel-header">
         <div>
-            <h2>Riwayat Dokumen STB (Transfer Bahan Dua Pihak)</h2>
-            <p>{{ $work->requires_material_receipt ? 'SPK terkunci sampai seluruh bahan awal diterima atau diselesaikan selisih transitnya.' : 'SPK historis memakai pencatatan lama tanpa penerimaan STB dua pihak.' }}</p>
+            <h2>Riwayat STB</h2>
         </div>
-        <a class="btn-link" href="{{ route('transfers.index') }}">Semua dokumen STB</a>
+        <a class="btn-link" href="{{ route('transfers.index') }}">Semua STB</a>
     </div>
 
     @if($issuedTotal > 0)
@@ -213,14 +216,15 @@
         </table>
     </div>
 </section>
+@endif
 
+@if($returns->isNotEmpty())
 <section class="panel" id="pengembalian-sisa-bahan">
     <div class="panel-header">
         <div>
-            <h2>Riwayat Dokumen SRB (Pengembalian Sisa Material)</h2>
-            <p>Produksi mengajukan pengembalian sisa bahan layak dari saldo SPK. Mutasi stok masuk Gudang baru terjadi saat Gudang mengonfirmasi penerimaan fisik.</p>
+            <h2>Riwayat SRB</h2>
         </div>
-        <a class="btn-link" href="{{ route('returns.index') }}">Semua dokumen SRB</a>
+        <a class="btn-link" href="{{ route('returns.index') }}">Semua SRB</a>
     </div>
     <div class="table-wrap">
         <table class="work-table">
@@ -259,6 +263,7 @@
         </table>
     </div>
 </section>
+@endif
 
 {{-- Modals untuk STB Receive, Prepare STB, dan Request SRB --}}
 @foreach($transfers as $transfer)

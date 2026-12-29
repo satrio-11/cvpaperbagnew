@@ -360,12 +360,15 @@ class AffaWorkflowTest extends TestCase
             'reason' => 'Sales tidak boleh membuat jadwal',
         ])->assertForbidden();
 
-        // Production creates a slot that is immediately confirmed without a tentative step.
-        $slot = $this->schedule($a, start: 1, end: 3);
+        // Under capacity-based scheduling, overlapping orders are rejected when daily capacity is exceeded.
+        $res = ScheduleResource::first();
+        $res->update(['daily_capacity' => 50, 'overtime_limit' => 0, 'work_days' => [1, 2, 3, 4, 5, 6, 7], 'category_capacities' => ['paperbag' => 50, 'box' => 30, 'spunbond' => 40]]);
+        $slot = $this->schedule($a, start: 1, end: 1);
         $this->assertSame('confirmed', $slot->status);
         $this->assertNull($slot->expires_at);
-        $this->rejected(fn () => $this->schedule($b, start: 3, end: 4));
+        $this->rejected(fn () => $this->schedule($b, start: 1, end: 1));
         $this->assertDatabaseCount('schedule_slots', 1);
+        $res->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
 
         // Legacy tentative slot expired > 48h still cannot be confirmed.
         $legacy = ScheduleSlot::create([
