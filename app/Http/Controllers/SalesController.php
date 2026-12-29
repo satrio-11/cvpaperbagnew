@@ -774,6 +774,10 @@ class SalesController extends Controller
             $handover = \App\Models\OutputHandover::with('workOrder')->findOrFail($id);
             Gate::authorize('work.read', $handover->workOrder);
             $path = $handover->ttd_pengirim_path;
+        } elseif ($kind === 'handover-proof') {
+            $handover = \App\Models\OutputHandover::with('workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $handover->workOrder);
+            $path = $handover->bukti_serah_path;
         } elseif ($kind === 'handover-receipt-sig') {
             $receipt = \App\Models\OutputReceipt::with('handover.workOrder')->findOrFail($id);
             abort_unless($receipt->handover?->workOrder, 404);

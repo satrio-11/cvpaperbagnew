@@ -6148,3 +6148,186 @@ a.summary-kpi.schedule-kpi.is-active {
         padding-inline: 16px;
     }
 }
+
+.form-grid.three-cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+    .form-grid.three-cols {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.dashboard-metrics .stat-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 128px;
+}
+
+.dashboard-metrics .stat-number {
+    font-size: clamp(1.25rem, 1.55vw, 1.75rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-metrics.is-five .stat-number {
+    font-size: clamp(1.12rem, 1.35vw, 1.6rem);
+}
+
+.dashboard-metrics .stat-note {
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+.qc-queue-table th,
+.qc-queue-table td,
+.qc-history-table th,
+.qc-history-table td {
+    white-space: normal;
+    overflow-wrap: break-word;
+    vertical-align: middle;
+}
+
+.qc-queue-table .subtext,
+.qc-history-table .subtext {
+    display: block;
+    margin-top: 2px;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.dialog-qc {
+    max-width: 760px;
+    width: min(760px, calc(100vw - 24px));
+}
+
+.qc-inspect-form .form-grid {
+    align-items: end;
+}
+
+.qc-defect-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.qc-defect-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid #d4dde6;
+    border-radius: 999px;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    color: #24374b;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+}
+
+.qc-defect-pill input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #28846b;
+}
+
+.qc-defect-pill:has(input:checked) {
+    border-color: #28846b;
+    background: #eef7f3;
+    color: #175c48;
+    font-weight: 600;
+}
+
+.qc-defect-other {
+    margin-top: 8px;
+}
+
+.qc-inspect-form .payment-proof-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.qc-inspect-form .payment-proof-actions > * {
+    flex: 0 1 auto;
+}
+
+.qc-history-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.qc-history-table th {
+    line-height: 1.3;
+    padding: 10px 10px;
+}
+
+.qc-history-table td {
+    padding: 12px 10px;
+}
+
+.qc-history-table th:first-child,
+.qc-history-table td:first-child {
+    padding-left: 18px;
+    width: 24%;
+}
+
+.qc-history-table th:nth-child(2),
+.qc-history-table td:nth-child(2) {
+    width: 17%;
+}
+
+.qc-history-table th:nth-child(3),
+.qc-history-table td:nth-child(3) {
+    width: 11%;
+}
+
+.qc-history-table th:nth-child(4),
+.qc-history-table td:nth-child(4),
+.qc-history-table th:nth-child(5),
+.qc-history-table td:nth-child(5) {
+    width: 9%;
+}
+
+.qc-history-table th:nth-child(6),
+.qc-history-table td:nth-child(6) {
+    width: 10%;
+}
+
+.qc-history-table :is(td:nth-child(4), td:nth-child(5), td:nth-child(6)) .badge,
+.qc-history-table :is(td:nth-child(4), td:nth-child(5), td:nth-child(6)) strong {
+    white-space: nowrap;
+}
+
+.qc-history-table th:last-child,
+.qc-history-table td:last-child {
+    padding-right: 18px;
+    width: 20%;
+}
+
+.qc-history-table .table-actions {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+}
+
+.qc-history-table .table-actions .btn {
+    white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+    .qc-history-table .table-actions {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 960px) {
+    .qc-history-table {
+        table-layout: auto;
+    }
+}

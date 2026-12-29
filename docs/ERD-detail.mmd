@@ -288,6 +288,7 @@ erDiagram
         datetime created_at
         datetime updated_at
         varchar ttd_pengirim_path
+        varchar bukti_serah_path
     }
     output_receipts {
         integer id PK
@@ -416,6 +417,11 @@ erDiagram
         datetime created_at
         datetime updated_at
         varchar bukti_qc_path
+        varchar number
+        integer remaining_after
+        integer rework_qty
+        integer scrap_proposed_qty
+        text scrap_reason
     }
     qc_submissions {
         integer id PK

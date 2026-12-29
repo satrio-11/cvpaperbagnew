@@ -13,6 +13,7 @@ use App\Services\Production;
 use App\Services\Scheduling;
 use App\Support\Format;
 use App\Support\ProductionStatus;
+use App\Support\SampleHandoverProof;
 use App\Support\SignatureStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -441,6 +442,25 @@ class ScheduleController extends Controller
         return back()->with('success', 'Jadwal SPK berhasil diperbarui.');
     }
 
+    public function sampleOutputProof(Request $request, WorkOrder $work)
+    {
+        abort_unless(SampleHandoverProof::enabled(), 403);
+        $user = $request->user();
+        abort_unless(
+            $user->can('production.manage') || ($user->can('production.operate') && (int) $work->operator_id === (int) $user->id),
+            403
+        );
+        $quantity = max(0, (int) $request->query('quantity', 0));
+        $notes = (string) $request->query('notes', '');
+        $png = SampleHandoverProof::forPickupRequest($work, $quantity, $notes, $user->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleHandoverProof::filename('pickup', $work).'"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
     public function output(Request $request, WorkOrder $work)
     {
         $data = $request->validate([
@@ -448,16 +468,27 @@ class ScheduleController extends Controller
             'quantity' => 'required|integer|min:1|max:1000000',
             'notes' => 'required|string|min:5|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
+            'bukti_serah' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/sth-out');
+        $proofPath = $request->file('bukti_serah')?->store('sth-handovers', 'local');
+        if ($request->hasFile('bukti_serah') && ! $proofPath) {
+            if ($signaturePath) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_serah' => 'Bukti selesai & penjemputan gagal disimpan. Unggah kembali.']);
+        }
         try {
-            $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath);
+            $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath, $proofPath);
         } finally {
             if ($signaturePath && ! OutputHandover::where('ttd_pengirim_path', $signaturePath)->exists()) {
                 Storage::disk('local')->delete($signaturePath);
             }
+            if ($proofPath && ! OutputHandover::where('bukti_serah_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
         }
 
-        return redirect()->route('documents.show', ['output', $id])->with('success', 'Serah hasil diajukan, menunggu pemeriksaan dan penerimaan Gudang.');
+        return redirect()->route('documents.show', ['output', $id])->with('success', 'Produksi menyatakan selesai dan permintaan jemput (STH) telah dikirim ke Gudang.');
     }
 }

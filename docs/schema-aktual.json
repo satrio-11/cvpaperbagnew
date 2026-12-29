@@ -2743,6 +2743,14 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "bukti_serah_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -3983,6 +3991,46 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "number",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "remaining_after",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 13,
+                "name": "rework_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 14,
+                "name": "scrap_proposed_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 15,
+                "name": "scrap_reason",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -4007,7 +4055,15 @@
                 "match": "NONE"
             }
         ],
-        "indexes": []
+        "indexes": [
+            {
+                "name": "qc_inspections_number_unique",
+                "unique": true,
+                "columns": [
+                    "number"
+                ]
+            }
+        ]
     },
     "qc_submissions": {
         "columns": [

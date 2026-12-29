@@ -39,6 +39,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/jadwal-produksi/kapasitas/{resource}', [ScheduleController::class, 'capacity'])->can('production.manage')->name('schedule.capacity');
     Route::post('/jadwal-produksi/{slot}/keputusan', [ScheduleController::class, 'decide'])->can('production.manage')->name('schedule.decide');
     Route::post('/jadwal-produksi/{slot}/reschedule', [ScheduleController::class, 'reschedule'])->can('production.manage')->name('schedule.reschedule');
+    Route::get('/produksi/serah-hasil/{work}/contoh-bukti', [ScheduleController::class, 'sampleOutputProof'])->name('production.output.sample-proof');
     Route::post('/produksi/serah-hasil/{work}', [ScheduleController::class, 'output'])->name('production.output');
     Route::get('/katalog/impor', [WorkflowController::class, 'catalog'])->can('products.manage')->name('catalog.import');
     Route::post('/katalog/impor', [WorkflowController::class, 'import'])->can('products.manage')->name('catalog.import.apply');
@@ -93,6 +94,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/produksi/revisi/{revision}', [ProductionController::class, 'decideRevision'])->can('production.manage')->name('revisions.decide');
     Route::post('/produksi/tahap/{stage}/{action}', [ProductionController::class, 'stageAction'])->can('production.operate')->name('stages.action');
     Route::get('/produksi/qc', [ProductionController::class, 'quality'])->name('quality.index');
+    Route::match(['get', 'post'], '/produksi/qc/{submission}/lembar-preview', [ProductionController::class, 'previewQc'])->can('quality.manage')->name('quality.preview');
     Route::get('/produksi/qc/{submission}/contoh-bukti', [ProductionController::class, 'sampleQcProof'])->can('quality.manage')->name('quality.sample-proof');
     Route::post('/produksi/qc/{submission}/{action}', [ProductionController::class, 'qcAction'])->name('quality.action');
     Route::post('/produksi/bahan/{material}/realisasi', [ProductionController::class, 'reconcile'])->can('production.operate')->name('materials.reconcile');
@@ -115,6 +117,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/gudang/bahan-tambahan/{addition}/contoh-bukti', [WarehouseController::class, 'sampleAdditionProof'])->can('warehouse.execute')->name('warehouse.material.addition.sample-proof');
     Route::post('/gudang/bahan-tambahan/{addition}/stb-preview', [WarehouseController::class, 'previewAdditionStb'])->can('warehouse.execute')->name('warehouse.material.addition.preview');
     Route::post('/gudang/bahan-tambahan/{addition}', [WarehouseController::class, 'issueAddition'])->can('warehouse.execute')->name('warehouse.material.addition');
+    Route::get('/gudang/hasil/{work}/contoh-bukti', [WarehouseController::class, 'sampleOutputProof'])->can('warehouse.execute')->name('warehouse.output.sample-proof');
     Route::post('/gudang/hasil/{work}', [WarehouseController::class, 'output'])->can('warehouse.execute')->name('warehouse.output');
     Route::get('/gudang/pengeluaran/{order}/contoh-bukti', [WarehouseController::class, 'sampleDispatchProof'])->can('sales.ship')->name('warehouse.ship.sample-proof');
     Route::post('/gudang/pengeluaran/{order}', [WarehouseController::class, 'ship'])->can('sales.ship')->name('warehouse.ship');

@@ -16,6 +16,7 @@ class OrderTimeline
         $targetTotal = (int) $need->quantity;
         $plannedTotal = (int) $works->sum('quantity');
         $finalPassed = (int) $works->sum('final_passed');
+        $submitted = (int) $works->sum(fn ($w) => $w->outputHandovers->sum('quantity'));
         $received = (int) $works->sum('received');
         $pendingQc = (int) $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->pending));
         $rework = (int) $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->rework));
@@ -100,12 +101,14 @@ class OrderTimeline
             'key' => 'handover',
             'label' => '7. Serah hasil ke Gudang',
             'state' => $received >= $targetTotal && $targetTotal > 0 ? 'done'
-                : ($finalPassed > $received ? 'active' : 'waiting'),
-            'detail' => $works->isEmpty()
-                ? 'Menunggu hasil QC akhir'
-                : ($received > 0 || $finalPassed > 0
-                    ? Format::qty($received).'/'.Format::qty($targetTotal).' pcs diterima Gudang'
-                    : 'Belum ada serah hasil'),
+                : ($finalPassed > $received || $submitted > $received ? 'active' : 'waiting'),
+            'detail' => match (true) {
+                $works->isEmpty() => 'Menunggu hasil QC akhir',
+                $received >= $targetTotal && $targetTotal > 0 => Format::qty($received).'/'.Format::qty($targetTotal).' pcs diterima Gudang',
+                $submitted > $received => 'STH diajukan · Menunggu Gudang jemput ('.Format::qty($received).'/'.Format::qty($targetTotal).' pcs)',
+                $finalPassed > 0 => 'Di area Produksi · Ajukan jemput (STH)',
+                default => 'Belum ada serah hasil',
+            },
             'time' => null,
         ];
 

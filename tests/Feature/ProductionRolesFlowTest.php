@@ -244,6 +244,8 @@ class ProductionRolesFlowTest extends TestCase
             ->assertSee($work->number)
             ->assertSee('100 pcs belum diperiksa');
 
+        config(['app.demo_mode' => true, 'app.expo_quick_login' => true]);
+
         $this->actingAs($this->users['qc'])
             ->post(route('quality.action', [$submission2, 'inspect']), [
                 'operation_token' => $this->token(),
@@ -254,6 +256,7 @@ class ProductionRolesFlowTest extends TestCase
                 'notes' => 'Perbaiki 6 pcs, 4 pcs usul rusak',
                 'propose_scrap_qty' => 4,
                 'scrap_reason' => 'Kertas sobek di sudut lipatan',
+                'bukti_qc' => UploadedFile::fake()->image('qc-partial-1.png'),
                 'from_queue' => 1,
             ])
             ->assertSessionHasNoErrors()
@@ -313,6 +316,7 @@ class ProductionRolesFlowTest extends TestCase
                 'operation_token' => $this->token(),
                 'checked_qty' => 10,
                 'failed' => 0,
+                'bukti_qc' => UploadedFile::fake()->image('qc-rework.png'),
                 'from_queue' => 1,
             ])
             ->assertRedirect(route('quality.index'));
@@ -335,6 +339,7 @@ class ProductionRolesFlowTest extends TestCase
                         'operation_token' => $this->token(),
                         'checked_qty' => 100,
                         'failed' => 0,
+                        'bukti_qc' => UploadedFile::fake()->image('qc-stage-'.$st->id.'.png'),
                     ])
                     ->assertRedirect();
             }

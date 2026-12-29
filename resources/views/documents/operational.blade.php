@@ -1,8 +1,9 @@
 @extends('documents.layout')
 @php($authorization = $kind === 'pickup' ? $document->printedPickupAuthorization : null)
-@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'material-delivery'=>'Pengiriman bahan kolektif', 'return'=>'Pengembalian sisa bahan (SRB)', 'output'=>'Serah hasil produksi'][$kind])
+@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'material-delivery'=>'Pengiriman bahan kolektif', 'return'=>'Pengembalian sisa bahan (SRB)', 'output'=>'Serah hasil produksi', 'qc'=>'Lembar Hasil Pemeriksaan QC'][$kind])
 @section('document-number', match($kind) {
     'transfer', 'material-delivery', 'return', 'output' => $document->number,
+    'qc' => $document->document_number,
     'pickup' => $authorization?->data['number'] ?? 'Arsip pesanan '.$document->number,
     default => 'SPD-'.$document->number.'-V'.$document->version,
 })
@@ -11,7 +12,7 @@
 @php($outSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
 @php($lastOutRec = $document->receipts->last())
 @php($recSig = App\Support\SignatureStorage::dataUri($lastOutRec?->ttd_penerima_path))
-<p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }}</p><p>Diajukan {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Jumlah hasil baik: {{ $document->quantity }} pcs · Belum diterima Gudang: {{ $document->remaining }} pcs</p><p>{{ $document->notes }}</p><table><thead><tr><th>Penerimaan fisik</th><th>Petugas Gudang</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody>@foreach($document->receipts as $receipt)<tr><td>{{ $receipt->created_at->format('d/m/Y H:i') }}</td><td>{{ $receipt->receiver->name }}</td><td>{{ $receipt->quantity }} pcs</td><td>{{ $receipt->notes }}</td></tr>@endforeach</tbody></table><div class="signatures"><div>Penyerah Produksi<span class="sig-slot">@if($outSig)<img src="{{ $outSig }}" alt="Tanda tangan Penyerah Produksi">@endif</span><strong>{{ $document->creator->name }}</strong><span>{{ $document->created_at->format('d/m/Y H:i') }} WIB</span></div><div>Penerima Gudang<span class="sig-slot">@if($recSig)<img src="{{ $recSig }}" alt="Tanda tangan Penerima Gudang">@endif</span><strong>{{ $lastOutRec?->receiver->name ?? '________________' }}</strong>@if($lastOutRec)<span>{{ $lastOutRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
+<p><strong>SPK {{ $document->workOrder->number }}</strong> · {{ $document->workOrder->productionRequest->item->name }}</p><p>Diajukan {{ $document->creator->name }} · {{ $document->created_at->format('d/m/Y H:i') }}<br>Jumlah hasil baik: {{ $document->quantity }} pcs · Menunggu jemput Gudang: {{ $document->remaining }} pcs</p><p>{{ $document->notes }}@if($document->bukti_serah_path)<br><strong>Lampiran:</strong> Bukti selesai &amp; permintaan jemput Produksi terlampir.@endif @if($lastOutRec?->bukti_terima_path)<br><strong>Lampiran Gudang:</strong> Bukti terima fisik hasil produksi terlampir.@endif</p><table><thead><tr><th>Penerimaan fisik</th><th>Petugas Gudang</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody>@foreach($document->receipts as $receipt)<tr><td>{{ $receipt->created_at->format('d/m/Y H:i') }}</td><td>{{ $receipt->receiver->name }}</td><td>{{ $receipt->quantity }} pcs</td><td>{{ $receipt->notes }}</td></tr>@endforeach</tbody></table><div class="signatures"><div>Penyerah Produksi<span class="sig-slot">@if($outSig)<img src="{{ $outSig }}" alt="Tanda tangan Penyerah Produksi">@endif</span><strong>{{ $document->creator->name }}</strong><span>{{ $document->created_at->format('d/m/Y H:i') }} WIB</span></div><div>Penerima Gudang<span class="sig-slot">@if($recSig)<img src="{{ $recSig }}" alt="Tanda tangan Penerima Gudang">@endif</span><strong>{{ $lastOutRec?->receiver->name ?? '________________' }}</strong>@if($lastOutRec)<span>{{ $lastOutRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @elseif($kind === 'transfer')
 @php($stbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
 @php($lastStbRec = $document->lines->flatMap->receipts->sortBy('id')->last())
@@ -86,6 +87,8 @@
 </tbody></table>
 <div class="note">{{ $document->notes ?: ($document->is_additional && $document->additional_reason ? 'Pengiriman tambahan: '.$document->additional_reason : 'Daftar pengiriman kolektif bahan baku dari Gudang ke Area Produksi.') }}</div>
 <div class="signatures"><div>Penyerah Gudang<span class="sig-slot">@if($delivSig)<img src="{{ $delivSig }}" alt="Tanda tangan Penyerah Gudang">@endif</span><strong>{{ $document->dispatcher?->name ?? $document->assignee?->name ?? '________________' }}</strong>@if($document->dispatched_at)<span>{{ $document->dispatched_at->format('d/m/Y H:i') }} WIB</span>@endif</div><div>Penerima Produksi<span class="sig-slot">@if($delivInSig)<img src="{{ $delivInSig }}" alt="Tanda tangan Penerima Produksi">@endif</span><strong>{{ $spkReceivers->isNotEmpty() ? $spkReceivers->implode(', ') : '________________' }}</strong>@if($lastDelivRec)<span>{{ $lastDelivRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
+@elseif($kind === 'qc')
+@include('documents.qc-body')
 @elseif($kind === 'return')
 @php($srbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
 @php($lastSrbRec = $document->lines->flatMap->receipts->sortBy('id')->last())

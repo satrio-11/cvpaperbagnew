@@ -1163,14 +1163,14 @@ class OperationalFlowTest extends TestCase
             'operation_token' => $this->token(), 'quantity' => 20, 'notes' => 'Hasil cetak siap diperiksa.',
         ])->assertSessionHas('success', 'Hasil masuk antrean pemeriksaan Staf QC.');
         $inspect = route('quality.action', [$stage->submissions()->first(), 'inspect']);
-        $inspection = ['operation_token' => $this->token(), 'passed' => 12, 'failed' => 0, 'from_queue' => 1];
+        $inspection = ['operation_token' => $this->token(), 'passed' => 12, 'failed' => 0, 'bukti_qc' => UploadedFile::fake()->image('qc-1.png'), 'from_queue' => 1];
         $this->post($inspect, $inspection)->assertForbidden();
 
         $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('20 pcs belum diperiksa')
             ->assertSee('Hasil cetak siap diperiksa.')->assertSee($inspect, false);
         $this->post($inspect, $inspection)->assertRedirect($queue);
         $this->get($queue)->assertOk()->assertSee('8 pcs belum diperiksa');
-        $this->post($inspect, ['operation_token' => $this->token(), 'passed' => 8, 'failed' => 0, 'from_queue' => 1])->assertRedirect($queue);
+        $this->post($inspect, ['operation_token' => $this->token(), 'passed' => 8, 'failed' => 0, 'bukti_qc' => UploadedFile::fake()->image('qc-2.png'), 'from_queue' => 1])->assertRedirect($queue);
         $this->get($queue)->assertOk()->assertSee('Antrean QC kosong')->assertDontSee($inspect, false);
         $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee($startFinal, false);
     }

@@ -31,7 +31,7 @@ class ProductionController extends Controller
         $filters = $r->validate([
             'tab' => 'nullable|in:spk,needs,jadwal',
             'q' => 'nullable|string|max:100',
-            'status' => 'nullable|in:needs,open,materials,ready,running,qc,rework,scrap,handover,closed',
+            'status' => 'nullable|in:needs,open,active,materials,ready,running,qc,rework,scrap,troubled,handover,closed',
             'view' => 'nullable|in:week,month',
             'week' => 'nullable|date',
             'month' => 'nullable|date_format:Y-m',
@@ -77,10 +77,16 @@ class ProductionController extends Controller
                     ->orWhereHas('productionRequest.orderLine.order', fn ($order) => $order->where('number', 'like', $like)));
             })
             ->when($status === 'open', fn ($q) => $q->where('status', '!=', 'closed'))
+            ->when($status === 'active', fn ($q) => $q->whereIn('status', ['ready', 'running']))
             ->when(in_array($status, ['materials', 'ready', 'running', 'closed'], true), fn ($q) => $q->where('status', $status))
             ->when($status === 'qc', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages', fn ($s) => $s->where('requires_qc', true)->whereHas('submissions', fn ($sub) => $sub->whereColumn('quantity', '>', 'reviewed'))))
             ->when($status === 'rework', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))
             ->when($status === 'scrap', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)))
+            ->when($status === 'troubled', fn ($q) => $q->where('status', '!=', 'closed')->where(fn ($t) => $t
+                ->whereDate('due_date', '<', today())
+                ->orWhereRaw('replacement_quantity < COALESCE((SELECT SUM(qs.scrapped) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id), 0)')
+                ->orWhereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)
+                    ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)'))))
             ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)'));
 
         $works = ($activeTab === 'jadwal' ? $worksQuery->orderBy('start_date')->orderBy('due_date') : $worksQuery->latest())
@@ -182,10 +188,26 @@ class ProductionController extends Controller
                 ->values();
         }
 
+        $reworkTasks = $activeTab === 'spk'
+            ? QcSubmission::with([
+                'stage.workOrder.productionRequest.item',
+                'stage.workOrder.operator',
+                'inspections',
+                'reworks',
+            ])
+                ->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')
+                ->whereHas('stage.workOrder', fn ($wq) => $wq->where('status', '!=', 'closed')
+                    ->when($indexUser->role === 'operator', fn ($opQ) => $opQ->where('operator_id', $indexUser->id)))
+                ->latest('id')
+                ->get()
+                ->filter(fn ($sub) => $sub->availableForRework() > 0)
+                ->values()
+            : collect();
+
         return view('production.index', compact(
             'works', 'needs', 'needSlots', 'revisions', 'activeTab', 'status',
             'resources', 'primaryResource', 'capacitySettings', 'showLineColumn',
-            'calendarView', 'monthAnchor', 'weekStart', 'selectedDate', 'calendarDays', 'periodLabel', 'pendingDeliveries'
+            'calendarView', 'monthAnchor', 'weekStart', 'selectedDate', 'calendarDays', 'periodLabel', 'pendingDeliveries', 'reworkTasks'
         ));
     }
 
@@ -464,11 +486,44 @@ class ProductionController extends Controller
     {
         Gate::authorize('quality.manage');
         if ($r->boolean('history')) {
-            $inspections = QcInspection::with(['submission.stage.workOrder', 'inspector'])->latest('id')->paginate(15)->withQueryString();
+            $filters = $r->validate([
+                'filter' => 'nullable|in:all,rework,scrap,final_today',
+                'q' => 'nullable|string|max:100',
+            ]);
+            $filter = $filters['filter'] ?? 'all';
+            $search = trim((string) ($filters['q'] ?? ''));
+            $inspections = QcInspection::with([
+                'submission.stage.workOrder.productionRequest.item',
+                'submission.stage.workOrder.operator',
+                'submission.reworks',
+                'submission.submitter',
+                'inspector',
+            ])
+                ->when($filter === 'rework', fn ($q) => $q->whereHas('submission', fn ($sub) => $sub
+                    ->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))
+                ->when($filter === 'scrap', fn ($q) => $q->whereHas('submission', fn ($sub) => $sub->where('scrap_proposed', '>', 0)))
+                ->when($filter === 'final_today', fn ($q) => $q->whereDate('created_at', today())
+                    ->whereHas('submission.stage', fn ($st) => $st->where('is_final', true)))
+                ->when($search !== '', function ($q) use ($search) {
+                    $like = '%'.$search.'%';
+                    $q->where(fn ($match) => $match
+                        ->where('number', 'like', $like)
+                        ->orWhereHas('submission.stage.workOrder', fn ($w) => $w->where('number', 'like', $like))
+                        ->orWhereHas('submission.stage.workOrder.productionRequest.item', fn ($i) => $i->where('name', 'like', $like)));
+                })
+                ->latest('id')
+                ->paginate(15)
+                ->withQueryString();
 
-            return view('production.quality-history', compact('inspections'));
+            return view('production.quality-history', compact('inspections', 'filter', 'search'));
         }
-        $queue = QcSubmission::with(['stage.workOrder.productionRequest.item', 'stage.workOrder.productionRequest.orderLine.order', 'stage.workOrder.agreement', 'stage.workOrder.operator'])
+        $queue = QcSubmission::with([
+            'stage.workOrder.productionRequest.item',
+            'stage.workOrder.productionRequest.orderLine.order',
+            'stage.workOrder.agreement',
+            'stage.workOrder.operator',
+            'submitter',
+        ])
             ->whereHas('stage', fn ($q) => $q->where('requires_qc', true)->whereHas('workOrder', fn ($w) => $w->where('status', '!=', 'closed')))
             ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 
@@ -477,15 +532,68 @@ class ProductionController extends Controller
         return view('production.quality', compact('queue', 'waiting'));
     }
 
+    public function previewQc(Request $r, QcSubmission $submission)
+    {
+        Gate::authorize('quality.manage');
+        $submission->loadMissing([
+            'stage.workOrder.productionRequest.item',
+            'stage.workOrder.operator',
+            'submitter',
+        ]);
+        $remainingBefore = max(0, (int) $submission->quantity - (int) $submission->reviewed);
+        $maxCap = max(1, $remainingBefore);
+        $checked = min($maxCap, max(1, (int) $r->input('checked_qty', $maxCap)));
+        $failed = max(0, min($checked, (int) $r->input('failed', 0)));
+        $passed = max(0, $checked - $failed);
+        $remainingAfter = max(0, $remainingBefore - $checked);
+        $scrapProposed = $failed > 0 ? max(0, min($failed, (int) $r->input('propose_scrap_qty', 0))) : 0;
+        $reworkQty = max(0, $failed - $scrapProposed);
+
+        $inspection = new QcInspection([
+            'qc_submission_id' => $submission->id,
+            'passed' => $passed,
+            'failed' => $failed,
+            'remaining_after' => $remainingAfter,
+            'defect' => $failed > 0 ? trim((string) $r->input('defect', '')) ?: null : null,
+            'cause' => $failed > 0 ? trim((string) $r->input('cause', '')) ?: null : null,
+            'notes' => trim((string) $r->input('notes', '')) ?: null,
+            'rework_qty' => $reworkQty,
+            'scrap_proposed_qty' => $scrapProposed,
+            'scrap_reason' => $scrapProposed > 0 ? trim((string) $r->input('scrap_reason', '')) ?: null : null,
+            'inspected_by' => $r->user()->id,
+        ]);
+        $inspection->created_at = now();
+        $inspection->setRelation('submission', $submission);
+        $inspection->setRelation('inspector', $r->user());
+
+        $view = view('documents.operational', ['document' => $inspection, 'kind' => 'qc', 'designImage' => null]);
+        if ($r->boolean('pdf')) {
+            $pdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
+            $pdf->setPaper('A4');
+            $pdf->loadHtml($view->render().'<style>.print-controls{display:none}.sheet{margin:0;padding:0;border:0;box-shadow:none;min-height:0}.meta,.signatures,.foot{display:block}.meta>div{display:inline-block;width:48%;vertical-align:top}.signatures>div{display:inline-block;width:45%;vertical-align:top}.foot>span{display:inline-block;width:49%}.foot>span:last-child{text-align:right}.total-row{display:block}.total-row>span,.total-row>strong{display:inline-block;width:49%}.total-row>:last-child{text-align:right}table{page-break-inside:auto}tr{page-break-inside:avoid}body{font-family:"DejaVu Sans",sans-serif;background:#fff}.letterhead-table{display:table;width:100%}.letterhead-table td{display:table-cell;vertical-align:middle}.letterhead-logo-cell{width:68px}.letterhead-doc-cell{width:36%;text-align:right}</style>', 'UTF-8');
+            $pdf->render();
+
+            return response($pdf->output(), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="draf-lembar-qc-'.$submission->id.'.pdf"',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
+        return response($view)->header('Cache-Control', 'private, no-store');
+    }
+
     public function sampleQcProof(Request $r, QcSubmission $submission)
     {
         Gate::authorize('quality.manage');
-        abort_unless(\App\Support\SampleQcProof::enabled(), 404);
-        $png = \App\Support\SampleQcProof::generatePng($submission, $r->only(['checked_qty', 'passed', 'failed', 'defect', 'cause']));
+        abort_unless(\App\Support\SampleQcProof::enabled(), 403);
+        $png = \App\Support\SampleQcProof::generatePng($submission, $r->only(['checked_qty', 'passed', 'failed', 'defect', 'cause', 'notes', 'propose_scrap_qty', 'scrap_reason']));
 
         return response($png, 200, [
             'Content-Type' => 'image/png',
-            'Cache-Control' => 'no-store',
+            'Content-Disposition' => 'inline; filename="'.\App\Support\SampleQcProof::filename($submission).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 
@@ -499,18 +607,45 @@ class ProductionController extends Controller
         $r->validate(['operation_token' => 'required|uuid']);
         $service = new Production($r->user());
         if ($action === 'inspect') {
+            $useSample = $r->boolean('use_sample_proof');
+            if ($useSample && ! \App\Support\SampleQcProof::enabled()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'bukti_qc' => 'Contoh bukti QC hanya tersedia pada mode demo atau pengujian.',
+                ]);
+            }
+            $causeKeys = implode(',', array_keys(\App\Support\QcTemplates::CAUSES));
             $d = $r->validate([
                 'checked_qty' => 'nullable|integer|min:1|max:1000000',
                 'passed' => 'nullable|integer|min:0|max:1000000',
                 'failed' => 'required|integer|min:0|max:1000000',
-                'defect' => 'nullable|string|max:200',
-                'cause' => 'nullable|in:mesin,bahan,proses,lainnya',
+                'defect' => 'nullable|string|max:500',
+                'defect_choices' => 'nullable|array',
+                'defect_choices.*' => 'string|max:160',
+                'defect_other' => 'nullable|string|max:160',
+                'cause' => 'nullable|in:'.$causeKeys,
                 'notes' => 'nullable|string|max:2000',
-                'bukti_qc' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+                'bukti_qc' => ($useSample ? 'nullable' : 'required').'|file|mimes:jpg,jpeg,png,pdf|max:5120',
                 'use_sample_proof' => 'nullable|boolean',
+                'sample_snapshot' => 'nullable|string|max:4000',
                 'propose_scrap_qty' => 'nullable|integer|min:0|max:1000000',
                 'scrap_reason' => 'nullable|string|max:2000',
+            ], [
+                'bukti_qc.required' => 'Unggah bukti hasil pemeriksaan QC bertanda tangan (JPG, PNG, atau PDF).',
+                'bukti_qc.mimes' => 'Format bukti harus JPG, PNG, atau PDF maksimal 5 MB.',
+                'bukti_qc.max' => 'Ukuran berkas bukti maksimal 5 MB.',
             ]);
+            if (empty($d['defect']) && ! empty($d['defect_choices'])) {
+                $picked = collect($d['defect_choices'])
+                    ->filter(fn ($v) => trim((string) $v) !== '' && $v !== 'Lainnya.')
+                    ->values();
+                $other = trim((string) ($d['defect_other'] ?? ''));
+                if ($other !== '') {
+                    $picked->push($other);
+                } elseif (in_array('Lainnya.', $d['defect_choices'], true)) {
+                    $picked->push('Lainnya');
+                }
+                $d['defect'] = $picked->implode('; ');
+            }
             if (isset($d['checked_qty']) && $d['checked_qty'] !== null) {
                 if ((int) $d['failed'] > (int) $d['checked_qty']) {
                     return back()->withErrors(['failed' => 'Jumlah tidak lolos tidak boleh melebihi jumlah diperiksa.'])->withInput();
@@ -518,18 +653,51 @@ class ProductionController extends Controller
                 $d['passed'] = (int) $d['checked_qty'] - (int) $d['failed'];
             } else {
                 $d['passed'] = (int) ($d['passed'] ?? 0);
+                $d['checked_qty'] = $d['passed'] + (int) $d['failed'];
             }
+            $scrapProposedQty = (int) ($d['propose_scrap_qty'] ?? 0);
+            if ($scrapProposedQty > (int) $d['failed']) {
+                return back()->withErrors(['propose_scrap_qty' => 'Usulan rusak permanen tidak boleh melebihi jumlah tidak lolos.'])->withInput();
+            }
+            if ($scrapProposedQty > 0 && trim((string) ($d['scrap_reason'] ?? '')) === '') {
+                $d['scrap_reason'] = trim((string) ($d['defect'] ?? '')) ?: 'Tidak layak diperbaiki';
+            }
+            if ($useSample && ! empty($d['sample_snapshot'])) {
+                $snap = json_decode((string) $d['sample_snapshot'], true);
+                if (! is_array($snap)
+                    || (int) ($snap['checked_qty'] ?? -1) !== (int) $d['checked_qty']
+                    || (int) ($snap['failed'] ?? -1) !== (int) $d['failed']
+                    || trim((string) ($snap['defect'] ?? '')) !== trim((string) ($d['defect'] ?? ''))
+                    || (string) ($snap['cause'] ?? '') !== (string) ($d['cause'] ?? '')
+                    || (int) ($snap['propose_scrap_qty'] ?? 0) !== $scrapProposedQty
+                    || (array_key_exists('notes', $snap) && trim((string) $snap['notes']) !== trim((string) ($d['notes'] ?? '')))
+                    || (array_key_exists('scrap_reason', $snap) && trim((string) $snap['scrap_reason']) !== trim((string) ($d['scrap_reason'] ?? '')))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'bukti_qc' => 'Nilai pemeriksaan berubah setelah contoh bukti dibuat. Buat ulang contoh bukti terlebih dahulu.',
+                    ]);
+                }
+            }
+            $path = null;
             if ($r->hasFile('bukti_qc')) {
-                $d['bukti_qc_path'] = $r->file('bukti_qc')->store('qc-proofs', 'local');
-            } elseif ($r->boolean('use_sample_proof') && \App\Support\SampleQcProof::enabled()) {
+                $path = $r->file('bukti_qc')->store('qc-proofs', 'local');
+                if (! $path) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['bukti_qc' => 'Bukti QC gagal disimpan. Coba unggah kembali.']);
+                }
+            } elseif ($useSample) {
                 $path = 'qc-proofs/contoh-qc-'.$submission->id.'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)).'.png';
                 \Illuminate\Support\Facades\Storage::disk('local')->put($path, \App\Support\SampleQcProof::generatePng($submission, $d));
-                $d['bukti_qc_path'] = $path;
             }
-            $id = $service->inspect($submission, $d, $r->operation_token);
-            if (! empty($d['propose_scrap_qty']) && (int) $d['propose_scrap_qty'] > 0 && (int) $d['failed'] > 0) {
-                $scrapReason = trim((string) ($d['scrap_reason'] ?? '')) ?: ('Usulan rusak dari QC: '.($d['defect'] ?? 'cacat tidak layak perbaikan'));
-                $service->proposeScrap($submission->fresh(), (int) $d['propose_scrap_qty'], $scrapReason, (string) \Illuminate\Support\Str::uuid());
+            $d['bukti_qc_path'] = $path;
+            try {
+                $id = $service->inspect($submission, $d, $r->operation_token);
+                if (! empty($d['propose_scrap_qty']) && (int) $d['propose_scrap_qty'] > 0 && (int) $d['failed'] > 0) {
+                    $scrapReason = trim((string) ($d['scrap_reason'] ?? '')) ?: ('Usulan rusak dari QC: '.($d['defect'] ?? 'cacat tidak layak perbaikan'));
+                    $service->proposeScrap($submission->fresh(), (int) $d['propose_scrap_qty'], $scrapReason, (string) \Illuminate\Support\Str::uuid());
+                }
+            } finally {
+                if ($path && ! QcInspection::where('bukti_qc_path', $path)->exists()) {
+                    \Illuminate\Support\Facades\Storage::disk('local')->delete($path);
+                }
             }
             if ($r->boolean('from_queue')) {
                 return redirect()->route('quality.index')->with('success', 'Hasil pemeriksaan QC tersimpan.');

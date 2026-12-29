@@ -82,6 +82,9 @@
                                 <strong>{{ $w->number }}</strong>
                                 @if($latestSth)
                                     <a class="subtext document-link" href="{{ route('documents.show', ['output', $latestSth->id]) }}" target="_blank" rel="noopener">{{ $latestSth->number }}@if($sthList->count() > 1) (+{{ $sthList->count() - 1 }})@endif</a>
+                                    @if($latestSth->bukti_serah_path)
+                                        <a class="subtext document-link" href="{{ route('attachments.show', ['handover-proof', $latestSth->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Bukti jemput Produksi</a>
+                                    @endif
                                 @else
                                     <span class="subtext">STH belum terbit</span>
                                 @endif
@@ -120,23 +123,66 @@
         @can('warehouse.execute')
             @foreach($outputs as $w)
                 @php
-                    $sthListM = $w->outputHandovers;
+                    $sthListM = $w->outputHandovers->loadMissing('creator');
                     $sthRemM = (int) $sthListM->sum('remaining');
                     $maxRecM = $sthRemM > 0 ? min($sthRemM, max(0, $w->final_passed - $w->received)) : (! $w->requires_material_receipt ? max(0, $w->final_passed - $w->received) : 0);
+                    $latestPendingWhSth = $sthListM->first(fn ($h) => $h->remaining > 0) ?? $sthListM->last();
+                    $whSthProofId = 'wh-sth-proof-'.$w->id;
+                    $whSthSigId = 'preview-sig-wh-sth-in-'.$w->id;
+                    $whSampleEnabled = App\Support\SampleHandoverProof::enabled();
+                    $whPrev = [];
+                    if ($latestPendingWhSth) {
+                        $whPrev[] = [
+                            'label' => 'Bukti selesai & minta jemput Produksi ('.$latestPendingWhSth->number.')',
+                            'signer' => $latestPendingWhSth->creator?->name,
+                            'time' => $latestPendingWhSth->created_at->format('d/m/Y H:i'),
+                            'url' => $latestPendingWhSth->bukti_serah_path ? route('attachments.show', ['handover-proof', $latestPendingWhSth->id, 'preview' => 1]) : null,
+                            'downloadUrl' => $latestPendingWhSth->bukti_serah_path ? route('attachments.show', ['handover-proof', $latestPendingWhSth->id]) : null,
+                            'isPdf' => $latestPendingWhSth->bukti_serah_path && str_ends_with(strtolower($latestPendingWhSth->bukti_serah_path), '.pdf'),
+                            'empty' => 'Produksi belum melampirkan berkas bukti penjemputan pada STH ini.',
+                        ];
+                        $whPrev[] = [
+                            'label' => 'Tanda tangan penyerah Produksi ('.$latestPendingWhSth->number.')',
+                            'signer' => $latestPendingWhSth->creator?->name,
+                            'time' => $latestPendingWhSth->created_at->format('d/m/Y H:i'),
+                            'url' => $latestPendingWhSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingWhSth->id, 'preview' => 1]) : null,
+                            'downloadUrl' => $latestPendingWhSth->ttd_pengirim_path ? route('attachments.show', ['handover-sender-sig', $latestPendingWhSth->id]) : null,
+                            'isPdf' => false,
+                            'empty' => 'Penyerah Produksi belum melampirkan tanda tangan digital pada dokumen STH ini.',
+                        ];
+                    }
                 @endphp
                 @if($maxRecM > 0)
-                    <x-dialog :id="'dialog-wh-sth-'.$w->id" :title="'Konfirmasi penerimaan · '.$w->number">
-                        <form class="form-stack" method="post" action="{{ route('warehouse.output', $w) }}" enctype="multipart/form-data" data-confirm="Konfirmasi jumlah fisik hasil produksi yang diterima Gudang?">
-                            <x-token/>
-                            <input type="hidden" name="_dialog" value="dialog-wh-sth-{{ $w->id }}">
-                            <p class="inline-note">{{ $w->productionRequest->item->name }} · {{ $w->productionRequest->type === 'custom' ? 'Custom (dialokasikan ke pesanan)' : 'Restock (masuk Ready Stock)' }} · Maks. {{ $maxRecM }} pcs.</p>
-                            <div class="form-grid">
-                                <x-field label="Jumlah diterima (pcs)" name="quantity" :input-id="'wh-sth-qty-'.$w->id" type="number" min="1" :max="$maxRecM" :value="$maxRecM" :dialog="'dialog-wh-sth-'.$w->id" :required="true"/>
-                                <x-field label="Bukti terima (opsional)" name="bukti_terima" :input-id="'wh-sth-proof-'.$w->id" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
-                            </div>
-                            <x-field label="Catatan pemeriksaan fisik" name="notes" :input-id="'wh-sth-notes-'.$w->id" type="textarea" rows="2" minlength="5" :dialog="'dialog-wh-sth-'.$w->id" :required="true"/>
-                            <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
-                        </form>
+                    <x-dialog :id="'dialog-wh-sth-'.$w->id" :title="'Konfirmasi jemput & terima · '.$w->number" class="dialog-wide">
+                        <div class="evidence-split">
+                            <form class="evidence-main form-stack" method="post" action="{{ route('warehouse.output', $w) }}" enctype="multipart/form-data" data-proof-form="sth-receipt" data-sample-url="{{ route('warehouse.output.sample-proof', $w) }}" data-order-number="{{ $w->number }}" data-confirm="Konfirmasi jumlah fisik hasil produksi yang dijemput dan diterima Gudang?">
+                                <x-token/>
+                                <input type="hidden" name="_dialog" value="dialog-wh-sth-{{ $w->id }}">
+                                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+                                <p class="inline-note">{{ $w->productionRequest->item->name }} · {{ $w->productionRequest->type === 'custom' ? 'Custom (dialokasikan ke pesanan)' : 'Restock (masuk Ready Stock)' }} · Maks. {{ $maxRecM }} pcs.</p>
+                                <div class="form-grid">
+                                    <x-field label="Jumlah diterima (pcs)" name="quantity" :input-id="'wh-sth-qty-'.$w->id" type="number" min="1" :max="$maxRecM" :value="$maxRecM" :dialog="'dialog-wh-sth-'.$w->id" :required="true"/>
+                                    <x-field label="Catatan pemeriksaan fisik" name="notes" :input-id="'wh-sth-notes-'.$w->id" type="textarea" rows="2" minlength="5" :dialog="'dialog-wh-sth-'.$w->id" :required="true"/>
+                                </div>
+                                <x-proof-field
+                                    name="bukti_terima"
+                                    :inputId="$whSthProofId"
+                                    label="Bukti terima fisik Gudang (opsional)"
+                                    :sampleEnabled="$whSampleEnabled"
+                                    :dialog="'dialog-wh-sth-'.$w->id"
+                                    alt="Pratinjau bukti terima hasil Gudang"
+                                />
+                                <x-signature-pad name="signature_data" :inputId="'sig-wh-sth-in-'.$w->id" label="Tanda tangan penerima Gudang" :previewTarget="$whSthSigId"/>
+                                <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
+                            </form>
+                            <x-evidence-panel
+                                title="Bukti Produksi & pratinjau"
+                                :previous="$whPrev"
+                                :liveUploadFor="$whSthProofId"
+                                :liveSigId="$whSthSigId"
+                                sampleKind="sth"
+                            />
+                        </div>
                     </x-dialog>
                 @endif
             @endforeach

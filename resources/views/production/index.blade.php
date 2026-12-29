@@ -312,6 +312,56 @@
         {{ $works->links() }}
 </section>
 
+@if(($reworkTasks ?? collect())->isNotEmpty())
+    <section class="panel section-gap" id="daftar-perbaikan-qc" aria-label="Pekerjaan perlu diperbaiki">
+        <div class="panel-header">
+            <div>
+                <h2>Daftar pekerjaan perlu diperbaiki (Rework QC)</h2>
+                <p>Unit gagal QC yang perlu diperbaiki lalu diajukan QC ulang pada tahap asal.</p>
+            </div>
+            <span class="count-pill">{{ $reworkTasks->sum(fn ($s) => $s->availableForRework()) }} pcs</span>
+        </div>
+        <div class="table-wrap">
+            <table class="work-table">
+                <thead>
+                    <tr>
+                        <th>Nomor SPK</th>
+                        <th>Nama produk</th>
+                        <th>Tahapan QC gagal</th>
+                        <th class="text-right">Perlu diperbaiki</th>
+                        <th>Jenis cacat</th>
+                        <th class="text-right">Tindakan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach($reworkTasks as $rwSub)
+                    @php
+                        $rwStage = $rwSub->stage;
+                        $rwWork = $rwStage->workOrder;
+                        $rwInsp = $rwSub->inspections->where('failed', '>', 0)->last() ?? $rwSub->inspections->last();
+                    @endphp
+                    <tr>
+                        <td><a class="document-link" href="{{ route('production.show', $rwWork) }}#tahap-{{ $rwStage->id }}">{{ $rwWork->number }}</a></td>
+                        <td>{{ $rwWork->productionRequest?->item?->name ?? 'Produk' }}</td>
+                        <td>{{ $rwStage->name }}</td>
+                        <td class="text-right tabular-nums"><x-badge :value="$rwSub->availableForRework().' pcs'" tone="red"/></td>
+                        <td>
+                            <strong>{{ $rwInsp?->defect ?: 'Tidak sesuai standar mutu' }}</strong>
+                            @if($rwInsp?->notes)
+                                <span class="subtext">{{ $rwInsp->notes }}</span>
+                            @endif
+                        </td>
+                        <td class="text-right">
+                            <a class="btn btn-primary btn-sm" href="{{ route('production.show', $rwWork) }}#tahap-{{ $rwStage->id }}">Catat perbaikan</a>
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endif
+
 @if($canManage)
     @foreach($works as $work)
         @php

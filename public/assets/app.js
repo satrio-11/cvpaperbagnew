@@ -426,6 +426,11 @@ document.addEventListener('DOMContentLoaded', () => {
           params.set(`lines[${idx}][line_id]`, idInput.value);
           params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
         });
+      } else if (mode === 'sth-handover' || mode === 'sth-receipt') {
+        const qty = form.querySelector('[name=quantity]')?.value || '';
+        const notes = form.querySelector('[name=notes]')?.value || '';
+        if (qty) params.set('quantity', qty);
+        if (notes) params.set('notes', notes);
       } else if (mode !== 'stb-dispatch') {
         params.set('receiver', form.querySelector('[name=diterima_oleh]')?.value || '');
       }
@@ -433,9 +438,13 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'contoh-serah-terima-'
         : (mode === 'agreement'
           ? 'contoh-kesepakatan-'
-          : (mode === 'material-issue' || mode === 'work-issue' || mode === 'stb-dispatch' || mode === 'delivery-dispatch'
-            ? 'contoh-serah-bahan-'
-            : (mode === 'stb-receipt' || mode === 'delivery-receipt' ? 'contoh-terima-bahan-' : 'contoh-penerimaan-')));
+          : (mode === 'sth-handover'
+            ? 'contoh-serah-hasil-'
+            : (mode === 'sth-receipt'
+              ? 'contoh-terima-hasil-'
+              : (mode === 'material-issue' || mode === 'work-issue' || mode === 'stb-dispatch' || mode === 'delivery-dispatch'
+                ? 'contoh-serah-bahan-'
+                : (mode === 'stb-receipt' || mode === 'delivery-receipt' ? 'contoh-terima-bahan-' : 'contoh-penerimaan-')))));
       const filename = prefix + docNo + '.png';
       sampleBtn.disabled = true;
       try {
@@ -1781,18 +1790,80 @@ document.addEventListener('DOMContentLoaded', () => {
     otInput?.addEventListener('change', () => fetchPreview(currentMonth, false));
   }
 
-  // Dynamic QC inspection form: auto-compute passed = checked - failed, hide defect inputs when failed === 0
+  // Dynamic QC inspection form: auto-compute passed = checked - failed, hide defect inputs when failed === 0,
+  // live preview sheet, and invalidate stale sample proof when inputs change.
   document.querySelectorAll('[data-qc-form]').forEach(form => {
     const checkedEl = form.querySelector('[name="checked_qty"]');
     const failedEl = form.querySelector('[name="failed"]');
     const passedEl = form.querySelector('[name="passed"]');
-    const defectBox = form.querySelector('[data-qc-defect-fields]');
-    const reqFields = form.querySelectorAll('[name="defect"], [name="cause"]');
+    const defectEl = form.querySelector('[data-qc-defect-combined]');
+    const defectChoices = Array.from(form.querySelectorAll('[data-qc-defect-choice]'));
+    const defectOtherWrap = form.querySelector('[data-qc-defect-other-wrap]');
+    const defectOtherEl = form.querySelector('[data-qc-defect-other]');
+    const causeEl = form.querySelector('[name="cause"]');
+    const reworkEl = form.querySelector('[data-qc-rework]');
+    const passRateEl = form.querySelector('[data-qc-pass-rate]');
     const scrapEl = form.querySelector('[name="propose_scrap_qty"]');
+    const defectBox = form.querySelector('[data-qc-defect-fields]');
     const maxQty = Math.max(1, parseInt(form.dataset.qcMax || checkedEl?.max || '1', 10) || 1);
 
+    const sampleBtn = form.querySelector('[data-qc-sample-btn]');
+    const previewBtn = form.querySelector('[data-qc-preview-btn]');
+    const sampleUrlBase = form.dataset.sampleUrl || '';
+    const previewUrlBase = form.dataset.previewUrl || '';
+    const useSampleInput = form.querySelector('[data-qc-use-sample]');
+    const snapshotInput = form.querySelector('[data-qc-sample-snapshot]');
+    const proofInput = form.querySelector('[data-qc-proof-input]');
+    const previewWrap = form.querySelector('[data-qc-sample-preview]');
+    const previewImg = form.querySelector('[data-qc-sample-img]');
+    const previewPdf = form.querySelector('[data-qc-sample-pdf]');
+    const previewName = form.querySelector('[data-qc-proof-name]');
+    const previewBadge = form.querySelector('[data-qc-sample-badge]');
+    const previewLink = form.querySelector('[data-qc-sample-link]');
+    const clearBtn = form.querySelector('[data-qc-proof-clear]');
+    const staleWarn = form.querySelector('[data-qc-sample-stale]');
+    let activeBlobUrl = null;
+
+    const buildDefectText = () => {
+      const chosen = defectChoices.filter(cb => cb.checked).map(cb => cb.value);
+      const hasOther = chosen.includes('Lainnya.');
+      if (defectOtherWrap) defectOtherWrap.hidden = !hasOther;
+      const otherText = hasOther ? (defectOtherEl?.value || '').trim() : '';
+      const merged = chosen.filter(v => v !== 'Lainnya.');
+      if (otherText) {
+        merged.push(otherText);
+      } else if (hasOther) {
+        merged.push('Lainnya');
+      }
+      const text = merged.join('; ');
+      if (defectEl) defectEl.value = text;
+      return text;
+    };
+
+    const currentPayload = () => ({
+      checked_qty: parseInt(checkedEl?.value || '0', 10) || 0,
+      failed: parseInt(failedEl?.value || '0', 10) || 0,
+      defect: buildDefectText(),
+      cause: causeEl?.value || '',
+      propose_scrap_qty: parseInt(scrapEl?.value || '0', 10) || 0,
+    });
+
+    const clearSampleOrFile = (showStale = false) => {
+      if (activeBlobUrl) {
+        URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = null;
+      }
+      if (useSampleInput) useSampleInput.value = '0';
+      if (snapshotInput) snapshotInput.value = '';
+      if (previewWrap) previewWrap.hidden = true;
+      if (previewImg) { previewImg.hidden = true; previewImg.removeAttribute('src'); }
+      if (previewPdf) previewPdf.hidden = true;
+      if (previewBadge) previewBadge.hidden = true;
+      if (staleWarn) staleWarn.hidden = !showStale;
+    };
+
     const syncQc = () => {
-      let checked = Math.min(maxQty, Math.max(1, parseInt(checkedEl?.value || '0', 10) || 0));
+      const checked = Math.min(maxQty, Math.max(1, parseInt(checkedEl?.value || '0', 10) || 0));
       let failed = Math.max(0, parseInt(failedEl?.value || '0', 10) || 0);
       if (failed > checked) {
         failed = checked;
@@ -1801,55 +1872,122 @@ document.addEventListener('DOMContentLoaded', () => {
       if (failedEl) failedEl.max = String(checked);
       const passed = Math.max(0, checked - failed);
       if (passedEl) passedEl.value = String(passed);
+      if (passRateEl) {
+        const rate = checked > 0 ? ((passed / checked) * 100).toFixed(1).replace('.', ',') : '0,0';
+        passRateEl.value = `${rate}%`;
+      }
 
       const hasFailed = failed > 0;
       if (defectBox) defectBox.hidden = !hasFailed;
-      reqFields.forEach(el => { el.required = hasFailed; });
+      if (causeEl) causeEl.required = hasFailed;
+
+      let scrap = 0;
       if (scrapEl) {
         scrapEl.max = String(failed);
+        scrapEl.readOnly = !hasFailed;
+        scrapEl.tabIndex = hasFailed ? 0 : -1;
         if (!hasFailed) {
           scrapEl.value = '0';
-        } else if (parseInt(scrapEl.value || '0', 10) > failed) {
-          scrapEl.value = String(failed);
+        } else {
+          scrap = Math.max(0, Math.min(failed, parseInt(scrapEl.value || '0', 10) || 0));
+          scrapEl.value = String(scrap);
+        }
+      }
+      const rework = hasFailed ? Math.max(0, failed - scrap) : 0;
+      if (reworkEl) reworkEl.value = String(rework);
+
+      if (defectOtherEl) {
+        const otherChecked = defectChoices.some(cb => cb.checked && cb.value === 'Lainnya.');
+        defectOtherEl.required = hasFailed && otherChecked && defectChoices.filter(cb => cb.checked).length === 1;
+      }
+      buildDefectText();
+
+      if (useSampleInput?.value === '1' && snapshotInput?.value) {
+        const currentJson = JSON.stringify(currentPayload());
+        if (currentJson !== snapshotInput.value) {
+          clearSampleOrFile(true);
         }
       }
     };
 
-    checkedEl?.addEventListener('input', syncQc);
-    failedEl?.addEventListener('input', syncQc);
+    defectChoices.forEach(cb => cb.addEventListener('change', syncQc));
+    defectOtherEl?.addEventListener('input', syncQc);
+    [checkedEl, failedEl, causeEl, scrapEl].forEach(el => {
+      el?.addEventListener('input', syncQc);
+      el?.addEventListener('change', syncQc);
+    });
+    form.addEventListener('submit', e => {
+      syncQc();
+      const failed = parseInt(failedEl?.value || '0', 10) || 0;
+      if (failed > 0 && buildDefectText() === '') {
+        e.preventDefault();
+        defectChoices[0]?.focus();
+      }
+    });
     syncQc();
 
-    // Sample QC proof attachment button
-    const sampleBtn = form.querySelector('[data-qc-sample-btn]');
-    const sampleUrlBase = form.dataset.sampleUrl || '';
-    const useSampleInput = form.querySelector('[data-qc-use-sample]');
-    const proofInput = form.querySelector('[data-qc-proof-input]');
-    const previewWrap = form.querySelector('[data-qc-sample-preview]');
-    const previewImg = form.querySelector('[data-qc-sample-img]');
-    const previewLink = form.querySelector('[data-qc-sample-link]');
+    previewBtn?.addEventListener('click', () => {
+      if (!previewUrlBase) return;
+      const snap = currentPayload();
+      const params = new URLSearchParams({
+        checked_qty: String(snap.checked_qty),
+        failed: String(snap.failed),
+        defect: snap.defect,
+        cause: snap.cause,
+        propose_scrap_qty: String(snap.propose_scrap_qty),
+      });
+      window.open(`${previewUrlBase}?${params.toString()}`, '_blank', 'noopener');
+    });
 
     sampleBtn?.addEventListener('click', () => {
       if (!sampleUrlBase) return;
+      syncQc();
+      const snap = currentPayload();
       const params = new URLSearchParams({
-        checked_qty: checkedEl?.value || '0',
+        checked_qty: String(snap.checked_qty),
         passed: passedEl?.value || '0',
-        failed: failedEl?.value || '0',
-        defect: form.querySelector('[name="defect"]')?.value || '',
-        cause: form.querySelector('[name="cause"]')?.value || '',
+        failed: String(snap.failed),
+        defect: snap.defect,
+        cause: snap.cause,
+        propose_scrap_qty: String(snap.propose_scrap_qty),
       });
       const url = `${sampleUrlBase}?${params.toString()}`;
+      if (activeBlobUrl) {
+        URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = null;
+      }
       if (useSampleInput) useSampleInput.value = '1';
+      if (snapshotInput) snapshotInput.value = JSON.stringify(snap);
       if (proofInput) proofInput.value = '';
-      if (previewImg) previewImg.src = url;
+      if (staleWarn) staleWarn.hidden = true;
+      if (previewImg) { previewImg.src = url; previewImg.hidden = false; }
+      if (previewPdf) previewPdf.hidden = true;
+      if (previewName) previewName.textContent = `Contoh bukti (${snap.checked_qty} diperiksa · ${passedEl?.value || 0} lolos · ${snap.failed} gagal)`;
+      if (previewBadge) previewBadge.hidden = false;
       if (previewLink) previewLink.href = url;
       if (previewWrap) previewWrap.hidden = false;
     });
 
     proofInput?.addEventListener('change', () => {
-      if (proofInput.files?.length && useSampleInput) {
-        useSampleInput.value = '0';
-        if (previewWrap) previewWrap.hidden = true;
+      const file = proofInput.files?.[0];
+      if (!file) return;
+      clearSampleOrFile(false);
+      activeBlobUrl = URL.createObjectURL(file);
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (previewImg) {
+        previewImg.hidden = isPdf;
+        if (!isPdf) previewImg.src = activeBlobUrl;
       }
+      if (previewPdf) previewPdf.hidden = !isPdf;
+      if (previewName) previewName.textContent = file.name;
+      if (previewBadge) previewBadge.hidden = true;
+      if (previewLink) previewLink.href = activeBlobUrl;
+      if (previewWrap) previewWrap.hidden = false;
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      if (proofInput) proofInput.value = '';
+      clearSampleOrFile(false);
     });
   });
 });

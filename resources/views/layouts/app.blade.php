@@ -5,9 +5,7 @@
     <a href="{{ route('dashboard') }}" class="brand" aria-label="CV Paperbag Abadi"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span></a>
     <nav class="sidebar-nav">
     <p class="nav-label">UTAMA</p>
-@cannot('settings.manage')
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
-@endcannot
 @can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
 
 @can('sales.view')

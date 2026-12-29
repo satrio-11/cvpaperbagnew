@@ -50,7 +50,7 @@ class RoleReportsAndSalesDashboardTest extends TestCase
             ->assertSee('Pelanggan')
             ->assertSee('Menunggu kesepakatan')
             ->assertSee('Menunggu pembayaran')
-            ->assertSee('Dalam produksi')
+            ->assertSee('Custom dalam produksi')
             ->assertSee('Siap diserahkan')
             ->assertDontSee(route('schedule.index'), false)
             ->assertDontSee(route('reports'), false);

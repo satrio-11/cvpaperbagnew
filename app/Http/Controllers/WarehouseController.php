@@ -23,6 +23,7 @@ use App\Services\MaterialDeliveryService;
 use App\Services\Warehouse;
 use App\Support\MaterialPurchasePlan;
 use App\Support\SampleDeliveryProof;
+use App\Support\SampleHandoverProof;
 use App\Support\SampleMaterialProof;
 use App\Support\SignatureStorage;
 use App\Support\StockPlan;
@@ -448,6 +449,23 @@ class WarehouseController extends Controller
         $signaturePath = SignatureStorage::storeBase64Png($r->input('signature_data'), 'signatures/stb-out');
 
         return [$path, $signaturePath];
+    }
+
+    public function sampleOutputProof(Request $r, WorkOrder $work)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleHandoverProof::enabled(), 403);
+        $work->load(['productionRequest.item', 'stages.submissions', 'outputHandovers.receipts', 'outputHandovers.creator']);
+        $latestPendingSth = $work->outputHandovers->first(fn ($h) => $h->remaining > 0) ?? $work->outputHandovers->last();
+        $quantity = max(0, (int) $r->query('quantity', 0));
+        $notes = (string) $r->query('notes', '');
+        $png = SampleHandoverProof::forWarehouseReceipt($work, $quantity, $notes, $r->user()->name, $latestPendingSth);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleHandoverProof::filename('receipt', $work).'"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     public function output(Request $r, WorkOrder $work)

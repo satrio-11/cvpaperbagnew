@@ -27,7 +27,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | P-08 | Kepala Produksi / Gudang | Rencana SPK menampilkan stok setelah komitmen SPK aktif dan jumlah yang kurang. Kebutuhan yang telah disimpan menyatu dengan daftar Gudang dan rencana pengadaan. Mutasi bahan terjadi pada pengeluaran fisik. |
 | P-03 | Operator | Tahap dimulai setelah seluruh bahan awal diserahkan, hanya untuk SPK sendiri dan sumber aktif. |
 | P-04 | Operator | Pengajuan hasil baru dibatasi lolos tahap sebelumnya; rework dibatasi gagal asal yang belum ditangani. |
-| P-05 | QC | Pemeriksaan sebagian: diperiksa = lolos + gagal, tidak melebihi sisa. Catat cacat, sebab, pemeriksa dan waktu; Operator tidak memutuskan QC. |
+| P-05 | QC | Pemeriksaan sebagian: `lolos = diperiksa - tidak lolos`, `perlu diperbaiki = tidak lolos - usulan rusak permanen` (`usulan <= tidak lolos`), tidak melebihi sisa. Template cacat dinamis per tahap/produk (Pelipat, Penali, Kain/Spunbond, Akhir + `Lainnya.`) dan dugaan penyebab (`QcTemplates::CAUSES`), dengan alasan usulan rusak permanen diturunkan otomatis dari cacat bila tidak diisi terpisah; bukti bertanda tangan wajib untuk pemeriksaan baru, pratinjau draf A4 sebelum simpan, serta Operator menerima daftar rework & tidak memutuskan QC. |
 | P-06 | QC / Kepala Produksi | Usulan dan keputusan rusak permanen terpisah; unit rusak tidak masuk stok layak. |
 | P-07 | Operator / Kepala Produksi | Konsumsi/waste dicatat; tutup SPK hanya sesudah QC, penerimaan dan rekonsiliasi bahan. Kekurangan hasil tetap menjadi kebutuhan. |
 | G-01 | Gudang | Master bahan/supplier, kartu stok, filter Habis/Stok rendah/Batas minimum/Aman. Kepala Gudang mengubah batas minimum dan target dengan audit. |
@@ -36,7 +36,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | G-04 | Petugas Gudang | PO parsial mencatat lolos/ditolak. Hanya lolos menambah stok; gagal tidak menutup kewajiban. |
 | G-05 | Petugas Gudang | Retur supplier dibatasi penerimaan gagal belum diretur. Pengganti melalui penerimaan baru. |
 | G-06 | Gudang | Bahan diserahkan sebagian/penuh, dibatasi kebutuhan/stok; sisa diterima setelah pemeriksaan, dibatasi saldo belum direkonsiliasi. |
-| G-07 | Gudang | Terima hasil maksimal lolos final belum diterima. Custom ke detail asal, Restock menjadi stok umum. |
+| G-07 | Gudang | Produksi menyatakan selesai & mengajukan jemput STH beserta bukti selesai (`bukti_serah_path`); Petugas Gudang menjemput & mengonfirmasi terima fisik maksimal sesuai STH & lolos final belum diterima, lalu melampirkan bukti terima. Custom ke detail asal, Restock menjadi stok umum. |
 | G-08 | Gudang | Pengeluaran sebagian/penuh wajib lunas dan dibatasi alokasi. Surat jalan mencatat tujuan, waktu, jumlah, serta ekspedisi/resi bila relevan. |
 | G-09 | Gudang | Retur pelanggan mengacu pengeluaran asal; hanya hasil lolos inspeksi menambah stok layak. |
 | G-10 | Kepala Gudang | Opname memakai saldo acuan; saldo berubah atau hasil di bawah alokasi aktif ditolak. |
@@ -141,8 +141,8 @@ Proses: **1.0 Pengelolaan Penjualan**, **2.0 Pengelolaan Gudang dan Pengadaan**,
 | D3 Pembayaran | payments, termasuk referensi, bukti privat, pencatat, pengonfirmasi, waktu, catatan keputusan, dan status historis. |
 | D4 Persediaan/alokasi/mutasi | items saldo, reservations, stock_movements |
 | D5 Pengadaan/penerimaan | purchase_orders, purchase_lines, purchase_receipts |
-| D6 Kebutuhan/SPK | production_requests, work_orders, schedule_resources, schedule_slots, material_requirements, material_additions, material_transfers, material_transfer_lines, material_transfer_receipts, material_returns, material_return_lines, material_return_receipts, stages, production_daily_logs, production_log_allocations (termasuk kolom bukti/tanda tangan `ttd_*` & `bukti_terima_path`) |
-| D7 QC & Serah hasil | qc_submissions, qc_inspections, output_handovers, output_receipts (termasuk `ttd_*` & `bukti_terima_path`) |
+| D6 Kebutuhan/SPK | production_requests, work_orders, schedule_resources, schedule_slots, schedule_allocations, material_requirements, material_additions, material_deliveries, material_delivery_items, material_transfers (termasuk `material_delivery_id`), material_transfer_lines, material_transfer_receipts, material_returns, material_return_lines, material_return_receipts, stages, production_daily_logs, production_log_allocations (termasuk kolom bukti/tanda tangan `ttd_*` & `bukti_*_path`) |
+| D7 QC & Serah hasil | qc_submissions, qc_inspections (termasuk `number`, `remaining_after`, `rework_qty`, `scrap_proposed_qty`, `scrap_reason`, `bukti_qc_path`), output_handovers (`ttd_pengirim_path`, `bukti_serah_path`), output_receipts (`ttd_penerima_path`, `bukti_terima_path`) |
 | D8 Penyerahan pelanggan | shipments, shipment_lines (termasuk `ttd_gudang_path`, `ttd_penerima_path`, `bukti_keluar_path`, `bukti_penerimaan_path`) |
 | D9 Audit/idempotensi/notifikasi | audit_events, operations, interdivision_notifications |
 
@@ -264,7 +264,7 @@ Sejak penyederhanaan 28–29 Desember 2026, `Jadwal produksi` (`/jadwal-produksi
 
 Pengujian integrasi awal (26 Desember) tercatat sebagai arsip di [HASIL-PENGUJIAN.md](HASIL-PENGUJIAN.md); status verifikasi penuh pasca-pembaruan finalisasi mencakup **SQLite + MySQL + browser 3 ukuran layar + LAN**.
 
-Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema teks dihasilkan otomatis dari migrasi aktual (`schema-aktual.json` & `ERD-detail.mmd`); perbarui berkas Draw.io kelompok mengikuti daftar sinkronisasi di bawah.
+Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md). Cara menjalankan dan skenario terbaru ada di [PANDUAN-DEMO.md](PANDUAN-DEMO.md). ERD/schema teks dihasilkan otomatis dari migrasi aktual (**44 tabel bisnis/otorisasi** pada `schema-aktual.json` & `ERD-detail.mmd`); perbarui berkas Draw.io kelompok mengikuti daftar sinkronisasi di bawah.
 
 ## Pembaruan finalisasi sistem — 28 Desember 2026
 
@@ -274,20 +274,27 @@ Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBA
 - **Tanda tangan digital & pembersihan Expo:** Canvas tanda tangan dua pihak + pratinjau bukti dua kolom di STB, STH, SRB, dan Surat Jalan; tampilan dan seeder bersih dari kata demo/simulasi/latihan.
 - **Pelacakan pesanan end-to-end, notifikasi antardivisi, tenggat & Efisiensi Produksi:** Panel kronologi 8 tahap transaksi aktual di detail pesanan, tabel `interdivision_notifications` dengan bel header & dialog lintas peran, badge terlambat/`<= 2 hari` pada Pesanan/SPK/PO/dashboard, serta tab laporan `efficiency` (FPY, rework, rusak, BOM vs aktual + `transit_loss`, ketepatan jadwal).
 - **Penyederhanaan alur jadwal, harga Custom & UI/UX 4 tab SPK:** `schedule.request` dibatasi hanya untuk `production`; `sales` hanya memantau jadwal (*read-only*, `POST 403`). Kesepakatan & pengesahan Custom berjalan tanpa slot pra-SPK; jadwal langsung `confirmed` ditetapkan melalui modal **+ Tetapkan jadwal** atau langsung pada penerbitan SPK (Custom & Restock). Tarif Custom menjaga batas bawah diskon tanpa batas atas. Detail SPK diringkas menjadi 4 tab (`1. Kerja & Tahap`, `2. Bahan & Gudang`, `3. Mutu (QC) & Hasil Jadi (STH)`, `4. Desain, Rekonsiliasi & Tutup SPK`) dengan banner **Langkah Berikutnya**, modal `<dialog>` 2 kolom + signature pad `120px`, kontainer lebar penuh, serta stepper pelacakan pesanan 8 langkah (4×2 / 8×1).
-- **Verifikasi aktual:** **96 tes PHPUnit (1.903 asersi)** pada SQLite, **15/15 tes kritis (543 asersi) + 21 migrasi pada MySQL**, kompilasi **88 view Blade**, **41 tabel bisnis/otorisasi**, pemeriksaan browser headless lintas peran (`1366×768`, `1920×1080`, `390×844`, `overflow: false`, `rightGapRatio <= 0,036`), dan uji LAN multi-akun.
+- **Skema tabel `qc_inspections` & dokumen QC:** Migrasi additive `2026_12_29_000050_add_document_fields_to_qc_inspections.php` menambah kolom `number` (`QC-YYMM-XXXX`), `remaining_after`, `rework_qty`, `scrap_proposed_qty`, dan `scrap_reason` pada `qc_inspections` (**44 tabel bisnis/otorisasi** di `schema-aktual.json` & `ERD-detail.mmd`). Lembar Hasil Pemeriksaan QC (`/dokumen/qc/{id}` dan pratinjau pra-simpan `/produksi/qc/{submission}/lembar-preview`) memakai kop surat putih beraksen hijau tua dan tanda tangan Staf QC pemeriksa, sementara unggahan bukti bertanda tangan (`bukti_qc_path`) diwajibkan untuk pemeriksaan baru dan riwayat lama tanpa bukti tetap dipertahankan.
+- **Ringkasan 9 peran tersinkronisasi:** `DashboardController` dan tampilan Ringkasan (`dashboard.blade.php`, `management-dashboard.blade.php`, `admin-dashboard.blade.php`) diselaraskan per peran berdasarkan transaksi aktual: Staf QC (4 kartu yang memisahkan jumlah pengajuan vs pcs + antrean aktif), Admin Penjualan (`Custom dalam produksi` & pesanan siap/dikirim), Kepala Produksi (kapasitas harian `DailyCapacity` & filter status terarah), Operator Produksi (terbatas SPK sendiri + akses terima bahan), Kepala Gudang (membedakan perjalanan pengiriman kolektif `MaterialDelivery`, jumlah SPK dalam pengiriman, dan kebutuhan bahan belum dijadwalkan), Petugas Gudang (pengiriman yang ditugaskan & tab masuk/keluar aktual), Asisten Pimpinan, Pimpinan (KPI terpadu sinkron dengan `Reports`), dan Admin Sistem.
 
 ## Checklist Sinkronisasi DFD & ERD Draw.io Kelompok
 
-Gunakan daftar ini untuk menyelaraskan diagram Draw.io (`docs/ISCP_PERT12_FINAL_2026-12-22.drawio`) dengan implementasi finalisasi sistem aktual (41 tabel bisnis):
+Gunakan daftar ini untuk menyelaraskan diagram Draw.io (`docs/ISCP_PERT12_FINAL_2026-12-22.drawio`) dengan implementasi finalisasi sistem aktual (44 tabel bisnis):
 
 1. **Entitas/Tabel Baru pada ERD:**
    - **SRB (Pengembalian Sisa Bahan Dua Pihak):** Tambahkan `material_returns` (FK `work_order_id`, `created_by`, `cancelled_by`, `ttd_pengirim_path`), `material_return_lines` (FK `material_return_id`, `material_requirement_id`, kolom `quantity`, `received`), dan `material_return_receipts` (FK `material_return_line_id`, `received_by`, kolom `quantity`, `ttd_penerima_path`, `bukti_terima_path`). Relasi: `work_orders ||--o{ material_returns`, `material_returns ||--o{ material_return_lines`, `material_return_lines ||--o{ material_return_receipts`.
+   - **Kapasitas Produksi Harian:** Tambahkan `schedule_allocations` (FK `schedule_slot_id`, `work_order_id`, `schedule_resource_id`, kolom `work_date`, `quantity`, `used_load`, `is_overtime`). Relasi: `schedule_slots ||--o{ schedule_allocations`, `work_orders ||--o{ schedule_allocations`, `schedule_resources ||--o{ schedule_allocations`.
+   - **Pengiriman Bahan Kolektif:** Tambahkan `material_deliveries` (`number` `KRM-YYMM-XXXX`, `scheduled_date`, `scheduled_time`, `delivery_type`, `reason`, `assigned_to`, `dispatched_by`, `dispatched_at`, `bukti_keluar_path`, `cancelled_at`) dan `material_delivery_items` (FK `material_delivery_id`, `work_order_id`, `material_requirement_id`, `material_addition_id`, `planned_quantity`, `dispatched_quantity`). Relasi: `material_deliveries ||--o{ material_delivery_items`, `material_deliveries |o--o{ material_transfers`.
    - **Notifikasi Antardivisi:** Tambahkan `interdivision_notifications` (FK `user_id`, `actor_id`, kolom `event_key`, `title`, `message`, `url`, `subject_type`, `subject_id`, `read_at`) terhubung ke `users`.
 2. **Perluasan Kolom Penting di ERD:**
+   - `orders`: `due_date` nullable (opsional untuk Ready Stock ambil sendiri).
+   - `schedule_resources`: tambah `daily_capacity`, `overtime_limit`, `work_days`, `category_capacities`.
+   - `material_transfers`: tambah `material_delivery_id` (FK nullable ke `material_deliveries`) dan `bukti_keluar_path`.
    - `material_transfer_lines`: tambah `discrepancy_quantity`, `discrepancy_disposition`, `discrepancy_reason`, `discrepancy_proof_path`, `discrepancy_resolved_by`, `discrepancy_resolved_at`.
    - `material_requirements`: tambah `transit_loss`, `initial_quantity`, `standard_quantity`, `dasar_perhitungan`.
    - `schedule_slots`: tambah `rescheduled_by`, `rescheduled_at`, `reschedule_reason`.
-   - `shipments`, `material_transfers`, `material_transfer_receipts`, `output_handovers`, `output_receipts`, `material_returns`, `material_return_receipts`: tambah kolom bukti/tanda tangan (`ttd_gudang_path`, `ttd_penerima_path`, `ttd_pengirim_path`, `bukti_keluar_path`, `bukti_penerimaan_path`, `bukti_terima_path`).
+   - `qc_inspections`: tambah `number` (`QC-YYMM-XXXX`), `remaining_after`, `rework_qty`, `scrap_proposed_qty`, `scrap_reason`, `bukti_qc_path`.
+   - `shipments`, `material_transfers`, `material_transfer_receipts`, `output_handovers` (`bukti_serah_path`), `output_receipts`, `material_returns`, `material_return_receipts`: tambah kolom bukti/tanda tangan (`ttd_gudang_path`, `ttd_penerima_path`, `ttd_pengirim_path`, `bukti_keluar_path`, `bukti_penerimaan_path`, `bukti_terima_path`).
 3. **Pembaruan Aliran Data di DFD Level 0, 1, dan 2:**
    - **Proses 2.4 ↔ 3.2/3.4 (STB & SRB):** Tambahkan aliran *Usulan & bukti selisih transit STB* (`waste`/`shortage`) dan *Dokumen pengajuan SRB → Konfirmasi fisik SRB* (mutasi ke `D4 stock_movements` hanya terjadi setelah konfirmasi Gudang).
    - **Proses 3.1 (Reschedule & Slot Restock):** Aliran *Kebutuhan Restock (2.2) → Slot Jadwal (3.1)* serta *Perubahan & alasan Reschedule (3.1 → D6/D9)*.

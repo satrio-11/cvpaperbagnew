@@ -22,8 +22,11 @@
     $handoversForGuide = $work->outputHandovers->loadMissing('receipts');
     $submittedTotalGuide = (int) $handoversForGuide->sum('quantity');
     $handoverAvailableGuide = max(0, $work->final_passed - max($submittedTotalGuide, $work->received));
+    $issuedPendingSthUnitsGuide = max(0, (int) $handoversForGuide->sum('remaining'));
+    $latestPendingSthGuide = $handoversForGuide->first(fn ($h) => $h->remaining > 0);
     $pendingSthUnitsGuide = max(0, $work->final_passed - $work->received);
     $canOperateWork = auth()->user()->can('production.operate') && $work->operator_id === auth()->id();
+    $canIssueSthGuide = auth()->user()->can('production.manage') || $canOperateWork;
     $canReceiveStb = $canOperateWork;
 
     $activeStage = null;
@@ -217,25 +220,64 @@
                 </div>
             @endif
         @endcan
-    @elseif($handoverAvailableGuide > 0 && auth()->user()->can('production.manage'))
+    @elseif($work->unplanned_replacement > 0 && auth()->user()->can('production.manage'))
+        <div class="next-action-copy">
+            <span class="stat-icon tone-red"><x-icon name="tool"/></span>
+            <div>
+                <strong>Kekurangan target {{ $work->unplanned_replacement }} pcs akibat rusak permanen.</strong>
+                <p>
+                    @if($isCustom)
+                        Pastikan target pelanggan {{ $work->quantity }} pcs terpenuhi lewat produksi pengganti pada SPK yang sama, atau selesaikan perubahan jumlah melalui kesepakatan pelanggan.
+                    @else
+                        Rencanakan produksi pengganti pada SPK yang sama (cek sisa bahan Produksi dahulu), atau sesuaikan target Restock dengan alasan tercatat saat penutupan SPK.
+                    @endif
+                </p>
+            </div>
+        </div>
+        <div class="next-action-buttons">
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-plan-replacement">Rencanakan produksi pengganti</button>
+            <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Minta bahan tambahan</button>
+        </div>
+    @elseif($handoverAvailableGuide > 0 && $canIssueSthGuide)
         <div class="next-action-copy">
             <span class="stat-icon tone-green"><x-icon name="check"/></span>
             <div>
-                <strong>{{ $handoverAvailableGuide }} pcs lolos QC final siap diserahkan ke Gudang.</strong>
+                <strong>{{ $handoverAvailableGuide }} pcs lolos QC final — masih di area Produksi.</strong>
+                <p>Nyatakan pekerjaan selesai dan ajukan permintaan jemput ke Gudang beserta bukti agar Petugas Gudang mengambil barang jadi.</p>
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-create-sth">Terbitkan STH</button>
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-create-sth">{{ auth()->user()->can('production.manage') ? 'Terbitkan STH & minta jemput' : 'Ajukan jemput Gudang' }}</button>
         </div>
-    @elseif($pendingSthUnitsGuide > 0 && auth()->user()->can('warehouse.execute'))
+    @elseif($issuedPendingSthUnitsGuide > 0 && auth()->user()->can('warehouse.execute'))
         <div class="next-action-copy">
             <span class="stat-icon tone-blue"><x-icon name="box"/></span>
             <div>
-                <strong>{{ $pendingSthUnitsGuide }} pcs menunggu penerimaan Gudang.</strong>
+                <strong>{{ $issuedPendingSthUnitsGuide }} pcs siap dijemput dari Produksi ({{ $latestPendingSthGuide?->number }}).</strong>
+                <p>Produksi telah mengajukan selesai &amp; permintaan jemput. Ambil fisik barang lalu konfirmasi penerimaan Gudang beserta bukti.</p>
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-receive-sth">Konfirmasi penerimaan</button>
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-receive-sth">Konfirmasi jemput &amp; terima</button>
+        </div>
+    @elseif($issuedPendingSthUnitsGuide > 0)
+        <div class="next-action-copy">
+            <span class="stat-icon tone-blue"><x-icon name="truck"/></span>
+            <div>
+                <strong>Permintaan jemput STH sudah dikirim ({{ $latestPendingSthGuide?->number }}) — menunggu Gudang menjemput {{ $issuedPendingSthUnitsGuide }} pcs.</strong>
+                <p>Gudang menerima notifikasi penjemputan. Pantau bukti selesai &amp; konfirmasi penerimaan fisik di tab Mutu &amp; Hasil Jadi.</p>
+            </div>
+        </div>
+        <div class="next-action-buttons">
+            <a class="btn btn-outline" href="#serah-hasil">Lihat dokumen STH</a>
+        </div>
+    @elseif($pendingSthUnitsGuide > 0)
+        <div class="next-action-copy">
+            <span class="stat-icon tone-yellow"><x-icon name="factory"/></span>
+            <div>
+                <strong>{{ $pendingSthUnitsGuide }} pcs lolos QC final masih di area Produksi.</strong>
+                <p>Menunggu Produksi menyatakan selesai &amp; mengirim permintaan jemput (STH) sebelum diterima Gudang.</p>
+            </div>
         </div>
     @elseif($work->final_passed > 0 && $work->final_passed == $work->received && $unreconciledCount === 0 && $openSrbCount === 0 && $pendingQcTotal === 0 && $reworkTotal === 0 && $scrapProposedTotal === 0 && auth()->user()->can('production.manage'))
         <div class="next-action-copy">
@@ -469,8 +511,11 @@
                                             </p>
                                 @foreach($submission->inspections as $inspection)
                                     <p class="subtext">
-                                        {{ $inspection->created_at->format('d/m H:i') }} · Lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }}
-                                        @if($inspection->defect || $inspection->cause || $inspection->notes) · {{ $inspection->defect }} {{ $inspection->cause }} {{ $inspection->notes }} @endif
+                                        <strong>{{ $inspection->document_number }}</strong> · {{ $inspection->created_at->format('d/m H:i') }} · Diperiksa {{ $inspection->checked_qty }} (lolos {{ $inspection->passed }} / gagal {{ $inspection->failed }})
+                                        @if($inspection->defect) · {{ $inspection->defect }}@endif
+                                        @if($inspection->cause) · {{ \App\Support\QcTemplates::causeLabel($inspection->cause) }}@endif
+                                        @if($inspection->notes) · Instruksi: {{ $inspection->notes }}@endif
+                                        · <a class="document-link" href="{{ route('documents.show', ['qc', $inspection->id]) }}" target="_blank" rel="noopener">Lembar QC</a>
                                         @if($inspection->bukti_qc_path) · <a class="document-link" href="{{ route('attachments.show', ['qc-proof', $inspection->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti</a> @endif
                                     </p>
                                 @endforeach
@@ -545,7 +590,7 @@
                 @include('production.material-handover')
             @endcan
             @unless(auth()->user()->can('quality.manage'))
-                @include('production.material-additions')
+                @include('production.material-additions', ['renderMode' => 'panel'])
             @endunless
         </div>
     @endif
@@ -603,7 +648,8 @@
                                 <td>
                                     @forelse($sub->inspections as $insp)
                                         <span class="subtext">
-                                            {{ $insp->created_at->format('d/m H:i') }} · {{ $insp->defect ?: ($insp->passed.' lolos') }} {{ $insp->cause ? '('.$insp->cause.')' : '' }}
+                                            {{ $insp->document_number }} · {{ $insp->created_at->format('d/m H:i') }} · {{ $insp->defect ?: ($insp->passed.' lolos') }} {{ $insp->cause ? '('.\App\Support\QcTemplates::causeLabel($insp->cause).')' : '' }}
+                                            · <a class="document-link" href="{{ route('documents.show', ['qc', $insp->id]) }}" target="_blank" rel="noopener">Lembar QC</a>
                                             @if($insp->bukti_qc_path) · <a class="document-link" href="{{ route('attachments.show', ['qc-proof', $insp->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti</a> @endif
                                         </span>
                                     @empty
@@ -620,7 +666,7 @@
             </section>
         @endcan
 
-        @include('production.output-handover')
+        @include('production.output-handover', ['renderMode' => 'panel'])
     </div>
 
     {{-- TAB 4: Desain, Rekonsiliasi & Tutup SPK --}}
@@ -848,6 +894,11 @@
         @endcan
     </div>
 </div>
+
+@include('production.output-handover', ['renderMode' => 'dialogs'])
+@unless(auth()->user()->can('quality.manage'))
+    @include('production.material-additions', ['renderMode' => 'dialogs'])
+@endunless
 
 @if($work->status !== 'closed')
     @can('production.manage')

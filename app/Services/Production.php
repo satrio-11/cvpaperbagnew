@@ -363,11 +363,11 @@ class Production extends Operation
         });
     }
 
-    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token, ?string $signaturePath = null): int
+    public function handoverOutput(WorkOrder $work, int $quantity, string $notes, string $token, ?string $signaturePath = null, ?string $proofPath = null): int
     {
         $permission = $this->actor->role === 'production' ? 'production.manage' : 'production.operate';
 
-        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes, $signaturePath) {
+        return $this->run($permission, $token, 'work.output-handover.'.$work->id, function () use ($work, $quantity, $notes, $signaturePath, $proofPath) {
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id)->load('stages.submissions');
             if ($this->actor->role === 'operator') {
                 $this->operator($work);
@@ -376,13 +376,18 @@ class Production extends Operation
             $submitted = OutputHandover::where('work_order_id', $work->id)->sum('quantity');
             $this->ensure($work->status !== 'closed' && $quantity > 0 && $quantity <= $work->final_passed - max($submitted, $work->received), 'Jumlah melebihi hasil lolos final yang belum diajukan.');
             $handover = OutputHandover::create(['number' => self::number('STH'), 'work_order_id' => $work->id,
-                'quantity' => $quantity, 'notes' => $notes, 'created_by' => $this->actor->id, 'ttd_pengirim_path' => $signaturePath]);
-            $this->audit('work', $work->id, 'Hasil produksi diajukan untuk penerimaan Gudang', ['handover_id' => $handover->id, 'quantity' => $quantity]);
+                'quantity' => $quantity, 'notes' => $notes, 'created_by' => $this->actor->id,
+                'ttd_pengirim_path' => $signaturePath, 'bukti_serah_path' => $proofPath]);
+            $this->audit('work', $work->id, 'Produksi menyatakan selesai & meminta Gudang menjemput hasil', [
+                'handover_id' => $handover->id,
+                'quantity' => $quantity,
+                'has_proof' => (bool) $proofPath,
+            ]);
             NotificationHub::notifyRoles(
                 ['warehouse', 'clerk'],
                 'sth_issued',
-                'Serah hasil STH siap diterima',
-                $handover->number.' dari '.$work->number.' ('.$quantity.' pcs lolos final) menunggu konfirmasi fisik Gudang.',
+                'Permintaan jemput hasil produksi (STH)',
+                $handover->number.' dari '.$work->number.' ('.$quantity.' pcs lolos final) selesai di area Produksi dan siap dijemput Petugas Gudang.',
                 route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']),
                 'work',
                 $work->id,
@@ -487,16 +492,26 @@ class Production extends Operation
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
             $this->ensure($submission->submitted_by !== $this->actor->id, 'Pengaju hasil tidak dapat memeriksa hasilnya sendiri.');
             $count = $data['passed'] + $data['failed'];
-            $this->ensure($count > 0 && $count <= $submission->quantity - $submission->reviewed, 'Jumlah diperiksa melebihi sisa antrean atau kosong.');
+            $remainingBefore = max(0, (int) $submission->quantity - (int) $submission->reviewed);
+            $this->ensure($count > 0 && $count <= $remainingBefore, 'Jumlah diperiksa melebihi sisa antrean atau kosong.');
             $this->ensure(! $submission->stage->is_final || $work->final_passed + $data['passed'] <= $work->quantity,
                 'Jumlah lolos final melebihi target SPK.');
             $this->ensure(! $data['failed'] || (! empty($data['defect']) && ! empty($data['cause'])), 'Jenis cacat dan penyebab wajib untuk hasil gagal.');
+            $scrapProposedQty = (int) ($data['propose_scrap_qty'] ?? 0);
+            $this->ensure($scrapProposedQty >= 0 && $scrapProposedQty <= (int) $data['failed'], 'Usulan rusak permanen tidak boleh melebihi jumlah tidak lolos.');
+            $reworkQty = max(0, (int) $data['failed'] - $scrapProposedQty);
+            $remainingAfter = max(0, $remainingBefore - $count);
             $submission->inspections()->create([
+                'number' => self::sequentialNumber('QC', 'qc_inspections'),
                 'passed' => $data['passed'],
                 'failed' => $data['failed'],
+                'remaining_after' => $remainingAfter,
                 'defect' => $data['defect'] ?? null,
                 'cause' => $data['cause'] ?? null,
                 'notes' => $data['notes'] ?? null,
+                'rework_qty' => $reworkQty,
+                'scrap_proposed_qty' => $scrapProposedQty,
+                'scrap_reason' => $scrapProposedQty > 0 ? ($data['scrap_reason'] ?? null) : null,
                 'bukti_qc_path' => $data['bukti_qc_path'] ?? null,
                 'inspected_by' => $this->actor->id,
             ]);

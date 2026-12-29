@@ -1,3 +1,7 @@
+@php
+    $renderMode = $renderMode ?? 'all';
+@endphp
+@if($renderMode !== 'dialogs')
 @if($work->materialAdditions->isNotEmpty() || ($work->status !== 'closed' && ! $work->isHeld() && auth()->user()->can('production.manage')))
 <section class="panel" id="bahan-tambahan">
     <div class="panel-header">
@@ -113,7 +117,10 @@
         </div>
     @endif
 </section>
+@endif
+@endif
 
+@if($renderMode !== 'panel')
 @can('production.manage')
     @if($work->status !== 'closed' && ! $work->isHeld())
         <x-dialog id="dialog-request-addition" title="Ajukan Bahan Tambahan ke Gudang" class="dialog-wide">
@@ -169,13 +176,34 @@
                 <form method="post" action="{{ route('production.replacement', $work) }}" class="form-stack">
                     <x-token/>
                     <input type="hidden" name="_dialog" value="dialog-plan-replacement">
-                    <p class="inline-note">Tinjau tahap kerusakan dan komponen yang masih layak. Ajukan bahan pengganti terlebih dahulu, lalu buka unit pengganti. Target akhir tetap {{ $work->quantity }} pcs.</p>
+                    <p class="inline-note">Produksi pengganti berjalan pada SPK yang sama ({{ $work->number }}) tanpa SPK baru.
+                        @if($work->productionRequest->type === 'custom')
+                            Untuk Custom, pastikan target {{ $work->quantity }} pcs terpenuhi atau selesaikan perubahan jumlah lewat kesepakatan pelanggan.
+                        @else
+                            Untuk Restock, Anda juga dapat menyesuaikan target saat penutupan SPK dengan alasan tercatat.
+                        @endif
+                    </p>
+                    <div class="inline-note">
+                        <strong>Pemeriksaan sisa &amp; cadangan bahan di area Produksi:</strong>
+                        @foreach($work->materials as $rm)
+                            @php
+                                $inProdArea = max(0, round($rm->issued - $rm->consumed - $rm->waste - $rm->returned, 3));
+                                $estNeed = ceil(round((($rm->standard_quantity ?? $rm->initial) / max(1, $work->quantity)) * $work->unplanned_replacement * 1000, 6)) / 1000;
+                            @endphp
+                            <br>{{ $rm->item->name }}: sisa di Produksi <strong>{{ App\Support\Format::qty($inProdArea) }} {{ $rm->item->unit }}</strong> · estimasi butuh {{ App\Support\Format::qty($estNeed) }} {{ $rm->item->unit }}
+                        @endforeach
+                        @if($work->scheduleSlot)
+                            <br>Jadwal SPK: {{ $work->scheduleSlot->start_date->format('d/m/Y') }}–{{ $work->scheduleSlot->end_date->format('d/m/Y') }}
+                            (<a class="document-link" href="{{ route('production.index', ['tab' => 'jadwal']) }}">cek kapasitas produksi</a>).
+                        @endif
+                    </div>
                     <div class="form-grid">
                         <x-field label="Jumlah pengganti (pcs)" name="quantity" input-id="replacement-quantity" type="number" min="1" :max="$work->unplanned_replacement" :value="$work->unplanned_replacement" dialog="dialog-plan-replacement" :required="true"/>
-                        <x-field label="Rencana bahan atau komponen yang layak dipakai ulang" name="reason" input-id="replacement-reason" minlength="5" dialog="dialog-plan-replacement" :required="true"/>
+                        <x-field label="Rencana bahan & penyesuaian jadwal" name="reason" input-id="replacement-reason" minlength="5" dialog="dialog-plan-replacement" :required="true"/>
                     </div>
-                    @if(! $work->replacementMaterialsReady())<p class="subtext">Menunggu penyerahan bahan tambahan untuk pengganti.</p>@endif
+                    @if(! $work->replacementMaterialsReady())<p class="subtext text-red">Menunggu penyerahan bahan tambahan dari Gudang sebelum unit pengganti dibuka.</p>@endif
                     <x-dialog-actions>
+                        <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Minta bahan tambahan</button>
                         <button class="btn btn-primary" @disabled(! $work->replacementMaterialsReady())>Buka produksi pengganti</button>
                     </x-dialog-actions>
                 </form>

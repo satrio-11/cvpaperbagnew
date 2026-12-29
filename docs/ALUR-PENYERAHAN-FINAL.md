@@ -17,3 +17,5 @@ Otorisasi merupakan izin pengambilan. Gudang tetap memeriksa pembayaran, status,
 Stok berkurang saat Gudang mengonfirmasi barang keluar. Penerimaan pelanggan tidak membuat mutasi stok. Jika pengiriman bertahap, masing-masing surat jalan memiliki penerimaan sendiri. Pesanan selesai jika seluruh kuantitas sudah diserahkan dan diterima serta tagihan lunas. Retur dilakukan melalui **Penyerahan & retur** setelah penerimaan dicatat.
 
 Surat jalan menggunakan A4. Saat mencetak dari browser, pilih skala bawaan dan nonaktifkan **Header dan footer** pada pengaturan cetak. Dokumen yang sudah tercatat juga dapat dirender lewat tautan dokumen dengan parameter `?pdf=1`.
+
+> Catatan pembaruan 28–30 Desember 2026: Transaksi dan revisi baru menyediakan dua metode penyerahan aktif (**Ambil sendiri** dan **Antar perusahaan**), sedangkan **Jasa ekspedisi** dipertahankan hanya untuk arsip transaksi lama. Pengeluaran penjualan dibatasi khusus **Petugas Gudang** (`sales.ship`), dan untuk serah hasil produksi (`STH`) Produksi mengajukan permintaan jemput beserta bukti selesai (`output_handovers.bukti_serah_path`) sebelum Petugas Gudang mencatat penerimaan fisik.
