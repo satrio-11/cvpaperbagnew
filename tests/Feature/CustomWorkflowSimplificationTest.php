@@ -165,6 +165,12 @@ class CustomWorkflowSimplificationTest extends TestCase
         Storage::disk('local')->assertExists($agreement->proof_path);
         Storage::disk('local')->assertExists($agreement->design_path);
 
+        // Preview returns inline (not download attachment) when ?preview=1
+        $preview = $this->actingAs($actors['sales'])
+            ->get(route('attachments.show', ['proof', $agreement->id, 'preview' => 1]))
+            ->assertOk();
+        $this->assertStringStartsWith('inline', (string) $preview->headers->get('Content-Disposition'));
+
         // Button now reads "Catat pelunasan" for remaining Rp1.000.000!
         $this->actingAs($actors['sales'])->get(route('orders.show', $fresh))
             ->assertOk()

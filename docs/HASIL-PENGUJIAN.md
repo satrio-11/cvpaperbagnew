@@ -89,6 +89,7 @@ Bukti browser tersimpan dalam folder `artifacts/` pada mesin pengujian.
 
 | Pemeriksaan | Hasil aktual |
 |---|---|
+| Penjualan · Pratinjau inline **Lihat bukti** kesepakatan (29 Des 2026) | `CustomWorkflowSimplificationTest` menambahkan asersi `Content-Disposition: inline` pada `/lampiran/proof/{id}?preview=1` dan lulus seluruhnya bersama `php -l`. |
 | Penjualan · Pembersihan Detail Pesanan (`Rencana besok`, `Lembar persetujuan`, metode penyerahan) (29 Des 2026) | `php scripts/lint-views.php` lulus (**95/95 view**, 0 gagal), `CustomWorkflowSimplificationTest` diperbarui & diverifikasi bersama `ReadyStockFinalizationTest` / `ExpoPresentationTest`. Cek visual headless Chrome `1366×768` pada `/penjualan/pesanan/1` (Ready Stock) dan `/penjualan/pesanan/3` (Custom): strip KPI bersih sejajar tanpa badge `Rencana besok`, tab `Ringkasan` bebas tombol `Lembar persetujuan` & baris metode penyerahan, serta metode penyerahan tampil rapi di header tab `Penyerahan & aktivitas` (`overflowX: 0`). |
 | PHPUnit penuh (SQLite in-memory) | **110 tes, 2.116 asersi lulus** sebelumnya, ditambah `OrderDateRulesTest` (**5 tes baru** mencakup aturan tanggal Ready Stock `pickup` opsional, `delivery` wajib H+1, Custom wajib H+7, estimasi restock dari `ScheduleSlot`, revisi bolak-balik, dan tidak ada penyelesaian otomatis dari tanggal). |
 | Blade View & JS Linter | **92 view Blade** dikompilasi (`php scripts/lint-views.php`: 0 gagal); `node --check public/assets/app.js` lulus. |
