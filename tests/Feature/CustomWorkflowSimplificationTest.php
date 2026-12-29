@@ -88,7 +88,7 @@ class CustomWorkflowSimplificationTest extends TestCase
         $res = $this->actingAs($actors['sales'])->get(route('orders.show', $order))->assertOk();
         $res->assertSee('Catat kesepakatan')
             ->assertDontSee('Unggah desain draf')
-            ->assertSee('Lembar persetujuan')
+            ->assertDontSee('Lembar persetujuan')
             ->assertDontSee('PDF persetujuan')
             ->assertSee('Revisi pesanan')
             ->assertDontSee('Revisi desain &amp; spesifikasi', false)

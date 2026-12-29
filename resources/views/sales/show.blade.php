@@ -33,7 +33,7 @@
     $awaitingReceiptCount = $order->shipments->filter(function ($s) {
         return $s->awaiting_receipt;
     })->count();
-    $canSeeCustomDocs = $order->type === 'custom' && (auth()->user()->can('schedule.view') || auth()->user()->can('sales.private'));
+    $canSeeCustomDocs = $order->type === 'custom' && auth()->user()->can('schedule.view');
     $canSeePickupDocs = $order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0 && auth()->user()->can('sales.fulfillment');
     $hasHeroActions = auth()->user()->can('sales.manage')
         || auth()->user()->can('sales.private')
@@ -301,15 +301,9 @@
                 </div>
             @endif
 
-            @if($canSeeCustomDocs || $canSeePickupDocs || auth()->user()->can('sales.fulfillment') || ($order->notes && auth()->user()->can('sales.private')))
+            @if($canSeeCustomDocs || $canSeePickupDocs || ($order->notes && auth()->user()->can('sales.private')))
                 <div class="order-doc-links">
                     <div class="order-summary-meta">
-                        @can('sales.fulfillment')
-                            <span class="order-hero-chip">
-                                <x-icon :name="$order->delivery_method === 'pickup' ? 'bag' : 'truck'"/>
-                                <strong>{{ $order->delivery_label }}</strong> · {{ $order->delivery_method === 'pickup' ? 'Ambil di pabrik' : ($order->address ?: 'Alamat belum dicatat') }}
-                            </span>
-                        @endcan
                         @if($order->notes && auth()->user()->can('sales.private'))
                             <span class="subtext"><strong>Catatan:</strong> {{ $order->notes }}</span>
                         @endif
@@ -318,7 +312,6 @@
                         <div class="heading-actions">
                             @if($order->type === 'custom')
                                 @can('schedule.view')<a class="btn btn-outline btn-sm" href="{{ route('schedule.index',['order'=>$order->id]) }}">Lihat jadwal produksi</a>@endcan
-                                @can('sales.private')<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="{{ route('documents.show',['agreement',$order->id]) }}">Lembar persetujuan</a>@endcan
                             @endif
                             @if($canSeePickupDocs)
                                 @if($order->pickupAuthorization() || $order->status === 'completed')
@@ -472,6 +465,10 @@
                     <div id="retur-pelanggan">
                         <div class="order-tab-section-head">
                             <h3>Penyerahan &amp; retur</h3>
+                            <span class="order-hero-chip">
+                                <x-icon :name="$order->delivery_method === 'pickup' ? 'bag' : 'truck'"/>
+                                <strong>{{ $order->delivery_label }}</strong> · {{ $order->delivery_method === 'pickup' ? 'Ambil di pabrik' : ($order->address ?: 'Alamat belum dicatat') }}
+                            </span>
                         </div>
                         @forelse($order->shipments as $shipment)
                             @php
