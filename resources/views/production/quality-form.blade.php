@@ -1,3 +1,43 @@
-<form method="post" action="{{ route('quality.action',[$submission,'inspect']) }}" class="compact-form" data-confirm="Simpan keputusan QC ini? Hasil pemeriksaan akan menjadi riwayat permanen."><x-token/>
-@if($fromQueue ?? false)<input type="hidden" name="from_queue" value="1">@endif
-<x-field label="Lolos (pcs)" name="passed" type="number" min="0" :max="$submission->quantity - $submission->reviewed" value="0" :required="true"/><x-field label="Gagal (pcs)" name="failed" type="number" min="0" :max="$submission->quantity - $submission->reviewed" value="0" :required="true"/><x-field label="Jenis cacat (jika gagal)" name="defect" placeholder="Contoh: lem terlepas"/><x-field label="Dugaan penyebab" name="cause"><select name="cause"><option value="">Pilih penyebab</option><option value="mesin">Mesin</option><option value="bahan">Bahan</option><option value="proses">Proses</option><option value="lainnya">Lainnya</option></select></x-field><div class="full-width"><x-field label="Catatan pemeriksaan" name="notes"/></div><button class="btn btn-primary full-width">Simpan hasil QC</button></form>
+@php
+    $remainingQc = max(0, (int) $submission->quantity - (int) $submission->reviewed);
+@endphp
+<form method="post" action="{{ route('quality.action', [$submission, 'inspect']) }}" class="form-stack qc-inspect-form" data-qc-form data-qc-max="{{ $remainingQc }}" data-confirm="Simpan hasil pemeriksaan QC ini?">
+    <x-token/>
+    @if($fromQueue ?? false)<input type="hidden" name="from_queue" value="1">@endif
+    <div class="form-grid four">
+        <div class="field">
+            <label>Jumlah diajukan</label>
+            <input type="text" value="{{ number_format($remainingQc, 0, ',', '.') }} pcs" readonly tabindex="-1">
+        </div>
+        <x-field label="Jumlah diperiksa" name="checked_qty" type="number" min="1" :max="$remainingQc" :value="$remainingQc" :required="true" data-qc-checked/>
+        <x-field label="Jumlah tidak lolos" name="failed" type="number" min="0" :max="$remainingQc" value="0" :required="true" data-qc-failed/>
+        <div class="field">
+            <label>Jumlah lolos (otomatis)</label>
+            <input type="number" name="passed" value="{{ $remainingQc }}" min="0" max="{{ $remainingQc }}" readonly data-qc-passed>
+        </div>
+    </div>
+
+    <div class="qc-defect-box" data-qc-defect-fields hidden>
+        <div class="form-grid">
+            <x-field label="Jenis cacat" name="defect" placeholder="Contoh: lem terlepas, lipatan miring" data-qc-defect-required/>
+            <x-field label="Dugaan penyebab" name="cause">
+                <select name="cause" data-qc-defect-required>
+                    <option value="">Pilih penyebab</option>
+                    <option value="mesin">Mesin</option>
+                    <option value="bahan">Bahan</option>
+                    <option value="proses">Proses</option>
+                    <option value="lainnya">Lainnya</option>
+                </select>
+            </x-field>
+        </div>
+        <div class="form-grid">
+            <x-field label="Tindak lanjut perbaikan" name="notes" placeholder="Instruksi rework untuk Operator"/>
+            <x-field label="Usulan rusak permanen (opsional, pcs)" name="propose_scrap_qty" type="number" min="0" :max="$remainingQc" value="0" data-qc-scrap/>
+        </div>
+        <x-field label="Alasan rusak permanen (jika diusulkan)" name="scrap_reason" placeholder="Isi jika sebagian unit tidak layak diperbaiki"/>
+    </div>
+
+    <div class="qc-form-actions">
+        <button type="submit" class="btn btn-primary">Simpan hasil QC</button>
+    </div>
+</form>

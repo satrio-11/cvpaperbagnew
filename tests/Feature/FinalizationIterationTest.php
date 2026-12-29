@@ -404,6 +404,7 @@ class FinalizationIterationTest extends TestCase
             $this->assertNotEmpty($e->errors());
         }
         $this->resourceA->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
+        $this->resourceB->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
 
         // Issue Restock SPK B on resourceB (today+5 .. today+7) cleanly
         $reqB = ProductionRequest::create([
@@ -450,6 +451,7 @@ class FinalizationIterationTest extends TestCase
                 'reason' => 'Coba geser slot B melebihi kapasitas harian A',
             ])->assertSessionHasErrors('operation');
         $this->resourceA->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
+        $this->resourceB->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
 
         // Put workA into 'running' status with recorded daily log progress today
         (new Warehouse($this->users['clerk']))->issueMaterial($workA->materials()->sole(), 20, $this->token());

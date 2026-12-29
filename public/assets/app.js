@@ -737,7 +737,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const status = row.querySelector('[data-plan-status]');
       const rateDisplay = row.querySelector('[data-plan-rate]');
       if (rateDisplay) rateDisplay.textContent = rate ? rateFormat.format(rate) + ' ' + unit : '—';
-      row.querySelector('[data-plan-note]').textContent = note || '';
+      const noteEl = row.querySelector('[data-plan-note]');
+      if (noteEl) noteEl.textContent = note || '';
       if (stockEl || missingEl || status) {
         const stock = Number(available || 0);
         const missing = Math.max(0, Math.round((Number(quantity.value) - stock) * 1000) / 1000);
@@ -1534,6 +1535,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const startInput = spkSched.querySelector('[data-spk-start-input]');
     const startLabel = spkSched.querySelector('[data-spk-start-label]');
     const matDueInput = spkSched.querySelector('[data-spk-mat-due]');
+    const matDueLabel = spkSched.querySelector('[data-spk-mat-label]');
+    const matDueNote = spkSched.querySelector('[data-spk-mat-note]');
     const readyInput = spkSched.querySelector('[data-spk-ready-input]');
     const resInput = spkSched.querySelector('[data-spk-resource]');
     const otInput = spkSched.querySelector('[data-spk-overtime]');
@@ -1608,7 +1611,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const applyPlan = plan => {
       if (!plan) return;
       if (startInput) startInput.value = plan.start_date;
-      if (matDueInput) matDueInput.value = plan.start_date;
+      if (matDueInput) matDueInput.value = plan.material_due_date || plan.start_date;
+      if (matDueLabel && plan.material_due_label) matDueLabel.textContent = plan.material_due_label;
+      if (matDueNote && plan.material_due_note) matDueNote.textContent = plan.material_due_note;
       if (startLabel) startLabel.textContent = plan.start_label;
       if (readyInput) {
         readyInput.min = plan.ready_date;
@@ -1692,4 +1697,43 @@ document.addEventListener('DOMContentLoaded', () => {
     resInput?.addEventListener('change', () => fetchPreview(currentMonth, false));
     otInput?.addEventListener('change', () => fetchPreview(currentMonth, false));
   }
+
+  // Dynamic QC inspection form: auto-compute passed = checked - failed, hide defect inputs when failed === 0
+  document.querySelectorAll('[data-qc-form]').forEach(form => {
+    const checkedEl = form.querySelector('[name="checked_qty"]');
+    const failedEl = form.querySelector('[name="failed"]');
+    const passedEl = form.querySelector('[name="passed"]');
+    const defectBox = form.querySelector('[data-qc-defect-fields]');
+    const reqFields = form.querySelectorAll('[name="defect"], [name="cause"]');
+    const scrapEl = form.querySelector('[name="propose_scrap_qty"]');
+    const maxQty = Math.max(1, parseInt(form.dataset.qcMax || checkedEl?.max || '1', 10) || 1);
+
+    const syncQc = () => {
+      let checked = Math.min(maxQty, Math.max(1, parseInt(checkedEl?.value || '0', 10) || 0));
+      let failed = Math.max(0, parseInt(failedEl?.value || '0', 10) || 0);
+      if (failed > checked) {
+        failed = checked;
+        if (failedEl) failedEl.value = String(failed);
+      }
+      if (failedEl) failedEl.max = String(checked);
+      const passed = Math.max(0, checked - failed);
+      if (passedEl) passedEl.value = String(passed);
+
+      const hasFailed = failed > 0;
+      if (defectBox) defectBox.hidden = !hasFailed;
+      reqFields.forEach(el => { el.required = hasFailed; });
+      if (scrapEl) {
+        scrapEl.max = String(failed);
+        if (!hasFailed) {
+          scrapEl.value = '0';
+        } else if (parseInt(scrapEl.value || '0', 10) > failed) {
+          scrapEl.value = String(failed);
+        }
+      }
+    };
+
+    checkedEl?.addEventListener('input', syncQc);
+    failedEl?.addEventListener('input', syncQc);
+    syncQc();
+  });
 });

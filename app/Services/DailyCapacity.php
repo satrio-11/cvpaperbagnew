@@ -406,9 +406,25 @@ class DailyCapacity
         $minReady = $minWorkingDays > 1 ? self::addWorkingDays($resource, $start, $minWorkingDays) : $workEnd->copy();
         $readyEstimate = $workEnd->gt($minReady) ? $workEnd->copy() : $minReady->copy();
 
+        // Compute automatic material readiness date: 1 working day before start (clamped to >= today).
+        $today = today();
+        $materialDue = $start->copy();
+        if ($start->gt($today)) {
+            $prev = $start->copy()->subDay();
+            for ($i = 0; $i < 14 && $prev->gte($today); $i++) {
+                if (self::isWorkingDay($resource, $prev)) {
+                    $materialDue = $prev;
+                    break;
+                }
+                $prev->subDay();
+            }
+        }
+        $settings = self::settings($resource);
+
         return [
             'start_date' => $start,
             'end_date' => $readyEstimate,
+            'material_due_date' => $materialDue,
             'work_end_date' => $workEnd,
             'ready_estimate' => $readyEstimate,
             'allocations' => $allocations,
@@ -421,7 +437,9 @@ class DailyCapacity
             'overtime_recommendation' => $overtimeRecommendation,
             'category' => $category,
             'order_type' => $orderType,
-            'category_capacity' => self::settings($resource)['category_capacities'][$category] ?? self::settings($resource)['daily_capacity'],
+            'daily_capacity' => $settings['daily_capacity'],
+            'overtime_limit' => $settings['overtime_limit'],
+            'category_capacity' => $settings['category_capacities'][$category] ?? $settings['daily_capacity'],
         ];
     }
 
@@ -508,7 +526,58 @@ class DailyCapacity
     }
 
     /**
+     * Canonical, non-double-counted production progress metrics for one WorkOrder.
+     * Stage #1 fresh output is the single measurement point for daily production realization;
+     * never sums outputs across all stages.
+     */
+    public static function workMetrics(WorkOrder $work): array
+    {
+        $stages = $work->stages()->with('submissions')->orderBy('position')->get();
+        $firstStage = $stages->first();
+        $slot = $work->scheduleSlot;
+        $allocs = $slot ? $slot->allocations()->orderBy('work_date')->get() : collect();
+
+        $allocatedTotal = (int) $allocs->sum('quantity');
+        $allocatedToday = (int) $allocs->filter(fn ($a) => $a->work_date->isSameDay(today()))->sum('quantity');
+
+        // Single canonical realization point: Stage #1 fresh submissions or daily logs (whichever is recorded), never summing multiple stages.
+        $stage1FreshSubmitted = $firstStage
+            ? (int) $firstStage->submissions->whereNull('parent_id')->sum('quantity')
+            : 0;
+        $stage1Logged = $firstStage
+            ? (int) ProductionDailyLog::where('stage_id', $firstStage->id)->sum('quantity')
+            : 0;
+        $realizedQty = min(
+            (int) $work->quantity + (int) $work->replacement_quantity,
+            max($stage1FreshSubmitted, $stage1Logged, (int) ($work->final_passed ?? 0))
+        );
+
+        $reworkActive = (int) $stages->sum(fn ($s) => $s->rework);
+        $scrapped = (int) $work->scrapped;
+        $replacementQty = (int) $work->replacement_quantity;
+        $targetTotal = (int) $work->quantity;
+        $remainingToProduce = max(0, $targetTotal + $replacementQty - $realizedQty);
+
+        return [
+            'target' => $targetTotal,
+            'allocated_today' => $allocatedToday,
+            'allocated_total' => $allocatedTotal,
+            'realized_qty' => $realizedQty,
+            'stage_passed' => $stages->mapWithKeys(fn ($s) => [$s->name => (int) $s->passed])->all(),
+            'final_passed' => (int) $work->final_passed,
+            'warehouse_received' => (int) $work->received,
+            'remaining_to_produce' => $remainingToProduce,
+            'rework_active' => $reworkActive,
+            'replacement_qty' => $replacementQty,
+            'scrapped' => $scrapped,
+            // Rework / replacement extra workload estimate (never duplicates base SPK target)
+            'extra_capacity_load' => $reworkActive + max(0, $replacementQty - max(0, $realizedQty - $targetTotal)),
+        ];
+    }
+
+    /**
      * Compute realized daily production & shortfall recommendation for a WorkOrder.
+     * Only recommends rescheduling unfinished production work (never already-realized or QC-only work).
      */
     public static function shortfallForWork(WorkOrder $work): ?array
     {
@@ -522,14 +591,15 @@ class DailyCapacity
         if ($allocs->isEmpty()) {
             return null;
         }
-        $stage = $work->stages()->orderByDesc('position')->first();
-        $firstStage = $work->stages()->orderBy('position')->first();
-        $actualTotal = (int) ProductionDailyLog::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))
-            ->when($firstStage, fn ($q) => $q->where('stage_id', $firstStage->id))
-            ->sum('quantity');
+
+        $metrics = self::workMetrics($work);
+        if ($metrics['remaining_to_produce'] <= 0) {
+            return null;
+        }
+
         $targetToDate = (int) $allocs->sum('quantity');
-        $actualTracked = max($actualTotal, (int) $allocs->sum('completed_qty'), (int) ($work->final_passed ?? 0));
-        $shortfall = max(0, $targetToDate - $actualTracked);
+        $actualTracked = max($metrics['realized_qty'], (int) $allocs->sum('completed_qty'));
+        $shortfall = min($metrics['remaining_to_produce'], max(0, $targetToDate - $actualTracked));
 
         if ($shortfall <= 0) {
             return null;
@@ -538,8 +608,8 @@ class DailyCapacity
         $resource = $slot->resource;
         $category = $allocs->first()->category ?: self::categoryFor($work);
         $nextDay = self::nextWorkingDay($resource, today()->copy()->addDay());
-        $planNormal = self::plan($resource, $shortfall, $nextDay, $category, false, null);
-        $planOvertime = self::plan($resource, $shortfall, $nextDay, $category, true, null);
+        $planNormal = self::plan($resource, $shortfall, $nextDay, $category, false, null, $work->productionRequest?->type ?? 'restock');
+        $planOvertime = self::plan($resource, $shortfall, $nextDay, $category, true, null, $work->productionRequest?->type ?? 'restock');
 
         return [
             'target_to_date' => $targetToDate,

@@ -21,7 +21,6 @@
                 @endforeach
             </select>
         </x-field>
-        <small class="subtext" data-plan-note>{{ $rate?->catatan }}</small>
     </td>
     <td role="cell" class="material-unit-cell"><span class="material-mobile-label">Satuan</span><span data-plan-unit>{{ $selected?->unit ?? '—' }}</span></td>
     <td role="cell" class="material-num-cell">

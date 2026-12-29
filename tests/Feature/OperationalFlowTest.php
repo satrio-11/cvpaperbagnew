@@ -1093,7 +1093,11 @@ class OperationalFlowTest extends TestCase
                         $module === 'reports' && $role === 'warehouse' => route('reports', ['module' => 'inventory']),
                         default => $url,
                     };
-                    if (($module === 'purchases.index' && $role === 'clerk') || ($module === 'bom.index' && $role === 'production')) {
+                    if (
+                        ($module === 'purchases.index' && $role === 'clerk')
+                        || ($module === 'bom.index' && $role === 'production')
+                        || ($module === 'production.index' && $role === 'qc')
+                    ) {
                         $dashboard->assertDontSee('href="'.$url.'"', false);
                     } elseif ($module !== 'purchases.index' || $role !== 'leader') {
                         $dashboard->assertSee('href="'.$navUrl.'"', false);
@@ -1147,14 +1151,14 @@ class OperationalFlowTest extends TestCase
         $this->warehouse()->issueMaterial($work->materials->first(), 150, $this->token());
         $this->acceptTransfers();
         $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Antrean QC kosong')
-            ->assertSee($work->number)->assertSee('Tahap belum dimulai');
+            ->assertDontSee($work->number);
         $this->post($start)->assertForbidden();
 
         $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee($start, false)
             ->assertDontSee($startFinal, false);
         $this->post($start, ['operation_token' => $this->token()])->assertRedirect($detail.'#tahap-'.$stage->id);
-        $this->get($detail)->assertOk()->assertSee('Kirim hasil ke QC');
-        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Hasil belum dikirim');
+        $this->get($detail)->assertOk()->assertSee('Catat &amp; ajukan QC', false);
+        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Antrean QC kosong');
         $this->post($submit)->assertForbidden();
 
         $this->actingAs($this->users['operator'])->post($submit, [
@@ -1308,7 +1312,8 @@ class OperationalFlowTest extends TestCase
         $this->assertSame(220.0, $plan()['shortage']);
         $this->assertSame(520.0, $plan()['suggested']);
         $this->assertSame($work->id, $plan()['work']->id);
-        $this->actingAs($this->users['production'])->get(route('production.show', $work))->assertOk()->assertSee('Kurang 220 lembar untuk SPK ini');
+        $this->actingAs($this->users['production'])->get(route('production.show', $work))->assertOk()->assertDontSee('Bebas 300 lembar');
+        $this->actingAs($this->users['warehouse'])->get(route('production.show', $work))->assertOk()->assertSee('Kurang 220 lembar untuk SPK ini');
         $this->warehouse()->issueMaterial($work->materials()->firstOrFail(), 100, $this->token());
         $this->acceptTransfers();
         $this->assertSame(420.0, $plan()['demand']);
@@ -1509,13 +1514,13 @@ class OperationalFlowTest extends TestCase
         $this->product->update(['spesifikasi_bom' => array_replace($order->specification, ['dimensions' => '30x12x32'])]);
         $this->product->bom()->create(['material_id' => $this->material->id,'per_unit' => 1.1]);
         $this->actingAs($this->users['production'])->get(route('production.create', $need))->assertOk()
-            ->assertSee('Standar bahan belum tersedia. Pilih acuan atau isi manual.')->assertDontSee('value="55"', false);
+            ->assertSee('Standar bahan belum tersedia. Lengkapi kebutuhan bahan sesuai spesifikasi.')->assertDontSee('value="55"', false);
         $this->get(route('production.create', [$need, 'bom_item_id' => $this->product->id]))
             ->assertOk()->assertSee('Acuan '.$this->product->name)->assertSee('value="55"', false);
         $this->product->update(['spesifikasi_bom' => $order->specification]);
         $duplicate = Item::create(['code' => 'BOM-2', 'name' => 'BOM kedua', 'kind' => 'product', 'spesifikasi_bom' => $order->specification]);
         $duplicate->bom()->create(['material_id' => $this->material->id, 'per_unit' => 2]);
-        $this->get(route('production.create', $need))->assertOk()->assertSee('Standar bahan belum tersedia. Pilih acuan atau isi manual.');
+        $this->get(route('production.create', $need))->assertOk()->assertSee('Standar bahan belum tersedia. Lengkapi kebutuhan bahan sesuai spesifikasi.');
     }
 
     public function test_five_replacements_complete_the_original_200_piece_spk_after_partial_material_handover(): void

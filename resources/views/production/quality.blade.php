@@ -4,19 +4,21 @@
 @section('content')
 <div class="page-heading">
     <div>
-        <h1>Pemeriksaan mutu</h1>
-        <p>QC wajib pada setoran finishing pelipat, setoran finishing penali, dan sebelum packing. Periksa juga pengajuan ulang hasil perbaikan.</p>
+        <h1>Pemeriksaan QC</h1>
+        <p>Antrean hasil produksi yang diajukan Operator sesuai tahapan produk.</p>
     </div>
     <div class="heading-actions">
-        <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
-        <a class="btn btn-outline" href="{{ route('quality.index', ['history' => 1]) }}">Riwayat pemeriksaan</a>
+        <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} menunggu diperiksa</span>
+        <a class="btn btn-outline" href="{{ route('quality.index', ['history' => 1]) }}">Riwayat QC</a>
     </div>
 </div>
 <div class="work-list">
     @forelse($queue as $submission)
-        @php($stage = $submission->stage)
-        @php($work = $stage->workOrder)
-        @php($order = $work->productionRequest->orderLine?->order)
+        @php
+            $stage = $submission->stage;
+            $work = $stage->workOrder;
+            $order = $work->productionRequest->orderLine?->order;
+        @endphp
         <section class="form-panel">
             <div class="work-card-top">
                 <div>
@@ -27,12 +29,14 @@
                 <x-badge :value="($submission->quantity - $submission->reviewed).' pcs belum diperiksa'" tone="yellow"/>
             </div>
             <div class="inline-note section-gap">
-                <strong>Standar mutu</strong><br>{{ $work->quality_standard }}<br>
-                <strong>Catatan Operator</strong><br>{{ $submission->notes }}
+                <strong>Standar mutu:</strong> {{ $work->quality_standard }}
+                @if($submission->notes)
+                    <br><strong>Catatan Operator:</strong> {{ $submission->notes }}
+                @endif
             </div>
             @if($work->productionRequest->type === 'custom' && ($work->agreement || $order?->draft_design_path))
                 <details class="accordion section-gap">
-                    <summary>Lihat spesifikasi &amp; pratinjau desain Custom</summary>
+                    <summary>Lihat spesifikasi &amp; desain Custom</summary>
                     <div class="accordion-content">
                         @include('production.design-preview', [
                             'agreement' => $work->agreement,
@@ -47,33 +51,9 @@
         </section>
     @empty
         <section class="panel">
-            <x-empty title="Antrean QC kosong" description="Hasil akan masuk setelah Operator memilih Kirim hasil ke QC pada tahap SPK." icon="check"/>
+            <x-empty title="Antrean QC kosong" description="Hasil produksi muncul otomatis di sini setelah Operator mengajukan pemeriksaan QC." icon="check"/>
         </section>
     @endforelse
 </div>
 {{ $queue->links() }}
-
-@if($waiting)
-    <section class="panel section-gap">
-        <div class="panel-header"><div>
-            <h2>Menunggu hasil dari Operator</h2>
-            <p>SPK siap dikerjakan dengan tahap yang masih bisa dikirim ke QC.</p>
-        </div></div>
-        <div class="table-wrap">
-            <table class="work-table">
-                <thead><tr><th>SPK</th><th>Tahap</th><th>Operator</th><th>Status</th></tr></thead>
-                <tbody>
-                    @foreach($waiting as $stage)
-                        <tr>
-                            <td><a class="document-link" href="{{ route('production.show', $stage->workOrder) }}#tahap-{{ $stage->id }}">{{ $stage->workOrder->number }}</a></td>
-                            <td>{{ $stage->name }}</td>
-                            <td>{{ $stage->workOrder->operator->name }}</td>
-                            <td>{{ $stage->started_at ? 'Hasil belum dikirim' : 'Tahap belum dimulai' }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    </section>
-@endif
 @endsection

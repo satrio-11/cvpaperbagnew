@@ -29,13 +29,47 @@ class ProductionController extends Controller
     {
         Gate::authorize('production.view');
         $filters = $r->validate([
+            'tab' => 'nullable|in:spk,needs,jadwal',
             'q' => 'nullable|string|max:100',
-            'status' => 'nullable|in:open,materials,ready,running,qc,rework,scrap,handover,closed',
+            'status' => 'nullable|in:needs,open,materials,ready,running,qc,rework,scrap,handover,closed',
+            'view' => 'nullable|in:week,month',
+            'week' => 'nullable|date',
+            'month' => 'nullable|date_format:Y-m',
+            'date' => 'nullable|date',
         ]);
+        $canManage = $r->user()->can('production.manage');
+        $requestedTab = $filters['tab'] ?? 'spk';
+        $activeTab = ($canManage && $requestedTab === 'jadwal') ? 'jadwal' : 'spk';
         $search = $filters['q'] ?? null;
-        $status = $filters['status'] ?? null;
-        $works = WorkOrder::with(['productionRequest.item', 'productionRequest.orderLine.order', 'operator', 'stages.submissions', 'materials.item', 'scheduleSlot.resource', 'outputHandovers.receipts'])
+        $status = $filters['status'] ?? ($canManage && $requestedTab === 'needs' ? 'needs' : null);
+        $selectedDate = ($activeTab === 'jadwal' && isset($filters['date']))
+            ? \Carbon\Carbon::parse($filters['date'])->startOfDay()
+            : null;
+
+        $worksQuery = WorkOrder::with([
+            'productionRequest.item',
+            'productionRequest.orderLine.order',
+            'operator',
+            'stages.submissions',
+            'materials.item',
+            'scheduleSlot.resource',
+            'scheduleSlot.allocations',
+            'outputHandovers.receipts',
+        ])
+            ->when($status === 'needs', fn ($q) => $q->whereRaw('1 = 0'))
             ->when($r->user()->role === 'operator', fn ($q) => $q->where('operator_id', $r->user()->id))
+            ->when($activeTab === 'jadwal' && ! $status, fn ($q) => $q->where('status', '!=', 'closed'))
+            ->when($selectedDate, function ($q) use ($selectedDate) {
+                $d = $selectedDate->toDateString();
+                $q->where(function ($sub) use ($d) {
+                    $sub->whereHas('scheduleSlot.allocations', fn ($a) => $a->whereDate('work_date', $d))
+                        ->orWhere(function ($fallback) use ($d) {
+                            $fallback->whereDoesntHave('scheduleSlot.allocations')
+                                ->whereDate('start_date', '<=', $d)
+                                ->whereDate('due_date', '>=', $d);
+                        });
+                });
+            })
             ->when($search, function ($q) use ($search) {
                 $like = '%'.$search.'%';
                 $q->where(fn ($query) => $query->where('number', 'like', $like)
@@ -47,10 +81,24 @@ class ProductionController extends Controller
             ->when($status === 'qc', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages', fn ($s) => $s->where('requires_qc', true)->whereHas('submissions', fn ($sub) => $sub->whereColumn('quantity', '>', 'reviewed'))))
             ->when($status === 'rework', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))
             ->when($status === 'scrap', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)))
-            ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)'))
-            ->latest()->paginate(10)->withQueryString();
-        $needs = $r->user()->can('production.manage')
-            ? ProductionRequest::with(['item', 'workOrders', 'orderLine.order'])->get()->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
+            ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)'));
+
+        $works = ($activeTab === 'jadwal' ? $worksQuery->orderBy('start_date')->orderBy('due_date') : $worksQuery->latest())
+            ->paginate(10)->withQueryString();
+
+        $showNeeds = $canManage && $activeTab === 'spk' && ($status === null || $status === 'needs') && $works->currentPage() === 1;
+        $needs = $showNeeds
+            ? ProductionRequest::with(['item', 'workOrders', 'orderLine.order'])
+                ->get()
+                ->filter(fn ($n) => $n->remaining > 0 && (! $n->orderLine || $n->orderLine->order->status === 'confirmed'))
+                ->when($search, function ($col) use ($search) {
+                    $needle = mb_strtolower($search);
+
+                    return $col->filter(fn ($n) => str_contains(mb_strtolower($n->number), $needle)
+                        || str_contains(mb_strtolower((string) $n->item?->name), $needle)
+                        || str_contains(mb_strtolower((string) $n->orderLine?->order?->number), $needle));
+                })
+                ->values()
             : collect();
         $needSlots = $needs->isNotEmpty()
             ? ScheduleSlot::with('resource')->where('status', 'confirmed')
@@ -63,9 +111,62 @@ class ProductionController extends Controller
                     }
                 })->get()
             : collect();
-        $revisions = $r->user()->can('production.manage') ? OrderRevision::with('order')->where('status', 'pending')->get() : collect();
+        $revisions = $canManage ? OrderRevision::with('order')->where('status', 'pending')->get() : collect();
 
-        return view('production.index', compact('works', 'needs', 'needSlots', 'revisions'));
+        $resources = $canManage ? ScheduleResource::where('active', true)->orderBy('id')->get() : collect();
+        $primaryResource = $resources->first();
+        $capacitySettings = $primaryResource ? \App\Services\DailyCapacity::settings($primaryResource) : [
+            'daily_capacity' => 1000, 'overtime_limit' => 200, 'max_capacity' => 1200,
+            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+        ];
+        $showLineColumn = $resources->count() > 1;
+
+        $calendarView = $filters['view'] ?? (isset($filters['month']) ? 'month' : 'week');
+        $today = today();
+        $monthAnchor = isset($filters['month'])
+            ? \Carbon\Carbon::createFromFormat('Y-m', $filters['month'])->startOfMonth()
+            : ($selectedDate ? $selectedDate->copy()->startOfMonth() : $today->copy()->startOfMonth());
+        $weekStart = isset($filters['week'])
+            ? \Carbon\Carbon::parse($filters['week'])->startOfWeek(\Carbon\Carbon::MONDAY)
+            : ($selectedDate ? $selectedDate->copy()->startOfWeek(\Carbon\Carbon::MONDAY) : $today->copy()->startOfWeek(\Carbon\Carbon::MONDAY));
+        $calendarDays = collect();
+        $periodLabel = '';
+
+        if ($activeTab === 'jadwal' && $primaryResource) {
+            if ($calendarView === 'month') {
+                $grid = \App\Services\DailyCapacity::monthGrid($primaryResource, $monthAnchor, $selectedDate);
+                $periodLabel = $grid['month_label'];
+                $calendarDays = collect($grid['days'])->map(fn ($d) => (object) $d);
+            } else {
+                $weekEnd = $weekStart->copy()->addDays(6);
+                $periodLabel = \App\Support\Format::dateRange($weekStart, $weekEnd, true);
+                for ($i = 0; $i < 7; $i++) {
+                    $day = $weekStart->copy()->addDays($i);
+                    $usage = \App\Services\DailyCapacity::dayUsage($primaryResource, $day);
+                    $calendarDays->push((object) [
+                        'date' => $day,
+                        'date_string' => $day->toDateString(),
+                        'day_short' => \App\Services\DailyCapacity::WEEKDAY_LABELS[(int) $day->dayOfWeekIso] ?? $day->format('D'),
+                        'day_num' => $day->day,
+                        'month_short' => $day->copy()->locale('id')->translatedFormat('M'),
+                        'is_today' => $day->isSameDay($today),
+                        'is_selected' => $selectedDate ? $day->isSameDay($selectedDate) : false,
+                        'is_working' => $usage['is_working'],
+                        'used_qty' => (int) round($usage['used_load']),
+                        'daily_capacity' => $usage['daily_capacity'],
+                        'pct' => $usage['pct'],
+                        'count' => $usage['job_count'],
+                        'tone' => $usage['tone'],
+                    ]);
+                }
+            }
+        }
+
+        return view('production.index', compact(
+            'works', 'needs', 'needSlots', 'revisions', 'activeTab', 'status',
+            'resources', 'primaryResource', 'capacitySettings', 'showLineColumn',
+            'calendarView', 'monthAnchor', 'weekStart', 'selectedDate', 'calendarDays', 'periodLabel'
+        ));
     }
 
     public function showNeed(ProductionRequest $need)
@@ -207,9 +308,14 @@ class ProductionController extends Controller
             'plan' => [
                 'start_date' => $plan['start_date']->toDateString(),
                 'start_label' => \App\Support\Format::dateShort($plan['start_date'], true),
+                'material_due_date' => $plan['material_due_date']->toDateString(),
+                'material_due_label' => \App\Support\Format::dateShort($plan['material_due_date'], true),
+                'material_due_note' => $plan['material_due_date']->lt($plan['start_date']) ? '1 hari kerja sebelum mulai' : 'Hari yang sama saat mulai',
                 'ready_date' => $plan['ready_estimate']->toDateString(),
                 'ready_label' => \App\Support\Format::dateShort($plan['ready_estimate'], true),
                 'min_working_days' => $plan['min_working_days'],
+                'daily_capacity' => $plan['daily_capacity'],
+                'overtime_limit' => $plan['overtime_limit'],
                 'needs_overtime' => $plan['needs_overtime'],
                 'uses_overtime' => $plan['uses_overtime'],
                 'total_overtime_qty' => $plan['total_overtime_qty'],
@@ -266,7 +372,7 @@ class ProductionController extends Controller
             $work->productionRequest->orderLine?->order?->load(['payments', 'lines.reservation']);
         }
         $events = AuditEvent::with('user')->where('subject_type', 'work')->where('subject_id', $work->id)->latest()->get();
-        $purchasePlans = auth()->user()->canAny(['production.manage', 'warehouse.execute'])
+        $purchasePlans = auth()->user()->can('warehouse.view')
             ? MaterialPurchasePlan::forItems($work->materials->pluck('item')) : collect();
         $dailyLogs = ProductionDailyLog::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))
             ->with(['stage', 'operator', 'allocations'])->latest('id')->get();
@@ -314,9 +420,13 @@ class ProductionController extends Controller
                 ? 'Tahap dimulai. Setorkan hasil untuk pemeriksaan QC setelah pekerjaan selesai.'
                 : 'Tahap dimulai. Catat hasil selesai untuk melanjutkan ke tahap berikutnya.');
         } elseif ($action === 'submit') {
-            $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'parent_id' => 'nullable|integer', 'notes' => 'required|string|min:3|max:2000']);
-            $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $d['notes'], $r->operation_token);
-            $message = $stage->requires_qc ? 'Hasil masuk antrean pemeriksaan Staf QC.' : 'Hasil tahap tercatat dan dapat diteruskan ke tahap berikutnya.';
+            $d = $r->validate(['quantity' => 'required|integer|min:1|max:1000000', 'parent_id' => 'nullable|integer', 'notes' => 'nullable|string|max:2000']);
+            $notes = trim((string) ($d['notes'] ?? ''));
+            if ($notes === '') {
+                $notes = ! empty($d['parent_id']) ? 'Hasil perbaikan dicatat oleh Operator.' : 'Hasil tahap dicatat oleh Operator.';
+            }
+            $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $notes, $r->operation_token);
+            $message = $stage->requires_qc ? 'Hasil masuk antrean pemeriksaan Staf QC.' : 'Hasil tahap tercatat.';
         } elseif ($action === 'daily') {
             $d = $r->validate(['target' => 'required|integer|min:1|max:1000000', 'quantity' => 'required|integer|min:0|max:1000000',
                 'started_at' => 'required|date|before_or_equal:now', 'finished_at' => 'required|date|after_or_equal:started_at|before_or_equal:now', 'notes' => 'required|string|min:5|max:2000']);
@@ -342,24 +452,6 @@ class ProductionController extends Controller
             ->whereColumn('quantity', '>', 'reviewed')->oldest()->orderBy('id')->paginate(10);
 
         $waiting = [];
-        $works = WorkOrder::with(['productionRequest.orderLine.order', 'operator', 'materials', 'stages.submissions.reworks'])
-            ->whereIn('status', ['ready', 'running'])
-            ->whereDoesntHave('stages.submissions', fn ($q) => $q->whereColumn('quantity', '>', 'reviewed'))
-            ->lazyByIdDesc(50);
-        foreach ($works as $work) {
-            if ($work->isHeld() || ! $work->hasInitialMaterials()) {
-                continue;
-            }
-            $stage = $work->stages->first(fn ($stage) => $stage->requires_qc && (
-                $stage->remainingFresh($work->stageCapacity($stage)) > 0
-                || $stage->submissions->contains(fn ($submission) => $submission->availableForRework() > 0)));
-            if ($stage) {
-                $waiting[] = $stage->setRelation('workOrder', $work);
-                if (count($waiting) === 5) {
-                    break;
-                }
-            }
-        }
 
         return view('production.quality', compact('queue', 'waiting'));
     }
@@ -374,9 +466,29 @@ class ProductionController extends Controller
         $r->validate(['operation_token' => 'required|uuid']);
         $service = new Production($r->user());
         if ($action === 'inspect') {
-            $d = $r->validate(['passed' => 'required|integer|min:0|max:1000000', 'failed' => 'required|integer|min:0|max:1000000',
-                'defect' => 'nullable|string|max:200', 'cause' => 'nullable|in:mesin,bahan,proses,lainnya', 'notes' => 'nullable|string|max:2000']);
+            $d = $r->validate([
+                'checked_qty' => 'nullable|integer|min:1|max:1000000',
+                'passed' => 'nullable|integer|min:0|max:1000000',
+                'failed' => 'required|integer|min:0|max:1000000',
+                'defect' => 'nullable|string|max:200',
+                'cause' => 'nullable|in:mesin,bahan,proses,lainnya',
+                'notes' => 'nullable|string|max:2000',
+                'propose_scrap_qty' => 'nullable|integer|min:0|max:1000000',
+                'scrap_reason' => 'nullable|string|max:2000',
+            ]);
+            if (isset($d['checked_qty']) && $d['checked_qty'] !== null) {
+                if ((int) $d['failed'] > (int) $d['checked_qty']) {
+                    return back()->withErrors(['failed' => 'Jumlah tidak lolos tidak boleh melebihi jumlah diperiksa.'])->withInput();
+                }
+                $d['passed'] = (int) $d['checked_qty'] - (int) $d['failed'];
+            } else {
+                $d['passed'] = (int) ($d['passed'] ?? 0);
+            }
             $id = $service->inspect($submission, $d, $r->operation_token);
+            if (! empty($d['propose_scrap_qty']) && (int) $d['propose_scrap_qty'] > 0 && (int) $d['failed'] > 0) {
+                $scrapReason = trim((string) ($d['scrap_reason'] ?? '')) ?: ('Usulan rusak dari QC: '.($d['defect'] ?? 'cacat tidak layak perbaikan'));
+                $service->proposeScrap($submission->fresh(), (int) $d['propose_scrap_qty'], $scrapReason, (string) \Illuminate\Support\Str::uuid());
+            }
             if ($r->boolean('from_queue')) {
                 return redirect()->route('quality.index')->with('success', 'Hasil pemeriksaan QC tersimpan.');
             }

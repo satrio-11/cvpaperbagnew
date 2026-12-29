@@ -8,7 +8,6 @@
 @cannot('settings.manage')
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
 @endcannot
-@can('schedule.view')<a class="nav-link {{ request()->routeIs('schedule.*') ? 'active' : '' }}" href="{{ route('schedule.index') }}"><x-icon name="calendar"/>Jadwal produksi</a>@endcan
 @can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
 
 @can('sales.view')
@@ -21,20 +20,18 @@
 @endcan
 @can('production.view')
     <p class="nav-label">PRODUKSI</p>
-    <a class="nav-link {{ request()->routeIs('production.*') && (!auth()->user()->can('production.operate') || request('status') !== 'closed') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>{{ auth()->user()->can('production.operate') ? 'SPK saya' : 'SPK & pekerjaan' }}</a>
-@can('production.manage')
-    <a class="nav-link" href="{{ route('production.index') }}#needs"><x-icon name="clipboard"/>Kebutuhan produksi</a>
-@endcan
-@can('transfers.view')
-    <a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a>
-    <a class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}"><x-icon name="box"/>Pengembalian bahan</a>
-@endcan
-@can('production.operate')
-    <a class="nav-link {{ request()->routeIs('production.index') && request('status') === 'closed' ? 'active' : '' }}" href="{{ route('production.index',['status'=>'closed']) }}"><x-icon name="clipboard"/>Riwayat pekerjaan</a>
-@endcan
-
-@can('quality.manage')<a class="nav-link {{ request()->routeIs('quality.*') ? 'active' : '' }}" href="{{ route('quality.index') }}"><x-icon name="check"/>Pemeriksaan QC</a>
-@endcan
+    @if(auth()->user()->role === 'qc')
+        <a class="nav-link {{ request()->routeIs('quality.*') && ! request()->boolean('history') ? 'active' : '' }}" href="{{ route('quality.index') }}"><x-icon name="check"/>Pemeriksaan QC</a>
+        <a class="nav-link {{ request()->routeIs('quality.*') && request()->boolean('history') ? 'active' : '' }}" href="{{ route('quality.index', ['history' => 1]) }}"><x-icon name="clipboard"/>Riwayat QC</a>
+    @elseif(auth()->user()->role === 'operator')
+        <a class="nav-link {{ request()->routeIs('production.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>Pekerjaan saya</a>
+    @else
+        <a class="nav-link {{ request()->routeIs('production.*', 'schedule.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>SPK &amp; pekerjaan</a>
+        @can('transfers.view')
+            <a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a>
+            <a class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}"><x-icon name="box"/>Pengembalian bahan</a>
+        @endcan
+    @endif
 @endcan
 @can('warehouse.view')
     <p class="nav-label">GUDANG</p>

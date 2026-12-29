@@ -72,10 +72,11 @@ class SalesScheduleAccessTest extends TestCase
             'notes' => 'Tidak boleh ditambahkan oleh Sales.',
         ])->assertForbidden();
 
-        // Kepala Produksi keeps full access to schedule menu and page
+        // Kepala Produksi accesses schedule inside SPK & pekerjaan and keeps direct route access
         $this->actingAs($this->users['production'])->get(route('dashboard'))
             ->assertOk()
-            ->assertSee(route('schedule.index'), false);
+            ->assertSee(route('production.index'), false);
+        $this->get(route('production.index', ['tab' => 'jadwal']))->assertOk()->assertSee('Minggu');
         $this->get(route('schedule.index'))->assertOk();
     }
 

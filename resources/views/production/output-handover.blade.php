@@ -53,14 +53,14 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><x-empty title="Belum ada dokumen STH" description="Terbitkan STH setelah tahap Sebelum packing memiliki unit lolos QC final." icon="clipboard"/></td></tr>
+                    <tr><td colspan="6"><x-empty title="Belum ada dokumen STH" description="Kepala Produksi menerbitkan STH setelah hasil lolos QC final." icon="clipboard"/></td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </section>
 
-@if(auth()->user()->canAny(['production.manage', 'production.operate']) && $handoverAvailable > 0 && $work->status !== 'closed' && ! $work->isHeld())
+@if(auth()->user()->can('production.manage') && $handoverAvailable > 0 && $work->status !== 'closed' && ! $work->isHeld())
     <x-dialog id="dialog-create-sth" title="Serahkan Hasil Jadi ke Gudang (STH)" class="dialog-wide">
         <div class="evidence-split">
             <form class="evidence-main form-stack" method="post" action="{{ route('production.output', $work) }}">

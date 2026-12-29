@@ -289,10 +289,18 @@ class MaterialRecommendation
             ];
         }
 
-        // Priority 1: Explicit reference selected by user on SPK form
+        // Priority 1: Explicit reference (only allowed for matching product/reference BOM or matching category template)
         if ($explicitReferenceId) {
             $picked = $candidates->firstWhere('id', (int) $explicitReferenceId)
                 ?? self::categoryTemplates()->firstWhere('id', (int) $explicitReferenceId);
+            if ($picked) {
+                $isTemplate = $picked->kind === 'bom_template';
+                // Never allow applying a category template that belongs to a different product category.
+                if ($isTemplate && $category && isset(self::CATEGORY_TEMPLATES[$category])
+                    && $picked->code !== self::CATEGORY_TEMPLATES[$category]['code']) {
+                    $picked = null;
+                }
+            }
             if ($picked) {
                 $isTemplate = $picked->kind === 'bom_template';
                 $diffs = (! $isTemplate && $need->type === 'custom')

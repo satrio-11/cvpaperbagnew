@@ -49,6 +49,17 @@ class Production extends Operation
             }
             if ($bom && $bom->kind === 'bom_template') {
                 $this->ensure($bom->bom->isNotEmpty(), 'Template BOM kategori belum memiliki daftar bahan.');
+                $specForCheck = $order
+                    ? ($agreement?->snapshot['specification'] ?? $order->specification ?? [])
+                    : MaterialRecommendation::specification($request);
+                $catForCheck = MaterialRecommendation::categoryFor($request, $specForCheck);
+                if ($catForCheck && isset(MaterialRecommendation::CATEGORY_TEMPLATES[$catForCheck])) {
+                    $expectedCode = MaterialRecommendation::CATEGORY_TEMPLATES[$catForCheck]['code'];
+                    $this->ensure(
+                        $bom->code === $expectedCode,
+                        'Standar bahan kategori tidak sesuai dengan kategori produk.'
+                    );
+                }
             }
             if ($bom && ! empty($data['bom_revision'])) {
                 $this->ensure($data['bom_revision'] === MaterialRecommendation::fingerprint($bom),
@@ -141,6 +152,18 @@ class Production extends Operation
                     'reason' => $order ? 'Jadwal penerbitan SPK Custom' : 'Jadwal penerbitan SPK Restock',
                 ]);
                 DailyCapacity::syncSlotAllocations($newSlot, $plannedAllocations);
+            }
+            if ($order && $order->type === 'custom' && $order->due_date && Carbon::parse($data['due_date'])->startOfDay()->gt($order->due_date)) {
+                NotificationHub::notifyRoles(
+                    ['sales'],
+                    'schedule_exceeds_target',
+                    'Estimasi produksi melewati target pelanggan',
+                    $order->number.' ('.$work->number.'): estimasi siap '.Carbon::parse($data['due_date'])->locale('id')->translatedFormat('j M Y').' melewati target pelanggan '.$order->due_date->copy()->locale('id')->translatedFormat('j M Y').'.',
+                    route('orders.show', $order),
+                    'order',
+                    $order->id,
+                    $this->actor
+                );
             }
             foreach ($itemIds as $itemId) {
                 $item = $items[$itemId];
@@ -392,7 +415,24 @@ class Production extends Operation
             }
             $this->ensure($quantity > 0, 'Jumlah harus positif.');
             $logs = $parentId ? collect() : ProductionDailyLog::where('stage_id', $stage->id)->with('allocations')->orderBy('id')->get();
-            $this->ensure($logs->isEmpty() || $quantity <= $logs->sum('unsubmitted'), 'Jumlah melebihi hasil harian yang belum diajukan. Catat hasil baru terlebih dahulu.');
+            $unsubmittedLogs = (int) $logs->sum('unsubmitted');
+            if (! $parentId && $unsubmittedLogs === 0) {
+                // Unified atomic recording: create daily log + allocation in the same transaction so Operator inputs one quantity without double-counting.
+                $autoLog = ProductionDailyLog::create([
+                    'stage_id' => $stage->id,
+                    'operator_id' => $this->actor->id,
+                    'work_date' => today()->toDateString(),
+                    'target' => $work->quantity,
+                    'quantity' => $quantity,
+                    'started_at' => $stage->started_at ?? now(),
+                    'finished_at' => now(),
+                    'notes' => $notes,
+                ]);
+                $autoLog->setRelation('allocations', collect());
+                $logs = collect([$autoLog]);
+            } elseif (! $parentId) {
+                $this->ensure($quantity <= $unsubmittedLogs, 'Jumlah melebihi hasil harian yang belum diajukan. Catat hasil baru terlebih dahulu.');
+            }
             $submission = $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes, 'submitted_by' => $this->actor->id]);
             if (! $stage->requires_qc) {
                 // This is a production output record, not a QC decision: no
@@ -405,6 +445,18 @@ class Production extends Operation
                 if ($use > 0) {
                     $log->allocations()->create(['qc_submission_id' => $submission->id, 'quantity' => $use]);
                     $remaining -= $use;
+                }
+            }
+            // Sync daily realization on the canonical Stage #1 measurement point only (no cross-stage double counting).
+            if (! $parentId && (int) $stage->position === 1 && $work->scheduleSlot) {
+                $toCredit = $quantity;
+                foreach ($work->scheduleSlot->allocations()->orderBy('work_date')->get() as $alloc) {
+                    $space = max(0, (int) $alloc->quantity - (int) $alloc->completed_qty);
+                    if ($space > 0 && $toCredit > 0) {
+                        $add = min($space, $toCredit);
+                        $alloc->update(['completed_qty' => (int) $alloc->completed_qty + $add]);
+                        $toCredit -= $add;
+                    }
                 }
             }
             $action = ! $stage->requires_qc ? 'Hasil tahap dicatat' : ($parentId ? 'Perbaikan diajukan QC ulang' : 'Hasil tahap diajukan QC');

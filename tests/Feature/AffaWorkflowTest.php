@@ -194,7 +194,7 @@ class AffaWorkflowTest extends TestCase
         $this->assertSame(0, $cut->fresh()->pending);
         $this->rejected(fn () => $qc->inspect($cut->submissions()->first(), ['passed' => 1, 'failed' => 0], $this->token()));
         $this->actingAs($this->actors['qc'])->get(route('quality.index'))->assertOk()
-            ->assertSee('Antrean QC kosong')->assertSee('Finishing pelipat');
+            ->assertSee('Antrean QC kosong')->assertDontSee('Finishing pelipat');
 
         foreach ([$fold, $handle, $packing] as $stage) {
             $this->operator()->start($stage, $this->token());

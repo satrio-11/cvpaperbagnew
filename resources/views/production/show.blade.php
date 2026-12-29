@@ -66,11 +66,9 @@
     <div class="heading-actions">
         @if($order)
             @can('order.read', $order)
-                @if(auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private'))
-                    <a class="btn btn-outline" href="{{ route('production.need', $work->productionRequest) }}"><x-icon name="link"/>Detail kebutuhan</a>
-                @else
+                @can('sales.private')
                     <a class="btn btn-outline" href="{{ route('orders.show', $order) }}"><x-icon name="link"/>Pesanan {{ $order->number }}</a>
-                @endif
+                @endcan
             @endcan
         @endif
         @can('production.print')
@@ -199,18 +197,19 @@
                 @endif
             @endcan
             @can('production.manage')
+                <a class="btn btn-primary" href="#penerimaan-bahan">Pantau bahan</a>
                 <button type="button" class="btn btn-outline" data-dialog-open="dialog-request-addition">Tambah bahan</button>
             @endcan
         </div>
-    @elseif($handoverAvailableGuide > 0 && auth()->user()->canAny(['production.manage', 'production.operate']))
+    @elseif($handoverAvailableGuide > 0 && auth()->user()->can('production.manage'))
         <div class="next-action-copy">
             <span class="stat-icon tone-green"><x-icon name="check"/></span>
             <div>
-                <strong>{{ $handoverAvailableGuide }} pcs lolos QC siap diserahkan ke Gudang.</strong>
+                <strong>{{ $handoverAvailableGuide }} pcs lolos QC final siap diserahkan ke Gudang.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-create-sth">Serahkan hasil (STH)</button>
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-create-sth">Terbitkan STH</button>
         </div>
     @elseif($pendingSthUnitsGuide > 0 && auth()->user()->can('warehouse.execute'))
         <div class="next-action-copy">
@@ -220,25 +219,26 @@
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="dialog-receive-sth">Konfirmasi terima hasil</button>
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-receive-sth">Konfirmasi penerimaan</button>
         </div>
     @elseif($work->final_passed > 0 && $work->final_passed == $work->received && $unreconciledCount === 0 && $openSrbCount === 0 && $pendingQcTotal === 0 && $reworkTotal === 0 && $scrapProposedTotal === 0 && auth()->user()->can('production.manage'))
         <div class="next-action-copy">
             <span class="stat-icon tone-green"><x-icon name="check"/></span>
             <div>
-                <strong>Seluruh hasil sudah diterima Gudang &amp; bahan siap direkonsiliasi.</strong>
-                <p>Periksa ringkasan akhir dan tutup SPK {{ $work->number }}.</p>
+                <strong>Hasil sudah diterima Gudang &amp; rekonsiliasi tuntas.</strong>
             </div>
         </div>
         <div class="next-action-buttons">
-            <button type="button" class="btn btn-primary" data-dialog-open="close-work-dialog">Rekonsiliasi &amp; Tutup SPK</button>
-            <a class="btn btn-outline" href="#realisasi-bahan">Periksa Rekonsiliasi</a>
+            <button type="button" class="btn btn-primary" data-dialog-open="close-work-dialog">Tutup SPK</button>
         </div>
     @elseif($activeStage)
         @php
             $actCap = $activeStage->position === 1 && ! $work->replacementMaterialsReady() ? $work->quantity : $work->stageCapacity($activeStage);
             $actFresh = $activeStage->remainingFresh($actCap);
             $actReworks = $activeStage->submissions->filter(fn ($sub) => $sub->availableForRework() > 0);
+            $actSubmitLabel = $actFresh === 0 && $actReworks->isNotEmpty()
+                ? 'Catat hasil perbaikan'
+                : ($activeStage->requires_qc ? 'Catat & ajukan QC' : 'Catat hasil');
         @endphp
         <div class="next-action-copy">
             <span class="stat-icon tone-purple"><x-icon name="factory"/></span>
@@ -246,34 +246,34 @@
                 <strong>Tahap Aktif: {{ $activeStage->position }}. {{ $activeStage->name }}</strong>
                 <p>
                     @if(! $activeStage->started_at)
-                        Tahap siap dimulai oleh Operator {{ $work->operator->name }}.
+                        Siap dimulai oleh {{ $work->operator->name }}.
                     @elseif($activeStage->submissions->sum('scrap_proposed') > 0)
-                        Ada {{ $activeStage->submissions->sum('scrap_proposed') }} pcs usulan rusak permanen menunggu keputusan Kepala Produksi.
+                        {{ $activeStage->submissions->sum('scrap_proposed') }} pcs usulan rusak permanen menunggu keputusan Kepala Produksi.
                     @elseif($activeStage->pending > 0)
-                        Ada {{ $activeStage->pending }} pcs dalam antrean pemeriksaan Staf QC.
+                        {{ $activeStage->pending }} pcs dalam antrean pemeriksaan Staf QC.
                     @elseif($actReworks->isNotEmpty())
-                        Ada {{ $actReworks->sum(fn ($s) => $s->availableForRework()) }} pcs perbaikan (rework) siap dikerjakan ulang Operator.
+                        {{ $actReworks->sum(fn ($s) => $s->availableForRework()) }} pcs perlu perbaikan ulang oleh Operator.
                     @elseif($actFresh > 0)
-                        Tersedia {{ $actFresh }} pcs siap {{ $activeStage->requires_qc ? 'dikirim ke pemeriksaan QC' : 'dicatat sebagai hasil tahap Non-QC' }}.
+                        Sisa {{ $actFresh }} pcs siap {{ $activeStage->requires_qc ? 'dicatat dan diajukan ke QC' : 'dicatat sebagai hasil tahap' }}.
                     @else
-                        Pantau progres tahap produksi dan log kerja harian.
+                        Pekerjaan berjalan sesuai tahap aktif.
                     @endif
                 </p>
             </div>
         </div>
         <div class="next-action-buttons">
             @if($canOperateWork && ! $activeStage->started_at && $actCap > 0)
-                <button type="button" class="btn btn-primary" data-dialog-open="stage-start-dialog-{{ $activeStage->id }}">Mulai Tahap</button>
+                <button type="button" class="btn btn-primary" data-dialog-open="stage-start-dialog-{{ $activeStage->id }}">Mulai tahap</button>
             @elseif($canOperateWork && $activeStage->started_at && ($actFresh > 0 || $actReworks->isNotEmpty()))
-                <button type="button" class="btn btn-primary" data-dialog-open="stage-submit-dialog-{{ $activeStage->id }}">
-                    {{ $activeStage->requires_qc ? 'Kirim Hasil ke QC' : 'Catat Hasil Tahap' }}
-                </button>
+                <button type="button" class="btn btn-primary" data-dialog-open="stage-submit-dialog-{{ $activeStage->id }}">{{ $actSubmitLabel }}</button>
             @elseif(auth()->user()->can('quality.manage') && $activeStage->pending > 0)
-                <a class="btn btn-primary" href="{{ route('quality.index') }}">Periksa Antrean QC</a>
+                <a class="btn btn-primary" href="{{ route('quality.index') }}">Periksa antrean QC</a>
             @elseif(auth()->user()->can('production.manage') && $scrapProposedTotal > 0)
-                <a class="btn btn-danger" href="#tahap-{{ $activeStage->id }}">Putuskan Usulan Rusak</a>
+                <a class="btn btn-danger" href="#tahap-{{ $activeStage->id }}">Tinjau hasil QC</a>
+            @elseif(auth()->user()->can('production.manage'))
+                <a class="btn btn-primary" href="#tahap-{{ $activeStage->id }}">Pantau pekerjaan</a>
             @else
-                <a class="btn btn-outline" href="#tahap-{{ $activeStage->id }}">Buka Tahap Aktif</a>
+                <a class="btn btn-outline" href="#tahap-{{ $activeStage->id }}">Buka tahap aktif</a>
             @endif
         </div>
     @else
@@ -281,13 +281,24 @@
             <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
             <div>
                 <strong>SPK {{ $work->number }} · {{ $work->label }}</strong>
-                <p>Lanjutkan pencatatan realisasi pemakaian bahan oleh Operator atau pengembalian sisa bahan (SRB) ke Gudang sebelum menutup SPK.</p>
+                <p>Selesaikan pengembalian atau rekonsiliasi bahan sebelum menutup SPK.</p>
             </div>
         </div>
         <div class="next-action-buttons">
-            <a class="btn btn-outline" href="#realisasi-bahan">Lihat Rekonsiliasi Bahan</a>
+            <a class="btn btn-outline" href="#realisasi-bahan">Lihat rekonsiliasi</a>
         </div>
     @endif
+</section>
+
+{{-- Pelacakan 7 tahap pekerjaan Produksi --}}
+@php
+    $prodTimeline = App\Support\OrderTimeline::forProduction(
+        $work->productionRequest->loadMissing(['workOrders.stages.submissions', 'workOrders.materials.transferLines.receipts', 'workOrders.outputHandovers.receipts', 'orderLine.order']),
+        $work->scheduleSlot
+    );
+@endphp
+<section class="panel order-workspace-card section-gap" aria-label="Pelacakan pekerjaan produksi">
+    @include('production.tracking-steps', ['timeline' => $prodTimeline])
 </section>
 
 {{-- Tab Logis Detail SPK --}}
@@ -310,9 +321,9 @@
                 <div class="panel-header">
                     <div>
                         <h2>Tahap produksi &amp; pemeriksaan</h2>
-                        <p>Potong &amp; Cetak bersifat Non-QC (Catat hasil tahap). Finishing pelipat, Finishing penali, dan Sebelum packing adalah 3 titik QC wajib.</p>
+                        <p>Tahap non-QC mencatat hasil selesai; titik QC diperiksa Staf QC sesuai kategori produk.</p>
                     </div>
-                    <span class="count-pill">{{ $work->stages->filter(fn ($s) => $s->passed > 0)->count() }} / {{ $work->stages->count() }} berjalan/lulus</span>
+                    <span class="count-pill">{{ $work->stages->filter(fn ($s) => $s->passed > 0)->count() }} / {{ $work->stages->count() }} tahap</span>
                 </div>
                 <div class="panel-body form-stack">
                     @foreach($work->stages as $stage)
@@ -378,16 +389,22 @@
                                         @endcan
                                     @else
                                         @can('production.operate')
+                                            @php
+                                                $submitBtnLabel = $fresh === 0 && $reworks->isNotEmpty()
+                                                    ? 'Catat hasil perbaikan'
+                                                    : ($stage->requires_qc ? 'Catat & ajukan QC' : 'Catat hasil');
+                                                $defaultSubmitQty = $fresh > 0 ? $fresh : ($reworks->first()?->availableForRework() ?? 1);
+                                            @endphp
                                             <div class="stage-action-bar">
                                                 @if($fresh > 0 || $reworks->isNotEmpty())
                                                     <button type="button" class="btn btn-primary btn-sm" data-dialog-open="stage-submit-dialog-{{ $stage->id }}">
-                                                        {{ $stage->requires_qc ? 'Kirim hasil ke QC' : 'Catat hasil tahap' }}
+                                                        {{ $submitBtnLabel }}
                                                     </button>
                                                 @endif
-                                                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="obstacle-dialog-{{ $stage->id }}">Catat / perbarui hambatan</button>
+                                                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="obstacle-dialog-{{ $stage->id }}">{{ $stage->obstacle ? 'Ubah kendala' : 'Kendala' }}</button>
                                             </div>
                                             @if($fresh > 0 || $reworks->isNotEmpty())
-                                                <x-dialog :id="'stage-submit-dialog-'.$stage->id" :title="($stage->requires_qc ? 'Kirim hasil ke QC · ' : 'Catat hasil tahap · ').$stage->name">
+                                                <x-dialog :id="'stage-submit-dialog-'.$stage->id" :title="$submitBtnLabel.' · '.$stage->name">
                                                     <form method="post" action="{{ route('stages.action', [$stage, 'submit']) }}" class="form-stack">
                                                         <x-token/>
                                                         <input type="hidden" name="_dialog" value="stage-submit-dialog-{{ $stage->id }}">
@@ -396,29 +413,29 @@
                                                                 <select id="parent_id_{{ $stage->id }}" name="parent_id">
                                                                     @if($fresh > 0)<option value="">Hasil baru (maks. {{ $fresh }} pcs)</option>@endif
                                                                     @foreach($reworks as $submission)
-                                                                        <option value="{{ $submission->id }}">Perbaikan hasil #{{ $submission->id }} (maks. {{ $submission->availableForRework() }} pcs)</option>
+                                                                        <option value="{{ $submission->id }}">Perbaikan #{{ $submission->id }} (maks. {{ $submission->availableForRework() }} pcs)</option>
                                                                     @endforeach
                                                                 </select>
                                                             </x-field>
-                                                            <x-field :label="$stage->requires_qc ? 'Jumlah setoran QC (pcs)' : 'Jumlah hasil selesai (pcs)'" name="quantity" type="number" min="1" :dialog="'stage-submit-dialog-'.$stage->id" :required="true"/>
+                                                            <x-field :label="$stage->requires_qc ? 'Jumlah selesai & diajukan QC (pcs)' : 'Jumlah hasil selesai (pcs)'" name="quantity" type="number" min="1" :value="$defaultSubmitQty" :dialog="'stage-submit-dialog-'.$stage->id" :required="true"/>
                                                         </div>
-                                                        <x-field label="Catatan pekerjaan / tindakan perbaikan" name="notes" type="textarea" minlength="3" maxlength="2000" :dialog="'stage-submit-dialog-'.$stage->id" :required="true"/>
+                                                        <x-field label="Catatan pekerjaan / perbaikan (opsional)" name="notes" type="textarea" maxlength="2000" :dialog="'stage-submit-dialog-'.$stage->id"/>
                                                         <x-dialog-actions>
-                                                            <button class="btn btn-primary">{{ $stage->requires_qc ? 'Kirim hasil ke QC' : 'Catat hasil tahap' }}</button>
+                                                            <button class="btn btn-primary">{{ $submitBtnLabel }}</button>
                                                         </x-dialog-actions>
                                                     </form>
                                                 </x-dialog>
                                             @endif
-                                            <x-dialog :id="'obstacle-dialog-'.$stage->id" :title="'Catat hambatan · '.$stage->name">
+                                            <x-dialog :id="'obstacle-dialog-'.$stage->id" :title="'Catat kendala · '.$stage->name">
                                                 <form method="post" action="{{ route('stages.action', [$stage, 'start']) }}" class="form-stack">
                                                     <x-token/>
                                                     <input type="hidden" name="_dialog" value="obstacle-dialog-{{ $stage->id }}">
-                                                    <x-field label="Deskripsi hambatan / catatan tahap" name="obstacle" type="textarea" :value="$stage->obstacle" :dialog="'obstacle-dialog-'.$stage->id"/>
-                                                    <x-dialog-actions><button class="btn btn-primary">Simpan hambatan</button></x-dialog-actions>
+                                                    <x-field label="Deskripsi kendala (opsional)" name="obstacle" type="textarea" :value="$stage->obstacle" :dialog="'obstacle-dialog-'.$stage->id"/>
+                                                    <x-dialog-actions><button class="btn btn-primary">Simpan kendala</button></x-dialog-actions>
                                                 </form>
                                             </x-dialog>
                                         @elseif($fresh > 0 || $reworks->isNotEmpty())
-                                            <p class="subtext">Menunggu {{ $work->operator->name }} mengirim {{ $reworks->isNotEmpty() ? 'perbaikan atau hasil tahap ini' : 'hasil tahap ini' }}.</p>
+                                            <p class="subtext">Menunggu {{ $work->operator->name }} mencatat {{ $reworks->isNotEmpty() ? 'perbaikan atau hasil tahap ini' : 'hasil tahap ini' }}.</p>
                                         @endcan
                                     @endif
                                 @endif
@@ -572,7 +589,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><x-empty title="Belum ada setoran ke titik QC" description="Setoran akan tampil setelah tahap Finishing pelipat, Finishing penali, atau Sebelum packing dikirim." icon="check"/></td></tr>
+                            <tr><td colspan="6"><x-empty title="Belum ada setoran ke titik QC" description="Setoran tampil setelah Operator mengajukan hasil pada tahap bertitik QC." icon="check"/></td></tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -599,27 +616,26 @@
         @endcan
 
         @unless(auth()->user()->can('quality.manage'))
+            @php
+                $showReconcileActions = $work->status !== 'closed' && auth()->user()->canAny(['production.operate', 'warehouse.execute']);
+            @endphp
             <section class="panel" id="realisasi-bahan">
                 <div class="panel-header">
                     <div>
                         <h2>Penyelesaian &amp; rekonsiliasi bahan SPK</h2>
-                        <p>{{ $work->bomProduct ? 'Acuan BOM saat SPK terbit · '.$work->bomProduct->name : 'Perbandingan kebutuhan standar, rencana awal, tambahan, diserahkan, pemakaian, waste, selisih transit, kembali, dan selisih akhir.' }}</p>
+                        <p>{{ $work->bomProduct ? 'Acuan '.$work->bomProduct->name : 'Rekap bahan diserahkan, terpakai, kembali, dan selisih.' }}</p>
                     </div>
                 </div>
                 <div class="table-wrap">
-                    <table class="work-table">
+                    <table class="work-table spk-reconcile-table">
                         <thead>
                             <tr>
                                 <th>Bahan</th>
-                                <th class="text-right">Standar</th>
-                                <th class="text-right">Awal</th>
-                                <th class="text-right">Tambahan</th>
                                 <th class="text-right">Diserahkan</th>
-                                <th class="text-right">Terpakai</th>
-                                <th class="text-right">Waste / transit</th>
+                                <th class="text-right">Terpakai &amp; waste</th>
                                 <th class="text-right">Kembali</th>
                                 <th class="text-right">Selisih</th>
-                                @if($work->status !== 'closed')
+                                @if($showReconcileActions)
                                     <th class="text-right">Aksi</th>
                                 @endif
                             </tr>
@@ -628,40 +644,51 @@
                         @foreach($work->materials as $m)
                             @php
                                 $additional = round($m->quantity - $m->initial, 3);
+                                $metaParts = array_filter([
+                                    $m->standard_quantity !== null ? 'Std '.App\Support\Format::qty($m->standard_quantity) : null,
+                                    'Awal '.App\Support\Format::qty($m->initial),
+                                    $additional > 0 ? '+'.App\Support\Format::qty($additional).' tambahan' : null,
+                                ]);
                             @endphp
                             <tr>
                                 <td>
                                     @can('warehouse.view')
                                         <a class="document-link" href="{{ route('inventory.show', $m->item) }}">{{ $m->item->name }}</a>
+                                        <span class="subtext">Bebas {{ App\Support\Format::qty($m->item->available) }} {{ $m->item->unit }} · {{ implode(' · ', $metaParts) }}</span>
                                     @else
                                         <strong>{{ $m->item->name }}</strong>
+                                        <span class="subtext">{{ implode(' · ', $metaParts) }} {{ $m->item->unit }}</span>
                                     @endcan
-                                    <span class="subtext">Bebas {{ App\Support\Format::qty($m->item->available) }} {{ $m->item->unit }}</span>
-                                    @if($purchasePlans->has($m->item_id) && $work->status !== 'closed' && $m->quantity > $m->issued)
-                                        @php $supply = $purchasePlans->get($m->item_id); @endphp
-                                        @if($m->quantity - $m->issued > $m->item->available)
-                                            <span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity - $m->issued - $m->item->available) }} {{ $m->item->unit }} untuk SPK ini</span>
+                                    @can('warehouse.view')
+                                        @if($purchasePlans->has($m->item_id) && $work->status !== 'closed' && $m->quantity > $m->issued)
+                                            @php $supply = $purchasePlans->get($m->item_id); @endphp
+                                            @if($m->quantity - $m->issued > $m->item->available)
+                                                <span class="subtext text-red">Kurang {{ App\Support\Format::qty($m->quantity - $m->issued - $m->item->available) }} {{ $m->item->unit }} untuk SPK ini</span>
+                                            @endif
+                                            @if($supply['ordered'] > 0)<span class="subtext">PO aktif {{ App\Support\Format::qty($supply['ordered']) }}</span>@endif
+                                            @if($supply['deadline_gap'] > 0)<span class="subtext text-red">Periksa tenggat pasokan</span>@endif
                                         @endif
-                                        @if($supply['ordered'] > 0)<span class="subtext">PO aktif {{ App\Support\Format::qty($supply['ordered']) }}</span>@endif
-                                        @if($supply['deadline_gap'] > 0)<span class="subtext text-red">Periksa tenggat pasokan</span>@endif
-                                    @endif
+                                    @endcan
                                 </td>
-                                <td class="text-right">{{ $m->standard_quantity === null ? '—' : App\Support\Format::qty($m->standard_quantity) }}</td>
-                                <td class="text-right">{{ App\Support\Format::qty($m->initial) }}</td>
-                                <td class="text-right">{{ App\Support\Format::qty($additional) }}</td>
-                                <td class="text-right"><strong>{{ App\Support\Format::qty($m->issued) }}</strong></td>
-                                <td class="text-right">{{ App\Support\Format::qty($m->consumed) }} terpakai</td>
-                                <td class="text-right">
-                                    {{ App\Support\Format::qty($m->waste) }} waste
-                                    @if((float) $m->transit_loss > 0)<span class="subtext">{{ App\Support\Format::qty($m->transit_loss) }} kurang transit</span>@endif
-                                    @if($m->transit_waste > 0)<span class="subtext">({{ App\Support\Format::qty($m->transit_waste) }} waste transit)</span>@endif
+                                <td class="text-right tabular-nums"><strong>{{ App\Support\Format::qty($m->issued) }}</strong> <span class="muted">{{ $m->item->unit }}</span></td>
+                                <td class="text-right tabular-nums">
+                                    {{ App\Support\Format::qty($m->consumed) }} terpakai
+                                    <span class="subtext">
+                                        {{ App\Support\Format::qty($m->waste) }} waste
+                                        @if((float) $m->transit_loss > 0)
+                                            · {{ App\Support\Format::qty($m->transit_loss) }} kurang transit
+                                        @endif
+                                        @if($m->transit_waste > 0)
+                                            ({{ App\Support\Format::qty($m->transit_waste) }} waste transit)
+                                        @endif
+                                    </span>
                                 </td>
-                                <td class="text-right">{{ App\Support\Format::qty($m->returned) }}</td>
-                                <td class="text-right">
+                                <td class="text-right tabular-nums">{{ App\Support\Format::qty($m->returned) }}</td>
+                                <td class="text-right tabular-nums">
                                     <strong class="{{ $m->unreconciled != 0 ? 'text-red' : '' }}">{{ App\Support\Format::qty($m->unreconciled) }}</strong>
                                     <span class="subtext">{{ App\Support\Format::qty($m->consumed - $m->initial) }} terhadap awal</span>
                                 </td>
-                                @if($work->status !== 'closed')
+                                @if($showReconcileActions)
                                     <td class="text-right">
                                         <div class="table-actions">
                                             @can('production.operate')

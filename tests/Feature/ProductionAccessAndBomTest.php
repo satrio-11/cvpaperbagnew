@@ -183,12 +183,37 @@ class ProductionAccessAndBomTest extends TestCase
         $this->assertNotContains('Finishing penali', $boxPlan['stages']);
         $this->assertSame(['Finishing pelipat', 'Sebelum packing'], $boxPlan['required_qc']);
 
-        // SPK form opens pre-filled and renders cleanly
+        // Mismatched category template (e.g. Paperbag template on Box need) is ignored by resolver and rejected on issue
+        $pbTpl = Item::where('code', 'TPL-BOM-PAPERBAG')->with('bom')->first();
+        if ($pbTpl) {
+            $fallback = MaterialRecommendation::resolve($boxNeed, MaterialRecommendation::candidates(), $pbTpl->id);
+            $this->assertSame('TPL-BOM-BOX', $fallback['bom']?->code);
+        }
+
+        // SPK form opens pre-filled and renders cleanly without Ganti acuan switcher
         $this->actingAs($this->users['production'])->get(route('production.create', $boxNeed))
             ->assertOk()
             ->assertSee('BOM kategori Box &amp; kemasan', false)
+            ->assertDontSee('Ganti acuan')
+            ->assertDontSee('dialog-bom-ref')
             ->assertSee('Pembentukan &amp; perakitan', false)
             ->assertDontSee('Finishing penali');
+
+        if ($pbTpl) {
+            $this->post(route('production.store', $boxNeed), [
+                'operation_token' => $this->token(),
+                'quantity' => $boxNeed->remaining,
+                'operator_id' => $this->users['operator']->id,
+                'start_date' => today()->toDateString(),
+                'due_date' => today()->addDays(4)->toDateString(),
+                'priority' => 'normal',
+                'quality_standard' => 'Cek tolak template kategori salah.',
+                'bom_item_id' => $pbTpl->id,
+                'bom_revision' => MaterialRecommendation::fingerprint($pbTpl),
+                'materials' => [['item_id' => $pbTpl->bom->first()->material_id, 'quantity' => 10]],
+                'stages' => $boxPlan['stages'],
+            ])->assertSessionHasErrors('operation');
+        }
 
         // Issuing Box SPK without Finishing penali succeeds!
         $tpl = Item::where('code', 'TPL-BOM-BOX')->with('bom')->firstOrFail();

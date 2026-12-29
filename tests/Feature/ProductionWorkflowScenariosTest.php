@@ -253,11 +253,16 @@ class ProductionWorkflowScenariosTest extends TestCase
             'due_date' => today()->addDays(5),
         ]);
 
-        // Verify form SPK shows free stock after subtracting active commitment (2000 - 120 = 1880)
+        // Verify backend active commitment subtracts from physical stock (2000 - 120 = 1880), while Production UI stays focused on material requirements
+        $committed = (float) \App\Models\MaterialRequirement::where('item_id', $this->sheet->id)
+            ->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed'))
+            ->get()
+            ->sum(fn ($r) => max(0, (float) $r->quantity - (float) $r->issued));
+        $this->assertEquals(1880.0, round((float) $this->sheet->fresh()->stock - $committed, 3));
         $this->actingAs($this->users['production'])
             ->get(route('production.create', $newNeed))
             ->assertOk()
-            ->assertSee('data-available="1880"', false);
+            ->assertSee('Kebutuhan bahan');
 
         // Negative or zero quantity rejected
         $basePayload = [
@@ -313,20 +318,22 @@ class ProductionWorkflowScenariosTest extends TestCase
             'reason' => 'Sales tidak boleh menetapkan slot',
         ])->assertForbidden();
 
-        // Second overlapping request on the same resource & dates must fail
+        // Under capacity-based scheduling, a second overlapping request exceeding remaining daily capacity must fail
+        $resource->update(['daily_capacity' => 50, 'overtime_limit' => 0, 'work_days' => [1, 2, 3, 4, 5, 6, 7]]);
         try {
             $scheduling->propose([
                 'production_request_id' => $req2->id,
                 'schedule_resource_id' => $resource->id,
-                'start_date' => today()->addDay()->toDateString(),
-                'end_date' => today()->addDays(3)->toDateString(),
+                'start_date' => today()->toDateString(),
+                'end_date' => today()->toDateString(),
                 'material_due_date' => today()->toDateString(),
-                'reason' => 'Bentrok tanggal pada lini yang sama',
+                'reason' => 'Bentrok kapasitas harian pada lini yang sama',
             ], $this->token());
             $this->fail('Jadwal bentrok harus ditolak.');
         } catch (ValidationException $e) {
             $this->assertNotEmpty($e->errors());
         }
+        $resource->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
 
         // Issuing SPK with dates differing from confirmed Custom slot is rejected by server
         $order = $this->createCustomConfirmedOrder(50, offsetDays: 10);
@@ -467,7 +474,8 @@ class ProductionWorkflowScenariosTest extends TestCase
         // Daily log alone does NOT pass QC!
         $this->assertSame(0, $pelipat->fresh()->passed);
         $this->operator()->submit($pelipat, 500, null, 'Setoran pelipat dari 2 log harian', $this->token());
-        $this->assertSame(500, (int) ProductionLogAllocation::sum('quantity'));
+        $pelipatLogIds = ProductionDailyLog::where('stage_id', $pelipat->id)->pluck('id');
+        $this->assertSame(500, (int) ProductionLogAllocation::whereIn('production_daily_log_id', $pelipatLogIds)->sum('quantity'));
         $this->assertSame(500, (int) ProductionDailyLog::where('stage_id', $pelipat->id)->sum('quantity'));
 
         // Cannot over-submit 501st piece
@@ -724,7 +732,6 @@ class ProductionWorkflowScenariosTest extends TestCase
                 ->assertDontSee($this->customer->phone);
             $this->actingAs($roleUser)->get(route('production.index'))
                 ->assertOk()
-                ->assertSee('Daftar SPK')
                 ->assertSee('work-table')
                 ->assertSee($work->number)
                 ->assertDontSee($this->customer->address);

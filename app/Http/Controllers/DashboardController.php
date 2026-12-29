@@ -74,22 +74,23 @@ class DashboardController extends Controller
                 ['label' => 'Dikirim · Menunggu terima', 'value' => $orders->where('status', 'confirmed')->sum(fn ($o) => $o->shipments->where('awaiting_receipt')->count()), 'icon' => 'truck', 'note' => 'Konfirmasi penerimaan', 'tone' => 'blue', 'href' => route('orders.index', ['penerimaan' => 'menunggu'])],
             ],
             'production' => [
-                ['label' => 'SPK siap mulai', 'value' => $works->where('status', 'ready')->count(), 'icon' => 'factory', 'note' => 'Bahan awal lengkap di produksi', 'tone' => 'blue', 'href' => route('production.index', ['status' => 'ready'])],
-                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'box', 'note' => 'Tunggu STB Gudang / penerimaan', 'tone' => 'yellow', 'href' => route('production.index', ['status' => 'materials'])],
-                ['label' => 'Antrean QC & rusak', 'value' => $pendingQcUnits + $scrapProposedCount, 'icon' => 'check', 'note' => $scrapProposedCount > 0 ? $scrapProposedCount.' unit diusulkan rusak' : $pendingQcUnits.' unit menunggu pemeriksaan', 'tone' => 'purple', 'href' => route('production.index', ['status' => $scrapProposedCount > 0 ? 'scrap' : 'qc'])],
-                ['label' => 'Kebutuhan & STH', 'value' => $needs->count(), 'icon' => 'clipboard', 'note' => $readyHandoverSpks > 0 ? $readyHandoverSpks.' SPK siap serah STH' : 'Custom sah & Restock siap SPK', 'tone' => 'green', 'href' => $needs->isNotEmpty() ? route('production.index').'#needs' : route('production.index', ['status' => 'handover'])],
+                ['label' => 'Belum ada SPK', 'value' => $needs->count(), 'icon' => 'clipboard', 'note' => 'Kebutuhan siap diterbitkan', 'tone' => 'blue', 'href' => route('production.index', ['status' => 'needs'])],
+                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'box', 'note' => 'Tunggu STB Gudang', 'tone' => 'yellow', 'href' => route('production.index', ['status' => 'materials'])],
+                ['label' => 'Pekerjaan berjalan', 'value' => $works->whereIn('status', ['ready', 'running'])->count(), 'icon' => 'factory', 'note' => 'SPK aktif di lantai kerja', 'tone' => 'blue', 'href' => route('production.index', ['status' => 'running'])],
+                ['label' => 'Kendala / terlambat', 'value' => $works->filter(fn ($w) => $w->due_date->lt(today()) || $w->stages->sum(fn ($s) => $s->rework) > 0 || $w->stages->sum(fn ($s) => $s->submissions->sum('scrap_proposed')) > 0)->count(), 'icon' => 'clock', 'note' => $scrapProposedCount > 0 ? $scrapProposedCount.' usulan rusak perlu keputusan' : 'Lewat tenggat atau rework', 'tone' => 'red', 'href' => route('production.index', ['status' => $scrapProposedCount > 0 ? 'scrap' : 'open'])],
+                ['label' => 'Siap diserahkan', 'value' => $readyHandoverSpks, 'icon' => 'check', 'note' => $readyHandoverUnits.' pcs lolos QC final', 'tone' => 'green', 'href' => route('production.index', ['status' => 'handover'])],
             ],
             'operator' => [
-                ['label' => 'SPK siap mulai', 'value' => $works->where('status', 'ready')->count(), 'icon' => 'factory', 'note' => 'Bahan awal sudah diterima', 'tone' => 'blue', 'href' => route('production.index', ['status' => 'ready'])],
-                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'box', 'note' => 'Periksa STB & konfirmasi terima', 'tone' => 'yellow', 'href' => route('production.index', ['status' => 'materials'])],
-                ['label' => 'Rework aktif', 'value' => $reworkActiveUnits, 'icon' => 'tool', 'note' => 'Perbaikan unit gagal QC', 'tone' => 'purple', 'href' => route('production.index', ['status' => 'rework'])],
-                ['label' => 'Siap serah STH', 'value' => $readyHandoverUnits, 'icon' => 'check', 'note' => 'Lolos final menunggu Gudang', 'tone' => 'green', 'href' => route('production.index', ['status' => 'handover'])],
+                ['label' => 'Pekerjaan aktif', 'value' => $works->whereIn('status', ['ready', 'running'])->count(), 'icon' => 'factory', 'note' => 'SPK ditugaskan ke saya', 'tone' => 'blue', 'href' => route('production.index', ['status' => 'open'])],
+                ['label' => 'Menunggu bahan', 'value' => $works->where('status', 'materials')->count(), 'icon' => 'box', 'note' => 'Tunggu penerimaan STB', 'tone' => 'yellow', 'href' => route('production.index', ['status' => 'materials'])],
+                ['label' => 'Perlu perbaikan', 'value' => $reworkActiveUnits, 'icon' => 'tool', 'note' => 'Unit gagal QC untuk rework', 'tone' => 'purple', 'href' => route('production.index', ['status' => 'rework'])],
+                ['label' => 'Lolos QC akhir', 'value' => $readyHandoverUnits, 'icon' => 'check', 'note' => 'Menunggu serah ke Gudang', 'tone' => 'green', 'href' => route('production.index', ['status' => 'handover'])],
             ],
             'qc' => [
-                ['label' => 'Antrean QC', 'value' => $qc, 'icon' => 'check', 'note' => 'Periksa setoran tahap & rework', 'tone' => 'blue', 'href' => route('quality.index')],
-                ['label' => 'Rework aktif', 'value' => $reworkActiveUnits, 'icon' => 'tool', 'note' => 'Unit gagal belum disetor ulang', 'tone' => 'yellow', 'href' => route('production.index', ['status' => 'rework'])],
-                ['label' => 'Usulan rusak permanen', 'value' => $scrapProposedCount, 'icon' => 'clock', 'note' => 'Menunggu putusan Kepala Produksi', 'tone' => 'purple', 'href' => route('production.index', ['status' => 'scrap'])],
-                ['label' => 'Lolos siap serah', 'value' => $readyHandoverUnits, 'icon' => 'box', 'note' => 'Unit lolos final menunggu Gudang', 'tone' => 'green', 'href' => route('production.index', ['status' => 'handover'])],
+                ['label' => 'Antrean QC', 'value' => $qc, 'icon' => 'check', 'note' => 'Setoran menunggu diperiksa', 'tone' => 'blue', 'href' => route('quality.index')],
+                ['label' => 'Perlu perbaikan', 'value' => $reworkActiveUnits, 'icon' => 'tool', 'note' => 'Menunggu setoran ulang Operator', 'tone' => 'yellow', 'href' => route('quality.index', ['history' => 1])],
+                ['label' => 'Usulan rusak', 'value' => $scrapProposedCount, 'icon' => 'clock', 'note' => 'Menunggu keputusan Kepala Produksi', 'tone' => 'purple', 'href' => route('quality.index', ['history' => 1])],
+                ['label' => 'Lolos QC akhir', 'value' => $readyHandoverUnits, 'icon' => 'box', 'note' => 'Siap diserahkan ke Gudang', 'tone' => 'green', 'href' => route('quality.index', ['history' => 1])],
             ],
             default => [
                 ['label' => 'Stok di bawah minimum', 'value' => $low, 'icon' => 'box', 'note' => $low ? 'Periksa saldo & pasokan' : 'Semua aman', 'tone' => 'yellow', 'href' => route('inventory.index', ['kind' => 'material', 'filter' => 'attention'])],
@@ -186,7 +187,7 @@ class DashboardController extends Controller
             }
             if ($role === 'production' && $needs->isNotEmpty()) {
                 $priorities[] = ['icon' => 'clipboard', 'tone' => 'blue', 'title' => $needs->count().' kebutuhan siap diterbitkan SPK',
-                    'description' => 'Susun rencana bahan dan tetapkan operator penanggung jawab.', 'href' => route('production.index').'#needs'];
+                    'description' => 'Susun rencana bahan dan tetapkan operator penanggung jawab.', 'href' => route('production.index', ['status' => 'needs'])];
             }
         }
         if ($user->can('warehouse.execute')) {

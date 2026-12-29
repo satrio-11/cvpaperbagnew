@@ -71,35 +71,7 @@
 </section>
 
 <section class="panel order-workspace-card section-gap" aria-label="Detail kebutuhan produksi">
-    <section class="order-tracking-embedded" aria-label="Pelacakan pekerjaan produksi">
-        <div class="order-tracking-embedded-head">
-            <h2>Pelacakan pesanan &amp; pekerjaan Produksi</h2>
-        </div>
-        <div class="order-tracking-embedded-body">
-            <ol class="order-timeline-grid">
-                @foreach($timeline as $step)
-                    <li class="timeline-step is-{{ $step['state'] }}">
-                        <div class="timeline-step-head">
-                            <strong>{{ $step['label'] }}</strong>
-                            @if($step['state'] === 'done')
-                                <span class="badge badge-green">Selesai</span>
-                            @elseif($step['state'] === 'active')
-                                <span class="badge badge-blue">Berjalan</span>
-                            @elseif($step['state'] === 'blocked')
-                                <span class="badge badge-red">Tertahan</span>
-                            @else
-                                <span class="badge badge-yellow">Menunggu</span>
-                            @endif
-                        </div>
-                        <p class="subtext">{{ $step['detail'] }}</p>
-                        @if(! empty($step['time']))
-                            <span class="timeline-step-time">{{ $step['time'] }}</span>
-                        @endif
-                    </li>
-                @endforeach
-            </ol>
-        </div>
-    </section>
+    @include('production.tracking-steps', ['timeline' => $timeline, 'trackingTitle' => 'Pelacakan pesanan & pekerjaan Produksi'])
 
     <nav class="order-focus-tabs" data-work-tabs data-default-tab="ringkasan" aria-label="Bagian kebutuhan produksi">
         <button type="button" class="order-focus-tab is-active" data-tab-target="ringkasan">Ringkasan</button>
