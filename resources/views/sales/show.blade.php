@@ -55,6 +55,8 @@
                 <p class="order-hero-alert is-warning">Pesanan Custom sedang ditinjau revisi oleh Kepala Produksi.</p>
             @elseif($order->status === 'confirmed' && $awaitingReceiptCount > 0 && auth()->user()->can('sales.manage'))
                 <p class="order-hero-alert">Ada {{ $awaitingReceiptCount }} pengiriman menunggu konfirmasi penerimaan pelanggan.</p>
+            @elseif($orderDueAlert && $orderDueAlert['status'] === 'overdue' && auth()->user()->can('sales.fulfillment'))
+                <p class="order-hero-alert is-warning">{{ $orderDueAlert['text'] }}</p>
             @elseif($scheduleWarning && auth()->user()->can('sales.private'))
                 <p class="order-hero-alert">{{ $scheduleWarning }}</p>
             @elseif($order->status === 'draft' && $order->type === 'ready' && auth()->user()->can('sales.manage'))
@@ -138,7 +140,7 @@
                 @elseif($order->waiting_stock && ! $order->due_date)
                     <span class="muted">Menunggu jadwal produksi</span>
                 @elseif($order->due_date)
-                    {{ $order->due_date->translatedFormat('d M Y') }}@if($orderDueAlert) <x-badge :value="$orderDueAlert['text']" :tone="$orderDueAlert['tone']"/>@endif
+                    {{ $order->due_date->translatedFormat('d M Y') }}
                 @else
                     <span class="muted">Belum ditentukan</span>
                 @endif
