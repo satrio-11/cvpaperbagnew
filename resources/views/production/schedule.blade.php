@@ -181,6 +181,11 @@
 </section>
 
 <section class="panel section-gap schedule-panel">
+    @if(! $showOperatorColumn)
+        <p class="inline-note" style="margin-bottom:14px">
+            <strong>Mode pantau estimasi (read-only):</strong> Gunakan kalender kapasitas dan daftar di bawah jadwal ini untuk melihat beban produksi aktif (total <strong>{{ number_format($activeTotalQty ?? 0, 0, ',', '.') }} pcs</strong> pada <strong>{{ $activeCount ?? 0 }} jadwal aktif</strong>) sebelum menentukan target tanggal selesai pelanggan.
+        </p>
+    @endif
     <div class="schedule-list-bar">
         <div class="schedule-list-title">
             <h2>{{ $selectedDate ? 'Jadwal · '.\App\Support\Format::dateShort($selectedDate, true) : 'Daftar jadwal' }}</h2>

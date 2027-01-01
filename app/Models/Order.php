@@ -255,7 +255,7 @@ class Order extends Record
 
     public function getConfirmationAmountAttribute(): int
     {
-        return $this->type === 'ready' ? (int) $this->total : OrderPricing::percentageRoundedUp($this->subtotal_produk, $this->deposit_percent);
+        return $this->type === 'ready' ? (int) $this->total : OrderPricing::percentageRoundedUp($this->total, $this->deposit_percent);
     }
 
     public function getLabelAttribute(): string

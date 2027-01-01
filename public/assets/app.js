@@ -1420,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', () => {
     priceFeedback.hidden = !priceError;
     displayAmounts &&= !priceError;
     const deposit = type === 'custom' ? Number(orderForm.dataset.depositPercent) : 100;
-    const minimum = type === 'custom' ? Math.floor(total / 100) * deposit + Math.ceil(total % 100 * deposit / 100) : bill;
+    const minimum = type === 'custom' ? Math.floor(bill / 100) * deposit + Math.ceil(bill % 100 * deposit / 100) : bill;
     const amount = value => displayAmounts ? currency(value) : '—';
     document.querySelector('[data-product-subtotal]').textContent = amount(total);
     document.querySelector('[data-shipping-fee]').textContent = amount(fee);

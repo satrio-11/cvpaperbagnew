@@ -130,8 +130,8 @@ class ProductionController extends Controller
         $resources = $canManage ? ScheduleResource::where('active', true)->orderBy('id')->get() : collect();
         $primaryResource = $resources->first();
         $capacitySettings = $primaryResource ? \App\Services\DailyCapacity::settings($primaryResource) : [
-            'daily_capacity' => 1000, 'overtime_limit' => 200, 'max_capacity' => 1200,
-            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+            'daily_capacity' => 2000, 'overtime_limit' => 200, 'max_capacity' => 2200,
+            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 2000, 'box' => 600, 'spunbond' => 800],
         ];
         $showLineColumn = $resources->count() > 1;
 

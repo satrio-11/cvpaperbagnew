@@ -29,7 +29,7 @@ class ScheduleResource extends Record
 
     public function getEffectiveCategoryCapacitiesAttribute(): array
     {
-        $base = max(1, (int) ($this->daily_capacity ?: 1000));
+        $base = max(1, (int) ($this->daily_capacity ?: 2000));
         $stored = is_array($this->category_capacities) ? $this->category_capacities : [];
 
         return [

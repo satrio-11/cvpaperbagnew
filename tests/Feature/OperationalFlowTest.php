@@ -704,14 +704,14 @@ class OperationalFlowTest extends TestCase
         $order = $order->fresh();
         $this->assertSame(2000000, $order->subtotal_produk);
         $this->assertEquals(2050000, $order->total);
-        $this->assertSame(1000000, $order->confirmation_amount);
+        $this->assertSame(1025000, $order->confirmation_amount);
         $this->actingAs($this->users['sales'])->get(route('documents.show', ['quotation', $order->id]))
-            ->assertOk()->assertSee('Rp1.000.000')->assertSee('Rp2.050.000')->assertSee('Jasa ekspedisi');
+            ->assertOk()->assertSee('Rp1.025.000')->assertSee('Rp2.050.000')->assertSee('Jasa ekspedisi');
         $this->agree($order);
         $this->assertEquals(50000, $order->agreements()->sole()->snapshot['ongkos_kirim']);
-        $this->pay($order, 1000000);
+        $this->pay($order, 1025000);
         $this->sales()->confirm($order, $this->token());
-        $this->assertSame(1050000, $order->fresh()->outstanding);
+        $this->assertSame(1025000, $order->fresh()->outstanding);
         $work = $this->work($order, 100, ['QC final']);
         $this->warehouse()->issueMaterial($work->materials()->sole(), 100, $this->token());
         $this->acceptTransfers();
@@ -725,7 +725,7 @@ class OperationalFlowTest extends TestCase
             'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 500]]];
         $this->pay($order, 1000000);
         $this->invalid(fn () => $this->warehouse()->ship($order, $data, $this->token()), 'belum lunas');
-        $this->pay($order, 50000);
+        $this->pay($order, 25000);
         $this->warehouse()->ship($order, $data, $this->token());
         $shipment = $order->shipments()->sole();
         $this->assertSame('Ekspedisi Uji', $shipment->nama_ekspedisi);

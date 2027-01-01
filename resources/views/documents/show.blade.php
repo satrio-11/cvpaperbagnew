@@ -26,7 +26,7 @@
         <div class="total-row"><span>Ongkos kirim</span><span>{{ App\Support\Format::money($document->ongkos_kirim) }}</span></div>
     @endif
     <div class="total-row grand"><span>Total tagihan</span><span>{{ App\Support\Format::money($document->total) }}</span></div>
-    @if($document->type === 'custom')<div class="total-row"><span>DP minimum {{ $document->deposit_percent }}% dari produk</span><span>{{ App\Support\Format::money($document->confirmation_amount) }}</span></div>@endif
+    @if($document->type === 'custom')<div class="total-row"><span>DP minimum {{ $document->deposit_percent }}%</span><span>{{ App\Support\Format::money($document->confirmation_amount) }}</span></div>@endif
     <div class="total-row"><span>Pembayaran bersih</span><span>{{ App\Support\Format::money($document->paid) }}</span></div>
     <div class="total-row"><span>Sisa tagihan</span><strong>{{ $document->outstanding === 0 ? 'Lunas' : App\Support\Format::money($document->outstanding) }}</strong></div>
 </div>

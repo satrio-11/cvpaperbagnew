@@ -34,7 +34,7 @@ class DailyCapacity
 
     public static function settings(ScheduleResource $resource): array
     {
-        $daily = max(1, (int) ($resource->daily_capacity ?: 1000));
+        $daily = max(1, (int) ($resource->daily_capacity ?: 2000));
         $overtime = max(0, (int) ($resource->overtime_limit ?? 200));
         $workDays = $resource->effective_work_days;
         $catCaps = $resource->effective_category_capacities;

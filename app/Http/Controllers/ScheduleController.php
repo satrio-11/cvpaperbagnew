@@ -85,8 +85,8 @@ class ScheduleController extends Controller
         $resources = ScheduleResource::where('active', true)->orderBy('id')->get();
         $primaryResource = $resources->first();
         $capacitySettings = $primaryResource ? DailyCapacity::settings($primaryResource) : [
-            'daily_capacity' => 1000, 'overtime_limit' => 200, 'max_capacity' => 1200,
-            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+            'daily_capacity' => 2000, 'overtime_limit' => 200, 'max_capacity' => 2200,
+            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 2000, 'box' => 600, 'spunbond' => 800],
         ];
         $showLineColumn = $resources->count() > 1;
 
@@ -420,9 +420,13 @@ class ScheduleController extends Controller
             : collect();
         $restocks = $request->user()->can('production.manage') ? ProductionRequest::where('type', 'restock')->with('item')->get()->filter(fn ($r) => $r->remaining > 0) : collect();
 
+        $activeTotalQty = (int) $activeEntries->sum('total_qty');
+        $activeCount = $activeEntries->count();
+
         return view('production.schedule', compact(
             'slots', 'orders', 'restocks', 'resources', 'primaryResource', 'capacitySettings',
-            'showLineColumn', 'showOperatorColumn', 'kpis', 'calendarView', 'calendarDays', 'monthAnchor', 'weekStart',
+            'showLineColumn', 'showOperatorColumn', 'kpis', 'activeTotalQty', 'activeCount',
+            'calendarView', 'calendarDays', 'monthAnchor', 'weekStart',
             'periodLabel', 'selectedDate', 'activeFilter', 'stateFilter', 'tentativeCount'
         ));
     }

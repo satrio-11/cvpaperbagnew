@@ -16,10 +16,10 @@ class Scheduling extends Operation
             $resource = ScheduleResource::create([
                 'name' => $name,
                 'notes' => $notes,
-                'daily_capacity' => 1000,
+                'daily_capacity' => 2000,
                 'overtime_limit' => 200,
                 'work_days' => [1, 2, 3, 4, 5, 6],
-                'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+                'category_capacities' => ['paperbag' => 2000, 'box' => 600, 'spunbond' => 800],
             ]);
             $this->audit('schedule_resource', $resource->id, 'Lini produksi didaftarkan', ['name' => $name, 'notes' => $notes]);
 

@@ -65,6 +65,8 @@ class SalesScheduleAccessTest extends TestCase
         $this->get(route('schedule.index'))
             ->assertOk()
             ->assertSee('Minggu')
+            ->assertSee('Mode pantau estimasi (read-only)')
+            ->assertSee('beban produksi aktif')
             ->assertDontSee('Tetapkan jadwal')
             ->assertDontSee('dialog-capacity-settings', false)
             ->assertDontSee('>Petugas<', false);
@@ -113,7 +115,11 @@ class SalesScheduleAccessTest extends TestCase
                 'quantity' => 1000,
             ]);
         }
-        $this->resource->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
+        $this->resource->update([
+            'daily_capacity' => 1000,
+            'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+            'work_days' => [1, 2, 3, 4, 5, 6, 7],
+        ]);
         // Add a cancelled slot that must NOT appear or affect count
         ScheduleSlot::create([
             'schedule_resource_id' => $this->resource->id,
@@ -219,7 +225,11 @@ class SalesScheduleAccessTest extends TestCase
             'due_date' => today()->addDays(6),
             'reason' => 'Restock uji alert PO',
         ]);
-        $this->resource->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
+        $this->resource->update([
+            'daily_capacity' => 1000,
+            'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+            'work_days' => [1, 2, 3, 4, 5, 6, 7],
+        ]);
         $workId = (new Production($this->users['production']))->issue($need, [
             'operator_id' => $this->users['operator']->id,
             'schedule_resource_id' => $this->resource->id,
