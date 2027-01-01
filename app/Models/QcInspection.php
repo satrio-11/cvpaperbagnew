@@ -4,6 +4,8 @@ namespace App\Models;
 
 class QcInspection extends Record
 {
+    protected $table = 'pemeriksaan_qc';
+
     public function submission()
     {
         return $this->belongsTo(QcSubmission::class, 'qc_submission_id');

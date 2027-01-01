@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class PurchaseOrder extends Record
 {
+    protected $table = 'pesanan_pembelian';
+
     protected function casts(): array
     {
         return ['expected_date' => 'date'];
@@ -13,17 +15,17 @@ class PurchaseOrder extends Record
 
     public function supplier()
     {
-        return $this->belongsTo(Supplier::class);
+        return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
     public function lines()
     {
-        return $this->hasMany(PurchaseLine::class);
+        return $this->hasMany(PurchaseLine::class, 'purchase_order_id');
     }
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public const RELEASED = ['ordered', 'partial', 'completed', 'closed'];

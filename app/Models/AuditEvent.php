@@ -4,6 +4,8 @@ namespace App\Models;
 
 class AuditEvent extends Record
 {
+    protected $table = 'jejak_audit';
+
     protected function casts(): array
     {
         return ['data' => 'array'];
@@ -11,6 +13,6 @@ class AuditEvent extends Record
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

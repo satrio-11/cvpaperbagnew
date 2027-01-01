@@ -181,7 +181,7 @@ final class MaterialCatalog
         do {
             $candidate = $prefix.'-'.str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
             $seq++;
-        } while (DB::table('items')->where('code', $candidate)->exists());
+        } while (DB::table('barang')->where('code', $candidate)->exists());
 
         return $candidate;
     }

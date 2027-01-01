@@ -4,6 +4,8 @@ namespace App\Models;
 
 class MaterialTransfer extends Record
 {
+    protected $table = 'serah_bahan';
+
     protected function casts(): array
     {
         return ['issued_at' => 'datetime', 'cancelled_at' => 'datetime'];
@@ -11,7 +13,7 @@ class MaterialTransfer extends Record
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function delivery()
@@ -21,7 +23,7 @@ class MaterialTransfer extends Record
 
     public function lines()
     {
-        return $this->hasMany(MaterialTransferLine::class);
+        return $this->hasMany(MaterialTransferLine::class, 'material_transfer_id');
     }
 
     public function creator()

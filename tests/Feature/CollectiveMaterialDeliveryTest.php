@@ -410,7 +410,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertDatabaseCount('material_deliveries', 2);
+        $this->assertDatabaseCount('pengiriman_bahan', 2);
 
         $this->actingAs($this->users['warehouse'])
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman']))

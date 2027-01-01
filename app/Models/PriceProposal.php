@@ -4,6 +4,8 @@ namespace App\Models;
 
 class PriceProposal extends Record
 {
+    protected $table = 'riwayat_harga';
+
     protected function casts(): array
     {
         return ['decided_at' => 'datetime', 'item_id' => 'integer'];
@@ -11,7 +13,7 @@ class PriceProposal extends Record
 
     public function item()
     {
-        return $this->belongsTo(Item::class);
+        return $this->belongsTo(Item::class, 'item_id');
     }
 
     public function author()

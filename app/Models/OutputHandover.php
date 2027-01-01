@@ -4,9 +4,11 @@ namespace App\Models;
 
 class OutputHandover extends Record
 {
+    protected $table = 'serah_hasil_produksi';
+
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function creator()
@@ -16,7 +18,7 @@ class OutputHandover extends Record
 
     public function receipts()
     {
-        return $this->hasMany(OutputReceipt::class);
+        return $this->hasMany(OutputReceipt::class, 'output_handover_id');
     }
 
     public function getRemainingAttribute(): int

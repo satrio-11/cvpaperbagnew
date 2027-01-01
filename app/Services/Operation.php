@@ -23,16 +23,16 @@ abstract class Operation
             // Write before reading: PHP 8.3 PDO uses deferred SQLite transactions.
             // Acquiring the writer here lets busy_timeout serialize writers and avoids
             // a read-to-write lock upgrade (SQLITE_BUSY_SNAPSHOT). PHP 8.4 also supports IMMEDIATE.
-            $inserted = DB::table('operations')->insertOrIgnore(['token' => $token, 'scope' => $scope, 'user_id' => $this->actor->id, 'created_at' => now(), 'updated_at' => now()]);
+            $inserted = DB::table('token_operasi')->insertOrIgnore(['token' => $token, 'scope' => $scope, 'user_id' => $this->actor->id, 'created_at' => now(), 'updated_at' => now()]);
             if (! $inserted) {
-                $existing = DB::table('operations')->where('token', $token)->lockForUpdate()->first();
+                $existing = DB::table('token_operasi')->where('token', $token)->lockForUpdate()->first();
                 $this->ensure((bool) $existing, 'Tindakan belum dapat dicatat. Muat ulang dan coba lagi.');
                 $this->ensure($existing->scope === $scope && $existing->user_id === $this->actor->id, 'Token telah dipakai untuk tindakan lain.');
 
                 return (int) $existing->result_id;
             }
             $id = $action();
-            DB::table('operations')->where('token', $token)->update(['result_id' => $id]);
+            DB::table('token_operasi')->where('token', $token)->update(['result_id' => $id]);
 
             return (int) $id;
         }, 5);

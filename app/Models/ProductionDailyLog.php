@@ -4,6 +4,8 @@ namespace App\Models;
 
 class ProductionDailyLog extends Record
 {
+    protected $table = 'log_produksi_harian';
+
     protected function casts(): array
     {
         return ['work_date' => 'date', 'started_at' => 'datetime', 'finished_at' => 'datetime'];
@@ -11,7 +13,7 @@ class ProductionDailyLog extends Record
 
     public function stage()
     {
-        return $this->belongsTo(Stage::class);
+        return $this->belongsTo(Stage::class, 'stage_id');
     }
 
     public function operator()
@@ -21,7 +23,7 @@ class ProductionDailyLog extends Record
 
     public function allocations()
     {
-        return $this->hasMany(ProductionLogAllocation::class);
+        return $this->hasMany(ProductionLogAllocation::class, 'production_daily_log_id');
     }
 
     public function getUnsubmittedAttribute(): int

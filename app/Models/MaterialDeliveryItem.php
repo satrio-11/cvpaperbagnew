@@ -4,6 +4,8 @@ namespace App\Models;
 
 class MaterialDeliveryItem extends Record
 {
+    protected $table = 'detail_pengiriman_bahan';
+
     public function delivery()
     {
         return $this->belongsTo(MaterialDelivery::class, 'material_delivery_id');
@@ -11,7 +13,7 @@ class MaterialDeliveryItem extends Record
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function requirement()

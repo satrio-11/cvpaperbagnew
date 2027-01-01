@@ -401,7 +401,7 @@ class Sales extends Operation
             } else {
                 foreach ($order->lines as $line) {
                     $this->ensure($line->item->sale_verified, 'Harga resmi dan stok produk belum diverifikasi.');
-                    $changed = DB::table('items')->where('id', $line->item_id)->whereRaw('stock - reserved >= ?', [$line->quantity])
+                    $changed = DB::table('barang')->where('id', $line->item_id)->whereRaw('stock - reserved >= ?', [$line->quantity])
                         ->increment('reserved', $line->quantity);
                     $this->ensure($changed === 1, 'Stok '.$line->name.' tidak cukup. Pembayaran tetap tercatat; tunggu restock, ubah pemenuhan, atau batalkan dan refund.');
                     Reservation::create(['order_line_id' => $line->id, 'item_id' => $line->item_id, 'quantity' => $line->quantity]);

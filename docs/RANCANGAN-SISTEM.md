@@ -136,15 +136,15 @@ Proses: **1.0 Pengelolaan Penjualan**, **2.0 Pengelolaan Gudang dan Pengadaan**,
 
 | Store | Tabel aktual / cakupan |
 |---|---|
-| D1 Master bersama/kebijakan | users, settings, customers, suppliers, items, boms, price_proposals (riwayat harga) |
-| D2 Pesanan/kesepakatan | orders, order_lines, agreements, order_revisions |
-| D3 Pembayaran | payments, termasuk referensi, bukti privat, pencatat, pengonfirmasi, waktu, catatan keputusan, dan status historis. |
-| D4 Persediaan/alokasi/mutasi | items saldo, reservations, stock_movements |
-| D5 Pengadaan/penerimaan | purchase_orders, purchase_lines, purchase_receipts |
-| D6 Kebutuhan/SPK | production_requests, work_orders, schedule_resources, schedule_slots, schedule_allocations, material_requirements, material_additions, material_deliveries, material_delivery_items, material_transfers (termasuk `material_delivery_id`), material_transfer_lines, material_transfer_receipts, material_returns, material_return_lines, material_return_receipts, stages, production_daily_logs, production_log_allocations (termasuk kolom bukti/tanda tangan `ttd_*` & `bukti_*_path`) |
-| D7 QC & Serah hasil | qc_submissions, qc_inspections (termasuk `number`, `remaining_after`, `rework_qty`, `scrap_proposed_qty`, `scrap_reason`, `bukti_qc_path`), output_handovers (`ttd_pengirim_path`, `bukti_serah_path`), output_receipts (`ttd_penerima_path`, `bukti_terima_path`) |
-| D8 Penyerahan pelanggan | shipments, shipment_lines (termasuk `ttd_gudang_path`, `ttd_penerima_path`, `bukti_keluar_path`, `bukti_penerimaan_path`) |
-| D9 Audit/idempotensi/notifikasi | audit_events, operations, interdivision_notifications |
+| D1 Master bersama/kebijakan | `pengguna`, `pengaturan`, `pelanggan`, `pemasok`, `barang`, `standar_bahan_bom`, `riwayat_harga` |
+| D2 Pesanan/kesepakatan | `pesanan`, `detail_pesanan`, `kesepakatan_custom`, `revisi_pesanan` |
+| D3 Pembayaran | `pembayaran`, termasuk referensi, bukti privat, pencatat, pengonfirmasi, waktu, catatan keputusan, dan status historis. |
+| D4 Persediaan/alokasi/mutasi | `barang` saldo, `alokasi_stok`, `mutasi_persediaan` |
+| D5 Pengadaan/penerimaan | `pesanan_pembelian`, `detail_pembelian`, `penerimaan_pembelian` |
+| D6 Kebutuhan/SPK | `kebutuhan_produksi`, `spk_produksi`, `lini_produksi`, `jadwal_produksi`, `alokasi_jadwal_produksi`, `kebutuhan_bahan_spk`, `tambahan_bahan_spk`, `pengiriman_bahan`, `detail_pengiriman_bahan`, `serah_bahan` (termasuk `material_delivery_id`), `detail_serah_bahan`, `penerimaan_serah_bahan`, `pengembalian_bahan`, `detail_pengembalian_bahan`, `penerimaan_pengembalian_bahan`, `tahap_produksi`, `log_produksi_harian`, `alokasi_log_produksi` (termasuk kolom bukti/tanda tangan `ttd_*` & `bukti_*_path`) |
+| D7 QC & Serah hasil | `pengajuan_qc`, `pemeriksaan_qc` (termasuk `number`, `remaining_after`, `rework_qty`, `scrap_proposed_qty`, `scrap_reason`, `bukti_qc_path`), `serah_hasil_produksi` (`ttd_pengirim_path`, `bukti_serah_path`), `penerimaan_hasil_produksi` (`ttd_penerima_path`, `bukti_terima_path`) |
+| D8 Penyerahan pelanggan | `penyerahan`, `detail_penyerahan` (termasuk `ttd_gudang_path`, `ttd_penerima_path`, `bukti_keluar_path`, `bukti_penerimaan_path`) |
+| D9 Audit/idempotensi/notifikasi | `jejak_audit`, `token_operasi`, `notifikasi_antardivisi` |
 
 Store adalah pengelompokan logis, bukan database berbeda. Items pada D1/D4 adalah tabel yang sama dengan peran master/saldo; gunakan penanda duplikat yang konsisten. D9 adalah store teknis dan boleh diletakkan pada diagram teknis terpisah.
 
@@ -229,32 +229,34 @@ Pimpinan mempunyai akses dashboard, laporan dan pengelolaan sesi. Asisten memant
 
 ## ERD terintegrasi
 
+> Pemetaan lengkap nama fisik baru di phpMyAdmin terhadap entitas ERD final serta Kamus Data berformat caption SKPL (`Nama Entitas (nama_tabel)`) tersedia pada [Kamus Data & Pemetaan Tabel](KAMUS-DATA-DAN-PEMETAAN-TABEL.md). Tata letak ERD final pada Draw.io tetap dipertahankan.
+
 ```mermaid
 erDiagram
-    customers ||--o{ orders : memesan
-    orders ||--o{ order_lines : berisi
-    orders ||--o{ agreements : memiliki_versi
-    orders ||--o{ payments : mencatat
-    orders ||--o{ shipments : memenuhi
-    shipments ||--o{ shipment_lines : menyerahkan
-    order_lines ||--o| reservations : dialokasikan
-    order_lines |o--o| production_requests : memicu_custom
-    items ||--o{ production_requests : meminta_produk
-    production_requests ||--o{ work_orders : direncanakan
-    work_orders ||--o{ material_requirements : memakai_bahan
-    work_orders ||--o{ stages : memiliki_tahap
-    stages ||--o{ qc_submissions : mengajukan
-    qc_submissions ||--o{ qc_inspections : diperiksa
-    work_orders |o--o{ purchase_orders : kebutuhan_bahan
-    suppliers ||--o{ purchase_orders : memasok
-    purchase_orders ||--o{ purchase_lines : merinci
-    purchase_lines ||--o{ purchase_receipts : diterima
-    items ||--o{ stock_movements : berubah
-    items |o--o{ price_proposals : memiliki_riwayat
-    price_proposals |o--o{ price_proposals : ditindaklanjuti
+    pelanggan ||--o{ pesanan : memesan
+    pesanan ||--o{ detail_pesanan : berisi
+    pesanan ||--o{ kesepakatan_custom : memiliki_versi
+    pesanan ||--o{ pembayaran : mencatat
+    pesanan ||--o{ penyerahan : memenuhi
+    penyerahan ||--o{ detail_penyerahan : menyerahkan
+    detail_pesanan ||--o| alokasi_stok : dialokasikan
+    detail_pesanan |o--o| kebutuhan_produksi : memicu_custom
+    barang ||--o{ kebutuhan_produksi : meminta_produk
+    kebutuhan_produksi ||--o{ spk_produksi : direncanakan
+    spk_produksi ||--o{ kebutuhan_bahan_spk : memakai_bahan
+    spk_produksi ||--o{ tahap_produksi : memiliki_tahap
+    tahap_produksi ||--o{ pengajuan_qc : mengajukan
+    pengajuan_qc ||--o{ pemeriksaan_qc : diperiksa
+    spk_produksi |o--o{ pesanan_pembelian : kebutuhan_bahan
+    pemasok ||--o{ pesanan_pembelian : memasok
+    pesanan_pembelian ||--o{ detail_pembelian : merinci
+    detail_pembelian ||--o{ penerimaan_pembelian : diterima
+    barang ||--o{ mutasi_persediaan : berubah
+    barang |o--o{ riwayat_harga : memiliki_riwayat
+    riwayat_harga |o--o{ riwayat_harga : ditindaklanjuti
 ```
 
-Riwayat harga menyimpan ketetapan baru dan usulan lama dalam tabel yang sama. `source_proposal_id` dapat menghubungkan ketetapan dengan usulan lama. `orders.official_unit_price` menyimpan tarif acuan Custom untuk penawaran baru. `payments.decision_note` menyimpan catatan verifikasi Asisten. Diagram detail menampilkan kolom dan relasi fisik per tabel.
+Riwayat harga (`riwayat_harga`) menyimpan ketetapan baru dan usulan lama dalam tabel yang sama. `source_proposal_id` dapat menghubungkan ketetapan dengan usulan lama. `pesanan.official_unit_price` menyimpan tarif acuan Custom untuk penawaran baru. `pembayaran.decision_note` menyimpan catatan verifikasi Asisten. Diagram detail (`ERD-detail.mmd`) menampilkan kolom dan relasi fisik per tabel.
 
 ## Pembaruan implementasi tim — 26 Desember 2026
 

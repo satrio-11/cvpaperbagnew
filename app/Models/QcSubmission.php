@@ -4,9 +4,11 @@ namespace App\Models;
 
 class QcSubmission extends Record
 {
+    protected $table = 'pengajuan_qc';
+
     public function stage()
     {
-        return $this->belongsTo(Stage::class);
+        return $this->belongsTo(Stage::class, 'stage_id');
     }
 
     public function submitter()
@@ -16,7 +18,7 @@ class QcSubmission extends Record
 
     public function inspections()
     {
-        return $this->hasMany(QcInspection::class);
+        return $this->hasMany(QcInspection::class, 'qc_submission_id');
     }
 
     public function reworks()

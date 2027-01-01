@@ -210,11 +210,11 @@ class SalesController extends Controller
     {
         Gate::authorize('sales.manage');
         $needsDueDate = $r->input('type') === 'custom' || $r->input('delivery_method') === 'delivery';
-        $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:customers,id',
+        $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:pelanggan,id',
             'title' => 'nullable|string|max:150', 'due_date' => ($needsDueDate ? 'required' : 'nullable').'|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
             + $this->shippingRules();
         $rules += $r->type === 'custom' ? $this->customOrderRules($r)
-            : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:items,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
+            : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:barang,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
         $data = $r->validate($rules);
 
         $storedPaths = [];
@@ -439,7 +439,7 @@ class SalesController extends Controller
         $rules = [
             'quantity' => 'required|integer|min:1|max:1000000',
             'unit_price' => 'required|integer|min:1',
-            'produk_acuan_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'product')->where('active', true)],
+            'produk_acuan_id' => ['nullable', 'integer', Rule::exists('barang', 'id')->where('kind', 'product')->where('active', true)],
             'specification.material' => 'required|string|max:150',
             'specification.grammage' => 'required|integer|min:50|max:600',
             'specification.handle' => ($handleRequired ? 'required' : 'nullable').'|string|max:100',

@@ -351,7 +351,7 @@ class ProductionWorkflowScenariosTest extends TestCase
             'materials' => [['item_id' => $this->sheet->id, 'quantity' => 55]],
             'stages' => Stage::PRODUCTION_STAGES,
         ])->assertSessionHasErrors('operation');
-        $this->assertDatabaseCount('work_orders', 0);
+        $this->assertDatabaseCount('spk_produksi', 0);
     }
 
     public function test_scenario_3_two_party_stb_material_transfer_and_idempotency(): void

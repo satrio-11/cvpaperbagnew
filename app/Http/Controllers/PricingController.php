@@ -19,7 +19,7 @@ class PricingController extends Controller
         $products = Item::where('kind', 'product')->orderBy('name')->get();
         $history = PriceProposal::with(['item', 'author', 'reviewer'])->withExists('followUp')
             ->when(isset($data['proposal']), fn ($query) => $query->whereKey($data['proposal']))
-            ->orderByRaw("CASE WHEN status = 'pending' AND NOT EXISTS (SELECT 1 FROM price_proposals AS follow_up WHERE follow_up.source_proposal_id = price_proposals.id) THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN status = 'pending' AND NOT EXISTS (SELECT 1 FROM riwayat_harga AS follow_up WHERE follow_up.source_proposal_id = riwayat_harga.id) THEN 0 ELSE 1 END")
             ->latest('id')->paginate(12)->withQueryString();
         $policies = AuditEvent::with('user')->where('subject_type', 'pricing_policy')->latest('id')->paginate(8, pageName: 'policy_page')->withQueryString();
         $deposit = Settings::get('deposit_percent', 50);
@@ -34,7 +34,7 @@ class PricingController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(['operation_token' => 'required|uuid',
-            'item_id' => ['required', Rule::when($request->input('item_id') !== 'custom', ['integer', Rule::exists('items', 'id')->where('kind', 'product')])],
+            'item_id' => ['required', Rule::when($request->input('item_id') !== 'custom', ['integer', Rule::exists('barang', 'id')->where('kind', 'product')])],
             'price' => 'required|integer|min:1|max:100000000', 'reason' => 'required|string|min:5|max:2000']);
         $itemId = $data['item_id'] === 'custom' ? null : (int) $data['item_id'];
         (new Pricing($request->user()))->propose($itemId, $data['price'], $data['reason'], $data['operation_token']);

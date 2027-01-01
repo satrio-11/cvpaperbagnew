@@ -139,7 +139,7 @@ class CustomDesignReferenceTest extends TestCase
         $this->post(route('orders.store'), $this->baseCustomPayload([
             'sample_references' => ['logo-kedai-kopi'],
         ]))->assertSessionHasErrors('sample_references');
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('pesanan', 0);
 
         config(['app.demo_mode' => true, 'app.expo_quick_login' => true]);
         $this->assertTrue(DesignReferenceSamples::enabled());

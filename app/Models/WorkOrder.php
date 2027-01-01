@@ -4,6 +4,8 @@ namespace App\Models;
 
 class WorkOrder extends Record
 {
+    protected $table = 'spk_produksi';
+
     protected function casts(): array
     {
         return ['start_date' => 'date', 'due_date' => 'date'];
@@ -11,12 +13,12 @@ class WorkOrder extends Record
 
     public function productionRequest()
     {
-        return $this->belongsTo(ProductionRequest::class);
+        return $this->belongsTo(ProductionRequest::class, 'production_request_id');
     }
 
     public function agreement()
     {
-        return $this->belongsTo(Agreement::class);
+        return $this->belongsTo(Agreement::class, 'agreement_id');
     }
 
     public function bomProduct()
@@ -31,17 +33,17 @@ class WorkOrder extends Record
 
     public function materials()
     {
-        return $this->hasMany(MaterialRequirement::class);
+        return $this->hasMany(MaterialRequirement::class, 'work_order_id');
     }
 
     public function materialAdditions()
     {
-        return $this->hasManyThrough(MaterialAddition::class, MaterialRequirement::class);
+        return $this->hasManyThrough(MaterialAddition::class, MaterialRequirement::class, 'work_order_id', 'material_requirement_id');
     }
 
     public function stages()
     {
-        return $this->hasMany(Stage::class)->orderBy('position');
+        return $this->hasMany(Stage::class, 'work_order_id')->orderBy('position');
     }
 
     public function isHeld(): bool
@@ -87,22 +89,22 @@ class WorkOrder extends Record
 
     public function materialTransfers()
     {
-        return $this->hasMany(MaterialTransfer::class);
+        return $this->hasMany(MaterialTransfer::class, 'work_order_id');
     }
 
     public function materialReturns()
     {
-        return $this->hasMany(MaterialReturn::class)->latest('id');
+        return $this->hasMany(MaterialReturn::class, 'work_order_id')->latest('id');
     }
 
     public function scheduleSlot()
     {
-        return $this->hasOne(ScheduleSlot::class);
+        return $this->hasOne(ScheduleSlot::class, 'work_order_id');
     }
 
     public function outputHandovers()
     {
-        return $this->hasMany(OutputHandover::class)->latest('id');
+        return $this->hasMany(OutputHandover::class, 'work_order_id')->latest('id');
     }
 
     public function getFinalPassedAttribute(): int

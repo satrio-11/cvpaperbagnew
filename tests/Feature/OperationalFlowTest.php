@@ -137,7 +137,7 @@ class OperationalFlowTest extends TestCase
             ->assertSessionHasErrors(['unit_price' => 'Harga satuan minimal Rp3.800 per pcs sesuai batas diskon.']);
         $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => '9007199254740991'])
             ->assertSessionHasErrors('unit_price');
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('pesanan', 0);
 
         $response = $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => 5000]);
         $order = Order::sole();
@@ -337,7 +337,7 @@ class OperationalFlowTest extends TestCase
             $this->invalid(fn () => $this->warehouse()->ship($o, ['recipient' => 'A', 'lines' => [$row]], $this->token()));
         }
         $this->assertEquals(200, $this->product->fresh()->stock);
-        $this->assertDatabaseCount('shipments', 0);
+        $this->assertDatabaseCount('penyerahan', 0);
     }
 
     public function test_custom_requires_current_agreement_and_minimum_verified_deposit(): void
@@ -351,15 +351,15 @@ class OperationalFlowTest extends TestCase
         $t = $this->token();
         $this->sales()->confirm($o, $t);
         $this->sales()->confirm($o, $t);
-        $this->assertDatabaseCount('production_requests', 1);
-        $this->assertDatabaseCount('work_orders', 0);
+        $this->assertDatabaseCount('kebutuhan_produksi', 1);
+        $this->assertDatabaseCount('spk_produksi', 0);
     }
 
     public function test_agreement_missing_evidence_is_rejected(): void
     {
         $o = $this->custom();
         $this->invalid(fn () => $this->sales()->agreement($o, ['channel' => 'WhatsApp', 'contact' => 'A', 'agreed_at' => now()], $this->token()));
-        $this->assertDatabaseCount('agreements', 0);
+        $this->assertDatabaseCount('kesepakatan_custom', 0);
     }
 
     public function test_revision_preserves_old_agreement_and_requires_new_version(): void
@@ -456,7 +456,7 @@ class OperationalFlowTest extends TestCase
         $this->assertSame('pending', $proposal->status);
         $this->assertEquals(2500, $this->product->fresh()->price);
         $this->assertNull($this->product->fresh()->price_verified_at);
-        $this->assertDatabaseHas('interdivision_notifications', [
+        $this->assertDatabaseHas('notifikasi_antardivisi', [
             'user_id' => $this->users['leader']->id, 'subject_id' => $proposal->id, 'event_key' => 'price_proposed',
         ]);
         $this->get(route('pricing.index'))->assertOk()->assertSee('Menunggu persetujuan')->assertDontSee('Setujui harga');
@@ -475,7 +475,7 @@ class OperationalFlowTest extends TestCase
         $this->assertSame('approved', $proposal->fresh()->status);
         $this->assertEquals($this->users['leader']->id, $proposal->fresh()->decided_by);
         $this->assertNotNull($proposal->fresh()->decided_at);
-        $this->assertDatabaseHas('interdivision_notifications', [
+        $this->assertDatabaseHas('notifikasi_antardivisi', [
             'user_id' => $this->users['assistant']->id, 'subject_id' => $proposal->id, 'event_key' => 'price_decided',
         ]);
         $this->assertEquals(2500, $existingOrder->lines()->first()->unit_price);
@@ -1241,8 +1241,8 @@ class OperationalFlowTest extends TestCase
         $this->assertSame('minimum', $this->material->fresh()->stock_state);
         $this->assertSame($balance, $this->material->fresh()->only(['stock', 'reserved', 'unit', 'price']));
         $this->assertSame($movements, StockMovement::count());
-        $this->assertDatabaseHas('audit_events', ['subject_type' => 'item', 'subject_id' => $this->material->id, 'action' => 'Batas stok diperbarui']);
-        $this->assertDatabaseCount('purchase_orders', 0);
+        $this->assertDatabaseHas('jejak_audit', ['subject_type' => 'item', 'subject_id' => $this->material->id, 'action' => 'Batas stok diperbarui']);
+        $this->assertDatabaseCount('pesanan_pembelian', 0);
         $this->actingAs($this->users['clerk'])->get(route('inventory.show', $this->material))->assertOk()->assertSee('Batas minimum')->assertDontSee('Simpan batas stok');
         $this->actingAs($this->users['leader'])->get(route('reports', ['module' => 'inventory']))->assertOk()->assertSee('Batas minimum');
         $empty = Item::create(['kind' => 'material', 'name' => 'Bahan kosong', 'code' => 'KOSONG']);
@@ -1262,7 +1262,7 @@ class OperationalFlowTest extends TestCase
         $this->assertSame(220.0, $plan()['suggested']);
         $this->actingAs($this->users['warehouse'])->get(route('dashboard'))->assertOk()->assertSee('Saran beli 220 lembar');
         $this->get(route('purchases.create', ['item_id' => $this->material->id, 'recommendation' => 1]))->assertOk()->assertSee('Saran pembelian Kraft 150 gsm 220 lembar');
-        $this->assertDatabaseCount('purchase_orders', 0);
+        $this->assertDatabaseCount('pesanan_pembelian', 0);
         $request = ['supplier_id' => $this->supplier->id, 'expected_date' => today()->toDateString(), 'reason' => 'Stok Kraft rendah', 'channel' => 'Email',
             'recommendation_item_id' => $this->material->id, 'lines' => [['item_id' => $this->material->id, 'quantity' => 220, 'unit_price' => 1000]]];
         $token = $this->token();
@@ -1551,7 +1551,7 @@ class OperationalFlowTest extends TestCase
         $this->actingAs($this->users['operator'])->post($url, $data)->assertForbidden();
         $this->actingAs($this->users['production'])->post($url, $data)->assertRedirect();
         $this->post($url, $data)->assertRedirect();
-        $this->assertDatabaseCount('material_additions', 1);
+        $this->assertDatabaseCount('tambahan_bahan_spk', 1);
         $this->invalid(fn () => $this->production()->requestMaterial($work, $data, $this->token()), 'permintaan tambahan yang belum terpenuhi');
         $addition = MaterialAddition::firstOrFail();
         $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee('Produk rusak permanen')
@@ -1604,7 +1604,7 @@ class OperationalFlowTest extends TestCase
         $this->post($url, $first)->assertRedirect();
         $this->post($url, $first)->assertRedirect();
         $receipt = PurchaseReceipt::firstOrFail();
-        $this->assertDatabaseCount('purchase_receipts', 1);
+        $this->assertDatabaseCount('penerimaan_pembelian', 1);
         $this->assertMatchesRegularExpression('/^PB-\d{8}$/', $receipt->number);
         $this->assertNull($receipt->reference);
         $this->assertNull($receipt->notes);
@@ -1617,8 +1617,8 @@ class OperationalFlowTest extends TestCase
         $this->assertSame('completed', $po->fresh()->status);
         $this->assertEquals(1198, $line->fresh()->accepted);
         $this->assertSame(1498.0, $this->material->fresh()->available);
-        $this->assertDatabaseCount('purchase_orders', 1);
-        $this->assertDatabaseCount('purchase_receipts', 3);
+        $this->assertDatabaseCount('pesanan_pembelian', 1);
+        $this->assertDatabaseCount('penerimaan_pembelian', 3);
         $this->actingAs($this->users['sales'])->get(route('purchases.receipt.proof', $receipt))->assertForbidden();
     }
 
@@ -1646,7 +1646,7 @@ class OperationalFlowTest extends TestCase
     public function test_database_guards_reject_negative_stock_even_outside_services(): void
     {
         $this->expectException(QueryException::class);
-        DB::table('items')->where('id', $this->product->id)->update(['stock' => -1]);
+        DB::table('barang')->where('id', $this->product->id)->update(['stock' => -1]);
     }
 
     public function test_all_role_dashboards_and_operational_pages_render_from_demo_data(): void
@@ -1670,7 +1670,7 @@ class OperationalFlowTest extends TestCase
         $catalog = Item::where('catalog_source_id', 'like', 'taskainmurah:%')->where('active', true);
         $this->assertEquals(109, (clone $catalog)->whereRaw('stock > reserved')->where('price', '>', 0)->count());
         $this->assertEquals(51, (clone $catalog)->whereNotNull('photo_path')->count());
-        $this->assertDatabaseMissing('items', ['code' => 'PB-KRF-M']);
+        $this->assertDatabaseMissing('barang', ['code' => 'PB-KRF-M']);
         $batik = $catalog->where('code', 'WEB-183')->firstOrFail();
         $changes = $batik->movements()->count();
         $this->seed(\Database\Seeders\CatalogDemoSeeder::class);
@@ -1734,7 +1734,7 @@ class OperationalFlowTest extends TestCase
             'operation_token' => $this->token(), 'channel' => 'WhatsApp', 'contact' => 'Pelanggan', 'agreed_at' => now()->toDateTimeString(),
             'proof' => UploadedFile::fake()->create('malware.php', 2, 'application/x-php'),
             'design' => UploadedFile::fake()->image('design.png')])->assertSessionHasErrors('proof');
-        $this->assertDatabaseCount('agreements', 0);
+        $this->assertDatabaseCount('kesepakatan_custom', 0);
     }
 
     public function test_fractional_material_quantities_keep_three_decimal_ledger_balance(): void

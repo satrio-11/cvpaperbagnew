@@ -160,7 +160,7 @@ class DashboardController extends Controller
                 ->whereNull('cancelled_at')
                 ->whereHas('transfers', fn ($tq) => $tq->whereNull('cancelled_at')
                     ->whereHas('workOrder', fn ($wq) => $wq->where('operator_id', $user->id))
-                    ->whereHas('lines', fn ($lq) => $lq->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id) + COALESCE(discrepancy_quantity, 0)')))
+                    ->whereHas('lines', fn ($lq) => $lq->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM penerimaan_serah_bahan WHERE material_transfer_line_id = detail_serah_bahan.id) + COALESCE(discrepancy_quantity, 0)')))
                 ->latest('dispatched_at')
                 ->get();
             $operatorLegacyPendingTransfers = MaterialTransfer::with(['workOrder', 'lines.receipts'])

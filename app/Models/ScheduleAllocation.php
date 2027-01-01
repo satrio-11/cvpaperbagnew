@@ -4,6 +4,8 @@ namespace App\Models;
 
 class ScheduleAllocation extends Record
 {
+    protected $table = 'alokasi_jadwal_produksi';
+
     protected function casts(): array
     {
         return [
@@ -22,7 +24,7 @@ class ScheduleAllocation extends Record
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function getRemainingAttribute(): int

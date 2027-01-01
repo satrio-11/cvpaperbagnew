@@ -4,6 +4,8 @@ namespace App\Models;
 
 class InterdivisionNotification extends Record
 {
+    protected $table = 'notifikasi_antardivisi';
+
     protected function casts(): array
     {
         return ['read_at' => 'datetime'];
@@ -11,7 +13,7 @@ class InterdivisionNotification extends Record
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function actor()

@@ -215,14 +215,14 @@ class QcDocumentAndDashboardTest extends TestCase
             ->assertSee('145 pcs')
             ->assertSee('5 pcs')
             ->assertSee('96,7%');
-        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertDatabaseCount('pemeriksaan_qc', 0);
 
         // Preview PDF works directly without saving
         $previewPdf = $this->actingAs($this->users['qc'])
             ->get(route('quality.preview', $subPelipat).'?checked_qty=150&failed=5&defect=Lem+lepas&cause=proses&pdf=1')
             ->assertOk();
         $this->assertSame('application/pdf', $previewPdf->headers->get('Content-Type'));
-        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertDatabaseCount('pemeriksaan_qc', 0);
 
         // 2. Saving QC result WITHOUT signed proof is rejected
         $this->actingAs($this->users['qc'])
@@ -310,7 +310,7 @@ class QcDocumentAndDashboardTest extends TestCase
                 'use_sample_proof' => 1,
                 'sample_snapshot' => $validSnap,
             ]);
-        $this->assertDatabaseCount('qc_inspections', 1);
+        $this->assertDatabaseCount('pemeriksaan_qc', 1);
 
         $insp1 = QcInspection::firstOrFail();
         $this->assertMatchesRegularExpression('/^QC-\d{4}-\d{4}$/', $insp1->number);
@@ -892,8 +892,8 @@ class QcDocumentAndDashboardTest extends TestCase
             ])
             ->assertSessionHasNoErrors()
             ->assertRedirect();
-        $this->assertDatabaseHas('material_additions', ['stage_id' => $pelipat->id, 'quantity' => 2, 'reason' => 'scrap']);
-        $this->assertDatabaseCount('material_additions', 1);
+        $this->assertDatabaseHas('tambahan_bahan_spk', ['stage_id' => $pelipat->id, 'quantity' => 2, 'reason' => 'scrap']);
+        $this->assertDatabaseCount('tambahan_bahan_spk', 1);
         $addCreated = \App\Models\MaterialAddition::firstOrFail();
         (new Production($this->users['production']))->cancelMaterial($addCreated, 'Batal agar lanjut skenario utama', $this->tok());
 

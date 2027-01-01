@@ -687,8 +687,8 @@ class WarehouseController extends Controller
     {
         Gate::authorize('purchase.request');
 
-        $selected = $r->validate(['item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->where('kind', 'material')],
-            'work_order_id' => 'nullable|integer|exists:work_orders,id', 'quantity' => 'nullable|numeric|decimal:0,3|min:0.001|max:10000000',
+        $selected = $r->validate(['item_id' => ['nullable', 'integer', Rule::exists('barang', 'id')->where('kind', 'material')],
+            'work_order_id' => 'nullable|integer|exists:spk_produksi,id', 'quantity' => 'nullable|numeric|decimal:0,3|min:0.001|max:10000000',
             'recommendation' => 'nullable|boolean']);
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
         $material = $materials->find($selected['item_id'] ?? 0);
@@ -711,15 +711,15 @@ class WarehouseController extends Controller
     {
         $d = $r->validate([
             'operation_token' => 'required|uuid',
-            'supplier_id' => 'required|exists:suppliers,id',
-            'work_order_id' => 'nullable|exists:work_orders,id',
-            'recommendation_item_id' => 'nullable|integer|exists:items,id',
+            'supplier_id' => 'required|exists:pemasok,id',
+            'work_order_id' => 'nullable|exists:spk_produksi,id',
+            'recommendation_item_id' => 'nullable|integer|exists:barang,id',
             'supply_override' => 'nullable|string|min:10|max:2000',
             'expected_date' => 'required|date|after_or_equal:today',
             'reason' => 'nullable|string|max:2000',
             'channel' => 'required|in:WhatsApp,Email,Tatap muka',
             'lines' => 'required|array|min:1|max:20',
-            'lines.*.item_id' => 'required|distinct|exists:items,id',
+            'lines.*.item_id' => 'required|distinct|exists:barang,id',
             'lines.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'lines.*.unit_price' => 'required|integer|min:1|max:100000000',
         ]);

@@ -122,7 +122,7 @@ class Production extends Operation
             if ($qualityStandard === '') {
                 $qualityStandard = DailyCapacity::defaultQualityStandard($category, $specForPlan['handle'] ?? null);
             }
-            $work = WorkOrder::create(['number' => self::sequentialNumber('SPK', 'work_orders'), 'production_request_id' => $request->id,
+            $work = WorkOrder::create(['number' => self::sequentialNumber('SPK', 'spk_produksi'), 'production_request_id' => $request->id,
                 'agreement_id' => $agreement?->id, 'bom_item_id' => $bom?->id, 'quantity' => $data['quantity'], 'operator_id' => $data['operator_id'],
                 'start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'quality_standard' => $qualityStandard,
                 'priority' => $data['priority'], 'created_by' => $this->actor->id, 'requires_material_receipt' => true]);
@@ -531,7 +531,7 @@ class Production extends Operation
             $reworkQty = max(0, (int) $data['failed'] - $scrapProposedQty);
             $remainingAfter = max(0, $remainingBefore - $count);
             $submission->inspections()->create([
-                'number' => self::sequentialNumber('QC', 'qc_inspections'),
+                'number' => self::sequentialNumber('QC', 'pemeriksaan_qc'),
                 'passed' => $data['passed'],
                 'failed' => $data['failed'],
                 'remaining_after' => $remainingAfter,

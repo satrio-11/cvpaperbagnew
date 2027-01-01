@@ -4,6 +4,8 @@ namespace App\Models;
 
 class Payment extends Record
 {
+    protected $table = 'pembayaran';
+
     public const STATUSES = ['pending' => 'Menunggu konfirmasi', 'verified' => 'Terkonfirmasi', 'rejected' => 'Ditolak'];
 
     public function getStatusLabelAttribute(): string
@@ -20,7 +22,7 @@ class Payment extends Record
 
     public function order()
     {
-        return $this->belongsTo(Order::class);
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
     public function creator()

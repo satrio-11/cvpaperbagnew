@@ -41,10 +41,10 @@ DB::transaction(function () use ($actor, $item) {
     Ledger::move($actor, $item, -5, 'Pengeluaran lama', 'LEGACY-SPK', 'legacy-issue');
 });
 $snapshot = function (): array {
-    return ['items' => DB::table('items')->count(), 'users' => DB::table('users')->count(), 'works' => DB::table('work_orders')->count(),
-        'requirements' => DB::table('material_requirements')->count(), 'movements' => DB::table('stock_movements')->count(),
-        'balances' => DB::table('items')->orderBy('id')->get(['id', 'stock', 'reserved'])->toJson(),
-        'material' => DB::table('material_requirements')->first(['quantity', 'issued', 'consumed', 'returned', 'waste'])];
+    return ['items' => DB::table('barang')->count(), 'users' => DB::table('pengguna')->count(), 'works' => DB::table('spk_produksi')->count(),
+        'requirements' => DB::table('kebutuhan_bahan_spk')->count(), 'movements' => DB::table('mutasi_persediaan')->count(),
+        'balances' => DB::table('barang')->orderBy('id')->get(['id', 'stock', 'reserved'])->toJson(),
+        'material' => DB::table('kebutuhan_bahan_spk')->first(['quantity', 'issued', 'consumed', 'returned', 'waste'])];
 };
 $before = $snapshot();
 DB::disconnect('sqlite');
@@ -54,16 +54,16 @@ $migrate();
 $after = $snapshot();
 $foreignKeys = DB::select('PRAGMA foreign_key_check');
 $unchanged = json_encode($before) === json_encode($after);
-$legacy = ! WorkOrder::findOrFail($work->id)->requires_material_receipt && DB::table('material_transfer_receipts')->count() === 0;
+$legacy = ! WorkOrder::findOrFail($work->id)->requires_material_receipt && DB::table('penerimaan_serah_bahan')->count() === 0;
 if (Artisan::call('migrate:rollback', ['--step' => 3, '--force' => true]) !== 0) {
     throw new RuntimeException(Artisan::output());
 }
-$rolledBack = ! Schema::hasTable('schedule_slots') && ! Schema::hasColumn('items', 'catalog_source_id')
+$rolledBack = ! Schema::hasTable('jadwal_produksi') && ! Schema::hasColumn('barang', 'catalog_source_id')
     && json_encode($snapshot()) === json_encode($before);
 $migrate();
 $restored = new PDO('sqlite:'.$directory.'/before.sqlite');
-$backupReadable = (int) $restored->query('SELECT COUNT(*) FROM items')->fetchColumn() === $before['items']
-    && (float) $restored->query('SELECT stock FROM items WHERE code = \'LEGACY-MAT\'')->fetchColumn() === 95.0;
+$backupReadable = (int) $restored->query('SELECT COUNT(*) FROM barang')->fetchColumn() === $before['items']
+    && (float) $restored->query('SELECT stock FROM barang WHERE code = \'LEGACY-MAT\'')->fetchColumn() === 95.0;
 $report = ['passed' => $unchanged && $legacy && $rolledBack && $backupReadable && count($foreignKeys) === 0,
     'existing_data_unchanged' => $unchanged, 'no_fabricated_legacy_receipts' => $legacy, 'rollback_preserved_existing_data' => $rolledBack,
     'sqlite_backup_restored_and_readable' => $backupReadable, 'foreign_key_errors' => count($foreignKeys), 'before' => $before, 'after' => $after];

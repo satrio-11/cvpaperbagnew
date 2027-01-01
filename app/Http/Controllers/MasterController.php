@@ -176,14 +176,14 @@ class MasterController extends Controller
                     'dimensions' => 'nullable|string|max:100',
                     'color' => 'required|in:kraft,cream,navy,white',
                     'location' => 'nullable|string|max:150',
-                    'supplier_id' => 'nullable|exists:suppliers,id',
+                    'supplier_id' => 'nullable|exists:pemasok,id',
                 ];
             } else {
                 $selectedType = (string) $r->input('material_type', '');
                 $typeDef = MaterialCatalog::TYPES[$selectedType] ?? null;
                 $needsGrammage = $typeDef ? $typeDef['has_grammage'] : false;
                 $rules += [
-                    'code' => ['nullable', 'string', 'max:40', Rule::unique('items')->ignore($id)],
+                    'code' => ['nullable', 'string', 'max:40', Rule::unique('barang')->ignore($id)],
                     'material_type' => [$row->exists ? 'nullable' : 'required', Rule::in(array_keys(MaterialCatalog::TYPES))],
                     'grammage' => ($needsGrammage ? 'required' : 'nullable').'|integer|min:20|max:800',
                     'unit' => $row->exists ? ['sometimes', 'required', Rule::in([$row->unit])] : 'nullable|in:pcs,lembar,buah,kg,gram,meter,liter,roll',
@@ -191,7 +191,7 @@ class MasterController extends Controller
                     'dimensions' => 'nullable|string|max:100',
                     'color' => 'nullable|in:kraft,cream,navy,white',
                     'location' => 'nullable|string|max:150',
-                    'supplier_id' => 'nullable|exists:suppliers,id',
+                    'supplier_id' => 'nullable|exists:pemasok,id',
                 ];
             }
         }
@@ -204,7 +204,7 @@ class MasterController extends Controller
                 'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:4096|dimensions:max_width=2400,max_height=2400'];
         }
         if ($kind === 'users') {
-            $rules += ['email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($id)],
+            $rules += ['email' => ['required', 'email', 'max:150', Rule::unique('pengguna')->ignore($id)],
                 'role' => ['required', Rule::in(array_keys(Access::ROLES))], 'password' => ($id ? 'nullable' : 'required').'|string|min:10|max:100', 'active' => 'required|boolean'];
         }
         $data = $r->validate($rules);
@@ -363,7 +363,7 @@ class MasterController extends Controller
     {
         Gate::authorize('settings.manage');
 
-        return view('master.settings', ['settings' => DB::table('settings')->pluck('value', 'key')]);
+        return view('master.settings', ['settings' => DB::table('pengaturan')->pluck('value', 'key')]);
     }
 
     public function saveSettings(Request $r)
@@ -405,7 +405,7 @@ class MasterController extends Controller
         Gate::authorize('production.manage');
         abort_unless(in_array($item->kind, ['product', 'bom_template'], true), 404);
         $isTemplate = $item->kind === 'bom_template';
-        $d = $r->validate(['materials' => 'required|array|min:1|max:20', 'materials.*.material_id' => ['required', 'distinct', Rule::exists('items', 'id')->where('kind', 'material')],
+        $d = $r->validate(['materials' => 'required|array|min:1|max:20', 'materials.*.material_id' => ['required', 'distinct', Rule::exists('barang', 'id')->where('kind', 'material')],
             'materials.*.per_unit' => 'required|numeric|decimal:0,5|min:0.00001|max:10000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
             'materials.*.catatan' => 'nullable|string|max:2000',

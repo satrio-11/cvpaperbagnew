@@ -4,6 +4,8 @@ namespace App\Models;
 
 class OrderRevision extends Record
 {
+    protected $table = 'revisi_pesanan';
+
     protected function casts(): array
     {
         return ['proposal' => 'array'];
@@ -11,6 +13,6 @@ class OrderRevision extends Record
 
     public function order()
     {
-        return $this->belongsTo(Order::class);
+        return $this->belongsTo(Order::class, 'order_id');
     }
 }
