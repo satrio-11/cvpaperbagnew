@@ -264,7 +264,7 @@
                         </tbody>
                         <tbody>
                             <tr data-empty-materials @if(count($initialMaterials) > 0) hidden @endif>
-                                <td colspan="6" class="subtext" style="padding:16px 12px;text-align:center;">
+                                <td colspan="6" class="subtext">
                                     @if($applicableBomLines->isNotEmpty())
                                         Belum ada bahan dipilih. Klik <strong>Rekomendasi bahan</strong> atau <strong>Tambah bahan</strong>.
                                     @else

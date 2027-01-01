@@ -4119,13 +4119,20 @@ button.spk-cal-day:disabled:hover {
 
 .material-plan.is-request-only th:first-child,
 .material-plan.is-request-only td:first-child {
-    padding-left: 0;
+    padding-left: 14px;
 }
 
 .material-plan.is-request-only th:last-child,
-.material-plan.is-request-only td:last-child {
-    padding-right: 0;
-    width: 44px;
+.material-plan.is-request-only tbody[data-lines] td:last-child {
+    padding-right: 12px;
+    width: 56px;
+}
+
+.material-plan.is-request-only tr[data-empty-materials] td {
+    width: auto;
+    white-space: normal;
+    text-align: center;
+    padding: 20px 16px;
 }
 
 .material-plan.is-request-only .material-select {
