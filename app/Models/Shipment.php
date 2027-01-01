@@ -11,15 +11,13 @@ class Shipment extends Record
         'pengantar' => 'Informasi petugas pengantar',
         'lainnya' => 'Bukti penerimaan lainnya',
         'tanda_tangan' => 'Tanda terima bertanda tangan',
-        'tanda_terima' => 'Tanda terima pengambilan',
-        'serah_fisik' => 'Penyerahan fisik dikonfirmasi Gudang',
     ];
 
     public static function confirmationSources(string $deliveryMethod): array
     {
-        $sources = array_diff_key(self::CONFIRMATION_SOURCES, ['serah_fisik' => true, 'tanda_terima' => true]);
-
-        return $deliveryMethod === 'expedition' ? $sources : array_diff_key($sources, ['resi' => true]);
+        return $deliveryMethod === 'expedition'
+            ? self::CONFIRMATION_SOURCES
+            : array_diff_key(self::CONFIRMATION_SOURCES, ['resi' => true]);
     }
 
     protected function casts(): array

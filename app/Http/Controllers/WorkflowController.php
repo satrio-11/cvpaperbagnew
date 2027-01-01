@@ -5,11 +5,19 @@ namespace App\Http\Controllers;
 use App\Models\Agreement;
 use App\Models\AuditEvent;
 use App\Models\MaterialRequirement;
+use App\Models\MaterialReturn;
+use App\Models\MaterialReturnLine;
+use App\Models\MaterialReturnReceipt;
 use App\Models\MaterialTransfer;
 use App\Models\MaterialTransferLine;
+use App\Models\MaterialTransferReceipt;
 use App\Models\Order;
+use App\Models\WorkOrder;
 use App\Services\CatalogImport;
 use App\Services\MaterialHandover;
+use App\Services\MaterialReturnService;
+use App\Support\SampleMaterialProof;
+use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -20,7 +28,7 @@ class WorkflowController extends Controller
     public function catalog(CatalogImport $importer)
     {
         Gate::authorize('products.manage');
-        $snapshot = $importer->read(base_path(CatalogImport::DEFAULT_SNAPSHOT));
+        $snapshot = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
 
         return view('master.catalog-import', compact('snapshot'));
     }
@@ -29,7 +37,7 @@ class WorkflowController extends Controller
     {
         Gate::authorize('products.manage');
         $request->validate(['confirm' => 'accepted']);
-        $counts = $importer->apply($importer->read(base_path(CatalogImport::DEFAULT_SNAPSHOT)), $request->user());
+        $counts = $importer->apply($importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json')), $request->user());
 
         return back()->with('success', $counts['created'].' produk baru, '.$counts['updated'].' referensi diperbarui. Stok dan harga resmi tidak berubah.');
     }
@@ -37,21 +45,149 @@ class WorkflowController extends Controller
     public function transfers(Request $request)
     {
         Gate::authorize('transfers.view');
-        $transfers = MaterialTransfer::with(['workOrder.operator', 'lines.requirement.item', 'lines.receipts'])
-            ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
+        $user = $request->user();
+        $transferTab = in_array($request->query('tab'), ['pengiriman', 'stb'], true)
+            ? $request->query('tab')
+            : ($request->query('status') === 'pending' ? 'stb' : 'pengiriman');
+
+        $deliveries = \App\Models\MaterialDelivery::with([
+            'assignee',
+            'dispatcher',
+            'items.workOrder.productionRequest.item',
+            'items.workOrder.operator',
+            'transfers.workOrder',
+            'transfers.lines.receipts',
+        ])
+            ->whereNull('cancelled_at')
+            ->when($user->role === 'operator', fn ($q) => $q->whereHas('items.workOrder', fn ($w) => $w->where('operator_id', $user->id)))
+            ->latest('scheduled_date')
+            ->latest('id')
+            ->take(15)
+            ->get();
+
+        $transfers = MaterialTransfer::with(['workOrder.operator', 'delivery', 'lines.requirement.item', 'lines.receipts'])
+            ->when($user->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $user->id)))
             ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id)')))
             ->latest('id')->paginate(12)->withQueryString();
 
-        return view('warehouse.transfers', compact('transfers'));
+        return view('warehouse.transfers', compact('transfers', 'deliveries', 'transferTab'));
     }
 
     public function transfer(MaterialTransfer $transfer)
     {
         Gate::authorize('transfers.view');
         Gate::authorize('work.read', $transfer->workOrder);
-        $transfer->load(['workOrder.operator', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver']);
+        $transfer->load(['workOrder.operator', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver', 'lines.resolver']);
 
         return view('warehouse.transfer-show', compact('transfer'));
+    }
+
+    public function resolveDiscrepancy(Request $request, MaterialTransferLine $line)
+    {
+        Gate::authorize('transfers.discrepancy');
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'disposition' => 'required|in:waste,shortage',
+            'reason' => 'required|string|min:5|max:2000',
+            'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $proofFile = $request->file('proof');
+        $path = $proofFile?->store('discrepancy-proofs', 'local');
+        try {
+            $id = (new MaterialHandover($request->user()))->resolveDiscrepancy($line, $data + ['proof_path' => $path], $data['operation_token']);
+        } catch (\Throwable $e) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+
+        return redirect()->route('transfers.show', $id)->with('success', 'Selisih transit STB berhasil diselesaikan tanpa mengubah saldo stok Gudang.');
+    }
+
+    public function returns(Request $request)
+    {
+        Gate::authorize('transfers.view');
+        $returns = MaterialReturn::with(['workOrder.operator', 'creator', 'lines.requirement.item', 'lines.receipts'])
+            ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
+            ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereColumn('received', '<', 'quantity')))
+            ->latest('id')->paginate(12)->withQueryString();
+
+        return view('warehouse.returns', compact('returns'));
+    }
+
+    public function returnShow(MaterialReturn $materialReturn)
+    {
+        Gate::authorize('transfers.view');
+        Gate::authorize('work.read', $materialReturn->workOrder);
+        $materialReturn->load(['workOrder.operator', 'creator', 'canceller', 'lines.requirement.item', 'lines.receipts.receiver']);
+
+        return view('warehouse.return-show', compact('materialReturn'));
+    }
+
+    public function requestReturn(Request $request, WorkOrder $work)
+    {
+        abort_unless($request->user()->canAny(['production.manage', 'production.operate']), 403);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'lines' => 'required|array|min:1|max:20',
+            'lines.*.material_requirement_id' => 'required|integer|exists:material_requirements,id',
+            'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-out');
+        try {
+            $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token'], $signaturePath);
+        } finally {
+            if ($signaturePath && ! MaterialReturn::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+        }
+
+        return redirect()->route('returns.show', $id)->with('success', 'Dokumen pengembalian sisa bahan (SRB) dibuat. Stok Gudang bertambah setelah konfirmasi fisik Gudang.');
+    }
+
+    public function receiveReturn(Request $request, MaterialReturnLine $line)
+    {
+        Gate::authorize('warehouse.execute');
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-in');
+        $proofPath = $request->file('bukti_terima')?->store('srb-receipts', 'local');
+        try {
+            $id = (new MaterialReturnService($request->user()))->receiveReturn(
+                $line,
+                (float) $data['quantity'],
+                $data['notes'],
+                $data['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! MaterialReturnReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialReturnReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
+
+        return redirect()->route('returns.show', $id)->with('success', 'Penerimaan fisik sisa bahan (SRB) dikonfirmasi. Saldo Gudang diperbarui.');
+    }
+
+    public function cancelReturn(Request $request, MaterialReturn $materialReturn)
+    {
+        abort_unless($request->user()->canAny(['production.manage', 'production.operate']), 403);
+        $data = $request->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
+        $id = (new MaterialReturnService($request->user()))->cancelReturn($materialReturn, $data['reason'], $data['operation_token']);
+
+        return redirect()->route('returns.show', $id)->with('success', 'Pengajuan pengembalian sisa bahan (SRB) dibatalkan.');
     }
 
     public function prepare(Request $request, MaterialRequirement $material)
@@ -62,10 +198,71 @@ class WorkflowController extends Controller
         return redirect()->route('transfers.show', $id)->with('success', 'Dokumen persiapan dibuat. Stok belum berkurang.');
     }
 
+    public function sampleDispatchProof(Request $request, MaterialTransfer $transfer)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $png = SampleMaterialProof::forTransferDispatch($transfer, $request->user()->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('issue', $transfer->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function sampleReceiptProof(Request $request, MaterialTransfer $transfer)
+    {
+        Gate::authorize('transfers.view');
+        Gate::authorize('work.read', $transfer->workOrder);
+        abort_unless(auth()->user()->canAny(['production.manage', 'production.operate']), 403);
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $entries = is_array($request->query('lines')) ? $request->query('lines') : null;
+        $png = SampleMaterialProof::forTransferReceipt($transfer, $request->user()->name, $entries);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleMaterialProof::filename('receipt', $transfer->number).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function dispatch(Request $request, MaterialTransfer $transfer)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid']);
-        (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token']);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_keluar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+        ]);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+        $proofFile = $request->file('bukti_keluar');
+        $proofPath = null;
+        if ($proofFile) {
+            $proofPath = $proofFile->store('stb-dispatch', 'local');
+            if (! $proofPath) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Bukti belum tersimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $proofPath = 'stb-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleMaterialProof::forTransferDispatch($transfer, $request->user()->name));
+        }
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-out');
+        try {
+            (new MaterialHandover($request->user()))->dispatch($transfer, $data['operation_token'], $signaturePath, $proofPath);
+        } finally {
+            if ($signaturePath && ! MaterialTransfer::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialTransfer::where('bukti_keluar_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
 
         return back()->with('success', 'Pengeluaran fisik tercatat. Produksi perlu mengonfirmasi jumlah diterima.');
     }
@@ -80,10 +277,93 @@ class WorkflowController extends Controller
 
     public function receive(Request $request, MaterialTransferLine $line)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000', 'notes' => 'required|string|min:3|max:2000']);
-        $id = (new MaterialHandover($request->user()))->receive($line, $data['quantity'], $data['notes'], $data['operation_token']);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'notes' => 'required|string|min:3|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+        ]);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
+        $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
+        if (! $proofPath && $useSample) {
+            $line->loadMissing('transfer');
+            $proofPath = 'stb-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleMaterialProof::forTransferReceipt(
+                $line->transfer,
+                $request->user()->name,
+                [['line_id' => $line->id, 'quantity' => (float) $data['quantity']]]
+            ));
+        }
+        try {
+            $id = (new MaterialHandover($request->user()))->receive(
+                $line,
+                $data['quantity'],
+                $data['notes'],
+                $data['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! MaterialTransferReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialTransferReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
 
         return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
+    }
+
+    public function receiveAll(Request $request, MaterialTransfer $transfer)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'notes' => 'required|string|min:3|max:2000',
+            'lines' => 'required|array|min:1|max:30',
+            'lines.*.line_id' => 'required|integer|distinct',
+            'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+        ]);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleMaterialProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
+        $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
+        if (! $proofPath && $useSample) {
+            $proofPath = 'stb-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleMaterialProof::forTransferReceipt(
+                $transfer,
+                $request->user()->name,
+                $data['lines']
+            ));
+        }
+        try {
+            $id = (new MaterialHandover($request->user()))->receiveAll(
+                $transfer,
+                $data['lines'],
+                $data['notes'],
+                $data['operation_token'],
+                ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
+            );
+        } finally {
+            if ($signaturePath && ! MaterialTransferReceipt::where('ttd_penerima_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! MaterialTransferReceipt::where('bukti_terima_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
+
+        return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik bahan STB dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
     }
 
     public function design(Request $request, Order $order)

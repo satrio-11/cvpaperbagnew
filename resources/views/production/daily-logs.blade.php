@@ -1,9 +1,39 @@
-<section class="panel section-gap" id="hasil-harian"><div class="panel-header"><div><h2>Hasil kerja harian</h2><p>Jumlah setiap catatan adalah hasil baru pada periode itu, bukan total kumulatif. Rework mengikuti sumber gagal di tahap QC.</p></div></div><div class="table-wrap"><table><thead><tr><th>Tanggal / tahap</th><th>Target</th><th>Hasil baru</th><th>Belum disetor</th><th>Operator / kendala</th></tr></thead><tbody>
-@forelse(App\Models\ProductionDailyLog::whereHas('stage',fn($q)=>$q->where('work_order_id',$work->id))->with(['stage','operator','allocations'])->latest('id')->get() as $log)<tr><td>{{ $log->work_date->format('d/m/Y') }}<span class="subtext">{{ $log->stage->name }} · {{ $log->started_at->format('H:i') }}–{{ $log->finished_at->format('H:i') }}</span></td><td>{{ $log->target }} pcs</td><td>{{ $log->quantity }} pcs</td><td>{{ $log->unsubmitted }} pcs</td><td>{{ $log->operator->name }}<span class="subtext">{{ $log->notes }}</span></td></tr>@empty<tr><td colspan="5">Belum ada log harian. Setoran hasil tetap tercatat pada riwayat tahap; QC hanya pada tahap yang ditandai wajib.</td></tr>@endforelse
-</tbody></table></div>
-@can('production.operate')@if($work->operator_id===auth()->id() && $work->status!=='closed' && !$work->isHeld())<div class="panel-body">@foreach($work->stages as $stage)@if($stage->started_at)<details class="accordion"><summary>Catat hasil harian · {{ $stage->name }}</summary><form class="accordion-content form-grid" method="post" action="{{ route('stages.action',[$stage,'daily']) }}"><x-token/><x-field label="Target periode ini (pcs)" name="target" type="number" min="1" :required="true"/><x-field label="Hasil baru aktual (pcs)" name="quantity" type="number" min="0" :required="true"/><x-field label="Waktu mulai aktual" name="started_at" type="datetime-local" :min="$stage->started_at->format('Y-m-d\TH:i:s')" step="1" :required="true"/><x-field label="Waktu selesai aktual" name="finished_at" type="datetime-local" step="1" :max="now()->format('Y-m-d\TH:i:s')" :required="true"/><x-field label="Kondisi, kendala & tindak lanjut" name="notes" type="textarea" :required="true"/><button class="btn btn-primary">Simpan hasil harian</button></form></details>@endif @endforeach</div>@endif @endcan
+@if($dailyLogs->isNotEmpty())
+<section class="panel" id="hasil-harian">
+    <div class="panel-header">
+        <div>
+            <h2>Riwayat hasil harian</h2>
+            <p>Tercatat otomatis saat Operator mencatat hasil atau mengajukan QC.</p>
+        </div>
+        <span class="count-pill">{{ $dailyLogs->count() }} catatan</span>
+    </div>
+    <div class="table-wrap">
+        <table class="work-table">
+            <thead>
+                <tr>
+                    <th>Tanggal &amp; tahap</th>
+                    <th>Hasil aktual</th>
+                    <th>Status alokasi</th>
+                    <th>Operator &amp; catatan</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach($dailyLogs as $log)
+                @php
+                    $allocated = (int) $log->allocations->sum('quantity');
+                @endphp
+                <tr>
+                    <td>
+                        {{ $log->work_date->format('d/m/Y') }}
+                        <span class="subtext">{{ $log->stage->name }} · {{ $log->started_at->format('H:i') }}–{{ $log->finished_at->format('H:i') }}</span>
+                    </td>
+                    <td><strong>{{ $log->quantity }} pcs</strong></td>
+                    <td>{{ $allocated }} pcs tercatat{{ $log->unsubmitted > 0 ? ' · '.$log->unsubmitted.' belum disetor' : '' }}</td>
+                    <td>{{ $log->operator->name }}<span class="subtext">{{ $log->notes }}</span></td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </div>
 </section>
-<section class="panel section-gap" id="serah-hasil"><div class="panel-header"><h2>Serah hasil Produksi → Gudang</h2></div><div class="panel-body">
-@foreach(App\Models\OutputHandover::where('work_order_id',$work->id)->with('receipts')->get() as $handover)<p><a class="document-link" href="{{ route('documents.show',['output',$handover->id]) }}">{{ $handover->number }}</a> · {{ $handover->quantity }} pcs diajukan · {{ $handover->remaining }} pcs menunggu penerimaan</p>@endforeach
-@if(auth()->user()->canAny(['production.manage','production.operate']) && $work->final_passed>$work->received && $work->status!=='closed' && !$work->isHeld())<details class="accordion"><summary>Ajukan hasil lolos final kepada Gudang</summary><form class="accordion-content form-grid" method="post" action="{{ route('production.output',$work) }}"><x-token/><x-field label="Jumlah hasil baik (pcs)" name="quantity" type="number" min="1" :max="$work->final_passed-$work->received" :required="true"/><x-field label="Kondisi / lokasi / catatan serah hasil" name="notes" :required="true"/><button class="btn btn-primary">Terbitkan dokumen serah hasil</button></form></details>@endif
-<p class="subtext">Lolos QC dan pengajuan tidak menambah stok. Gudang memeriksa fisik dan mencatat penerimaan dari SPK atau Barang masuk.</p></div></section>
+@endif

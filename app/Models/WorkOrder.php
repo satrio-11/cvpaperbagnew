@@ -6,7 +6,7 @@ class WorkOrder extends Record
 {
     protected function casts(): array
     {
-        return ['start_date' => 'date', 'due_date' => 'date', 'material_approved_at' => 'datetime', 'two_party_handover' => 'boolean'];
+        return ['start_date' => 'date', 'due_date' => 'date'];
     }
 
     public function productionRequest()
@@ -53,26 +53,9 @@ class WorkOrder extends Record
 
     public function hasInitialMaterials(): bool
     {
-        if ($this->two_party_handover) {
-            $received = $this->transfers->where('kind', 'initial')->groupBy('material_requirement_id');
-
-            return $this->materials->every(fn ($material) => round($received->get($material->id)?->sum('received') ?? 0, 3) >= $material->initial);
-        }
-
         return $this->materials->every(fn ($material) => $this->requires_material_receipt
-            ? $material->accepted_initial >= $material->initial : $material->initial_remaining <= 0);
-    }
-
-    public function transfers()
-    {
-        return $this->hasMany(WorkTransfer::class)->latest('id');
-    }
-
-    public function materialAtProduction(MaterialRequirement $material): float
-    {
-        return $this->two_party_handover
-            ? round($this->transfers->where('material_requirement_id', $material->id)->whereIn('kind', ['initial', 'addition'])->sum('received'), 3)
-            : (float) $material->issued;
+            ? ($material->initial <= 0 || $material->physical_ready_for_initial >= $material->initial)
+            : $material->initial_remaining <= 0);
     }
 
     public function stageCapacity(Stage $stage): int
@@ -97,12 +80,8 @@ class WorkOrder extends Record
                 return false;
             }
 
-            if ($this->two_party_handover) {
-                return $this->transfers->where('material_addition_id', $addition->id)->sum('received') >= $addition->issued;
-            }
-
             return ! $this->requires_material_receipt || MaterialTransferLine::where('material_addition_id', $addition->id)
-                ->with('receipts')->get()->sum('accepted') >= $addition->issued;
+                ->with('receipts')->get()->sum(fn ($line) => $line->accepted + (float) $line->discrepancy_quantity) >= $addition->issued;
         });
     }
 
@@ -111,29 +90,75 @@ class WorkOrder extends Record
         return $this->hasMany(MaterialTransfer::class);
     }
 
+    public function materialReturns()
+    {
+        return $this->hasMany(MaterialReturn::class)->latest('id');
+    }
+
+    public function scheduleSlot()
+    {
+        return $this->hasOne(ScheduleSlot::class);
+    }
+
+    public function outputHandovers()
+    {
+        return $this->hasMany(OutputHandover::class)->latest('id');
+    }
+
     public function getFinalPassedAttribute(): int
     {
         return $this->stages->firstWhere('is_final', true)?->passed ?? 0;
     }
 
+    public function pendingQualityCount(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->pending);
+    }
+
+    public function activeReworkCount(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->rework);
+    }
+
+    public function scrapProposedCount(): int
+    {
+        return (int) $this->stages->sum(fn ($stage) => $stage->scrap_proposed);
+    }
+
+    public function hasHeldQualityUnits(): bool
+    {
+        return $this->pendingQualityCount() > 0
+            || $this->activeReworkCount() > 0
+            || $this->scrapProposedCount() > 0
+            || $this->unplanned_replacement > 0;
+    }
+
+    public function isReadyForOutputHandover(): bool
+    {
+        return $this->status !== 'closed'
+            && ! $this->isHeld()
+            && ! $this->hasHeldQualityUnits()
+            && $this->quantity > 0
+            && $this->final_passed >= $this->quantity;
+    }
+
+    public function getHandoverAvailableAttribute(): int
+    {
+        if (! $this->isReadyForOutputHandover()) {
+            return 0;
+        }
+        $submitted = (int) $this->outputHandovers->sum('quantity');
+
+        return max(0, $this->final_passed - max($submitted, $this->received));
+    }
+
     public function getLabelAttribute(): string
     {
-        if ($this->status === 'closed') {
-            return 'Selesai';
-        }
-        if ($this->final_passed > $this->received) {
-            return 'Siap serah hasil';
-        }
-        if ($this->stages->sum(fn ($s) => $s->pending) > 0) {
-            return 'Menunggu QC';
-        }
-        if ($this->stages->sum(fn ($s) => $s->rework) > 0) {
-            return 'Perlu perbaikan';
-        }
-        if ($this->received >= $this->quantity) {
-            return 'Hasil diterima Gudang';
-        }
+        return \App\Support\ProductionStatus::forWorkOrder($this)['label'];
+    }
 
-        return ['materials' => 'Menunggu bahan', 'ready' => 'Siap dikerjakan', 'running' => 'Diproses'][$this->status] ?? $this->status;
+    public function getStatusToneAttribute(): string
+    {
+        return \App\Support\ProductionStatus::forWorkOrder($this)['tone'];
     }
 }

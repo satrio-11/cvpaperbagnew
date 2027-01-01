@@ -21,7 +21,17 @@ class MaterialRequirement extends Record
 
     public function getUnreconciledAttribute(): float
     {
-        return round($this->issued - $this->consumed - $this->waste - $this->returned, 3);
+        return round((float) $this->issued - (float) $this->consumed - (float) $this->waste - (float) $this->transit_loss - (float) $this->returned, 3);
+    }
+
+    public function getTransitWasteAttribute(): float
+    {
+        return round((float) $this->transferLines()->where('discrepancy_disposition', 'waste')->sum('discrepancy_quantity'), 3);
+    }
+
+    public function getProductionWasteAttribute(): float
+    {
+        return max(0.0, round((float) $this->waste - $this->transit_waste, 3));
     }
 
     public function getInitialAttribute(): float
@@ -44,9 +54,61 @@ class MaterialRequirement extends Record
         return $this->hasMany(MaterialTransferLine::class);
     }
 
+    public function returnLines()
+    {
+        return $this->hasMany(MaterialReturnLine::class);
+    }
+
     public function getAcceptedInitialAttribute(): float
     {
         return round((float) $this->transferLines()->whereNull('material_addition_id')->with('receipts')->get()->sum('accepted'), 3);
+    }
+
+    public function getAcceptedTransitReplacementAttribute(): float
+    {
+        return round((float) $this->transferLines()
+            ->whereHas('addition', fn ($q) => $q->where('reason', 'transit'))
+            ->with('receipts')
+            ->get()
+            ->sum('accepted'), 3);
+    }
+
+    public function getPhysicalReadyForInitialAttribute(): float
+    {
+        return round($this->accepted_initial + $this->accepted_transit_replacement, 3);
+    }
+
+    public function getTransitShortfallAttribute(): float
+    {
+        $initialDiscrepancy = round((float) $this->transferLines()->whereNull('material_addition_id')->sum('discrepancy_quantity'), 3);
+        if ($initialDiscrepancy <= 0) {
+            return 0.0;
+        }
+
+        return max(0.0, round($this->initial - $this->physical_ready_for_initial, 3));
+    }
+
+    public function getResolvedTransitInitialAttribute(): float
+    {
+        return round((float) $this->transferLines()->whereNull('material_addition_id')->with('receipts')->get()
+            ->sum(fn ($line) => $line->accepted + (float) $line->discrepancy_quantity), 3);
+    }
+
+    public function getOpenReturnPendingAttribute(): float
+    {
+        return round((float) $this->returnLines()->whereHas('materialReturn', fn ($q) => $q->whereNull('cancelled_at'))->get()
+            ->sum(fn ($line) => $line->remaining), 3);
+    }
+
+    public function getReturnableAttribute(): float
+    {
+        if ($this->workOrder->requires_material_receipt) {
+            $accepted = round((float) $this->transferLines()->with('receipts')->get()->sum('accepted'), 3);
+
+            return max(0.0, round($accepted - (float) $this->consumed - $this->production_waste - (float) $this->returned - $this->open_return_pending, 3));
+        }
+
+        return max(0.0, round($this->unreconciled - $this->open_return_pending, 3));
     }
 
     public function item()

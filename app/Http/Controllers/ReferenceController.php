@@ -22,7 +22,11 @@ class ReferenceController extends Controller
         if ($work = WorkOrder::where('number', $number)->first()) {
             Gate::authorize('work.read', $work);
 
-            return redirect()->route('production.show', $work);
+            if (auth()->user()->can('production.view')) {
+                return redirect()->route('production.show', $work);
+            }
+
+            return redirect()->route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']);
         }
         if ($purchase = PurchaseOrder::where('number', $number)->first()) {
             Gate::authorize('purchase.read', $purchase);

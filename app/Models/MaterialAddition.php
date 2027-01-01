@@ -7,6 +7,7 @@ class MaterialAddition extends Record
     public const REASONS = [
         'shortage' => 'Kekurangan bahan',
         'damage' => 'Kerusakan bahan saat produksi',
+        'transit' => 'Pengganti selisih / hilang transit',
         'rework' => 'Produk perlu perbaikan',
         'scrap' => 'Produk rusak permanen',
         'process' => 'Kesalahan proses produksi',

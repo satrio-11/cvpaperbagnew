@@ -3,16 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\OutputHandover;
 use App\Models\ProductionRequest;
 use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
 use App\Models\WorkOrder;
+use App\Services\DailyCapacity;
 use App\Services\Production;
 use App\Services\Scheduling;
-use App\Support\MaterialAvailability;
-use App\Support\MaterialRecommendation;
+use App\Support\Format;
+use App\Support\ProductionStatus;
+use App\Support\SampleHandoverProof;
+use App\Support\SignatureStorage;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class ScheduleController extends Controller
 {
@@ -21,88 +28,480 @@ class ScheduleController extends Controller
         $data = $request->validate(['operation_token' => 'required|uuid', 'name' => 'required|string|max:100|unique:schedule_resources,name', 'notes' => 'required|string|min:10|max:2000']);
         (new Scheduling($request->user()))->resource($data['name'], $data['notes'], $data['operation_token']);
 
-        return back()->with('success', 'Antrean kerja ditambahkan. Gunakan hanya resource yang benar-benar dapat berjalan terpisah.');
+        return back()->with('success', 'Lini produksi ditambahkan.');
+    }
+
+    public function capacity(Request $request, ScheduleResource $resource)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'daily_capacity' => 'required|integer|min:1|max:1000000',
+            'overtime_limit' => 'required|integer|min:0|max:1000000',
+            'work_days' => 'required|array|min:1',
+            'work_days.*' => 'integer|min:1|max:7',
+            'category_capacities' => 'nullable|array',
+            'category_capacities.paperbag' => 'nullable|integer|min:1|max:1000000',
+            'category_capacities.box' => 'nullable|integer|min:1|max:1000000',
+            'category_capacities.spunbond' => 'nullable|integer|min:1|max:1000000',
+        ]);
+        (new Scheduling($request->user()))->updateCapacity($resource, $data, $data['operation_token']);
+
+        return back()->with('success', 'Pengaturan kapasitas harian disimpan.');
     }
 
     public function index(Request $request)
     {
         Gate::authorize('schedule.view');
-        $filters = $request->validate(['status' => 'nullable|in:tentative,confirmed,cancelled', 'from' => 'nullable|date', 'to' => 'nullable|date|after_or_equal:from']);
-        $schedule = ScheduleSlot::query()
-            ->when($request->user()->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $request->user()->id)))
-            ->when($filters['from'] ?? null, fn ($q, $s) => $q->whereDate('end_date', '>=', $s))
-            ->when($filters['to'] ?? null, fn ($q, $s) => $q->whereDate('start_date', '<=', $s));
-        $statusCounts = (clone $schedule)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
-        $slots = $schedule->with(['resource', 'order.lines', 'order.referenceProduct.bom.material', 'productionRequest.item.bom.material', 'workOrder.operator'])
-            ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
-            ->when($request->user()->can('production.manage'), fn ($q) => $q->orderByRaw("CASE WHEN status = 'tentative' THEN 0 ELSE 1 END"))
-            ->orderBy('start_date')->paginate(15)->withQueryString();
-        $resources = ScheduleResource::where('active', true)->get();
-        $materialRisks = $request->user()->can('production.manage') ? $this->materialRisks($slots->getCollection()) : [];
+        $filters = $request->validate([
+            'filter' => 'nullable|in:active,completed,cancelled,tentative,all',
+            'status' => 'nullable|in:tentative,confirmed,cancelled',
+            'state' => 'nullable|in:waiting,running,overdue',
+            'view' => 'nullable|in:month,week',
+            'month' => 'nullable|date_format:Y-m',
+            'date' => 'nullable|date',
+            'week' => 'nullable|date',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date|after_or_equal:from',
+        ]);
 
-        return view('production.schedule', compact('slots', 'resources', 'statusCounts', 'materialRisks'));
-    }
+        $calendarView = $filters['view'] ?? (isset($filters['month']) ? 'month' : 'week');
 
-    private function materialRisks(\Illuminate\Support\Collection $slots): array
-    {
-        $candidates = MaterialRecommendation::candidates();
-        $standards = $slots->mapWithKeys(function (ScheduleSlot $slot) use ($candidates) {
-            if ($slot->productionRequest) {
-                return [$slot->id => $slot->productionRequest->item?->bom ?? collect()];
+        $activeFilter = $filters['filter'] ?? match ($filters['status'] ?? null) {
+            'cancelled' => 'cancelled',
+            'tentative' => 'tentative',
+            default => 'active',
+        };
+        $stateFilter = $filters['state'] ?? null;
+        $selectedDate = isset($filters['date']) ? Carbon::parse($filters['date'])->startOfDay() : null;
+        $today = today();
+        $isOperator = $request->user()->role === 'operator';
+        $userId = $request->user()->id;
+
+        $resources = ScheduleResource::where('active', true)->orderBy('id')->get();
+        $primaryResource = $resources->first();
+        $capacitySettings = $primaryResource ? DailyCapacity::settings($primaryResource) : [
+            'daily_capacity' => 1000, 'overtime_limit' => 200, 'max_capacity' => 1200,
+            'work_days' => [1, 2, 3, 4, 5, 6], 'category_capacities' => ['paperbag' => 1000, 'box' => 600, 'spunbond' => 800],
+        ];
+        $showLineColumn = $resources->count() > 1;
+
+        $rawSlots = ScheduleSlot::with([
+            'resource',
+            'allocations',
+            'order.lines.item',
+            'order.lines.productionRequest',
+            'productionRequest.item',
+            'productionRequest.orderLine.order',
+            'workOrder.operator',
+            'workOrder.stages.submissions',
+            'workOrder.materials',
+            'workOrder.productionRequest.item',
+            'workOrder.productionRequest.orderLine.order',
+            'rescheduler',
+        ])
+            ->when($isOperator, fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $userId)))
+            ->orderBy('start_date')
+            ->orderBy('end_date')
+            ->get();
+
+        $tentativeCount = $rawSlots->where('status', 'tentative')->count();
+
+        $unslottedWorks = WorkOrder::with([
+            'operator',
+            'stages.submissions',
+            'materials',
+            'productionRequest.item',
+            'productionRequest.orderLine.item',
+            'productionRequest.orderLine.order',
+        ])
+            ->whereDoesntHave('scheduleSlot')
+            ->where('status', '!=', 'closed')
+            ->when($isOperator, fn ($q) => $q->where('operator_id', $userId))
+            ->orderBy('start_date')
+            ->orderBy('due_date')
+            ->get();
+
+        $buildEntry = function (?ScheduleSlot $slot, ?WorkOrder $work) use ($today, $request, $selectedDate) {
+            $order = $slot?->order ?? $work?->productionRequest?->orderLine?->order ?? $slot?->productionRequest?->orderLine?->order;
+            $need = $slot?->productionRequest ?? $work?->productionRequest;
+            $firstLine = $order?->lines?->first();
+
+            $isCustom = ($order !== null) || ($need?->type === 'custom');
+            $kindLabel = $isCustom ? 'Custom' : 'Restock';
+            $productName = $firstLine?->title
+                ?? $firstLine?->item?->name
+                ?? $need?->item?->name
+                ?? $order?->title
+                ?? 'Produk produksi';
+
+            $startDate = $slot?->start_date ?? $work?->start_date ?? $today;
+            $endDate = $slot?->end_date ?? $work?->due_date ?? $startDate;
+            $materialDue = $slot?->material_due_date ?? $startDate;
+            $totalQty = (int) ($work?->quantity ?? $need?->quantity ?? $order?->lines?->sum('quantity') ?? 0);
+
+            $allocs = $slot?->allocations ?? collect();
+            $dayAlloc = $selectedDate && $allocs->isNotEmpty()
+                ? $allocs->first(fn ($a) => $a->work_date->isSameDay($selectedDate))
+                : null;
+            $hasOvertime = $allocs->sum('overtime_qty') > 0;
+            $overtimeQty = (int) $allocs->sum('overtime_qty');
+
+            $isClosed = $work && $work->status === 'closed';
+            $isCancelled = $slot && $slot->status === 'cancelled';
+            $isTentative = $slot && $slot->status === 'tentative';
+            $isActive = ! $isCancelled && ! $isTentative && ! $isClosed;
+
+            if ($isCancelled) {
+                $status = ['code' => 'cancelled', 'label' => 'Dibatalkan', 'tone' => 'gray'];
+            } elseif ($isTentative) {
+                $status = ['code' => 'tentative', 'label' => 'Tentatif (lama)', 'tone' => 'yellow'];
+            } elseif ($work) {
+                $status = ProductionStatus::forWorkOrder($work);
+                if ($status['code'] === 'ready') {
+                    $status['label'] = 'Siap dikerjakan';
+                } elseif ($status['code'] === 'qc') {
+                    $status['label'] = 'Menunggu QC';
+                } elseif ($status['code'] === 'completed') {
+                    $status['label'] = 'Selesai';
+                }
+            } else {
+                $status = ['code' => 'waiting_spk', 'label' => 'Menunggu SPK', 'tone' => 'blue'];
             }
-            $spec = $slot->order?->specification ?? [];
-            $product = $candidates->firstWhere('id', $spec['master_product_id'] ?? $slot->order?->produk_acuan_id);
-            $bom = $product && ! MaterialRecommendation::differences($spec, $product->spesifikasi_bom) ? $product->bom : collect();
 
-            return [$slot->id => $bom];
-        });
-        $available = MaterialAvailability::forItems($standards->flatten(1)->pluck('material')->filter()->unique('id'));
+            $isOverdue = $isActive && $endDate->lt($today);
+            $waitingMaterials = in_array($status['code'], ['waiting_spk', 'materials'], true);
+            $isMaterialLate = $isActive && $waitingMaterials && $materialDue->lt($today);
 
-        return $slots->mapWithKeys(function (ScheduleSlot $slot) use ($standards, $available) {
-            $bom = $standards[$slot->id];
-            $target = $slot->order?->lines->sum('quantity') ?? $slot->productionRequest?->quantity ?? 0;
-            $short = $bom->map(function ($line) use ($available, $target) {
-                $gap = round($line->quantityFor((int) $target) - ($available[$line->material_id]['available'] ?? 0), 3);
+            $materialNote = null;
+            if ($isMaterialLate) {
+                $materialNote = 'Bahan terlambat';
+            } elseif ($isActive && $waitingMaterials && $materialDue->isSameDay($today) && ! $materialDue->isSameDay($startDate)) {
+                $materialNote = 'Bahan hari ini';
+            } elseif ($isActive && ! $materialDue->isSameDay($startDate)) {
+                $materialNote = 'Bahan siap '.Format::dateShort($materialDue);
+            }
 
-                return $gap > 0 ? $line->material->name.' '.\App\Support\Format::qty($gap).' '.$line->material->unit : null;
-            })->filter()->join(', ');
+            $shortfall = ($isActive && $work && $slot && $request->user()->can('production.manage'))
+                ? DailyCapacity::shortfallForWork($work)
+                : null;
 
-            return [$slot->id => $bom->isEmpty() ? 'Periksa standar dan ketersediaan bahan.' : ($short === '' ? 'Bahan acuan tersedia.' : 'Risiko kekurangan bahan '.$short.'.')];
-        })->all();
+            $stateGroup = match (true) {
+                ! $isActive => 'other',
+                in_array($status['code'], ['waiting_spk', 'materials', 'ready'], true) => 'waiting',
+                in_array($status['code'], ['running', 'qc', 'rework', 'handover'], true) => 'running',
+                default => 'other',
+            };
+
+            $openUrl = null;
+            $openLabel = 'Buka SPK';
+            if ($work && $request->user()->can('work.read', $work)) {
+                $openUrl = route('production.show', $work);
+                $openLabel = 'Buka SPK';
+            } elseif ($need && $request->user()->can('production.manage')) {
+                $openUrl = route('production.need', $need);
+                $openLabel = 'Detail';
+            } elseif ($order && $request->user()->can('order.read', $order)) {
+                $slotNeed = $order->lines->map->productionRequest->filter()->first();
+                if ($request->user()->can('production.manage') && ! $request->user()->can('sales.private') && $slotNeed) {
+                    $openUrl = route('production.need', $slotNeed);
+                    $openLabel = 'Detail';
+                } else {
+                    $openUrl = route('orders.show', $order);
+                    $openLabel = 'Detail';
+                }
+            }
+
+            return (object) [
+                'slot' => $slot,
+                'work' => $work,
+                'order' => $order,
+                'need' => $need,
+                'product_name' => $productName,
+                'kind_label' => $kindLabel,
+                'ref_code' => $work?->number ?? 'Belum terbit SPK',
+                'line_name' => $slot?->resource?->name ?? '—',
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'material_due_date' => $materialDue,
+                'date_short' => Format::dateRange($startDate, $endDate),
+                'date_full' => Format::dateRange($startDate, $endDate, true),
+                'material_note' => $materialNote,
+                'total_qty' => $totalQty,
+                'day_qty' => $dayAlloc ? (int) $dayAlloc->quantity : null,
+                'day_overtime_qty' => $dayAlloc ? (int) $dayAlloc->overtime_qty : 0,
+                'allocations' => $allocs,
+                'has_overtime' => $hasOvertime,
+                'overtime_qty' => $overtimeQty,
+                'shortfall' => $shortfall,
+                'operator_name' => $work?->operator?->name ?? 'Belum ditetapkan',
+                'status_code' => $status['code'],
+                'status_label' => $status['label'],
+                'status_tone' => $status['tone'],
+                'is_active' => $isActive,
+                'is_closed' => $isClosed,
+                'is_cancelled' => $isCancelled,
+                'is_tentative' => $isTentative,
+                'is_overdue' => $isOverdue,
+                'is_material_late' => $isMaterialLate,
+                'state_group' => $stateGroup,
+                'reschedule_count' => (int) ($slot?->reschedule_count ?? 0),
+                'open_url' => $openUrl,
+                'open_label' => $openLabel,
+                'can_edit' => $request->user()->can('production.manage') && $slot !== null && ! $isCancelled && ! $isClosed,
+            ];
+        };
+
+        $entries = $rawSlots->map(fn ($slot) => $buildEntry($slot, $slot->workOrder))
+            ->concat($unslottedWorks->map(fn ($work) => $buildEntry(null, $work)));
+
+        $activeEntries = $entries->where('is_active', true);
+        $kpis = [
+            'waiting' => $activeEntries->where('state_group', 'waiting')->count(),
+            'running' => $activeEntries->where('state_group', 'running')->count(),
+            'overdue' => $activeEntries->where('is_overdue', true)->count(),
+        ];
+
+        // Calendar builder (supports full-month grid & 7-day weekly strip)
+        $buildDayTile = function (Carbon $day, bool $inMonth = true) use ($primaryResource, $today, $selectedDate, $activeEntries) {
+            if ($primaryResource) {
+                $usage = DailyCapacity::dayUsage($primaryResource, $day);
+                $count = $usage['job_count'];
+                $usedQty = (int) round($usage['used_load']);
+                $normalCap = $usage['daily_capacity'];
+                $tone = $usage['tone'];
+                $isWorking = $usage['is_working'];
+                $otQty = $usage['overtime_qty'];
+            } else {
+                $dayEntries = $activeEntries->filter(fn ($e) => $e->start_date->lte($day) && $e->end_date->gte($day));
+                $count = $dayEntries->count();
+                $usedQty = 0;
+                $normalCap = 1000;
+                $tone = $count > 0 ? 'busy' : 'available';
+                $isWorking = true;
+                $otQty = 0;
+            }
+
+            return (object) [
+                'date' => $day,
+                'date_string' => $day->toDateString(),
+                'day_short' => $day->copy()->locale('id')->translatedFormat('D'),
+                'day_num' => $day->day,
+                'month_short' => $day->copy()->locale('id')->translatedFormat('M'),
+                'in_month' => $inMonth,
+                'used_qty' => $usedQty,
+                'daily_capacity' => $normalCap,
+                'pct' => $primaryResource ? min(100, (int) ($usage['pct'] ?? 0)) : 0,
+                'overtime_qty' => $otQty,
+                'count' => $count,
+                'is_working' => $isWorking,
+                'is_today' => $day->isSameDay($today),
+                'is_selected' => $selectedDate !== null && $day->isSameDay($selectedDate),
+                'tone' => $tone,
+            ];
+        };
+
+        $monthAnchor = isset($filters['month'])
+            ? Carbon::createFromFormat('Y-m', $filters['month'])->startOfMonth()
+            : ($selectedDate?->copy()->startOfMonth() ?? $today->copy()->startOfMonth());
+        $weekAnchor = isset($filters['week'])
+            ? Carbon::parse($filters['week'])->startOfDay()
+            : ($selectedDate?->copy() ?? $today->copy());
+        $weekStart = $weekAnchor->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->addDays(6);
+
+        if ($calendarView === 'month') {
+            if ($primaryResource) {
+                $grid = DailyCapacity::monthGrid($primaryResource, $monthAnchor, $selectedDate);
+                $calendarDays = collect($grid['days'])->map(fn ($d) => (object) ($d + ['tone' => $d['raw_tone']]));
+                $periodLabel = $grid['month_label'];
+            } else {
+                $gridStart = $monthAnchor->copy()->startOfMonth()->startOfWeek(Carbon::MONDAY);
+                $gridEnd = $monthAnchor->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
+                $calendarDays = collect();
+                $cursor = $gridStart->copy();
+                while ($cursor->lte($gridEnd)) {
+                    $calendarDays->push($buildDayTile($cursor->copy(), $cursor->month === $monthAnchor->month));
+                    $cursor->addDay();
+                }
+                $periodLabel = ucfirst($monthAnchor->copy()->locale('id')->translatedFormat('F Y'));
+            }
+        } else {
+            $calendarDays = collect(range(0, 6))->map(fn (int $offset) => $buildDayTile($weekStart->copy()->addDays($offset), true));
+            $periodLabel = Format::dateRange($weekStart, $weekEnd, true);
+        }
+
+        // Apply view filters
+        $filtered = $entries->filter(function ($e) use ($activeFilter, $stateFilter, $selectedDate, $filters) {
+            $matchesFilter = match ($activeFilter) {
+                'completed' => $e->is_closed && ! $e->is_cancelled,
+                'cancelled' => $e->is_cancelled,
+                'tentative' => $e->is_tentative,
+                'all' => true,
+                default => $e->is_active,
+            };
+            if (! $matchesFilter) {
+                return false;
+            }
+            if ($stateFilter === 'waiting' && $e->state_group !== 'waiting') {
+                return false;
+            }
+            if ($stateFilter === 'running' && $e->state_group !== 'running') {
+                return false;
+            }
+            if ($stateFilter === 'overdue' && ! $e->is_overdue) {
+                return false;
+            }
+            if ($selectedDate) {
+                if ($e->allocations->isNotEmpty()) {
+                    if (! $e->allocations->contains(fn ($a) => $a->work_date->isSameDay($selectedDate))) {
+                        return false;
+                    }
+                } elseif (! ($e->start_date->lte($selectedDate) && $e->end_date->gte($selectedDate))) {
+                    return false;
+                }
+            }
+            if (! empty($filters['from']) && $e->end_date->lt(Carbon::parse($filters['from'])->startOfDay())) {
+                return false;
+            }
+            if (! empty($filters['to']) && $e->start_date->gt(Carbon::parse($filters['to'])->startOfDay())) {
+                return false;
+            }
+
+            return true;
+        })->sortBy(fn ($e) => $e->start_date->format('Y-m-d').'|'.$e->end_date->format('Y-m-d').'|'.$e->product_name)->values();
+
+        $perPage = 15;
+        $page = max(1, (int) $request->query('page', 1));
+        $slots = new LengthAwarePaginator(
+            $filtered->slice(($page - 1) * $perPage, $perPage)->values(),
+            $filtered->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
+        $orders = $request->user()->can('production.manage')
+            ? Order::where('type', 'custom')->whereIn('status', ['draft', 'confirmed'])
+                ->whereNotIn('id', ScheduleSlot::whereNotNull('order_id')->whereNotNull('work_order_id')->select('order_id'))
+                ->latest('id')->get()
+            : collect();
+        $restocks = $request->user()->can('production.manage') ? ProductionRequest::where('type', 'restock')->with('item')->get()->filter(fn ($r) => $r->remaining > 0) : collect();
+
+        return view('production.schedule', compact(
+            'slots', 'orders', 'restocks', 'resources', 'primaryResource', 'capacitySettings',
+            'showLineColumn', 'kpis', 'calendarView', 'calendarDays', 'monthAnchor', 'weekStart',
+            'periodLabel', 'selectedDate', 'activeFilter', 'stateFilter', 'tentativeCount'
+        ));
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'schedule_resource_id' => 'required|integer|exists:schedule_resources,id',
-            'order_id' => 'nullable|integer|exists:orders,id', 'production_request_id' => 'nullable|integer|exists:production_requests,id',
-            'start_date' => 'required|date|after_or_equal:today', 'end_date' => 'required|date|after_or_equal:start_date',
-            'material_due_date' => 'required|date|before_or_equal:start_date', 'reason' => 'required|string|min:5|max:2000']);
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'order_id' => 'nullable|integer|exists:orders,id',
+            'production_request_id' => 'nullable|integer|exists:production_requests,id',
+            'start_date' => 'required|date|after_or_equal:today',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'material_due_date' => 'nullable|date|before_or_equal:start_date',
+            'allow_overtime' => 'nullable|boolean',
+            'reason' => 'required|string|min:5|max:2000',
+        ]);
+        $data['schedule_resource_id'] = $data['schedule_resource_id'] ?? ScheduleResource::where('active', true)->orderBy('id')->value('id');
+        $data['material_due_date'] = $data['material_due_date'] ?? $data['start_date'];
+        $data['allow_overtime'] = $request->boolean('allow_overtime');
         (new Scheduling($request->user()))->propose($data, $data['operation_token']);
 
-        return redirect()->route('schedule.index')->with('success', 'Slot tentatif diajukan. Kepala Produksi perlu mengonfirmasi sebelum pelanggan menyepakati.');
+        return redirect()->route('schedule.index')->with('success', 'Jadwal produksi ditetapkan.');
     }
 
     public function decide(Request $request, ScheduleSlot $slot)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:confirm,cancel,renew', 'reason' => 'nullable|string|max:2000',
-            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id', 'start_date' => 'nullable|date_format:Y-m-d',
-            'end_date' => 'nullable|date_format:Y-m-d', 'preparation_date' => 'nullable|date_format:Y-m-d',
-            'material_due_date' => 'nullable|date_format:Y-m-d']);
-        $service = new Scheduling($request->user());
-        if ($data['decision'] === 'renew') {
-            $service->renew($slot, $data['operation_token']);
-        } else {
-            $service->decide($slot, $data['decision'] === 'confirm', $data['reason'] ?? '', $data['operation_token'], $data);
-        }
+        $data = $request->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:confirm,cancel', 'reason' => 'required|string|min:5|max:2000']);
+        (new Scheduling($request->user()))->decide($slot, $data['decision'] === 'confirm', $data['reason'], $data['operation_token']);
 
         return back()->with('success', 'Keputusan jadwal tercatat.');
     }
 
+    public function reschedule(Request $request, ScheduleSlot $slot)
+    {
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'material_due_date' => 'nullable|date|before_or_equal:start_date',
+            'allow_overtime' => 'nullable|boolean',
+            'reason' => 'required|string|min:5|max:2000',
+        ]);
+        $data['schedule_resource_id'] = $data['schedule_resource_id'] ?? $slot->schedule_resource_id;
+        $data['material_due_date'] = $data['material_due_date'] ?? $data['start_date'];
+        $data['allow_overtime'] = $request->boolean('allow_overtime');
+        (new Scheduling($request->user()))->reschedule($slot, $data, $data['operation_token']);
+
+        return back()->with('success', 'Jadwal SPK berhasil diperbarui.');
+    }
+
+    public function sampleOutputProof(Request $request, WorkOrder $work)
+    {
+        abort_unless(SampleHandoverProof::enabled(), 403);
+        $user = $request->user();
+        abort_unless(
+            $user->can('production.manage') || ($user->can('production.operate') && (int) $work->operator_id === (int) $user->id),
+            403
+        );
+        $quantity = max(0, (int) $request->query('quantity', 0));
+        $notes = (string) $request->query('notes', '');
+        $png = SampleHandoverProof::forPickupRequest($work, $quantity, $notes, $user->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleHandoverProof::filename('pickup', $work).'"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
     public function output(Request $request, WorkOrder $work)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000', 'notes' => 'required|string|min:5|max:2000']);
-        $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token']);
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleHandoverProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'bukti_serah' => 'Contoh bukti STH hanya tersedia pada mode demo atau pengujian.',
+            ]);
+        }
+        $data = $request->validate([
+            'operation_token' => 'required|uuid',
+            'quantity' => 'required|integer|min:1|max:1000000',
+            'notes' => 'required|string|min:5|max:2000',
+            'signature_data' => 'nullable|string|max:3000000',
+            'bukti_serah' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+        ]);
+        $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/sth-out');
+        $proofPath = null;
+        if ($request->hasFile('bukti_serah')) {
+            $proofPath = $request->file('bukti_serah')->store('sth-handovers', 'local');
+            if (! $proofPath) {
+                if ($signaturePath) {
+                    Storage::disk('local')->delete($signaturePath);
+                }
+                throw \Illuminate\Validation\ValidationException::withMessages(['bukti_serah' => 'Bukti selesai & penjemputan gagal disimpan. Unggah kembali.']);
+            }
+        } elseif ($useSample) {
+            $proofPath = 'sth-handovers/contoh-sth-'.$work->id.'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6)).'.png';
+            Storage::disk('local')->put($proofPath, SampleHandoverProof::forPickupRequest($work, (int) $data['quantity'], (string) $data['notes'], $request->user()->name));
+        }
+        try {
+            $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath, $proofPath);
+        } finally {
+            if ($signaturePath && ! OutputHandover::where('ttd_pengirim_path', $signaturePath)->exists()) {
+                Storage::disk('local')->delete($signaturePath);
+            }
+            if ($proofPath && ! OutputHandover::where('bukti_serah_path', $proofPath)->exists()) {
+                Storage::disk('local')->delete($proofPath);
+            }
+        }
 
-        return redirect()->route('documents.show', ['output', $id])->with('success', 'Serah hasil diajukan, menunggu pemeriksaan dan penerimaan Gudang.');
+        return redirect()->route('documents.show', ['output', $id])->with('success', 'Produksi menyatakan selesai dan permintaan jemput (STH) telah dikirim ke Gudang.');
     }
 }

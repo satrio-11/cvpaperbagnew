@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Agreement;
+use App\Models\InterdivisionNotification;
 use App\Models\Order;
 use App\Models\PurchaseOrder;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Support\Access;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -36,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
             if ($user->can('sales.view')) {
                 return true;
             }
-            if ($user->can('warehouse.execute')) {
+            if ($user->can('warehouse.view')) {
                 return in_array($order->status, ['confirmed', 'completed'], true);
             }
 
@@ -44,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
                 && ($order->confirmed_at !== null || $order->allLines()->whereHas('productionRequest.workOrders')->exists());
         });
 
-        Gate::define('work.read', fn (User $user, WorkOrder $work) => $user->can('warehouse.execute')
+        Gate::define('work.read', fn (User $user, WorkOrder $work) => $user->can('warehouse.view')
             || ($user->can('production.view') && ($user->role !== 'operator' || $work->operator_id === $user->id)));
 
         Gate::define('agreement.design', fn (User $user, Agreement $agreement) => $user->can('sales.private')
@@ -52,10 +54,34 @@ class AppServiceProvider extends ServiceProvider
             || ($user->can('production.view') && WorkOrder::where('agreement_id', $agreement->id)
                 ->when($user->role === 'operator', fn ($query) => $query->where('operator_id', $user->id))->exists()));
 
+        Gate::define('order.design', fn (User $user, Order $order) => $user->can('sales.private')
+            || ($order->type === 'custom' && (
+                ($user->can('production.manage') && $user->can('order.read', $order))
+                || ($user->can('production.view') && WorkOrder::whereHas('productionRequest.orderLine', fn ($q) => $q->where('order_id', $order->id))
+                    ->when($user->role === 'operator', fn ($q) => $q->where('operator_id', $user->id))->exists())
+            )));
+
         Gate::define('purchase.read', fn (User $user, PurchaseOrder $purchase) => $user->can('purchase.view')
             && ($user->can('purchase.financial') || in_array($purchase->status, PurchaseOrder::RELEASED, true)));
 
         Paginator::defaultView('components.pagination');
         Date::setLocale('id');
+
+        View::composer('layouts.app', function ($view) {
+            if (! auth()->check()) {
+                return;
+            }
+            $uid = auth()->id();
+            $unread = InterdivisionNotification::where('user_id', $uid)->whereNull('read_at')->count();
+            $items = InterdivisionNotification::where('user_id', $uid)
+                ->orderByRaw('CASE WHEN read_at IS NULL THEN 0 ELSE 1 END')
+                ->latest('id')
+                ->limit(15)
+                ->get();
+            $view->with([
+                'unreadNotificationCount' => $unread,
+                'headerNotifications' => $items,
+            ]);
+        });
     }
 }

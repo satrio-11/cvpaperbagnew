@@ -1,12 +1,76 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>
-@yield('document-title','Dokumen') · Paperbag Abadi</title><style>
-*{box-sizing:border-box}body{background:#edf0f4;color:#23354a;font:12px/1.7 "Segoe UI",Arial,sans-serif;margin:0}.sheet{max-width:840px;min-height:1000px;padding:55px;margin:30px auto;background:white;box-shadow:0 5px 30px #10243b12}.head{display:flex;justify-content:space-between;border-bottom:2px solid #263f58;padding-bottom:25px;margin-bottom:25px}.company{font-size:22px;font-weight:700;letter-spacing:-.5px}.company small{font-size:10px;color:#96a2af;display:block;letter-spacing:1px;font-weight:400}.address{color:#8090a0;max-width:340px;font-size:11px}.doc-type{text-align:right;font-size:20px;font-weight:600}.doc-number{display:block;font-size:12px;color:#8796a7;font-weight:400;margin-top:7px}.meta{display:flex;justify-content:space-between;margin-bottom:30px;gap:30px}.meta strong{display:block;margin:5px 0}.muted{color:#8696a5}.label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#a1adba}table{width:100%;border-collapse:collapse;margin:25px 0}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;background:#f4f6f8;padding:12px 9px;border-bottom:1px solid #dce3eb}td{padding:13px 9px;border-bottom:1px solid #ecf0f3;font-size:11px}td small{display:block;color:#98a4b0}.right{text-align:right}.totals{margin-left:auto;max-width:310px}.total-row{display:flex;justify-content:space-between;padding:9px;border-bottom:1px solid #edf0f4}.grand{font-size:17px;font-weight:650;color:#253f58;padding-top:15px}.note{margin-top:30px;background:#f8f9fb;border-left:3px solid #d4b16b;padding:15px;color:#7a8c9f;font-size:11px}.signatures{display:flex;justify-content:space-around;margin-top:55px;text-align:center;color:#8393a4;font-size:10px}.signatures strong{display:block;border-top:1px solid #dce3eb;margin-top:65px;padding-top:7px;font-size:11px;font-weight:500;min-width:150px}.foot{border-top:1px solid #e5eaf0;margin-top:40px;padding-top:15px;color:#a5afbb;font-size:9px;display:flex;justify-content:space-between}.print-controls{display:flex;justify-content:center;gap:12px;margin:25px}.print-controls button,.print-controls a{border:0;background:#18324b;color:white;padding:12px 20px;border-radius:6px;font:12px "Segoe UI",sans-serif;text-decoration:none;cursor:pointer}.print-controls a{background:white;color:#526b82}.report-sheet{max-width:1200px}.report-sheet table{font-size:10px}.report-sheet td{font-size:10px}.summary{display:flex;gap:25px;flex-wrap:wrap}.summary>div{padding:15px 0}.summary strong{display:block;font-size:20px}.watermark{padding:8px 12px;background:#fbf3df;color:#aa8c45;font-size:10px;margin:20px 0}@page{size:A4;margin:15mm}@media print{body{background:white}.sheet{box-shadow:none;padding:0;margin:0;max-width:none;min-height:auto}.print-controls{display:none}.head,table,.total-row{break-inside:avoid}tr{break-inside:avoid}thead{display:table-header-group}.report-sheet{font-size:10px}.foot{margin-top:30px}}@media(max-width:600px){.sheet{padding:25px;margin:10px}.head,.meta{flex-wrap:wrap}.doc-type{text-align:left}.company{font-size:20px}table{display:block;overflow-x:auto}}
-
-@include('documents.readable-style')
-</style></head><body><div class="print-controls"><a href="{{ route('dashboard') }}">Kembali ke aplikasi</a><button onclick="window.print()">Cetak / Simpan sebagai PDF</button></div><article class="sheet
-@yield('sheet-class')"><header class="head"><div><div class="company"><img class="document-logo" src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('favicon.svg'))) }}" alt=""> {{ App\Support\Settings::get('company_name','CV Paperbag Abadi') }}<small>INTEGRATED SUPPLY CHAIN PLATFORM</small></div><p class="address">{{ App\Support\Settings::get('company_address','') }}</p></div><div class="doc-type">
-@yield('document-title')<span class="doc-number">
-@yield('document-number')</span></div></header>
-@if(config('app.demo_mode'))<div class="watermark">DOKUMEN DEMO · Data simulasi untuk pembelajaran dan demonstrasi.</div>
-@endif
-@yield('body')<footer class="foot"><span>Dicetak oleh {{ auth()->user()->name }} · {{ now()->format('d/m/Y H:i') }} WIB</span><span>CV Paperbag Abadi · ISCP</span></footer></article></body></html>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('document-title', 'Dokumen') · {{ App\Support\Settings::get('company_name', 'CV Paperbag Abadi') }}</title>
+    <style>
+        *{box-sizing:border-box}
+        body{background:#f5f4ef;color:#233a31;font:14px/1.6 "Segoe UI",Arial,sans-serif;margin:0}
+        .sheet{max-width:840px;min-height:1000px;padding:48px 50px;margin:28px auto;background:#fff;border:1px solid #e3e8e2;box-shadow:0 6px 28px rgba(24,48,38,.06)}
+        .meta{display:flex;justify-content:space-between;margin:0 0 22px;gap:28px}
+        .meta strong{display:block;margin:3px 0;color:#233a31}
+        .muted{color:#52635a}
+        .label{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:#5f7067}
+        table{width:100%;border-collapse:collapse;margin:18px 0}
+        th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.45px;background:#eff3eb;color:#233a31;padding:10px 9px;border-bottom:1px solid #c9d5cd}
+        td{padding:11px 9px;border-bottom:1px solid #e6ece7;font-size:13px;color:#233a31}
+        td small{display:block;color:#52635a}
+        .right{text-align:right}
+        .totals{margin-left:auto;max-width:320px;margin-top:10px}
+        .total-row{display:flex;justify-content:space-between;padding:7px 9px;border-bottom:1px solid #e6ece7;font-size:13px}
+        .grand{font-size:16px;font-weight:700;color:#245443;padding-top:11px}
+        .note{margin-top:20px;background:#f4f7f2;border-left:3px solid #245443;padding:12px 14px;color:#3f5248;font-size:12.5px}
+        .signatures{display:flex;justify-content:space-around;gap:20px;margin-top:42px;text-align:center;color:#52635a;font-size:12px}
+        .signatures strong{display:block;border-top:1px solid #9ab0a3;margin-top:8px;padding-top:6px;font-size:13px;font-weight:600;color:#233a31;min-width:155px}
+        .sig-slot{display:block;height:54px;margin-top:8px;line-height:54px}
+        .sig-slot img{max-height:50px;max-width:155px;vertical-align:bottom}
+        .foot{border-top:1px solid #dce3dd;margin-top:34px;padding-top:12px;color:#66786e;font-size:11px;display:flex;justify-content:space-between;gap:12px}
+        .print-controls{display:flex;justify-content:center;gap:12px;margin:20px}
+        .print-controls button,.print-controls a{border:0;background:#245443;color:#fff;padding:10px 18px;border-radius:6px;font:14px "Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
+        .print-controls a{background:#fff;color:#245443;border:1px solid #d4ded7}
+        .report-sheet{max-width:1200px}
+        .report-sheet table{font-size:11px}
+        .report-sheet td{font-size:11px}
+        .summary{display:flex;gap:24px;flex-wrap:wrap}
+        .summary>div{padding:10px 0}
+        .summary strong{display:block;font-size:18px;color:#245443}
+        .watermark{padding:8px 12px;background:#fbf3df;color:#805400;font-size:12px;margin:16px 0}
+        @page{size:A4;margin:15mm}
+        @media print{
+            body{background:#fff}
+            .sheet{box-shadow:none;border:0;padding:0;margin:0;max-width:none;min-height:auto}
+            .print-controls{display:none}
+            tr,.signatures,.total-row,.head{break-inside:avoid;page-break-inside:avoid}
+            thead{display:table-header-group}
+            .foot{margin-top:26px}
+        }
+        @media(max-width:600px){
+            .sheet{padding:22px;margin:10px}
+            .meta{flex-wrap:wrap}
+            table{display:block;overflow-x:auto}
+        }
+        @include('documents.readable-style')
+    </style>
+</head>
+<body>
+    <div class="print-controls">
+        <a href="{{ route('dashboard') }}">Kembali ke aplikasi</a>
+        @unless(request()->isMethod('post'))
+            <a href="{{ request()->fullUrlWithQuery(['pdf' => 1]) }}">Unduh PDF</a>
+        @endunless
+        <button type="button" onclick="window.print()">Cetak / Simpan sebagai PDF</button>
+    </div>
+    <article class="sheet @yield('sheet-class')">
+        @include('documents.letterhead', [
+            'docTitle' => trim($__env->yieldContent('document-title')),
+            'docNumber' => trim($__env->yieldContent('document-number')),
+        ])
+        @yield('body')
+        <footer class="foot">
+            <span>Dicetak oleh {{ auth()->user()->name }} · {{ now()->format('d/m/Y H:i') }} WIB</span>
+            <span>{{ App\Support\Settings::get('company_name', 'CV Paperbag Abadi') }} · ISCP</span>
+        </footer>
+    </article>
+</body>
+</html>

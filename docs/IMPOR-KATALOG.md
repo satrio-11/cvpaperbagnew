@@ -1,6 +1,6 @@
-# Impor referensi katalog
+# Panduan impor data katalog nyata ISCP
 
-Importer menyimpan metadata referensi. Saat demo disiapkan, seeder memuat 109 produk dengan nama lebih deskriptif, menyimpan 51 gambar sumber dari berkas lokal, dan mengisi stok simulasi lewat ledger gudang. Dari halaman sumber, 58 produk belum punya foto khusus. Untuk satu produk tanpa harga sumber, demo memakai harga contoh Rp1.500. Impor operasional mengikuti proses verifikasi harga dan stok dalam panduan di bawah. [Panduan menjalankan demo](PANDUAN-DEMO.md)
+Importer menyimpan metadata referensi. Saat demo disiapkan, seeder memuat 109 produk dengan nama lebih deskriptif, menyimpan 51 gambar sumber dari berkas lokal, dan mengisi stok simulasi lewat ledger gudang. Dari halaman sumber, 58 produk belum punya foto khusus. Untuk satu produk tanpa harga sumber, demo memakai harga contoh Rp1.500. Impor operasional mengikuti proses verifikasi harga dan stok dalam panduan di bawah. [Panduan demo](PANDUAN-DEMO.md)
 
 ## Yang sudah diambil
 
@@ -20,7 +20,7 @@ Sumber publik: [Produk Kami](https://taskainmurah.com/produk-kami/), halaman 1 s
 | Produk dimasukkan ke DB ISCP | 109 referensi pada demo.sqlite; 0 pada DB perusahaan |
 | Foto diunduh/dipasang | 51 pada demo; placeholder tidak diimpor sebagai foto asli |
 
-Berkas: [JSON beserta metadata dan halaman sumber](katalog/snapshot-tas-kain-murah.json), [CSV untuk review/mapping](katalog/snapshot-tas-kain-murah.csv). Skrip pembaruan: [Export-Catalog.ps1](../scripts/Export-Catalog.ps1).
+Berkas: [JSON beserta metadata dan halaman sumber](data/taskainmurah-catalog.snapshot.json), [CSV untuk review/mapping](data/taskainmurah-catalog.snapshot.csv). Skrip pembaruan: [Export-AffaCatalog.ps1](../scripts/Export-AffaCatalog.ps1).
 
 Contoh terverifikasi di halaman detail: [Tb 1 Batik](https://taskainmurah.com/product/tb-1-batik/) dengan harga referensi Rp950 dan [Tb 3L/G1](https://taskainmurah.com/product/tb-3l-g1/) Rp1.450. [Tas Kertas A1](https://taskainmurah.com/product/tas-kertas-a1/) tidak menampilkan harga pada listing dan detail yang diperiksa. Harga publik belum menjadi harga resmi perusahaan di ISCP.
 
@@ -44,10 +44,10 @@ Ada satu kandidat nama sama: `https://taskainmurah.com/product/tb-1-g1/` dan `ht
 ## Cara mengambil ulang
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Export-Catalog.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Export-AffaCatalog.ps1
 ```
 
-Perintah hanya melakukan GET terhadap enam halaman katalog dan menulis dua file snapshot di `docs/katalog`. Tidak menyentuh database atau mengunduh foto. Periksa diff sebelum commit. Parser memeriksa total dan jumlah tiap halaman serta menolak URL ganda; bila struktur HTML/pagination berubah, hentikan dan sesuaikan skrip. Batas enam halaman sesuai snapshot saat ini, bukan crawler untuk semua bentuk situs. Total yang berubah membuat ekspor gagal sebelum penulisan snapshot; jangan menganggap file lama sebagai hasil baru.
+Perintah hanya melakukan GET terhadap enam halaman katalog dan menulis dua file snapshot di `docs/data`. Tidak menyentuh database atau mengunduh foto. Periksa diff sebelum commit. Parser memeriksa total dan jumlah tiap halaman serta menolak URL ganda; bila struktur HTML/pagination berubah, hentikan dan sesuaikan skrip. Batas enam halaman sesuai snapshot saat ini, bukan crawler untuk semua bentuk situs. Total yang berubah membuat ekspor gagal sebelum penulisan snapshot; jangan menganggap file lama sebagai hasil baru.
 
 ## Aturan importer dan pengembangan berikutnya
 
@@ -60,20 +60,3 @@ Perintah hanya melakukan GET terhadap enam halaman katalog dan menulis dua file 
 7. Uji harga kosong, kategori ganda, nama sama/URL berbeda, impor ulang, kegagalan parsial/rollback, file berubah, serta tidak berubahnya saldo dan histori.
 
 Serahkan data fisik, SKU, harga resmi, satuan, BOM dan izin foto kepada perusahaan untuk verifikasi. Situs publik tidak menyediakan seluruh kebutuhan tersebut.
-
-## Menjalankan impor
-
-Admin Sistem dapat membuka **Impor katalog**, membaca preview lalu mengonfirmasi. Alternatif CLI:
-
-```powershell
-php artisan catalog:import
-php artisan catalog:import --apply --actor=9
-php artisan catalog:photos --limit=109
-php artisan catalog:photos --apply --actor=9 --limit=109
-```
-
-Ganti `9` dengan ID Admin Sistem aktif yang benar pada DB tujuan. Selalu periksa koneksi/environment sebelum `--apply`; pada database perusahaan lakukan backup dan review lebih dahulu. Tanpa `--apply`, importer katalog dan foto tidak menulis data; preview foto tidak mengakses jaringan. File JSON lain dapat diberikan sebagai argumen pertama `catalog:import`, dengan schema yang sama dan identitas URL sumber yang tervalidasi.
-
-Impor katalog tidak memberikan stok atau harga resmi. Kepala Gudang mencatat opname melalui Persediaan, Asisten mencatat harga resmi melalui Pengaturan harga. Produk yang belum terverifikasi tetap terlihat di katalog tetapi tidak bisa dipesan. Harga kosong bukan gratis. `WEB-ID` adalah kode internal aplikasi, bukan SKU resmi perusahaan.
-
-Pengambilan foto dilakukan hanya untuk sumber yang pengguna/perusahaan berhak gunakan. Foto disimpan di `storage/app/private/catalog-photos`; runtime tidak membutuhkan koneksi ke situs. Sebanyak 58 gambar di snapshot adalah placeholder sumber dan dilewati. Jika PHP melaporkan sertifikat CA tidak tersedia, konfigurasi `curl.cainfo` dengan bundle CA tepercaya; jangan mematikan verifikasi HTTPS. Komputer pada pekerjaan ini menggunakan bundle akar tepercaya Windows di `.tools/windows-trust.pem` yang tidak masuk Git.

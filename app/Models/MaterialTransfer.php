@@ -14,6 +14,11 @@ class MaterialTransfer extends Record
         return $this->belongsTo(WorkOrder::class);
     }
 
+    public function delivery()
+    {
+        return $this->belongsTo(MaterialDelivery::class, 'material_delivery_id');
+    }
+
     public function lines()
     {
         return $this->hasMany(MaterialTransferLine::class);
@@ -34,11 +39,18 @@ class MaterialTransfer extends Record
         if ($this->cancelled_at) {
             return 'Dibatalkan';
         }
-        return match (true) {
-            ! $this->issued_at => 'Disiapkan',
-            $this->lines->every(fn ($line) => $line->remaining <= 0) => 'Diterima lengkap',
-            $this->lines->contains(fn ($line) => $line->accepted > 0) => 'Diterima sebagian',
-            default => 'Menunggu penerimaan Produksi',
-        };
+        if (! $this->issued_at) {
+            return 'Disiapkan';
+        }
+        if ($this->lines->every(fn ($l) => $l->remaining <= 0)) {
+            return $this->lines->contains(fn ($l) => (float) $l->discrepancy_quantity > 0)
+                ? 'Selesai dengan selisih transit'
+                : 'Bahan lengkap';
+        }
+        if ($this->lines->sum(fn ($l) => $l->accepted) > 0) {
+            return 'Diterima sebagian';
+        }
+
+        return 'Menunggu konfirmasi penerimaan';
     }
 }

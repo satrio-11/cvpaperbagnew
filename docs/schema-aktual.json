@@ -96,14 +96,6 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
-            },
-            {
-                "cid": 12,
-                "name": "proof_reviewed_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -374,6 +366,139 @@
         ],
         "foreign_keys": [],
         "indexes": []
+    },
+    "interdivision_notifications": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "user_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "event_key",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "title",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "message",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "url",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "subject_type",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "subject_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "actor_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "read_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "users",
+                "from": "actor_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "SET NULL",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "users",
+                "from": "user_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "CASCADE",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "interdiv_notif_user_read_idx",
+                "unique": false,
+                "columns": [
+                    "user_id",
+                    "read_at",
+                    "id"
+                ]
+            }
+        ]
     },
     "items": {
         "columns": [
@@ -765,6 +890,324 @@
         ],
         "indexes": []
     },
+    "material_deliveries": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "number",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "scheduled_date",
+                "type": "date",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "scheduled_time",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": "'08:00'",
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "is_additional",
+                "type": "tinyint(1)",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "additional_reason",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "assigned_to",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "created_by",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "dispatched_by",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "dispatched_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "cancelled_by",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "cancelled_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "cancel_reason",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 13,
+                "name": "notes",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 14,
+                "name": "bukti_keluar_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 15,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 16,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 17,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "users",
+                "from": "cancelled_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "users",
+                "from": "dispatched_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 2,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 3,
+                "seq": 0,
+                "table": "users",
+                "from": "assigned_to",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "material_deliveries_number_unique",
+                "unique": true,
+                "columns": [
+                    "number"
+                ]
+            }
+        ]
+    },
+    "material_delivery_items": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "material_delivery_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "work_order_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "material_requirement_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "material_addition_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "planned_quantity",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "dispatched_quantity",
+                "type": "numeric",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "material_additions",
+                "from": "material_addition_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "material_requirements",
+                "from": "material_requirement_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 2,
+                "seq": 0,
+                "table": "work_orders",
+                "from": "work_order_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 3,
+                "seq": 0,
+                "table": "material_deliveries",
+                "from": "material_delivery_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "CASCADE",
+                "match": "NONE"
+            }
+        ],
+        "indexes": []
+    },
     "material_requirements": {
         "columns": [
             {
@@ -870,6 +1313,14 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 13,
+                "name": "transit_loss",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -901,6 +1352,313 @@
                 "columns": [
                     "work_order_id",
                     "item_id"
+                ]
+            }
+        ]
+    },
+    "material_return_lines": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "material_return_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "material_requirement_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "quantity",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "received",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "material_requirements",
+                "from": "material_requirement_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "material_returns",
+                "from": "material_return_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            }
+        ],
+        "indexes": []
+    },
+    "material_return_receipts": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "material_return_line_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "quantity",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "notes",
+                "type": "TEXT",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "received_by",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "ttd_penerima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "bukti_terima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "users",
+                "from": "received_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "material_return_lines",
+                "from": "material_return_line_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            }
+        ],
+        "indexes": []
+    },
+    "material_returns": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "number",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "work_order_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "notes",
+                "type": "TEXT",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "created_by",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "cancelled_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "cancelled_by",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "users",
+                "from": "cancelled_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 2,
+                "seq": 0,
+                "table": "work_orders",
+                "from": "work_order_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "material_returns_number_unique",
+                "unique": true,
+                "columns": [
+                    "number"
                 ]
             }
         ]
@@ -962,14 +1720,62 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "discrepancy_quantity",
+                "type": "numeric",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "discrepancy_disposition",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "discrepancy_reason",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "discrepancy_proof_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "discrepancy_resolved_by",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "discrepancy_resolved_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
             {
                 "id": 0,
                 "seq": 0,
-                "table": "material_additions",
-                "from": "material_addition_id",
+                "table": "users",
+                "from": "discrepancy_resolved_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -977,6 +1783,16 @@
             },
             {
                 "id": 1,
+                "seq": 0,
+                "table": "material_transfers",
+                "from": "material_transfer_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 2,
                 "seq": 0,
                 "table": "material_requirements",
                 "from": "material_requirement_id",
@@ -986,10 +1802,10 @@
                 "match": "NONE"
             },
             {
-                "id": 2,
+                "id": 3,
                 "seq": 0,
-                "table": "material_transfers",
-                "from": "material_transfer_id",
+                "table": "material_additions",
+                "from": "material_addition_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1052,6 +1868,22 @@
                 "cid": 6,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "ttd_penerima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "bukti_terima_path",
+                "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -1170,14 +2002,38 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "bukti_keluar_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 13,
+                "name": "material_delivery_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
             {
                 "id": 0,
                 "seq": 0,
-                "table": "users",
-                "from": "cancelled_by",
+                "table": "material_deliveries",
+                "from": "material_delivery_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1186,8 +2042,8 @@
             {
                 "id": 1,
                 "seq": 0,
-                "table": "work_orders",
-                "from": "work_order_id",
+                "table": "users",
+                "from": "issued_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1206,8 +2062,18 @@
             {
                 "id": 3,
                 "seq": 0,
+                "table": "work_orders",
+                "from": "work_order_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 4,
+                "seq": 0,
                 "table": "users",
-                "from": "issued_by",
+                "from": "cancelled_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1293,130 +2159,6 @@
                 "unique": true,
                 "columns": [
                     "token"
-                ]
-            }
-        ]
-    },
-    "order_design_drafts": {
-        "columns": [
-            {
-                "cid": 0,
-                "name": "id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 1
-            },
-            {
-                "cid": 1,
-                "name": "order_id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 2,
-                "name": "version",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 3,
-                "name": "path",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 4,
-                "name": "origin",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 5,
-                "name": "estimated_start",
-                "type": "date",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 6,
-                "name": "estimated_end",
-                "type": "date",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 7,
-                "name": "materials_note",
-                "type": "TEXT",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 8,
-                "name": "created_by",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 9,
-                "name": "created_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 10,
-                "name": "updated_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            }
-        ],
-        "foreign_keys": [
-            {
-                "id": 0,
-                "seq": 0,
-                "table": "users",
-                "from": "created_by",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 1,
-                "seq": 0,
-                "table": "orders",
-                "from": "order_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            }
-        ],
-        "indexes": [
-            {
-                "name": "order_design_drafts_order_id_version_unique",
-                "unique": true,
-                "columns": [
-                    "order_id",
-                    "version"
                 ]
             }
         ]
@@ -1739,7 +2481,7 @@
                 "cid": 9,
                 "name": "due_date",
                 "type": "date",
-                "notnull": 1,
+                "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
             },
@@ -1876,8 +2618,8 @@
             {
                 "id": 0,
                 "seq": 0,
-                "table": "items",
-                "from": "produk_acuan_id",
+                "table": "users",
+                "from": "created_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1896,8 +2638,8 @@
             {
                 "id": 2,
                 "seq": 0,
-                "table": "users",
-                "from": "created_by",
+                "table": "items",
+                "from": "produk_acuan_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -1993,6 +2735,22 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "ttd_pengirim_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "bukti_serah_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -2081,6 +2839,22 @@
                 "cid": 6,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "ttd_penerima_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "bukti_terima_path",
+                "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -2271,138 +3045,6 @@
                 "unique": false,
                 "columns": [
                     "status"
-                ]
-            }
-        ]
-    },
-    "pickup_authorizations": {
-        "columns": [
-            {
-                "cid": 0,
-                "name": "id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 1
-            },
-            {
-                "cid": 1,
-                "name": "order_id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 2,
-                "name": "created_by",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 3,
-                "name": "number",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 4,
-                "name": "order_version",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 5,
-                "name": "recipient",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 6,
-                "name": "location",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 7,
-                "name": "lines",
-                "type": "TEXT",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 8,
-                "name": "voided_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 9,
-                "name": "created_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 10,
-                "name": "updated_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            }
-        ],
-        "foreign_keys": [
-            {
-                "id": 0,
-                "seq": 0,
-                "table": "users",
-                "from": "created_by",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 1,
-                "seq": 0,
-                "table": "orders",
-                "from": "order_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            }
-        ],
-        "indexes": [
-            {
-                "name": "pickup_authorizations_number_unique",
-                "unique": true,
-                "columns": [
-                    "number"
-                ]
-            },
-            {
-                "name": "pickup_authorizations_order_id_order_version_voided_at_index",
-                "unique": false,
-                "columns": [
-                    "order_id",
-                    "order_version",
-                    "voided_at"
                 ]
             }
         ]
@@ -2740,7 +3382,7 @@
         ],
         "indexes": [
             {
-                "name": "production_log_allocations_production_daily_log_id_qc_submission_id_unique",
+                "name": "prod_log_alloc_log_qc_uniq",
                 "unique": true,
                 "columns": [
                     "production_daily_log_id",
@@ -2827,14 +3469,6 @@
                 "cid": 9,
                 "name": "updated_at",
                 "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 10,
-                "name": "material_plan_draft",
-                "type": "TEXT",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -3349,6 +3983,54 @@
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "bukti_qc_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "number",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 12,
+                "name": "remaining_after",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 13,
+                "name": "rework_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 14,
+                "name": "scrap_proposed_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 15,
+                "name": "scrap_reason",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -3373,7 +4055,15 @@
                 "match": "NONE"
             }
         ],
-        "indexes": []
+        "indexes": [
+            {
+                "name": "qc_inspections_number_unique",
+                "unique": true,
+                "columns": [
+                    "number"
+                ]
+            }
+        ]
     },
     "qc_submissions": {
         "columns": [
@@ -3599,6 +4289,145 @@
             }
         ]
     },
+    "schedule_allocations": {
+        "columns": [
+            {
+                "cid": 0,
+                "name": "id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 1
+            },
+            {
+                "cid": 1,
+                "name": "schedule_slot_id",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 2,
+                "name": "work_order_id",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 3,
+                "name": "work_date",
+                "type": "date",
+                "notnull": 1,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 4,
+                "name": "category",
+                "type": "varchar",
+                "notnull": 1,
+                "dflt_value": "'paperbag'",
+                "pk": 0
+            },
+            {
+                "cid": 5,
+                "name": "normal_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "overtime_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "quantity",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "completed_qty",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "notes",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 10,
+                "name": "created_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 11,
+                "name": "updated_at",
+                "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            }
+        ],
+        "foreign_keys": [
+            {
+                "id": 0,
+                "seq": 0,
+                "table": "work_orders",
+                "from": "work_order_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "SET NULL",
+                "match": "NONE"
+            },
+            {
+                "id": 1,
+                "seq": 0,
+                "table": "schedule_slots",
+                "from": "schedule_slot_id",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "CASCADE",
+                "match": "NONE"
+            }
+        ],
+        "indexes": [
+            {
+                "name": "schedule_allocations_work_date_index",
+                "unique": false,
+                "columns": [
+                    "work_date"
+                ]
+            },
+            {
+                "name": "schedule_allocations_schedule_slot_id_work_date_unique",
+                "unique": true,
+                "columns": [
+                    "schedule_slot_id",
+                    "work_date"
+                ]
+            }
+        ]
+    },
     "schedule_resources": {
         "columns": [
             {
@@ -3645,6 +4474,38 @@
                 "cid": 5,
                 "name": "updated_at",
                 "type": "datetime",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 6,
+                "name": "daily_capacity",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'1000'",
+                "pk": 0
+            },
+            {
+                "cid": 7,
+                "name": "overtime_limit",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'200'",
+                "pk": 0
+            },
+            {
+                "cid": 8,
+                "name": "work_days",
+                "type": "TEXT",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 9,
+                "name": "category_capacities",
+                "type": "TEXT",
                 "notnull": 0,
                 "dflt_value": null,
                 "pk": 0
@@ -3793,15 +4654,15 @@
             },
             {
                 "cid": 16,
-                "name": "auto_proposed",
-                "type": "tinyint(1)",
-                "notnull": 1,
-                "dflt_value": "'0'",
+                "name": "rescheduled_by",
+                "type": "INTEGER",
+                "notnull": 0,
+                "dflt_value": null,
                 "pk": 0
             },
             {
                 "cid": 17,
-                "name": "confirmed_at",
+                "name": "rescheduled_at",
                 "type": "datetime",
                 "notnull": 0,
                 "dflt_value": null,
@@ -3809,10 +4670,10 @@
             },
             {
                 "cid": 18,
-                "name": "preparation_date",
-                "type": "date",
-                "notnull": 0,
-                "dflt_value": null,
+                "name": "reschedule_count",
+                "type": "INTEGER",
+                "notnull": 1,
+                "dflt_value": "'0'",
                 "pk": 0
             }
         ],
@@ -3821,7 +4682,7 @@
                 "id": 0,
                 "seq": 0,
                 "table": "users",
-                "from": "confirmed_by",
+                "from": "rescheduled_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3830,8 +4691,8 @@
             {
                 "id": 1,
                 "seq": 0,
-                "table": "users",
-                "from": "created_by",
+                "table": "schedule_resources",
+                "from": "schedule_resource_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3840,8 +4701,8 @@
             {
                 "id": 2,
                 "seq": 0,
-                "table": "work_orders",
-                "from": "work_order_id",
+                "table": "orders",
+                "from": "order_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3860,8 +4721,8 @@
             {
                 "id": 4,
                 "seq": 0,
-                "table": "orders",
-                "from": "order_id",
+                "table": "work_orders",
+                "from": "work_order_id",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -3870,8 +4731,18 @@
             {
                 "id": 5,
                 "seq": 0,
-                "table": "schedule_resources",
-                "from": "schedule_resource_id",
+                "table": "users",
+                "from": "created_by",
+                "to": "id",
+                "on_update": "NO ACTION",
+                "on_delete": "NO ACTION",
+                "match": "NONE"
+            },
+            {
+                "id": 6,
+                "seq": 0,
+                "table": "users",
+                "from": "confirmed_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -4150,30 +5021,6 @@
             },
             {
                 "cid": 19,
-                "name": "receipt_evidence_required",
-                "type": "tinyint(1)",
-                "notnull": 1,
-                "dflt_value": "'0'",
-                "pk": 0
-            },
-            {
-                "cid": 20,
-                "name": "receipt_evidence_reference",
-                "type": "varchar",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 21,
-                "name": "pickup_authorization_id",
-                "type": "INTEGER",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 22,
                 "name": "nama_kurir",
                 "type": "varchar",
                 "notnull": 0,
@@ -4181,8 +5028,24 @@
                 "pk": 0
             },
             {
-                "cid": 23,
+                "cid": 20,
                 "name": "bukti_keluar_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 21,
+                "name": "ttd_gudang_path",
+                "type": "varchar",
+                "notnull": 0,
+                "dflt_value": null,
+                "pk": 0
+            },
+            {
+                "cid": 22,
+                "name": "ttd_penerima_path",
                 "type": "varchar",
                 "notnull": 0,
                 "dflt_value": null,
@@ -4193,25 +5056,15 @@
             {
                 "id": 0,
                 "seq": 0,
-                "table": "pickup_authorizations",
-                "from": "pickup_authorization_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 1,
-                "seq": 0,
                 "table": "users",
-                "from": "created_by",
+                "from": "dikonfirmasi_oleh",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
                 "match": "NONE"
             },
             {
-                "id": 2,
+                "id": 1,
                 "seq": 0,
                 "table": "orders",
                 "from": "order_id",
@@ -4221,10 +5074,10 @@
                 "match": "NONE"
             },
             {
-                "id": 3,
+                "id": 2,
                 "seq": 0,
                 "table": "users",
-                "from": "dikonfirmasi_oleh",
+                "from": "created_by",
                 "to": "id",
                 "on_update": "NO ACTION",
                 "on_delete": "NO ACTION",
@@ -4793,22 +5646,6 @@
                 "notnull": 1,
                 "dflt_value": "'0'",
                 "pk": 0
-            },
-            {
-                "cid": 19,
-                "name": "two_party_handover",
-                "type": "tinyint(1)",
-                "notnull": 1,
-                "dflt_value": "'0'",
-                "pk": 0
-            },
-            {
-                "cid": 20,
-                "name": "material_approved_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
             }
         ],
         "foreign_keys": [
@@ -4876,290 +5713,6 @@
                 "unique": true,
                 "columns": [
                     "number"
-                ]
-            }
-        ]
-    },
-    "work_transfer_events": {
-        "columns": [
-            {
-                "cid": 0,
-                "name": "id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 1
-            },
-            {
-                "cid": 1,
-                "name": "work_transfer_id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 2,
-                "name": "actor_id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 3,
-                "name": "action",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 4,
-                "name": "quantity",
-                "type": "numeric",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 5,
-                "name": "notes",
-                "type": "TEXT",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 6,
-                "name": "created_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 7,
-                "name": "updated_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            }
-        ],
-        "foreign_keys": [
-            {
-                "id": 0,
-                "seq": 0,
-                "table": "users",
-                "from": "actor_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 1,
-                "seq": 0,
-                "table": "work_transfers",
-                "from": "work_transfer_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            }
-        ],
-        "indexes": []
-    },
-    "work_transfers": {
-        "columns": [
-            {
-                "cid": 0,
-                "name": "id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 1
-            },
-            {
-                "cid": 1,
-                "name": "number",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 2,
-                "name": "work_order_id",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 3,
-                "name": "material_requirement_id",
-                "type": "INTEGER",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 4,
-                "name": "material_addition_id",
-                "type": "INTEGER",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 5,
-                "name": "kind",
-                "type": "varchar",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 6,
-                "name": "quantity",
-                "type": "numeric",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 7,
-                "name": "received",
-                "type": "numeric",
-                "notnull": 1,
-                "dflt_value": "'0'",
-                "pk": 0
-            },
-            {
-                "cid": 8,
-                "name": "resolved",
-                "type": "numeric",
-                "notnull": 1,
-                "dflt_value": "'0'",
-                "pk": 0
-            },
-            {
-                "cid": 9,
-                "name": "created_by",
-                "type": "INTEGER",
-                "notnull": 1,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 10,
-                "name": "sent_by",
-                "type": "INTEGER",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 11,
-                "name": "sent_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 12,
-                "name": "cancelled_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 13,
-                "name": "created_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            },
-            {
-                "cid": 14,
-                "name": "updated_at",
-                "type": "datetime",
-                "notnull": 0,
-                "dflt_value": null,
-                "pk": 0
-            }
-        ],
-        "foreign_keys": [
-            {
-                "id": 0,
-                "seq": 0,
-                "table": "users",
-                "from": "sent_by",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 1,
-                "seq": 0,
-                "table": "users",
-                "from": "created_by",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 2,
-                "seq": 0,
-                "table": "material_additions",
-                "from": "material_addition_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 3,
-                "seq": 0,
-                "table": "material_requirements",
-                "from": "material_requirement_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            },
-            {
-                "id": 4,
-                "seq": 0,
-                "table": "work_orders",
-                "from": "work_order_id",
-                "to": "id",
-                "on_update": "NO ACTION",
-                "on_delete": "RESTRICT",
-                "match": "NONE"
-            }
-        ],
-        "indexes": [
-            {
-                "name": "work_transfers_number_unique",
-                "unique": true,
-                "columns": [
-                    "number"
-                ]
-            },
-            {
-                "name": "work_transfers_work_order_id_kind_index",
-                "unique": false,
-                "columns": [
-                    "work_order_id",
-                    "kind"
                 ]
             }
         ]

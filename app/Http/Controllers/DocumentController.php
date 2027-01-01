@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\PickupAuthorization;
 use App\Models\PurchaseOrder;
 use App\Models\Shipment;
 use App\Models\WorkOrder;
+use App\Models\MaterialDelivery;
+use App\Models\MaterialReturn;
 use App\Models\MaterialTransfer;
 use App\Models\OutputHandover;
+use App\Models\QcInspection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Dompdf\Dompdf;
@@ -25,32 +27,28 @@ class DocumentController extends Controller
             'work' => $this->work($id),
             'delivery' => $this->delivery($id),
             'pickup' => $this->pickup($id),
-            'pickup-legacy' => $this->legacyPickup($id),
             'agreement' => $this->agreement($id),
             'transfer' => $this->transfer($id),
+            'material-delivery' => $this->materialDelivery($request, $id),
+            'return' => $this->materialReturn($id),
             'output' => $this->output($id),
+            'qc' => $this->qc($id),
             default => abort(404),
         };
 
         $designImage = null;
         if ($kind === 'agreement') {
-            $path = $document->current_agreement?->design_path ?? $document->draft_design_path
-                ?? $document->designDrafts()->where('version', $document->version)->value('path');
+            $path = $document->current_agreement?->design_path ?? $document->draft_design_path;
             $disk = Storage::disk('local');
             if ($path && $disk->exists($path) && in_array($mime = $disk->mimeType($path), ['image/jpeg', 'image/png'], true)) {
                 $designImage = 'data:'.$mime.';base64,'.base64_encode($disk->get($path));
             }
         }
-        $template = match ($kind) {
-            'pickup-legacy' => 'documents.legacy-pickup',
-            'pickup', 'agreement', 'transfer', 'output' => 'documents.operational',
-            default => 'documents.show',
-        };
-        $view = view($template, compact('document', 'kind', 'designImage'));
+        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'material-delivery', 'return', 'output', 'qc']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
         if ($request->boolean('pdf')) {
             $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
             $pdf->setPaper('A4');
-            $pdf->loadHtml($view->render().'<style>.print-controls{display:none}.sheet{margin:0;padding:0;box-shadow:none;min-height:0}.head,.meta,.signatures,.foot{display:block}.signatures>div{display:inline-block;width:45%}table{page-break-inside:auto}tr{page-break-inside:avoid}body{font-family:"DejaVu Sans",sans-serif}</style>', 'UTF-8');
+            $pdf->loadHtml($view->render().'<style>.print-controls{display:none}.sheet{margin:0;padding:0;border:0;box-shadow:none;min-height:0}.meta,.signatures,.foot{display:block}.meta>div{display:inline-block;width:48%;vertical-align:top}.signatures>div{display:inline-block;width:45%;vertical-align:top}.foot>span{display:inline-block;width:49%}.foot>span:last-child{text-align:right}.total-row{display:block}.total-row>span,.total-row>strong{display:inline-block;width:49%}.total-row>:last-child{text-align:right}table{page-break-inside:auto}tr{page-break-inside:avoid}body{font-family:"DejaVu Sans",sans-serif;background:#fff}.letterhead-table{display:table;width:100%}.letterhead-table td{display:table-cell;vertical-align:middle}.letterhead-logo-cell{width:68px}.letterhead-doc-cell{width:36%;text-align:right}</style>', 'UTF-8');
             $pdf->render();
 
             return response($pdf->output(), 200, ['Content-Type' => 'application/pdf',
@@ -58,15 +56,6 @@ class DocumentController extends Controller
         }
 
         return $view;
-    }
-
-    private function legacyPickup(int $id): PickupAuthorization
-    {
-        Gate::authorize('sales.fulfillment');
-        $document = PickupAuthorization::with(['order.customer', 'creator'])->findOrFail($id);
-        Gate::authorize('order.read', $document->order);
-
-        return $document;
     }
 
     private function pickup(int $id)
@@ -93,11 +82,43 @@ class DocumentController extends Controller
     private function transfer(int $id)
     {
         Gate::authorize('transfers.view');
-        $transfer = MaterialTransfer::with(['workOrder.productionRequest.orderLine.order', 'creator', 'issuer',
-            'lines.requirement.item', 'lines.addition', 'lines.receipts.receiver'])->findOrFail($id);
+        $transfer = MaterialTransfer::with(['workOrder.operator', 'workOrder.productionRequest.item', 'creator', 'issuer', 'lines.requirement.item', 'lines.receipts.receiver', 'lines.resolver'])->findOrFail($id);
         Gate::authorize('work.read', $transfer->workOrder);
 
         return $transfer;
+    }
+
+    private function materialDelivery(Request $request, int $id)
+    {
+        Gate::authorize('transfers.view');
+        $delivery = MaterialDelivery::with([
+            'assignee',
+            'creator',
+            'dispatcher',
+            'items.workOrder.operator',
+            'items.workOrder.productionRequest.item',
+            'items.requirement.item',
+            'transfers.workOrder.operator',
+            'transfers.workOrder.productionRequest.item',
+            'transfers.lines.requirement.item',
+            'transfers.lines.receipts.receiver',
+        ])->findOrFail($id);
+        if ($request->user()->role === 'operator') {
+            $allowed = $delivery->items->contains(fn ($r) => (int) ($r->workOrder?->operator_id) === (int) $request->user()->id)
+                || $delivery->transfers->contains(fn ($t) => (int) ($t->workOrder?->operator_id) === (int) $request->user()->id);
+            abort_unless($allowed, 403);
+        }
+
+        return $delivery;
+    }
+
+    private function materialReturn(int $id)
+    {
+        Gate::authorize('transfers.view');
+        $materialReturn = MaterialReturn::with(['workOrder.productionRequest.item', 'creator', 'canceller', 'lines.requirement.item', 'lines.receipts.receiver'])->findOrFail($id);
+        Gate::authorize('work.read', $materialReturn->workOrder);
+
+        return $materialReturn;
     }
 
     private function output(int $id)
@@ -106,6 +127,20 @@ class DocumentController extends Controller
         Gate::authorize('work.read', $handover->workOrder);
 
         return $handover;
+    }
+
+    private function qc(int $id)
+    {
+        Gate::authorize('production.view');
+        $inspection = QcInspection::with([
+            'inspector',
+            'submission.submitter',
+            'submission.stage.workOrder.productionRequest.item',
+            'submission.stage.workOrder.operator',
+        ])->findOrFail($id);
+        Gate::authorize('work.read', $inspection->submission->stage->workOrder);
+
+        return $inspection;
     }
 
     private function sales(string $kind, int $id)

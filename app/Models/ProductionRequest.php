@@ -4,11 +4,6 @@ namespace App\Models;
 
 class ProductionRequest extends Record
 {
-    protected function casts(): array
-    {
-        return ['material_plan_draft' => 'array'];
-    }
-
     public function item()
     {
         return $this->belongsTo(Item::class);

@@ -12,7 +12,6 @@ erDiagram
         integer created_by FK
         datetime created_at
         datetime updated_at
-        datetime proof_reviewed_at
     }
     audit_events {
         integer id PK
@@ -38,6 +37,20 @@ erDiagram
         varchar phone
         text address
         text notes
+        datetime created_at
+        datetime updated_at
+    }
+    interdivision_notifications {
+        integer id PK
+        integer user_id FK
+        varchar event_key
+        varchar title
+        varchar message
+        varchar url
+        varchar subject_type
+        integer subject_id
+        integer actor_id FK
+        datetime read_at
         datetime created_at
         datetime updated_at
     }
@@ -83,6 +96,37 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    material_deliveries {
+        integer id PK
+        varchar number
+        date scheduled_date
+        varchar scheduled_time
+        tinyint_1_ is_additional
+        text additional_reason
+        integer assigned_to FK
+        integer created_by FK
+        integer dispatched_by FK
+        datetime dispatched_at
+        integer cancelled_by FK
+        datetime cancelled_at
+        text cancel_reason
+        text notes
+        varchar bukti_keluar_path
+        varchar ttd_pengirim_path
+        datetime created_at
+        datetime updated_at
+    }
+    material_delivery_items {
+        integer id PK
+        integer material_delivery_id FK
+        integer work_order_id FK
+        integer material_requirement_id FK
+        integer material_addition_id FK
+        numeric planned_quantity
+        numeric dispatched_quantity
+        datetime created_at
+        datetime updated_at
+    }
     material_requirements {
         integer id PK
         integer work_order_id FK
@@ -97,6 +141,39 @@ erDiagram
         numeric initial_quantity
         numeric standard_quantity
         text dasar_perhitungan
+        numeric transit_loss
+    }
+    material_return_lines {
+        integer id PK
+        integer material_return_id FK
+        integer material_requirement_id FK
+        numeric quantity
+        numeric received
+        datetime created_at
+        datetime updated_at
+    }
+    material_return_receipts {
+        integer id PK
+        integer material_return_line_id FK
+        numeric quantity
+        text notes
+        integer received_by FK
+        datetime created_at
+        datetime updated_at
+        varchar ttd_penerima_path
+        varchar bukti_terima_path
+    }
+    material_returns {
+        integer id PK
+        varchar number
+        integer work_order_id FK
+        text notes
+        integer created_by FK
+        datetime cancelled_at
+        integer cancelled_by FK
+        datetime created_at
+        datetime updated_at
+        varchar ttd_pengirim_path
     }
     material_transfer_lines {
         integer id PK
@@ -106,6 +183,12 @@ erDiagram
         numeric quantity
         datetime created_at
         datetime updated_at
+        numeric discrepancy_quantity
+        varchar discrepancy_disposition
+        text discrepancy_reason
+        varchar discrepancy_proof_path
+        integer discrepancy_resolved_by FK
+        datetime discrepancy_resolved_at
     }
     material_transfer_receipts {
         integer id PK
@@ -115,6 +198,8 @@ erDiagram
         text notes
         datetime created_at
         datetime updated_at
+        varchar ttd_penerima_path
+        varchar bukti_terima_path
     }
     material_transfers {
         integer id PK
@@ -128,25 +213,15 @@ erDiagram
         datetime updated_at
         datetime cancelled_at
         integer cancelled_by FK
+        varchar ttd_pengirim_path
+        varchar bukti_keluar_path
+        integer material_delivery_id FK
     }
     operations {
         varchar token PK
         varchar scope
         integer user_id FK
         integer result_id
-        datetime created_at
-        datetime updated_at
-    }
-    order_design_drafts {
-        integer id PK
-        integer order_id FK
-        integer version
-        varchar path
-        varchar origin
-        date estimated_start
-        date estimated_end
-        text materials_note
-        integer created_by FK
         datetime created_at
         datetime updated_at
     }
@@ -212,6 +287,8 @@ erDiagram
         text notes
         datetime created_at
         datetime updated_at
+        varchar ttd_pengirim_path
+        varchar bukti_serah_path
     }
     output_receipts {
         integer id PK
@@ -221,6 +298,8 @@ erDiagram
         text notes
         datetime created_at
         datetime updated_at
+        varchar ttd_penerima_path
+        varchar bukti_terima_path
     }
     payments {
         integer id PK
@@ -238,19 +317,6 @@ erDiagram
         datetime created_at
         datetime updated_at
         text decision_note
-    }
-    pickup_authorizations {
-        integer id PK
-        integer order_id FK
-        integer created_by FK
-        varchar number
-        integer order_version
-        varchar recipient
-        varchar location
-        text lines
-        datetime voided_at
-        datetime created_at
-        datetime updated_at
     }
     price_proposals {
         integer id PK
@@ -297,7 +363,6 @@ erDiagram
         text reason
         datetime created_at
         datetime updated_at
-        text material_plan_draft
     }
     purchase_lines {
         integer id PK
@@ -351,6 +416,12 @@ erDiagram
         integer inspected_by FK
         datetime created_at
         datetime updated_at
+        varchar bukti_qc_path
+        varchar number
+        integer remaining_after
+        integer rework_qty
+        integer scrap_proposed_qty
+        text scrap_reason
     }
     qc_submissions {
         integer id PK
@@ -375,6 +446,20 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    schedule_allocations {
+        integer id PK
+        integer schedule_slot_id FK
+        integer work_order_id FK
+        date work_date
+        varchar category
+        integer normal_qty
+        integer overtime_qty
+        integer quantity
+        integer completed_qty
+        varchar notes
+        datetime created_at
+        datetime updated_at
+    }
     schedule_resources {
         integer id PK
         varchar name
@@ -382,6 +467,10 @@ erDiagram
         tinyint_1_ active
         datetime created_at
         datetime updated_at
+        integer daily_capacity
+        integer overtime_limit
+        text work_days
+        text category_capacities
     }
     schedule_slots {
         integer id PK
@@ -400,9 +489,9 @@ erDiagram
         text reason
         datetime created_at
         datetime updated_at
-        tinyint_1_ auto_proposed
-        datetime confirmed_at
-        date preparation_date
+        integer rescheduled_by FK
+        datetime rescheduled_at
+        integer reschedule_count
     }
     settings {
         varchar key PK
@@ -435,11 +524,10 @@ erDiagram
         varchar bukti_penerimaan_path
         datetime dikonfirmasi_pada
         tinyint_1_ requires_receipt
-        tinyint_1_ receipt_evidence_required
-        varchar receipt_evidence_reference
-        integer pickup_authorization_id FK
         varchar nama_kurir
         varchar bukti_keluar_path
+        varchar ttd_gudang_path
+        varchar ttd_penerima_path
     }
     stages {
         integer id PK
@@ -507,68 +595,56 @@ erDiagram
         integer bom_item_id FK
         integer replacement_quantity
         tinyint_1_ requires_material_receipt
-        tinyint_1_ two_party_handover
-        datetime material_approved_at
-    }
-    work_transfer_events {
-        integer id PK
-        integer work_transfer_id FK
-        integer actor_id FK
-        varchar action
-        numeric quantity
-        text notes
-        datetime created_at
-        datetime updated_at
-    }
-    work_transfers {
-        integer id PK
-        varchar number
-        integer work_order_id FK
-        integer material_requirement_id FK
-        integer material_addition_id FK
-        varchar kind
-        numeric quantity
-        numeric received
-        numeric resolved
-        integer created_by FK
-        integer sent_by FK
-        datetime sent_at
-        datetime cancelled_at
-        datetime created_at
-        datetime updated_at
     }
     users ||--o{ agreements : "created_by"
     orders ||--o{ agreements : "order_id"
     users ||--o{ audit_events : "user_id"
     items ||--o{ boms : "material_id"
     items ||--o{ boms : "item_id"
+    users |o--o{ interdivision_notifications : "actor_id"
+    users ||--o{ interdivision_notifications : "user_id"
     suppliers |o--o{ items : "supplier_id"
     users ||--o{ material_additions : "created_by"
     qc_submissions |o--o{ material_additions : "qc_submission_id"
     stages ||--o{ material_additions : "stage_id"
     material_requirements ||--o{ material_additions : "material_requirement_id"
+    users |o--o{ material_deliveries : "cancelled_by"
+    users |o--o{ material_deliveries : "dispatched_by"
+    users ||--o{ material_deliveries : "created_by"
+    users ||--o{ material_deliveries : "assigned_to"
+    material_additions |o--o{ material_delivery_items : "material_addition_id"
+    material_requirements ||--o{ material_delivery_items : "material_requirement_id"
+    work_orders ||--o{ material_delivery_items : "work_order_id"
+    material_deliveries ||--o{ material_delivery_items : "material_delivery_id"
     items ||--o{ material_requirements : "item_id"
     work_orders ||--o{ material_requirements : "work_order_id"
-    material_additions |o--o{ material_transfer_lines : "material_addition_id"
-    material_requirements ||--o{ material_transfer_lines : "material_requirement_id"
+    material_requirements ||--o{ material_return_lines : "material_requirement_id"
+    material_returns ||--o{ material_return_lines : "material_return_id"
+    users ||--o{ material_return_receipts : "received_by"
+    material_return_lines ||--o{ material_return_receipts : "material_return_line_id"
+    users |o--o{ material_returns : "cancelled_by"
+    users ||--o{ material_returns : "created_by"
+    work_orders ||--o{ material_returns : "work_order_id"
+    users |o--o{ material_transfer_lines : "discrepancy_resolved_by"
     material_transfers ||--o{ material_transfer_lines : "material_transfer_id"
+    material_requirements ||--o{ material_transfer_lines : "material_requirement_id"
+    material_additions |o--o{ material_transfer_lines : "material_addition_id"
     users ||--o{ material_transfer_receipts : "received_by"
     material_transfer_lines ||--o{ material_transfer_receipts : "material_transfer_line_id"
-    users |o--o{ material_transfers : "cancelled_by"
-    work_orders ||--o{ material_transfers : "work_order_id"
-    users ||--o{ material_transfers : "created_by"
+    material_deliveries |o--o{ material_transfers : "material_delivery_id"
     users |o--o{ material_transfers : "issued_by"
+    users ||--o{ material_transfers : "created_by"
+    work_orders ||--o{ material_transfers : "work_order_id"
+    users |o--o{ material_transfers : "cancelled_by"
     users ||--o{ operations : "user_id"
-    users ||--o{ order_design_drafts : "created_by"
-    orders ||--o{ order_design_drafts : "order_id"
     items ||--o{ order_lines : "item_id"
     orders ||--o{ order_lines : "order_id"
     users |o--o{ order_revisions : "decided_by"
     users ||--o{ order_revisions : "requested_by"
     orders ||--o{ order_revisions : "order_id"
-    items |o--o{ orders : "produk_acuan_id"
-    customers ||--o{ orders : "customer_id"
     users ||--o{ orders : "created_by"
+    customers ||--o{ orders : "customer_id"
+    items |o--o{ orders : "produk_acuan_id"
     users ||--o{ output_handovers : "created_by"
     work_orders ||--o{ output_handovers : "work_order_id"
     users ||--o{ output_receipts : "received_by"
@@ -576,8 +652,6 @@ erDiagram
     users |o--o{ payments : "verified_by"
     users ||--o{ payments : "created_by"
     orders ||--o{ payments : "order_id"
-    users ||--o{ pickup_authorizations : "created_by"
-    orders ||--o{ pickup_authorizations : "order_id"
     price_proposals |o--o{ price_proposals : "source_proposal_id"
     items |o--o{ price_proposals : "item_id"
     users ||--o{ price_proposals : "created_by"
@@ -603,18 +677,20 @@ erDiagram
     stages ||--o{ qc_submissions : "stage_id"
     items ||--o{ reservations : "item_id"
     order_lines ||--o| reservations : "order_line_id"
-    users |o--o{ schedule_slots : "confirmed_by"
-    users ||--o{ schedule_slots : "created_by"
-    work_orders |o--o| schedule_slots : "work_order_id"
-    production_requests |o--o{ schedule_slots : "production_request_id"
-    orders |o--o{ schedule_slots : "order_id"
+    work_orders |o--o{ schedule_allocations : "work_order_id"
+    schedule_slots ||--o{ schedule_allocations : "schedule_slot_id"
+    users |o--o{ schedule_slots : "rescheduled_by"
     schedule_resources ||--o{ schedule_slots : "schedule_resource_id"
+    orders |o--o{ schedule_slots : "order_id"
+    production_requests |o--o{ schedule_slots : "production_request_id"
+    work_orders |o--o| schedule_slots : "work_order_id"
+    users ||--o{ schedule_slots : "created_by"
+    users |o--o{ schedule_slots : "confirmed_by"
     order_lines ||--o{ shipment_lines : "order_line_id"
     shipments ||--o{ shipment_lines : "shipment_id"
-    pickup_authorizations |o--o{ shipments : "pickup_authorization_id"
-    users ||--o{ shipments : "created_by"
-    orders ||--o{ shipments : "order_id"
     users |o--o{ shipments : "dikonfirmasi_oleh"
+    orders ||--o{ shipments : "order_id"
+    users ||--o{ shipments : "created_by"
     work_orders ||--o{ stages : "work_order_id"
     users ||--o{ stock_movements : "created_by"
     items ||--o{ stock_movements : "item_id"
@@ -623,10 +699,3 @@ erDiagram
     agreements |o--o{ work_orders : "agreement_id"
     users ||--o{ work_orders : "operator_id"
     users ||--o{ work_orders : "created_by"
-    users ||--o{ work_transfer_events : "actor_id"
-    work_transfers ||--o{ work_transfer_events : "work_transfer_id"
-    users |o--o{ work_transfers : "sent_by"
-    users ||--o{ work_transfers : "created_by"
-    material_additions |o--o{ work_transfers : "material_addition_id"
-    material_requirements |o--o{ work_transfers : "material_requirement_id"
-    work_orders ||--o{ work_transfers : "work_order_id"

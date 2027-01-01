@@ -9,6 +9,11 @@ class QcSubmission extends Record
         return $this->belongsTo(Stage::class);
     }
 
+    public function submitter()
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
     public function inspections()
     {
         return $this->hasMany(QcInspection::class);

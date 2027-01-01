@@ -8,12 +8,17 @@
         body { margin: 0; color: #233a31; font: 11pt 'DejaVu Sans', sans-serif; }
         .sheet { page-break-after: always; }
         .sheet:last-child { page-break-after: auto; }
-        .brand { width: 100%; border-bottom: 3pt solid #245443; padding-bottom: 4mm; margin-bottom: 6mm; }
-        .brand td { border: 0; vertical-align: middle; }
-        .logo { width: 14mm; height: 14mm; margin-right: 4mm; }
-        h1 { font-size: 21pt; margin: 0 0 2mm; }
-        .company { font-weight: bold; color: #245443; }
-        .address { font-size: 9pt; margin: 1mm 0; color: #52635a; }
+        .letterhead { border-bottom: 2px solid #245443; padding-bottom: 4mm; margin-bottom: 6mm; }
+        .letterhead-table { width: 100%; border-collapse: collapse; margin: 0; }
+        .letterhead-table td { border: 0; padding: 0; vertical-align: middle; }
+        .letterhead-logo-cell { width: 18mm; padding-right: 4mm; }
+        .document-logo { display: block; height: 15mm; width: auto; max-width: 17mm; }
+        .letterhead-company-cell { padding-right: 4mm; }
+        .letterhead-doc-cell { text-align: right; width: 38%; }
+        .company { font-size: 13pt; font-weight: bold; color: #245443; }
+        .doc-type { font-size: 15pt; font-weight: bold; color: #233a31; text-transform: uppercase; }
+        .doc-number { font-size: 9pt; color: #52635a; margin-top: 1mm; }
+        .address { font-size: 8.5pt; margin: 1mm 0 0; color: #52635a; }
         .products { width: 100%; border-spacing: 3mm; table-layout: fixed; }
         .products td { width: 50%; padding: 3mm; vertical-align: top; border: 1px solid #dce3eb; word-wrap: break-word; }
         .products tr { page-break-inside: avoid; }
@@ -31,12 +36,13 @@
 <body>
 @foreach($pages as $page)
     <section class="sheet">
-        <table class="brand"><tr><td style="width:18mm"><img class="logo" src="{{ $logo }}" alt=""></td><td>
-            <h1>Katalog produk</h1><div class="company">{{ $company }}</div>
-            @if($address)<p class="address">{{ $address }}</p>@endif
-            <p class="address">{{ today()->translatedFormat('d F Y') }}</p>
-            @if(config('app.demo_mode'))<p class="address">Stok dan harga simulasi · Sumber katalog Tas Kain Murah</p>@endif
-        </td></tr></table>
+        @include('documents.letterhead', [
+            'logoUri' => $logo,
+            'companyName' => $company,
+            'companyAddress' => $address,
+            'docTitle' => 'Katalog produk',
+            'docNumber' => today()->translatedFormat('d F Y'),
+        ])
         <table class="products">
             @foreach($page->chunk(2) as $row)
                 <tr>

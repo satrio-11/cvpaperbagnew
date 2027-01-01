@@ -10,6 +10,8 @@ class ShippingTerms
 
     public const METHODS = ['pickup' => 'Diambil sendiri', 'delivery' => 'Diantar perusahaan', 'expedition' => 'Jasa ekspedisi'];
 
+    public const ACTIVE_METHODS = ['pickup' => 'Diambil sendiri', 'delivery' => 'Diantar perusahaan'];
+
     public const DEFAULTS = [
         'antar_aktif' => true,
         'ekspedisi_aktif' => true,
@@ -31,7 +33,7 @@ class ShippingTerms
         $policy = self::policy();
         $method = $data['delivery_method'];
         $fee = (int) ($data['ongkos_kirim'] ?? 0);
-        if (! isset(self::METHODS[$method])) {
+        if (! isset(self::ACTIVE_METHODS[$method])) {
             throw ValidationException::withMessages(['delivery_method' => 'Pilih metode penyerahan yang tersedia.']);
         }
         if ($fee < 0) {
@@ -41,21 +43,17 @@ class ShippingTerms
             $payment = 'ambil_sendiri';
             $fee = 0;
         } else {
-            if (! $policy[$method === 'delivery' ? 'antar_aktif' : 'ekspedisi_aktif']) {
+            if (! $policy['antar_aktif']) {
                 throw ValidationException::withMessages(['delivery_method' => 'Layanan pengiriman ini sedang nonaktif.']);
             }
             if (trim($address) === '') {
                 throw ValidationException::withMessages(['address' => 'Isi alamat tujuan pengiriman.']);
             }
-            $direct = $method === 'expedition' && ! empty($data['bayar_ekspedisi_langsung']);
-            if ($direct && ! $policy['boleh_bayar_langsung']) {
-                throw ValidationException::withMessages(['bayar_ekspedisi_langsung' => 'Ongkir ekspedisi harus dibayar melalui perusahaan.']);
-            }
             $free = $policy['gratis_ongkir'] && $subtotal >= $policy['minimum_belanja_gratis'];
-            $payment = $direct ? 'langsung_ekspedisi' : ($free ? 'gratis' : 'bersama_pelunasan');
-            if ($direct || $free) {
+            $payment = $free ? 'gratis' : 'bersama_pelunasan';
+            if ($free) {
                 $fee = 0;
-            } elseif ($method === 'delivery' && $fee < $policy['minimum_antar']) {
+            } elseif ($fee < $policy['minimum_antar']) {
                 throw ValidationException::withMessages(['ongkos_kirim' => 'Ongkos antar perusahaan minimal '.Format::money($policy['minimum_antar']).'.']);
             }
         }

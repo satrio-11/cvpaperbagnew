@@ -2,63 +2,108 @@
 @section('title','Pemeriksaan QC')
 
 @section('content')
+@php
+    $totalPendingPcs = (int) $queue->getCollection()->sum(fn ($s) => max(0, (int) $s->quantity - (int) $s->reviewed));
+@endphp
 <div class="page-heading">
     <div>
-        <h1>Pemeriksaan mutu</h1>
-        <p>QC pada setoran finishing pelipat, setoran finishing penali, dan sebelum packing. Periksa juga pengajuan ulang hasil perbaikan.</p>
+        <h1>Pemeriksaan QC</h1>
+        <p>Antrean hasil produksi yang benar-benar diajukan Operator sesuai tahapan produk.</p>
     </div>
-    <div class="heading-actions"><span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan menunggu</span>
-        <a class="btn btn-outline" href="{{ route('quality.index',['history'=>1]) }}">Riwayat pemeriksaan</a>
+    <div class="heading-actions">
+        <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan · {{ number_format($totalPendingPcs, 0, ',', '.') }} pcs</span>
+        <a class="btn btn-outline" href="{{ route('quality.index', ['history' => 1]) }}">Riwayat QC</a>
     </div>
 </div>
-<div class="work-list">
-    @forelse($queue as $submission)
-        @php($stage = $submission->stage)
-        @php($work = $stage->workOrder)
-        <section class="form-panel">
-            <div class="work-card-top">
-                <div>
-                    <a class="document-link" href="{{ route('production.show',$work) }}#tahap-{{ $stage->id }}">{{ $work->number }}</a>
-                    <h3 class="section-gap">{{ $stage->name }} · {{ $work->productionRequest->item->name }}</h3>
-                    <p class="subtext">{{ $submission->parent_id ? 'QC ulang perbaikan #'.$submission->parent_id : 'Pengajuan awal' }} · {{ $work->operator->name }} · {{ $submission->created_at->format('d/m/Y H:i') }}</p>
-                </div>
-                <x-badge :value="($submission->quantity - $submission->reviewed).' pcs belum diperiksa'" tone="yellow"/>
-            </div>
-            <div class="inline-note section-gap">
-                <strong>Standar mutu</strong><br>{{ $work->quality_standard }}<br>
-                <strong>Catatan Operator</strong><br>{{ $submission->notes }}
-            </div>
-            <div class="section-gap">@include('production.quality-form', ['fromQueue' => true])</div>
-        </section>
-    @empty
-        <section class="panel">
-            <x-empty title="Antrean QC kosong" description="Hasil akan masuk setelah Operator memilih Kirim hasil ke QC pada tahap SPK." icon="check"/>
-        </section>
-    @endforelse
-</div>
-{{ $queue->links() }}
 
-@if($waiting)
-    <section class="panel section-gap">
-        <div class="panel-header"><div>
-            <h2>Menunggu hasil dari Operator</h2>
-            <p>SPK siap dikerjakan dengan tahap yang masih bisa dikirim ke QC.</p>
-        </div></div>
+<section class="panel">
+    <div class="panel-header">
+        <div>
+            <h2>Antrean pemeriksaan aktif</h2>
+            <p>Pilih <strong>Periksa</strong> untuk melihat detail mutu, mencetak lembar QC, dan mencatat hasil.</p>
+        </div>
+        <span class="count-pill">{{ $queue->total() }} pengajuan</span>
+    </div>
+    @if($queue->isNotEmpty())
         <div class="table-wrap">
-            <table>
-                <thead><tr><th>SPK</th><th>Tahap</th><th>Operator</th><th>Status</th></tr></thead>
+            <table class="qc-queue-table">
+                <thead>
+                    <tr>
+                        <th>Produk &amp; SPK</th>
+                        <th>Tahap pemeriksaan</th>
+                        <th>Operator pengaju</th>
+                        <th class="text-right">Sisa belum diperiksa</th>
+                        <th class="text-right">Tindakan</th>
+                    </tr>
+                </thead>
                 <tbody>
-                    @foreach($waiting as $stage)
+                    @foreach($queue as $submission)
+                        @php
+                            $stage = $submission->stage;
+                            $work = $stage->workOrder;
+                            $remaining = max(0, (int) $submission->quantity - (int) $submission->reviewed);
+                            $dialogId = 'inspect-queue-dialog-'.$submission->id;
+                        @endphp
                         <tr>
-                            <td><a class="document-link" href="{{ route('production.show',$stage->workOrder) }}#tahap-{{ $stage->id }}">{{ $stage->workOrder->number }}</a></td>
-                            <td>{{ $stage->name }}</td>
-                            <td>{{ $stage->workOrder->operator->name }}</td>
-                            <td>{{ $stage->started_at ? 'Hasil belum dikirim' : 'Tahap belum dimulai' }}</td>
+                            <td>
+                                <strong>{{ $work->productionRequest->item->name }}</strong>
+                                <span class="subtext"><a class="document-link" href="{{ route('production.show', $work) }}#tahap-{{ $stage->id }}">{{ $work->number }}</a> · {{ $work->productionRequest->type === 'custom' ? 'Custom' : 'Restock' }}</span>
+                            </td>
+                            <td>
+                                <strong>{{ $stage->name }}</strong>
+                                <span class="subtext">{{ $submission->parent_id ? 'Rework' : 'Pengajuan awal' }} · {{ $submission->created_at->format('d/m H:i') }}</span>
+                            </td>
+                            <td>{{ $submission->submitter?->name ?? $work->operator?->name ?? '—' }}</td>
+                            <td class="text-right tabular-nums">
+                                <x-badge :value="$remaining.' pcs belum diperiksa'" tone="yellow"/>
+                            </td>
+                            <td class="text-right">
+                                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="{{ $dialogId }}">Periksa</button>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-    </section>
-@endif
+        {{ $queue->links() }}
+    @else
+        <div class="panel-body">
+            <x-empty title="Antrean QC kosong" description="Hasil produksi muncul otomatis di sini setelah Operator mengajukan pemeriksaan QC." icon="check"/>
+        </div>
+    @endif
+</section>
+
+@foreach($queue as $submission)
+    @php
+        $stage = $submission->stage;
+        $work = $stage->workOrder;
+        $order = $work->productionRequest->orderLine?->order;
+        $dialogId = 'inspect-queue-dialog-'.$submission->id;
+    @endphp
+    <x-dialog :id="$dialogId" :title="'Pemeriksaan QC · '.$work->number.' · '.$stage->name" class="dialog-qc">
+        <div class="form-stack">
+            <details class="accordion">
+                <summary>Lihat standar mutu, catatan Operator @if($work->productionRequest->type === 'custom' && ($work->agreement || $order?->draft_design_path)) &amp; desain Custom @endif</summary>
+                <div class="accordion-content form-stack">
+                    <div class="inline-note">
+                        <strong>{{ $work->productionRequest->item->name }}</strong> · {{ $submission->parent_id ? 'QC ulang / Rework' : 'Pengajuan awal' }} · Operator: {{ $submission->submitter?->name ?? $work->operator?->name ?? '—' }}<br>
+                        <strong>Standar mutu:</strong> {{ $work->quality_standard }}
+                        @if($submission->notes)
+                            <br><strong>Catatan Operator:</strong> {{ $submission->notes }}
+                        @endif
+                    </div>
+                    @if($work->productionRequest->type === 'custom' && ($work->agreement || $order?->draft_design_path))
+                        @include('production.design-preview', [
+                            'agreement' => $work->agreement,
+                            'order' => $order,
+                            'compact' => true,
+                            'title' => 'Acuan desain Custom',
+                        ])
+                    @endif
+                </div>
+            </details>
+            @include('production.quality-form', ['fromQueue' => true, 'dialogId' => $dialogId])
+        </div>
+    </x-dialog>
+@endforeach
 @endsection

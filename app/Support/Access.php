@@ -5,7 +5,7 @@ namespace App\Support;
 class Access
 {
     public const REPORTS = ['sales' => 'Penjualan', 'payments' => 'Pembayaran & piutang', 'production' => 'Produksi',
-        'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pengadaan'];
+        'efficiency' => 'Efisiensi Produksi', 'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pengadaan'];
 
     public const ROLES = [
         'sales' => 'Admin Penjualan', 'leader' => 'Pimpinan', 'assistant' => 'Asisten Pimpinan',
@@ -16,28 +16,33 @@ class Access
 
     public const PERMISSIONS = [
         'transfers.view' => ['production', 'operator', 'warehouse', 'clerk'],
-        'schedule.view' => ['production', 'operator', 'warehouse', 'clerk', 'qc', 'leader', 'assistant'],
+        'transfers.discrepancy' => ['production', 'warehouse'],
+        'schedule.view' => ['production', 'operator', 'qc', 'leader', 'assistant'],
         'schedule.request' => ['production'],
         'workspace.search' => ['sales', 'production', 'operator', 'qc', 'warehouse', 'clerk'],
         'sales.view' => ['sales'],
         'catalog.view' => ['sales'],
         'sales.manage' => ['sales'], 'sales.private' => ['sales'],
-        'payments.view' => ['sales', 'assistant'],
+        'payments.view' => ['assistant'],
         'payments.verify' => ['sales'],
         'sales.fulfillment' => ['sales', 'warehouse', 'clerk'],
+        'sales.ship' => ['clerk'],
         'production.view' => ['production', 'operator', 'qc'],
         'production.print' => ['production', 'operator'],
         'production.manage' => ['production'], 'production.operate' => ['operator'],
         'quality.manage' => ['qc'], 'warehouse.view' => ['warehouse', 'clerk'],
-        'warehouse.manage' => ['warehouse'], 'warehouse.execute' => ['warehouse', 'clerk'],
+        'warehouse.manage' => ['warehouse'], 'warehouse.execute' => ['clerk'],
         'purchase.view' => ['warehouse', 'clerk', 'assistant'],
         'purchase.financial' => ['warehouse', 'assistant'],
         'purchase.request' => ['warehouse'], 'purchase.approve' => ['assistant'],
         'purchase.communicate' => ['assistant'],
-        'prices.manage' => ['assistant'],
-        'reports.view' => ['sales', 'leader', 'assistant', 'production', 'warehouse'],
+        'prices.view' => ['assistant', 'leader'],
+        'prices.propose' => ['assistant'],
+        'prices.decide' => ['leader'],
+        'pricing.policies' => ['assistant'],
+        'reports.view' => ['leader', 'assistant', 'production', 'warehouse'],
         'reports.all' => ['leader', 'assistant'],
-        'settings.manage' => ['admin'], 'products.manage' => ['admin'],
+        'settings.manage' => ['admin'], 'products.manage' => ['admin'], 'products.write' => ['admin', 'sales'],
     ];
 
     public static function allows(string $role, string $permission): bool
@@ -52,9 +57,8 @@ class Access
         }
 
         return match ($role) {
-            'sales' => ['sales', 'payments'],
             'warehouse' => ['warehouse', 'inventory', 'procurement'],
-            'production' => ['production'],
+            'production' => ['production', 'efficiency'],
             default => [],
         };
     }

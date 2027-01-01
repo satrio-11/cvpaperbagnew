@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Contoh Dokumen STH">
+  <rect width="640" height="420" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" rx="8"/>
+  <rect x="0" y="0" width="640" height="62" fill="#0f4c5c" rx="8"/>
+  <rect x="0" y="54" width="640" height="8" fill="#0f4c5c"/>
+  <text x="28" y="30" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">SERAH TERIMA HASIL PRODUKSI (STH)</text>
+  <text x="28" y="48" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11">Contoh dokumen penyerahan hasil lolos QC final ke Gudang barang jadi</text>
+  <text x="515" y="38" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">STH-2612-088</text>
+
+  <rect x="28" y="82" width="584" height="106" fill="#f8fafc" stroke="#e2e8f0" rx="6"/>
+  <text x="44" y="106" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">SPK-2612-021 · Paperbag Custom Kedai Kopi (Lolos QC Final)</text>
+  <text x="44" y="130" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="12">Jumlah diserahkan: 500 pcs · Kemasan: 10 ikat @ 50 pcs (Palet B2)</text>
+  <text x="44" y="152" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="11">Catatan fisik Gudang: Hitung ulang palet lengkap, siap alokasi pesanan SO-2612-8812.</text>
+  <text x="44" y="172" fill="#166534" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Stok bertambah resmi saat Petugas Gudang mencatat penerimaan fisik</text>
+
+  <rect x="28" y="212" width="280" height="170" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
+  <text x="168" y="236" text-anchor="middle" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">PENYERAH PRODUKSI</text>
+  <path d="M84 302 C108 270, 134 318, 166 284 C190 266, 212 312, 240 288" fill="none" stroke="#0f4c5c" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="68" y1="336" x2="268" y2="336" stroke="#cbd5e1"/>
+  <text x="168" y="358" text-anchor="middle" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Dimas Saputra · Operator</text>
+
+  <rect x="332" y="212" width="280" height="170" fill="#ffffff" stroke="#166534" stroke-width="1.5" rx="6"/>
+  <text x="472" y="236" text-anchor="middle" fill="#166534" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">PENERIMA GUDANG</text>
+  <path d="M388 302 C414 274, 444 326, 472 288 C494 272, 514 314, 546 290" fill="none" stroke="#166534" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="372" y1="336" x2="572" y2="336" stroke="#cbd5e1"/>
+  <text x="472" y="358" text-anchor="middle" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Fajar Hidayat · Gudang</text>
+</svg>

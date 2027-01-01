@@ -169,7 +169,7 @@ foreach ([1, 2] as $i) {
 $scheduleResults = race('schedule-worker', $db, $scheduleInputs, $production->id, $dir.'/schedule-go');
 $scheduleStatus = array_column($scheduleResults, 'out');
 sort($scheduleStatus);
-$schedulePassed = $scheduleStatus === ['scheduled', 'slot_blocked'] && ScheduleSlot::reservesCapacity()->count() === 1;
+$schedulePassed = $scheduleStatus === ['scheduled', 'slot_blocked'] && ScheduleSlot::count() === 1;
 
 $raceWork = $need->workOrders()->sole();
 (new Warehouse($head))->issueMaterial($raceWork->materials()->sole(), 15, (string) Str::uuid());

@@ -6,16 +6,33 @@ use Illuminate\Validation\ValidationException;
 
 final class OrderPricing
 {
-    // Keep rupiah exact in both PHP and the browser's order preview.
-    private const MAX_TOTAL = 9_007_199_254_740_991;
+    // Rupiah must remain exact in the browser and on the server.
+    public const MAX_TOTAL = 9_007_199_254_740_991;
 
-    public static function validateCustomPrice(mixed $price, int $tariff): int
+    public static function tariff(): int
     {
-        $minimum = max(1, self::percentageRoundedUp($tariff, 100 - (int) Settings::get('discount_percent', 5)));
-        $valid = is_int($price) || (is_string($price) && ctype_digit($price));
-        $amount = $valid ? filter_var($price, FILTER_VALIDATE_INT) : false;
+        return (int) Settings::get('custom_price', 4000);
+    }
+
+    public static function minimum(int $tariff): int
+    {
+        $percent = 100 - (int) Settings::get('discount_percent', 5);
+
+        return max(1, self::percentageRoundedUp($tariff, $percent));
+    }
+
+    public static function percentageRoundedUp(int $amount, int $percent): int
+    {
+        return intdiv($amount, 100) * $percent + intdiv(($amount % 100) * $percent + 99, 100);
+    }
+
+    public static function validatePrice(mixed $price, int $tariff): int
+    {
+        $minimum = self::minimum($tariff);
+        $amount = is_int($price) || (is_string($price) && ctype_digit($price))
+            ? filter_var($price, FILTER_VALIDATE_INT) : false;
         if ($amount === false || $amount < $minimum) {
-            throw ValidationException::withMessages(['unit_price' => 'Isi harga satuan dalam rupiah bulat, minimal '.Format::money($minimum).'.']);
+            throw ValidationException::withMessages(['unit_price' => 'Harga satuan minimal '.Format::money($minimum).' per pcs sesuai batas diskon.']);
         }
 
         return $amount;
@@ -29,10 +46,5 @@ final class OrderPricing
         }
 
         return $price * $quantity + $shipping;
-    }
-
-    public static function percentageRoundedUp(int $amount, int $percent): int
-    {
-        return intdiv($amount, 100) * $percent + intdiv(($amount % 100) * $percent + 99, 100);
     }
 }

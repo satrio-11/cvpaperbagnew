@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Contoh Lembar Kesepakatan dan Desain Custom">
+  <rect width="640" height="420" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" rx="8"/>
+  <rect x="0" y="0" width="640" height="62" fill="#182a42" rx="8"/>
+  <rect x="0" y="54" width="640" height="8" fill="#182a42"/>
+  <text x="28" y="30" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">LEMBAR PERSETUJUAN DESAIN &amp; SPESIFIKASI CUSTOM</text>
+  <text x="28" y="48" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11">Acuan teknis produksi dan persetujuan harga versi pesanan</text>
+
+  <rect x="28" y="84" width="330" height="218" fill="#f8fafc" stroke="#e2e8f0" rx="6"/>
+  <text x="44" y="108" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">SPESIFIKASI TEKNIS</text>
+  <text x="44" y="132" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Kedai Kopi Nusantara · Versi 1</text>
+  <text x="44" y="156" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="11">Bahan: Kraft Paper 150 gsm</text>
+  <text x="44" y="176" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="11">Ukuran: 25 x 12 x 32 cm</text>
+  <text x="44" y="196" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="11">Cetakan: Sablon 1 warna · Tali kertas pilin</text>
+  <text x="44" y="216" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="11">Finishing: Lipat lem standar · Tanpa laminasi</text>
+  <text x="44" y="246" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="700">Target: 500 pcs · Harga: Rp 4.000/pcs</text>
+  <text x="44" y="268" fill="#166534" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Disepakati pelanggan melalui persetujuan tertulis</text>
+
+  <rect x="376" y="84" width="236" height="218" fill="#f7f5ef" stroke="#cbd5e1" rx="6"/>
+  <text x="494" y="106" text-anchor="middle" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">MOCKUP DESAIN CETAK</text>
+  <path d="M466 146 C466 126, 522 126, 522 146" fill="none" stroke="#182a42" stroke-width="3"/>
+  <rect x="434" y="146" width="120" height="132" fill="#d7b264" stroke="#182a42" stroke-width="2" rx="4"/>
+  <circle cx="494" cy="204" r="26" fill="#182a42"/>
+  <text x="494" y="208" text-anchor="middle" fill="#f7f5ef" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">KOPI</text>
+  <text x="494" y="256" text-anchor="middle" fill="#182a42" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">NUSANTARA</text>
+
+  <rect x="28" y="318" width="584" height="78" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
+  <text x="44" y="342" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">PERSETUJUAN DUA PIHAK</text>
+  <text x="44" y="366" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11">Petugas Penjualan: Nadia Putri</text>
+  <text x="360" y="366" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11">Pelanggan: Kedai Kopi Nusantara (Disetujui)</text>
+</svg>

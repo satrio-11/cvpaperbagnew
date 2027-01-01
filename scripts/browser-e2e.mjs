@@ -1,6 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {Browser} from './browser-client.mjs';
-import {scheduleCustom,acceptMaterials,proposeOutput} from './browser-integration-helpers.mjs';
+import {scheduleCustom,acceptMaterials,proposeOutput} from './browser-affa-helpers.mjs';
 const fixture=JSON.parse(await readFile('artifacts/browser-fixture.json','utf8'));
 const b=new Browser(process.env.BROWSER_BASE_URL||'http://127.0.0.1:8010');
 const checks=[];
@@ -81,7 +81,7 @@ try{await b.start();await b.login('sales');
   await b.login('sales');const exception=await order('ready','E2E Bukti dan Refund',25);
   await payment(exception.path,62500,'pending');
   if(await b.eval('[...document.forms].some(f=>f.action.endsWith("/confirm"))'))throw new Error('Pending receipt authorized Ready Stock');
-  await b.go('/penjualan/pembayaran?status=pending&q='+encodeURIComponent(exception.number));
+  await b.go(exception.path);
   await b.submit(await findAction('/penjualan/pembayaran/','/verifikasi'),{},'accept');
   await b.go(exception.path);await b.submit(exception.path+'/cancel',{reason:'Pembatalan simulasi sebelum barang diserahkan.'});
   await b.submit(exception.path+'/payment',{amount:62500,method:'cash',reference:'E2E-REFUND-1',notes:'Uang simulasi dikembalikan kepada pelanggan.'},'received');

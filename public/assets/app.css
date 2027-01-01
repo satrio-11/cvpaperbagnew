@@ -350,7 +350,15 @@ th { font-size: 12px; }
     gap: 8px;
 }
 
-.catalog-export-selection select { width: min(100%, 480px); }
+.catalog-export-selection { grid-template-columns: minmax(0, 1fr); width: 100%; }
+#catalog-search, #catalog-ids { width: 100%; }
+#catalog-ids { max-height: min(32vh, 280px); overflow-y: auto; border: 1px solid #dce4ee; border-radius: 8px; }
+.catalog-choice:not([hidden]) { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.catalog-choice input { width: 18px; height: 18px; flex: none; accent-color: #243652; }
+.catalog-choice:hover, .catalog-choice:focus-within { background: #f4f7fa; }
+.catalog-choice:has(:checked) { background: #e7f0fc; color: #19395f; }
+#catalog-ids .muted { padding: 12px; }
+.catalog-export-selection button:disabled { opacity: .55; cursor: default; }
 .catalog-grid { margin-top: 18px; }
 
 @media (max-width: 760px) {

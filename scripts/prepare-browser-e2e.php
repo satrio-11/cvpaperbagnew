@@ -37,11 +37,19 @@ $spec = ['material' => 'Kraft Paper', 'grammage' => 150, 'dimensions' => '25 × 
 $product = Item::create(['code' => 'E2E-PROD', 'name' => 'E2E Paperbag Kraft', 'kind' => 'product', 'unit' => 'pcs',
     'price' => 2500, 'minimum' => 120, 'target' => 200, 'spesifikasi_bom' => $spec]);
 $material = Item::create(['code' => 'E2E-KRAFT', 'name' => 'E2E Kraft 150 gsm', 'kind' => 'material', 'unit' => 'lembar', 'minimum' => 220, 'target' => 1000]);
-DB::transaction(function () use ($leader, $product, $material) {
+$stock = Item::create(['code' => 'KS-STOK', 'name' => 'Uji Paperbag Siap Jual', 'kind' => 'product', 'unit' => 'pcs',
+    'price' => 2500, 'minimum' => 30, 'target' => 200]);
+$restock = Item::create(['code' => 'KS-RESTOCK', 'name' => 'Uji Paperbag Restock', 'kind' => 'product', 'unit' => 'pcs',
+    'price' => 2500, 'minimum' => 500, 'target' => 800]);
+$supply = Item::create(['code' => 'KS-BAHAN', 'name' => 'Uji Kertas Restock', 'kind' => 'material', 'unit' => 'lembar',
+    'minimum' => 100, 'target' => 200, 'supplier_id' => Supplier::first()->id]);
+DB::transaction(function () use ($leader, $product, $material, $stock) {
     Ledger::move($leader, $product, 200, 'Saldo awal', 'E2E', 'e2e-open-product');
     Ledger::move($leader, $material, 300, 'Saldo awal', 'E2E', 'e2e-open-material');
+    Ledger::move($leader, $stock, 200, 'Saldo awal', 'KS', 'ks-open-product');
 });
 Bom::create(['item_id' => $product->id, 'material_id' => $material->id, 'per_unit' => 1.04]);
+$restock->bom()->create(['material_id' => $supply->id, 'per_unit' => 0.5, 'cadangan_persen' => 5, 'catatan' => 'Dua potong bersih per lembar.']);
 $fixture = ['database' => $db, 'product_id' => $product->id, 'material_id' => $material->id, 'customer_id' => Customer::first()->id, 'supplier_id' => Supplier::first()->id,
     'operator_id' => User::where('role', 'operator')->first()->id, 'proof' => $dir.'/private/demo/agreement-2.png', 'design' => $dir.'/private/demo/design-2.png',
     'private_storage' => $dir.'/private',

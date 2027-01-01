@@ -2,6 +2,7 @@
 
 return [
     'demo_mode' => env('DEMO_MODE', false),
+    'expo_quick_login' => env('EXPO_QUICK_LOGIN', false),
 
     /*
     |--------------------------------------------------------------------------

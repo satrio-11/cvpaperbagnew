@@ -18,24 +18,6 @@ class Order extends Record
         return $this->belongsTo(Customer::class);
     }
 
-    public function getBuyerNameAttribute(): string
-    {
-        $snapshot = trim((string) $this->customer_name);
-
-        return $snapshot !== '' ? $snapshot : (string) $this->customer?->name;
-    }
-
-    public function getCanConvertToReadyAttribute(): bool
-    {
-        return $this->type === 'custom' && $this->status === 'draft'
-            && $this->agreements->isEmpty() && $this->payments->isEmpty();
-    }
-
-    public function designDrafts()
-    {
-        return $this->hasMany(OrderDesignDraft::class);
-    }
-
     public function lines()
     {
         return $this->hasMany(OrderLine::class)->where('active', true);
@@ -66,6 +48,27 @@ class Order extends Record
         return (int) $this->revisions()->where('proposal->jenis', 'pengiriman')->max('id');
     }
 
+    /**
+     * Initial customer design references (distinct from agreed final design).
+     *
+     * @return array{files: array<int, array<string, mixed>>, notes: ?string}
+     */
+    public function designReferences(): array
+    {
+        $event = AuditEvent::query()
+            ->where('subject_type', 'order')
+            ->where('subject_id', $this->id)
+            ->where('action', 'Referensi desain awal dicatat')
+            ->latest('id')
+            ->first();
+
+        $data = is_array($event?->data) ? $event->data : [];
+        $files = array_values(array_filter($data['files'] ?? [], fn ($file) => is_array($file) && ! empty($file['path'])));
+        $notes = isset($data['notes']) && trim((string) $data['notes']) !== '' ? (string) $data['notes'] : null;
+
+        return ['files' => $files, 'notes' => $notes];
+    }
+
     public function canIssuePickupAuthorization(): bool
     {
         return $this->delivery_method === 'pickup' && $this->status === 'confirmed'
@@ -85,22 +88,6 @@ class Order extends Record
     public function shipments()
     {
         return $this->hasMany(Shipment::class);
-    }
-
-    public function pickupAuthorizations()
-    {
-        return $this->hasMany(PickupAuthorization::class);
-    }
-
-    public function getCurrentPickupAttribute(): ?PickupAuthorization
-    {
-        return $this->pickupAuthorizations->where('order_version', $this->version)->whereNull('voided_at')->sortByDesc('id')->first();
-    }
-
-    public function getCanAuthorizePickupAttribute(): bool
-    {
-        return $this->delivery_method === 'pickup' && $this->status === 'confirmed'
-            && $this->outstanding === 0 && $this->available_to_ship > 0;
     }
 
     public function referenceProduct()
@@ -128,6 +115,69 @@ class Order extends Record
     public function getDeliveryLabelAttribute(): string
     {
         return ShippingTerms::METHODS[$this->delivery_method] ?? $this->delivery_method;
+    }
+
+    public function getDateLabelAttribute(): string
+    {
+        if ($this->type === 'custom') {
+            return 'Target selesai';
+        }
+
+        return match ($this->delivery_method) {
+            'delivery' => 'Rencana pengiriman',
+            'pickup' => 'Rencana pengambilan',
+            default => 'Rencana penyerahan',
+        };
+    }
+
+    /**
+     * Estimate availability from production schedule/SPK for Ready Stock waiting restock.
+     *
+     * @return array{date: \Illuminate\Support\Carbon, source: string, label: string}|null
+     */
+    public function restockEstimate(): ?array
+    {
+        if ($this->type !== 'ready') {
+            return null;
+        }
+        $itemIds = $this->lines->pluck('item_id')->filter()->values();
+        if ($itemIds->isEmpty()) {
+            return null;
+        }
+        $reqIds = ProductionRequest::query()
+            ->where('type', 'restock')
+            ->whereIn('item_id', $itemIds)
+            ->pluck('id');
+        if ($reqIds->isEmpty()) {
+            return null;
+        }
+
+        $slotEnd = ScheduleSlot::query()
+            ->whereIn('production_request_id', $reqIds)
+            ->where('status', 'confirmed')
+            ->whereDoesntHave('workOrder', fn ($q) => $q->where('status', 'closed'))
+            ->max('end_date');
+        if ($slotEnd) {
+            return [
+                'date' => \Illuminate\Support\Carbon::parse($slotEnd),
+                'source' => 'schedule',
+                'label' => 'Estimasi jadwal produksi',
+            ];
+        }
+
+        $workDue = WorkOrder::query()
+            ->whereIn('production_request_id', $reqIds)
+            ->where('status', '!=', 'closed')
+            ->max('due_date');
+        if ($workDue) {
+            return [
+                'date' => \Illuminate\Support\Carbon::parse($workDue),
+                'source' => 'spk',
+                'label' => 'Estimasi SPK restock',
+            ];
+        }
+
+        return null;
     }
 
     public function getShippingPaymentLabelAttribute(): ?string
@@ -198,7 +248,7 @@ class Order extends Record
 
     public function getConfirmationAmountAttribute(): int
     {
-        return $this->type === 'ready' ? (int) $this->total : OrderPricing::percentageRoundedUp($this->subtotal_produk, (int) $this->deposit_percent);
+        return $this->type === 'ready' ? (int) $this->total : OrderPricing::percentageRoundedUp($this->subtotal_produk, $this->deposit_percent);
     }
 
     public function getLabelAttribute(): string

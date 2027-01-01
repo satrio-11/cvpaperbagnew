@@ -54,4 +54,24 @@ abstract class Operation
     {
         return $prefix.'-'.now()->format('ym').'-'.Str::upper(Str::random(5));
     }
+
+    public static function sequentialNumber(string $prefix, string $table): string
+    {
+        $stem = $prefix.'-'.now()->format('ym').'-';
+        $pattern = '/^'.preg_quote($stem, '/').'(\d{4,})$/';
+        $max = DB::table($table)
+            ->where('number', 'like', $stem.'%')
+            ->pluck('number')
+            ->reduce(function (int $carry, string $num) use ($pattern): int {
+                return preg_match($pattern, $num, $m) ? max($carry, (int) $m[1]) : $carry;
+            }, 0);
+
+        $seq = $max + 1;
+        do {
+            $candidate = $stem.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+            $seq++;
+        } while (DB::table($table)->where('number', $candidate)->exists());
+
+        return $candidate;
+    }
 }

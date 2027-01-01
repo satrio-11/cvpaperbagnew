@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Contoh Dokumen STB">
+  <rect width="640" height="420" fill="#f4f6f3"/>
+  <rect x="14" y="14" width="612" height="392" fill="#ffffff" stroke="#dbe3dd" stroke-width="1.5" rx="6"/>
+
+  <!-- Kop CV Paperbag Abadi seragam dengan SPK & STB -->
+  <circle cx="52" cy="46" r="18" fill="#eef3eb" stroke="#245443" stroke-width="1.5"/>
+  <polygon points="52,35 42,54 62,54" fill="none" stroke="#245443" stroke-width="1.8"/>
+  <text x="80" y="44" fill="#245443" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">CV Paperbag Abadi</text>
+  <text x="80" y="59" fill="#4e5f56" font-family="Segoe UI, Arial, sans-serif" font-size="9.5">Jl. Industri Kemasan No. 18, Jakarta Timur</text>
+
+  <text x="604" y="42" text-anchor="end" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">SERAH TERIMA BAHAN (STB)</text>
+  <text x="604" y="57" text-anchor="end" fill="#4e5f56" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">STB-2612-104</text>
+  <line x1="34" y1="74" x2="606" y2="74" stroke="#245443" stroke-width="2"/>
+
+  <!-- Meta 2 kolom -->
+  <text x="34" y="94" fill="#6c7c73" font-family="Segoe UI, Arial, sans-serif" font-size="8.5" font-weight="700">PENERIMA PRODUKSI</text>
+  <text x="34" y="109" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Dimas Saputra</text>
+  <text x="34" y="123" fill="#4e5f56" font-family="Segoe UI, Arial, sans-serif" font-size="9.5">SPK-2612-021 · Paperbag Kraft 20x8x25</text>
+
+  <text x="604" y="94" text-anchor="end" fill="#6c7c73" font-family="Segoe UI, Arial, sans-serif" font-size="8.5" font-weight="700">PENYERAH GUDANG</text>
+  <text x="604" y="109" text-anchor="end" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">Fajar Hidayat</text>
+  <text x="604" y="123" text-anchor="end" fill="#4e5f56" font-family="Segoe UI, Arial, sans-serif" font-size="9.5">Gudang Bahan Baku → Meja Produksi</text>
+
+  <!-- Tabel bahan -->
+  <rect x="34" y="138" width="572" height="28" fill="#eef3eb"/>
+  <line x1="34" y1="166" x2="606" y2="166" stroke="#c2d0c7"/>
+  <text x="46" y="156" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700">BAHAN BAKU</text>
+  <text x="340" y="156" text-anchor="end" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700">KELUAR</text>
+  <text x="465" y="156" text-anchor="end" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700">DITERIMA</text>
+  <text x="594" y="156" text-anchor="end" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700">TRANSIT</text>
+
+  <text x="46" y="190" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Kertas Kraft 150 gsm (lembar)</text>
+  <text x="340" y="190" text-anchor="end" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">520 lembar</text>
+  <text x="465" y="190" text-anchor="end" fill="#245443" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">520 lembar</text>
+  <text x="594" y="190" text-anchor="end" fill="#4e5f56" font-family="Segoe UI, Arial, sans-serif" font-size="11">0 lembar</text>
+  <line x1="34" y1="204" x2="606" y2="204" stroke="#dbe3dd"/>
+
+  <!-- Note bar -->
+  <rect x="34" y="216" width="572" height="28" fill="#f3f7f1"/>
+  <rect x="34" y="216" width="3" height="28" fill="#245443"/>
+  <text x="48" y="234" fill="#3f5248" font-family="Segoe UI, Arial, sans-serif" font-size="9.5">Fisik bahan baku telah diperiksa dan diserahterimakan antara Gudang dan Produksi.</text>
+
+  <!-- 2 kotak tanda tangan -->
+  <rect x="34" y="258" width="278" height="24" fill="#eef3eb" stroke="#dbe3dd"/>
+  <rect x="34" y="282" width="278" height="96" fill="#ffffff" stroke="#dbe3dd"/>
+  <text x="48" y="274" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700">Penyerah Gudang</text>
+  <path d="M104 328 C124 298, 146 336, 174 306 C194 292, 214 328, 240 310" fill="none" stroke="#204a3b" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="48" y1="352" x2="298" y2="352" stroke="#c2d0c7"/>
+  <text x="48" y="368" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">Fajar Hidayat</text>
+
+  <rect x="328" y="258" width="278" height="24" fill="#eef3eb" stroke="#dbe3dd"/>
+  <rect x="328" y="282" width="278" height="96" fill="#ffffff" stroke="#dbe3dd"/>
+  <text x="342" y="274" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700">Penerima Produksi</text>
+  <path d="M398 326 C418 296, 444 338, 470 304 C490 290, 510 326, 538 306" fill="none" stroke="#204a3b" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="342" y1="352" x2="592" y2="352" stroke="#c2d0c7"/>
+  <text x="342" y="368" fill="#1c3129" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">Dimas Saputra</text>
+</svg>

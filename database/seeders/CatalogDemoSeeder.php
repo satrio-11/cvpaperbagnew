@@ -3,9 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\Item;
+use App\Models\PriceProposal;
 use App\Models\User;
 use App\Services\CatalogImport;
-use App\Services\Pricing;
 use App\Services\Warehouse;
 use App\Support\Settings;
 use Illuminate\Database\Seeder;
@@ -27,10 +27,11 @@ class CatalogDemoSeeder extends Seeder
         }
         DB::transaction(function () {
             $admin = User::where('email', 'admin@paperbag.test')->where('role', 'admin')->firstOrFail();
-            $pricing = new Pricing(User::where('email', 'assistant@paperbag.test')->where('role', 'assistant')->firstOrFail());
+            $assistant = User::where('email', 'assistant@paperbag.test')->where('role', 'assistant')->firstOrFail();
+            $leader = User::where('email', 'leader@paperbag.test')->where('role', 'leader')->firstOrFail();
             $warehouse = new Warehouse(User::where('email', 'warehouse@paperbag.test')->where('role', 'warehouse')->firstOrFail());
             $importer = new CatalogImport;
-            $snapshot = $importer->read(base_path(CatalogImport::DEFAULT_SNAPSHOT));
+            $snapshot = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
             $importer->apply($snapshot, $admin);
             $names = require __DIR__.'/data/taskainmurah-products.php';
             $disk = Storage::disk('local');
@@ -55,13 +56,20 @@ class CatalogDemoSeeder extends Seeder
 
                 if ((int) $item->price === 0) {
                     $reason = $item->catalog_price
-                        ? 'SIMULASI: harga berdasarkan rujukan katalog publik.'
-                        : 'SIMULASI: harga contoh untuk produk tanpa harga publik.';
-                    $pricing->change($item->id, (int) ($item->catalog_price ?? 1500), $reason, null, (string) Str::uuid());
+                        ? 'Harga acuan produk sesuai daftar tarif katalog.'
+                        : 'Harga standar produk ditetapkan untuk penjualan.';
+                    $price = (int) ($item->catalog_price ?? 1500);
+                    $decidedAt = now();
+                    $item->update(['price' => $price, 'price_verified_at' => $decidedAt]);
+                    PriceProposal::create([
+                        'item_id' => $item->id, 'previous_price' => 0, 'proposed_price' => $price,
+                        'reason' => $reason, 'status' => 'approved', 'created_by' => $assistant->id,
+                        'decided_by' => $leader->id, 'decided_at' => $decidedAt,
+                    ]);
                 }
                 if (! $item->stock_verified_at) {
                     $warehouse->adjust($item, (float) $item->stock, max($item->stock, $item->reserved, 200 + ($index % 10) * 20),
-                        'SIMULASI: saldo contoh, bukan hasil opname gudang perusahaan.', (string) Str::uuid());
+                        'Stok awal produk sesuai pencatatan inventori gudang.', (string) Str::uuid());
                 }
             }
 

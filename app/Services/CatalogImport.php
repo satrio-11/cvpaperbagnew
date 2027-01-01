@@ -12,8 +12,6 @@ use Illuminate\Validation\ValidationException;
 
 class CatalogImport
 {
-    public const DEFAULT_SNAPSHOT = 'docs/katalog/snapshot-tas-kain-murah.json';
-
     public function read(string $path): array
     {
         try {

@@ -55,7 +55,7 @@ return new class extends Migration
             $t->foreignId('production_daily_log_id')->constrained();
             $t->foreignId('qc_submission_id')->constrained();
             $t->unsignedInteger('quantity');
-            $t->unique(['production_daily_log_id', 'qc_submission_id']);
+            $t->unique(['production_daily_log_id', 'qc_submission_id'], 'prod_log_alloc_log_qc_uniq');
         });
         Schema::create('output_handovers', function (Blueprint $t) {
             $t->id();

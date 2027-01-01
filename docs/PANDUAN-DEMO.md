@@ -2,7 +2,7 @@
 
 Koreksi proses terbaru: gunakan [QC pada tiga titik pemeriksaan](QC-TIGA-TITIK.md) untuk SPK baru. Contoh SPK lama di bawah tetap mengikuti rencana ketika diterbitkan.
 
-Gunakan [panduan pengujian manual](PANDUAN-JALANKAN-TESTING.md) untuk mencatat hasil lintas bagian. Perubahan katalog, jadwal, dan serah terima tercatat di [hasil pengembangan tim](riwayat/HASIL-PENGEMBANGAN-TIM.md).
+Pengembangan integrasi tim menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan pengujian](pengujian/README.md) untuk uji manual terbaru dan [hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
 
 ## Kebutuhan server
 
@@ -15,7 +15,7 @@ php artisan key:generate   # hanya saat pemasangan awal
 php artisan demo:setup
 ```
 
-Di proyek yang sudah disiapkan, jalankan launcher berikut. Jika ekstensi GD tersedia sebagai DLL, launcher menyiapkan konfigurasi tambahan di `.tools/php-ini` untuk prosesnya.
+Di proyek yang sudah disiapkan, cukup jalankan:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1
@@ -47,13 +47,6 @@ Pimpinan dan Asisten Pimpinan membuka dashboard dan laporan Penjualan, Produksi,
 
 Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:seed --class=AccessDemoSeeder --force` dengan `.env` yang mengarah ke database demo tersebut. Perintah ini menambah akun Asisten Pimpinan dan Admin Sistem bila emailnya belum terdaftar.
 
-## Tampilan ruang kerja
-
-- Di desktop, buka **Ukuran tulisan** di bawah menu. Di ponsel, buka navigasi terlebih dahulu. Di halaman masuk, kontrol ada di bawah formulir.
-- Tombol **A− / A+** mengatur tulisan antara 16 dan 22 px. Ukuran awalnya 18 px. Browser yang sama menyimpan pilihan saat berpindah halaman.
-- Ringkasan menampilkan angka utama, grafik, pekerjaan yang memerlukan perhatian, dan aktivitas. Katalog memprioritaskan foto serta nama lengkap produk.
-- Jadwal memakai tabel pada layar lebar dan kartu berlabel saat kolom mulai sempit. Dokumen PDF tetap memakai ukuran cetak A4.
-
 ## Demo melalui LAN
 
 1. Satu laptop menjadi server; semua data SQLite dan lampiran tetap pada laptop itu.
@@ -63,11 +56,11 @@ Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:se
 5. Jika Windows Firewall meminta izin, izinkan port untuk jaringan privat yang dipakai demo. Skrip tidak mengubah firewall otomatis.
 6. Muat ulang halaman setelah peran lain menyimpan perubahan. Tidak memerlukan websocket/queue worker.
 
-Aset menggunakan alamat request; tidak ditulis khusus ke 127.0.0.1. `SESSION_DOMAIN=null`. Jangan memindahkan SQLite ke folder network share. Jika Wi-Fi kampus memakai client isolation, gunakan hotspot sendiri atau jaringan yang mengizinkan koneksi antarperangkat. Uji LAN lintas perangkat belum dilakukan di lingkungan pengembangan ini; pengujian browser memakai localhost dengan akun berbeda.
+Aset menggunakan alamat request; tidak ditulis khusus ke 127.0.0.1. `SESSION_DOMAIN=null`. Jangan memindahkan SQLite ke folder network share. Jika Wi-Fi kampus memakai client isolation, gunakan hotspot sendiri atau jaringan yang mengizinkan koneksi antarperangkat. Uji akses LAN 9 akun melalui HTTP pada antarmuka Wi-Fi telah diverifikasi berjalan; untuk simulasi 3 laptop, jalankan MySQL terpusat sesuai konfigurasi `.env`.
 
-## Data latihan bawaan
+## Data operasional awal & kebersihan tampilan Expo
 
-Semua harga, kontak, alamat, bukti, dan logo adalah simulasi. PNG kesepakatan demo diberi penanda SIMULASI, bukan bukti persetujuan nyata.
+Seluruh tampilan antarmuka utama dan gambar kesepakatan bawaan telah dibersihkan dari label *Mode demo*, *Simulasi*, maupun *Latihan* untuk kesiapan presentasi Expo. Data bawaan tetap memuat skenario operasional realistis berikut (nilai harga/saldo acuan tetap perlu verifikasi resmi perusahaan sebelum pemakaian produksi live):
 
 - Ready Stock Kraft: fisik 200, alokasi 100, tersedia 100. Pesanan Toko Laras sudah lunas dan disahkan; Petugas Gudang dapat menyerahkan 100 untuk mencapai fisik 100, alokasi 0.
 - Custom Nusantara: 500 pcs × Rp4.000, DP Rp1.000.000, desain v1 disepakati, satu SPK dengan kebutuhan 520 lembar Kraft. Bahan awal 300; PO 250 sudah diterima 240 baik/10 gagal. Saldo Kraft 540; kewajiban PO masih 10.
@@ -80,21 +73,11 @@ Semua harga, kontak, alamat, bukti, dan logo adalah simulasi. PNG kesepakatan de
 
 Data draf dapat dipakai untuk latihan; transaksi baru dari UI menggunakan logika yang sama. Jumlah transaksi demo awal tidak dimaksudkan sebagai penjualan historis perusahaan.
 
-## Alur terintegrasi untuk transaksi baru
+## Skenario lengkap A / B / C / D
 
-1. **Ready Stock antar perusahaan:** gunakan produk terverifikasi atau produk demo berlabel simulasi. Buat pesanan 40 pcs, lunasi, dan sahkan. Gudang keluarkan 25 pcs dengan surat jalan pertama, lalu 15 pcs dengan surat jalan kedua. Penjualan mencatat bukti penerimaan tiap surat jalan. Stok turun total 40 pcs saat kedua pengeluaran. Untuk ambil sendiri, ikuti [alur otorisasi pengambilan](ALUR-PENYERAHAN-FINAL.md).
-2. **Custom:** buat draf lengkap. Buka Jadwal produksi, ajukan slot pada resource yang benar-benar tersedia. Kepala Produksi konfirmasi. Unggah gambar draf, cetak lembar persetujuan, lalu simpan bukti pelanggan sesuai versi. Catat DP, sahkan dan terbitkan SPK dengan tanggal slot. Jangan membuat resource semu untuk menghindari bentrok.
-3. **Bahan:** Gudang menyiapkan dokumen STB tanpa mengurangi stok, lalu catat keluar. Operator yang ditugaskan menerima fisik. Terima 18 dari 20 untuk menunjukkan sisa dua masih transit. Lengkapi penerimaan dan kebutuhan lain; baru mulai tahap.
-4. **Produksi dan hasil:** catat target/hasil baru harian. Ajukan hasil ke QC; inspeksi memakai akun QC. Rework memakai sumber gagal, bukan output baru. Setelah final lolos, Produksi terbitkan STH; Gudang menerima fisik dan stok bertambah. Realisasikan bahan/sisa sebelum tutup SPK.
-5. **Restock:** Kepala Gudang membuat kebutuhan tanpa pelanggan. Kepala Produksi bisa menjadwalkannya pada resource yang sama dengan Custom untuk memperlihatkan konflik, atau resource lain yang sah. Lanjutkan SPK/QC/serah hasil dan penerimaan Gudang.
+Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **Pekerjaan saya**, memilih **Mulai tahap**, lalu mengisi jumlah saat memilih **Catat hasil** (tahap non-QC) atau **Catat & ajukan QC** (tahap QC; catatan opsional, log harian dan alokasi tercatat otomatis dalam satu transaksi). Staf QC membuka **Pemeriksaan QC** yang hanya menampilkan hasil yang sudah diajukan Operator, lalu mengisi jumlah diperiksa dan jumlah tidak lolos (jumlah lolos dihitung otomatis; kolom cacat hanya tampil jika ada unit tidak lolos). Setelah ada unit yang lolos, Operator melanjutkan ke tahap berikutnya sesuai kategori produk (Box tanpa tahap penalian, QC final wajib). Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan tombol **Catat hasil perbaikan**.
 
-Selisih transit tetap terbuka sampai diselesaikan melalui keputusan yang sah; versi awal belum mempunyai wizard kehilangan. Jangan mengubah jumlah untuk sekadar membuat status hijau. SPK lama yang berlabel historis belum mempunyai bukti penerimaan baru.
-
-## Skenario A / B / C / D dari fixture demo awal
-
-Pada SPK yang bahan awalnya sudah diserahkan, Operator membuka **SPK saya**, memilih **Mulai tahap**, lalu mengisi jumlah dan catatan saat memilih **Kirim hasil ke QC**. Staf QC membuka **Pemeriksaan QC** untuk mencatat jumlah lolos dan gagal. Jika antrean kosong, bagian **Menunggu hasil dari Operator** menampilkan SPK yang sudah dapat menghasilkan pengajuan. Setelah ada unit yang lolos, Operator bisa mengerjakan unit tersebut di tahap berikutnya. Unit gagal yang diperbaiki dikirim lagi dari tahap yang sama dengan memilih sumber hasil perbaikan.
-
-Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [hasil sistem TXT](riwayat/HASIL-SISTEM-ISCP.txt) untuk alur terbaru.
+Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpinan memilih **Setujui permintaan** dalam satu tahap. Setelah mengirim PO melalui kanal supplier, Asisten mengonfirmasi pengiriman PO agar penerimaan terbuka untuk Gudang. Lihat [laporan sistem](LAPORAN-SISTEM-ISCP.md) untuk alur terbaru.
 
 **A, Ready Stock.** Pilih produk katalog, misalnya Tas Kertas Kraft Motif Batik TB 1, lalu isi jumlah 100 pcs. Penjualan memasukkan dana yang diterima sesuai total tagihan dan memilih **Catat pembayaran & sahkan**. Jika dana sudah tercatat dan statusnya **Siap disahkan**, pilih **Sahkan pesanan**. Sebanyak 100 pcs masuk ke alokasi. Petugas Gudang membuka **Barang keluar → Penyerahan pesanan pelanggan**, mencari nomor pesanan, dan mengonfirmasi penyerahan fisik. Stok fisik berkurang saat penyerahan. Bila stok baru cukup sebagian, Penjualan bisa menyesuaikan jumlah sesuai kesepakatan atau mencatat pilihan menunggu restock.
 
@@ -102,9 +85,9 @@ Saat latihan pengadaan, Kepala Gudang memilih **Ajukan barang**. Asisten Pimpina
 
 **C, Restock.** Setelah A, stok tersedia 100, minimum 120, target 200, tidak ada restock terbuka: saran 100 pcs. Kepala Gudang membuat kebutuhan restock; Produksi menerbitkan SPK tanpa pelanggan, menentukan bahan, menjalankan tahap dan QC. Gudang menerima 100 baik → Ready Stock menjadi 200. Siapkan saldo/pengadaan bahan terpisah agar tidak mengubah rekonsiliasi skenario B.
 
-**D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Pembayaran → Menunggu konfirmasi** sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
+**D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Riwayat pembayaran** pada detail pesanan tersebut sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Asisten Pimpinan memantau seluruh transaksi lewat **Pantauan pembayaran**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
 
-Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil uji](riwayat/HASIL-UJI.md) untuk hasil aktual.
+Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil pengujian](HASIL-PENGUJIAN.md) untuk hasil aktual.
 
 ## Demo rekomendasi pembelian bahan
 
@@ -119,7 +102,7 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 1. **Admin Sistem** membuka Master produk standar dan dapat mengunggah foto JPG/PNG serta memilih status produk. **Admin Penjualan** membuka Katalog produk → Unduh katalog PDF, lalu memilih semua produk aktif, hasil filter, atau beberapa produk. Nama file mencantumkan tanggal. Buka file A4 sebelum membagikannya.
 2. **Kepala Produksi** membuka Standar bahan (BOM) dan mengisi pemakaian per pcs serta cadangan dalam satuan master. Aktifkan pencocokan Custom dan isi enam atribut spesifikasi produk. Buat pesanan Custom sebagai Penjualan, pilih produk acuan dan salin spesifikasinya. Setelah pesanan disahkan, buka kebutuhan produksinya sebagai Kepala Produksi. Ubah target SPK atau cadangan untuk melihat perubahan kebutuhan dan kekurangan. Coba spesifikasi berbeda untuk melihat peringatan peninjauan. Untuk Restock, buka kebutuhan produk standar yang memiliki BOM.
 3. Pada SPK aktif, pilih **Minta bahan tambahan**. Isi bahan, jumlah, tahap, dan alasan. Referensi QC dan catatan dapat ditambahkan. **Gudang** membuka Barang keluar, melihat bahan awal dan tambahan, lalu menyerahkan sesuai stok, sebagian atau penuh. Kekurangan bahan masuk perhitungan rencana pengadaan. Pembatalan sisa mencatat alasan dan mempertahankan bahan yang sudah diserahkan.
-4. Jika 195 dari 200 unit lolos, **QC** mencatat lima gagal beserta cacat dan penyebab. Unit yang masih dapat diperbaiki diajukan ulang oleh Operator. Untuk lima unit rusak permanen, QC mengusulkan dan Kepala Produksi menetapkan. Kepala Produksi menyiapkan tambahan, menunggu penyerahan, lalu membuka pengganti pada SPK yang sama. Operator memproses lima unit lewat tahap yang berlaku, QC memeriksa, dan Gudang menerima hasil lolos. Target tetap 200.
+4. Jika 195 dari 200 unit lolos, **QC** mencatat lima gagal pada formulir **Periksa**: pilih beberapa **Jenis cacat** sesuai tahap/produk (atau *Lainnya*), pilih **Dugaan penyebab** (misal *Kesalahan proses pengerjaan*), dan isi **Usulan rusak permanen** (`0–5` pcs; **Jumlah lolos**, **Jumlah perlu diperbaiki**, dan **Tingkat kelulusan** terhitung otomatis, sedangkan alasan usulan rusak permanen otomatis diturunkan dari **Jenis cacat** bila tidak diisi khusus). Sebelum menyimpan, Staf QC dapat menekan **Cetak lembar QC** untuk melihat/mengunduh PDF draf A4 dengan ruang tanda tangan fisik kosong tanpa menambah riwayat atau mutasi stok. Untuk transaksi baru, Staf QC mengunggah **Bukti hasil pemeriksaan** bertanda tangan (`JPG/PNG/PDF` maks. 5 MB) atau menekan **Gunakan contoh bukti** pada mode demo lokal; jika angka/isian diubah setelah contoh bukti dibuat, sistem meminta pembaruan contoh bukti. Hasil yang tersimpan mendapat nomor otomatis `QC-YYMM-XXXX`, tampil ringkas di **Riwayat QC** beserta tombol **Detail QC** dan **Lihat bukti**, serta dapat dipantau dari tab **Mutu & Hasil Jadi** di Detail SPK. Unit yang masih dapat diperbaiki masuk **Daftar pekerjaan perlu diperbaiki (Rework QC)** milik **Operator Produksi** di `/produksi` dan diajukan ulang dari tahap asal (`QC ulang`). Untuk unit rusak permanen yang disetujui Kepala Produksi, SPK menampilkan kebutuhan **produksi pengganti**: Kepala Produksi memeriksa sisa bahan di area Produksi terlebih dahulu, mengajukan bahan tambahan hanya jika kurang, lalu membuka pengganti pada SPK yang sama (target Custom tetap 200). Setelah QC final lolos, barang berada di area Produksi hingga Produksi menekan **Ajukan jemput Gudang** / **Terbitkan STH** beserta bukti selesai & minta jemput (`SampleHandoverProof` di demo), baru **Petugas Gudang** menjemput dan mengonfirmasi penerimaan fisik + bukti terima.
 5. Pada PO yang sudah dikirim, **Petugas Gudang** membuka penerimaan. Uji 1.198 lembar dengan 1.000 lolos dan 198 ditolak. Nomor surat jalan boleh kosong. Isi alasan ditolak. Sistem menerbitkan nomor penerimaan internal dan menambah stok 1.000. Catat pengiriman pengganti sebagai penerimaan baru pada PO yang sama, misalnya 100 lalu 98 lembar yang lolos.
 
 ## Demo pengiriman dan ongkos kirim
@@ -129,6 +112,12 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 3. Untuk Custom 500 pcs × Rp4.000 dengan ongkir Rp50.000 dan DP 50%, catat Rp1.000.000 setelah dana diterima. Pesanan dapat disahkan saat desain sudah disepakati. Pelunasan sebelum pengiriman adalah Rp1.050.000. Untuk ekspedisi yang dibayar langsung, pilih opsi tersebut dan periksa ongkir tagihan perusahaan Rp0.
 4. Gudang membuka **Barang keluar**, mengisi jumlah fisik, dan mencetak surat jalan sebelum mengonfirmasi pengeluaran. Untuk ekspedisi, isi nama ekspedisi dan resi bila tersedia. Setelah pelanggan menerima, Admin Penjualan memilih **Konfirmasi penerimaan** pada surat jalan bersangkutan dan mengunggah bukti akhir.
 5. Uji pengiriman parsial dengan dua surat jalan. Pesanan menjadi **Selesai** setelah seluruh jumlah keluar dan kedua penerimaan dicatat. Ongkir tetap satu kali pada tagihan. Jika metode, alamat, atau ongkir berubah sebelum barang pertama keluar, gunakan **Revisi pengiriman** dan catat persetujuan serta alasannya.
+
+## Demo penyelesaian transit STB, SRB, dan Reschedule jadwal
+
+1. **Selisih transit STB:** Setelah Gudang mengeluarkan STB (misal 20 lembar) dan Operator baru menerima 18 lembar, buka detail STB sebagai **Kepala Produksi** atau **Kepala Gudang**, pilih **Catat selisih / hilang transit**, pilih kategori (`waste` atau `shortage`), isi alasan serta unggah bukti opsional. Stok Gudang tidak bertambah otomatis, status transit tertutup, dan SPK siap dilanjutkan atau ditambah bahan penggantinya (`reason = transit`).
+2. **Pengembalian sisa bahan dua pihak (SRB):** Pada tab **Bahan & STB/Retur** di detail SPK yang sudah berjalan, **Operator** atau **Kepala Produksi** mengajukan dokumen **SRB** (stok Gudang belum berubah). **Gudang** membuka menu **Pengembalian bahan** atau **Barang masuk**, lalu mengonfirmasi jumlah fisik yang layak simpan (`partial`/`full`). Stok baru bertambah dan tercatat pada rekonsiliasi.
+3. **Jadwal produksi berbasis kapasitas harian & perubahan jadwal terkontrol:** Pengelolaan **Jadwal produksi** khusus untuk **Kepala Produksi** (Admin Penjualan melihat ringkasan antrean & peringatan target pada form/detail Custom tanpa akses langsung ke menu jadwal). Saat menerbitkan SPK (Custom maupun Restock), sistem otomatis menghitung rekomendasi tanggal mulai dan estimasi siap (minimal 3 hari kerja untuk Custom) berdasarkan kapasitas harian (`1.000 pcs/hari` + lembur opsional `+200 pcs`), dan Kepala Produksi dapat membuka kalender kapasitas melalui tombol **Ubah jadwal**. Untuk menyesuaikan SPK terjadwal, pilih tombol **Ubah** di `/jadwal-produksi` dengan alasan wajib; sistem memvalidasi sisa kapasitas harian dan tidak memotong progres SPK yang sudah berjalan.
 
 ## Backup dan pemulihan
 

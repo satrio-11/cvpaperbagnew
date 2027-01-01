@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Contoh Dokumen SRB">
+  <rect width="640" height="420" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" rx="8"/>
+  <rect x="0" y="0" width="640" height="62" fill="#245443" rx="8"/>
+  <rect x="0" y="54" width="640" height="8" fill="#245443"/>
+  <text x="28" y="30" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">PENGEMBALIAN SISA BAHAN DUA PIHAK (SRB)</text>
+  <text x="28" y="48" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11">Contoh dokumen retur sisa bahan layak dari Produksi ke stok Gudang</text>
+  <text x="515" y="38" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">SRB-2612-019</text>
+
+  <rect x="28" y="82" width="584" height="96" fill="#f8fafc" stroke="#e2e8f0" rx="6"/>
+  <text x="44" y="106" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">SPK-2612-021 · Sisa Kertas Kraft 150 gsm Utuh</text>
+  <text x="44" y="130" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="12">Diajukan kembali: 10 lembar · Diterima layak Gudang: 10 lembar</text>
+  <text x="44" y="154" fill="#334155" font-family="Segoe UI, Arial, sans-serif" font-size="11">Pemeriksaan fisik Gudang: Lembaran bersih, tidak terlipat, kembali ke Rak Bahan A.</text>
+
+  <rect x="28" y="202" width="280" height="176" fill="#ffffff" stroke="#e2e8f0" rx="6"/>
+  <text x="168" y="226" text-anchor="middle" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">PENYERAH PRODUKSI</text>
+  <path d="M84 294 C108 264, 134 312, 166 278 C190 260, 212 306, 240 282" fill="none" stroke="#182a42" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="68" y1="330" x2="268" y2="330" stroke="#cbd5e1"/>
+  <text x="168" y="354" text-anchor="middle" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Arif Pratama · Produksi</text>
+
+  <rect x="332" y="202" width="280" height="176" fill="#ffffff" stroke="#245443" stroke-width="1.5" rx="6"/>
+  <text x="472" y="226" text-anchor="middle" fill="#245443" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">PENERIMA FISIK GUDANG</text>
+  <path d="M388 294 C414 266, 444 318, 472 280 C494 264, 514 306, 546 282" fill="none" stroke="#245443" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="372" y1="330" x2="572" y2="330" stroke="#cbd5e1"/>
+  <text x="472" y="354" text-anchor="middle" fill="#0f172a" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600">Agus Setiawan · Kepala Gudang</text>
+</svg>

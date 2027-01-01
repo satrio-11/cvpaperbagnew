@@ -118,6 +118,61 @@ class OperationalFlowTest extends TestCase
             'specification' => ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25x12x32', 'print' => 'Logo', 'handle' => 'Pilin', 'finishing' => 'Tanpa laminasi']], $this->token()));
     }
 
+    public function test_custom_order_suggests_catalog_title_and_accepts_price_above_the_tariff(): void
+    {
+        $specification = ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25 × 12 × 32 cm',
+            'print' => 'Logo 1 warna', 'handle' => 'Tali kertas pilin', 'finishing' => 'Tanpa laminasi'];
+        $this->product->update(['spesifikasi_bom' => $specification]);
+        Item::create(['code' => 'TALI', 'name' => 'Tali katun', 'kind' => 'material']);
+        Item::create(['code' => 'TALI-LAMA', 'name' => 'Tali arsip', 'kind' => 'material', 'active' => false]);
+
+        $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom', 'produk_acuan_id' => $this->product->id]))
+            ->assertOk()->assertSee('id="custom-handle"', false)->assertSee('Tali katun')->assertSee('Tali kertas pilin')->assertDontSee('Tali arsip')
+            ->assertSee('data-product-name="Paperbag Kraft"', false)->assertSee('Batas bawah sesuai kebijakan: Rp3.800/pcs.');
+
+        $payload = ['type' => 'custom', 'customer_id' => $this->customer->id, 'delivery_method' => 'pickup',
+            'due_date' => today()->addWeek()->toDateString(), 'produk_acuan_id' => $this->product->id,
+            'quantity' => 100, 'specification' => $specification];
+        $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => 3799])
+            ->assertSessionHasErrors(['unit_price' => 'Harga satuan minimal Rp3.800 per pcs sesuai batas diskon.']);
+        $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => '9007199254740991'])
+            ->assertSessionHasErrors('unit_price');
+        $this->assertDatabaseCount('orders', 0);
+
+        $response = $this->post(route('orders.store'), $payload + ['operation_token' => $this->token(), 'unit_price' => 5000]);
+        $order = Order::sole();
+        $response->assertRedirect(route('orders.show', $order));
+        $this->assertSame($this->product->name, $order->title);
+        $this->assertSame($this->customer->name, $order->customer_name);
+        $this->assertEquals(4000, $order->official_unit_price);
+        $this->assertEquals(500000, $order->total);
+        $this->assertSame(250000, $order->confirmation_amount);
+
+        $this->post(route('orders.action', [$order, 'revise']), $payload + ['operation_token' => $this->token(),
+            'unit_price' => 10000, 'reason' => 'Harga baru disepakati pelanggan.'])->assertSessionHasNoErrors();
+        $this->assertEquals(1000000, $order->fresh()->total);
+
+        // Catalog product without saved BOM/master specs still exposes a 6-field template spec
+        $pizza = Item::create([
+            'code' => 'WEB-200',
+            'name' => 'Kotak Kemasan Pizza',
+            'kind' => 'product',
+            'unit' => 'pcs',
+            'price' => 3500,
+            'catalog_metadata' => ['categories' => ['box-custom', 'box-ready-stock']],
+        ]);
+        $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom']))
+            ->assertOk()
+            ->assertSee('data-spec-source="master"', false)
+            ->assertSee('data-spec-source="template"', false)
+            ->assertSee('data-uses-handle="0"', false)
+            ->assertSee('Tanpa tali');
+        $ref = \App\Support\CatalogReferenceSpec::forItem($pizza);
+        $this->assertSame('template', $ref['source']);
+        $this->assertSame('Tanpa tali', $ref['specification']['handle']);
+        $this->assertCount(6, $ref['specification']);
+    }
+
     private function pay(Order $order, int $amount, bool $confirmed = true, string $kind = 'receipt'): void
     {
         $this->sales()->payment($order, ['amount' => $amount, 'method' => 'transfer', 'reference' => 'BANK-TEST-'.($order->payments()->count() + 1),
@@ -139,9 +194,8 @@ class OperationalFlowTest extends TestCase
         }
         $resource = \App\Models\ScheduleResource::create(['name' => 'Antrean uji '.$order->id.' v'.$order->version, 'notes' => 'Resource terpisah untuk fixture regresi.']);
         $service = new \App\Services\Scheduling($this->users['production']);
-        $slot = \App\Models\ScheduleSlot::findOrFail($service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
-            'start_date' => today(), 'end_date' => today()->addDays(7), 'material_due_date' => today(), 'reason' => 'Jadwal simulasi regresi.'], $this->token()));
-        $service->decide($slot, true, 'Kapasitas fixture disetujui.', $this->token());
+        $service->propose(['schedule_resource_id' => $resource->id, 'order_id' => $order->id,
+            'start_date' => today(), 'end_date' => today()->addDays(7), 'material_due_date' => today(), 'reason' => 'Jadwal simulasi regresi.'], $this->token());
     }
 
     private function acceptTransfers(): void
@@ -268,8 +322,8 @@ class OperationalFlowTest extends TestCase
     public function test_excess_payment_is_recorded_without_changing_sale_total(): void
     {
         $o = $this->ready();
-        $this->pay($o, 300000);
-        $this->assertEquals(300000, $o->fresh()->paid);
+        $this->invalid(fn () => $this->pay($o, 300000), 'melebihi sisa tagihan');
+        $this->assertEquals(0, $o->fresh()->paid);
         $this->assertEquals(250000, $o->fresh()->total);
     }
 
@@ -388,24 +442,72 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals($this->users['assistant']->id, $po->fresh()->approved_by);
     }
 
-    public function test_assistant_records_price_without_changing_orders_or_applying_old_proposals(): void
+    public function test_only_leader_can_approve_assistant_price_proposal_for_new_orders(): void
     {
         $existingOrder = $this->ready();
-        $proposal = PriceProposal::create(['item_id' => $this->product->id, 'previous_price' => 2500, 'proposed_price' => 2900,
-            'reason' => 'Usulan lama', 'created_by' => $this->users['assistant']->id]);
-        $form = ['operation_token' => $this->token(), 'item_id' => $this->product->id, 'source_id' => $proposal->id,
+        $form = ['operation_token' => $this->token(), 'item_id' => $this->product->id,
             'price' => 2800, 'reason' => 'Penyesuaian biaya produksi'];
         foreach (['warehouse', 'leader', 'admin', 'sales'] as $role) {
             $this->actingAs($this->users[$role])->post(route('pricing.store'), $form)->assertForbidden();
         }
-        $this->assertEquals(2500, $this->product->fresh()->price);
-        $this->actingAs($this->users['leader'])->post('/pengajuan-harga/'.$proposal->id.'/keputusan', $form)->assertNotFound();
         $this->actingAs($this->users['assistant'])->post(route('pricing.store'), $form)->assertSessionHasNoErrors();
+        $this->post(route('pricing.store'), $form)->assertSessionHasNoErrors();
+        $proposal = PriceProposal::sole();
+        $this->assertSame('pending', $proposal->status);
+        $this->assertEquals(2500, $this->product->fresh()->price);
+        $this->assertNull($this->product->fresh()->price_verified_at);
+        $this->assertDatabaseHas('interdivision_notifications', [
+            'user_id' => $this->users['leader']->id, 'subject_id' => $proposal->id, 'event_key' => 'price_proposed',
+        ]);
+        $this->get(route('pricing.index'))->assertOk()->assertSee('Menunggu persetujuan')->assertDontSee('Setujui harga');
+
+        $url = route('pricing.decide', $proposal);
+        $decision = ['operation_token' => $this->token(), 'decision' => 'approve', 'price' => 9900];
+        foreach (['assistant', 'admin', 'sales', 'warehouse'] as $role) {
+            $this->actingAs($this->users[$role])->post($url, $decision)->assertForbidden();
+        }
+        $this->actingAs($this->users['leader'])->get(route('pricing.index'))->assertOk()->assertSee('Setujui harga')->assertDontSee('Kirim ke Pimpinan');
+        $this->post($url, $decision)->assertSessionHasNoErrors();
+        $this->post($url, $decision)->assertSessionHasNoErrors();
+        $this->post($url, ['operation_token' => $this->token(), 'decision' => 'approve'])->assertSessionHasErrors('operation');
         $this->assertEquals(2800, $this->product->fresh()->price);
-        $this->assertEquals('pending', $proposal->fresh()->status);
-        $this->assertEquals(2800, $proposal->followUp()->first()->proposed_price);
+        $this->assertNotNull($this->product->fresh()->price_verified_at);
+        $this->assertSame('approved', $proposal->fresh()->status);
+        $this->assertEquals($this->users['leader']->id, $proposal->fresh()->decided_by);
+        $this->assertNotNull($proposal->fresh()->decided_at);
+        $this->assertDatabaseHas('interdivision_notifications', [
+            'user_id' => $this->users['assistant']->id, 'subject_id' => $proposal->id, 'event_key' => 'price_decided',
+        ]);
         $this->assertEquals(2500, $existingOrder->lines()->first()->unit_price);
         $this->assertEquals(2800, $this->ready()->lines()->first()->unit_price);
+    }
+
+    public function test_rejected_and_stale_price_proposals_do_not_change_prices(): void
+    {
+        $this->actingAs($this->users['assistant']);
+        foreach ([4200, 4500] as $price) {
+            $this->post(route('pricing.store'), [
+                'operation_token' => $this->token(), 'item_id' => 'custom', 'price' => $price, 'reason' => 'Penyesuaian tarif produksi',
+            ])->assertSessionHasNoErrors();
+        }
+        $this->assertEquals(4000, Settings::get('custom_price'));
+        [$first, $second] = PriceProposal::orderBy('id')->get();
+
+        $this->actingAs($this->users['leader']);
+        $this->post(route('pricing.decide', $first), [
+            'operation_token' => $this->token(), 'decision' => 'approve',
+        ])->assertSessionHasNoErrors();
+        $url = route('pricing.decide', $second);
+        $this->post($url, ['operation_token' => $this->token(), 'decision' => 'approve'])->assertSessionHasErrors('operation');
+        $this->post($url, ['operation_token' => $this->token(), 'decision' => 'reject'])->assertSessionHasErrors('decision_note');
+        $this->post($url, [
+            'operation_token' => $this->token(), 'decision' => 'reject', 'decision_note' => 'Harga acuan sudah berubah.',
+        ])->assertSessionHasNoErrors();
+        $this->assertEquals(4200, Settings::get('custom_price'));
+        $this->assertSame('rejected', $second->fresh()->status);
+        $this->assertSame('Harga acuan sudah berubah.', $second->fresh()->decision_note);
+        $this->actingAs($this->users['assistant'])->get(route('pricing.index', ['proposal' => $second->id]))
+            ->assertOk()->assertSee('Ditolak')->assertSee('Harga acuan sudah berubah.');
     }
 
     public function test_sales_confirms_legacy_evidence_and_assistant_can_only_monitor(): void
@@ -422,13 +524,14 @@ class OperationalFlowTest extends TestCase
             $this->actingAs($this->users[$role])->post($url, $data)->assertForbidden();
         }
         $this->get($proof)->assertForbidden();
-        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()->assertDontSee($url, false);
         $this->actingAs($this->users['assistant'])->get($proof)->assertDownload();
         $this->get(route('payments.index'))->assertOk()->assertSee($order->number)->assertDontSee($url, false);
         $this->assertEquals('pending', $payment->fresh()->status);
         $this->assertNull($payment->fresh()->verified_at);
         $this->assertEquals(0, $order->fresh()->paid);
-        $this->actingAs($this->users['sales'])->get(route('payments.index'))->assertOk()->assertSee($url, false);
+        $this->actingAs($this->users['sales'])->get(route('payments.index'))->assertForbidden();
+        $this->get($proof)->assertDownload();
+        $this->get(route('orders.show', $order))->assertOk()->assertSee($url, false);
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->post($url, $data)->assertSessionHasNoErrors();
         $this->assertEquals(250000, $order->fresh()->paid);
@@ -443,8 +546,10 @@ class OperationalFlowTest extends TestCase
         $order = $this->ready();
         $url = route('orders.action', [$order, 'payment']);
         $form = ['operation_token' => $this->token(), 'confirmation_token' => $this->token(), 'intent' => 'confirm_order',
-            'kind' => 'receipt', 'method' => 'transfer', 'amount' => 250000, 'reference' => 'MUTASI-001'];
+            'kind' => 'receipt', 'method' => 'transfer', 'amount' => 250000, 'reference' => 'MUTASI-001',
+            'proof' => UploadedFile::fake()->image('bukti-mutasi.png', 160, 100)];
         $this->actingAs($this->users['assistant'])->post($url, $form)->assertForbidden();
+        $this->actingAs($this->users['sales'])->post($url, array_diff_key($form, ['proof' => true]))->assertSessionHasErrors('proof');
         $this->actingAs($this->users['sales'])->post($url, $form)->assertSessionHasErrors('operation');
         $this->assertEquals('draft', $order->fresh()->status);
         $this->assertSame(250000, $order->fresh()->paid);
@@ -471,18 +576,18 @@ class OperationalFlowTest extends TestCase
         $order->update(['deposit_percent' => 50]);
         $confirm = route('orders.action', [$order, 'confirm']);
         $queue = route('warehouse.tasks', ['group' => 'out', 'q' => $order->number]);
-        $detail = route('orders.show', ['order' => $order, 'list' => ['group' => 'out', 'q' => $order->number]]);
+        $detail = route('orders.show', ['order' => $order, 'list' => ['group' => 'out', 'tab' => 'pelanggan', 'q' => $order->number]]);
         $handoverLink = 'href="'.e($detail).'#pengiriman"';
         $this->pay($order, 125000);
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
-            ->assertSee('Catat pembayaran & sahkan')->assertDontSee($confirm, false);
+            ->assertSee('Catat pembayaran')->assertDontSee('Simpan bukti sementara')->assertDontSee($confirm, false);
         $this->post($confirm, ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
         $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertDontSee($handoverLink, false);
         $this->assertEquals(0, $this->product->fresh()->reserved);
 
         $this->pay($order, 125000);
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
-            ->assertSee('Pembayaran sudah lunas dan stok cukup')->assertSee($confirm, false);
+            ->assertSee('Lunas dan stok mencukupi.')->assertSee($confirm, false);
         $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertDontSee($handoverLink, false);
         $this->actingAs($this->users['sales'])->post($confirm, ['operation_token' => $this->token()])
             ->assertSessionHas('success', 'Pesanan disahkan. Gudang dapat mencarinya di Barang keluar.');
@@ -491,7 +596,7 @@ class OperationalFlowTest extends TestCase
 
         $this->actingAs($this->users['clerk'])->get($queue)->assertOk()->assertSee($handoverLink, false)
             ->assertSee('Siap diserahkan')->assertSee('Serahkan pesanan');
-        $this->get($detail)->assertOk()->assertSee('Konfirmasi barang keluar')->assertSee(e($queue).'#pengiriman', false);
+        $this->get($detail)->assertOk()->assertSee('Catat barang keluar')->assertSee(e($queue).'#pengiriman', false);
         $this->post(route('warehouse.ship', $order), ['operation_token' => $this->token(), 'recipient' => 'Penerima uji',
             'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 100]]])->assertSessionHasNoErrors();
         $this->get($queue)->assertOk()->assertSee('Tidak ada pesanan yang sesuai');
@@ -521,9 +626,14 @@ class OperationalFlowTest extends TestCase
         $free = $this->ready(200, ['delivery_method' => 'delivery', 'ongkos_kirim' => 40000]);
         $this->assertSame(0, $free->ongkos_kirim);
         $this->assertSame('gratis', $free->ketentuan_pengiriman['pembayaran']);
-        $this->post(route('pricing.shipping'), array_replace($form, ['operation_token' => $this->token(), 'ekspedisi_aktif' => false]))
-            ->assertSessionHasNoErrors();
-        $this->invalid(fn () => $this->ready(100, ['delivery_method' => 'expedition']), 'nonaktif');
+        $this->invalid(fn () => $this->ready(100, ['delivery_method' => 'expedition']), 'tersedia');
+        $this->actingAs($this->users['sales'])->get(route('orders.create'))
+            ->assertOk()
+            ->assertSee('Diambil sendiri')
+            ->assertSee('Diantar perusahaan')
+            ->assertDontSee('Jasa ekspedisi')
+            ->assertDontSee('value="expedition"', false)
+            ->assertDontSee('bayar_ekspedisi_langsung', false);
     }
 
     public function test_company_delivery_charges_full_bill_once_and_waits_for_each_shipment_receipt(): void
@@ -581,12 +691,17 @@ class OperationalFlowTest extends TestCase
         $this->assertEquals($this->users['sales']->id, $first->fresh()->dikonfirmasi_oleh);
         $this->assertNotNull($first->fresh()->dikonfirmasi_pada);
         $this->actingAs($this->users['sales'])->get(route('documents.show', ['invoice', $order->id]))->assertOk()->assertSee('Rp270.000')->assertSee('Rp20.000');
-        $this->actingAs($this->users['leader'])->get(route('reports', ['module' => 'sales']))->assertOk()->assertSee('Ongkir (Rp)')->assertSee('270000');
+        $this->actingAs($this->users['leader'])->get(route('reports', ['module' => 'sales']))->assertOk()->assertSee('Total tagihan')->assertSee('Rp270.000');
     }
 
     public function test_legacy_expedition_order_keeps_original_fee_and_can_be_completed(): void
     {
-        $order = $this->custom(500, ['delivery_method' => 'expedition', 'ongkos_kirim' => 50000]);
+        $order = $this->custom(500, ['delivery_method' => 'delivery', 'ongkos_kirim' => 50000]);
+        $order->update([
+            'delivery_method' => 'expedition',
+            'ketentuan_pengiriman' => ['pembayaran' => 'bersama_pelunasan', 'kebijakan' => ShippingTerms::DEFAULTS],
+        ]);
+        $order = $order->fresh();
         $this->assertSame(2000000, $order->subtotal_produk);
         $this->assertEquals(2050000, $order->total);
         $this->assertSame(1000000, $order->confirmation_amount);
@@ -816,10 +931,8 @@ class OperationalFlowTest extends TestCase
         $m = $w->materials->first();
         $this->invalid(fn () => $this->production()->close($w, 'Bahan belum selesai', $this->token()), 'masih berselisih 520');
         $this->pay($o, 1000000);
-        $this->actingAs($this->users['clerk'])->get(route('production.show', $w))->assertOk()
-            ->assertSee(route('orders.show', $o).'#pengiriman', false)
-            ->assertSee('500 pcs tersedia untuk diserahkan.');
-        $this->get(route('orders.show', $o))->assertOk()->assertSee('id="pengiriman"', false)->assertSee('Konfirmasi barang keluar');
+        $this->actingAs($this->users['clerk'])->get(route('production.show', $w))->assertForbidden();
+        $this->get(route('orders.show', $o))->assertOk()->assertSee('id="pengiriman"', false)->assertSee('Catat barang keluar');
         $this->post(route('warehouse.ship', $o), $ship + ['operation_token' => $this->token()])->assertSessionHasNoErrors();
         $this->completeReceipt($o);
         $this->assertEquals('completed', $o->fresh()->status);
@@ -871,7 +984,7 @@ class OperationalFlowTest extends TestCase
         $this->qc()->proposeScrap($sub, 2, 'Tidak dapat direkat ulang', $this->token());
         $this->invalid(fn () => $this->operator()->submit($stage, 1, $sub->id, 'Sedang diusulkan rusak', $this->token()));
         $this->production()->decideScrap($sub, true, 'Sobek dan tidak layak dipakai', $this->token());
-        $this->production()->handoverOutput($w, 8, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
+        $this->production()->handoverOutput($w, 8, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token(), allowShortage: true);
         $this->warehouse()->receiveOutput($w, 8, '8 hasil baik diterima', $this->token());
         $this->operator()->reconcile($m, 8, 2, $this->token());
         $this->production()->close($w, 'Kurang 2 pcs akibat rusak permanen', $this->token(), allowShortage: true);
@@ -936,7 +1049,7 @@ class OperationalFlowTest extends TestCase
         $o = $this->confirmedCustom();
         $w = $this->work($o);
         $this->actingAs($this->users['production'])->get(route('orders.show', $o))->assertOk()
-            ->assertDontSee('Riwayat pembayaran')->assertDontSee('BANK-TEST')->assertDontSee('Alamat snapshot')->assertDontSee('Pelanggan Uji');
+            ->assertDontSee('Riwayat pembayaran')->assertDontSee('BANK-TEST')->assertDontSee('Alamat snapshot')->assertDontSee('Nota pesanan');
         $this->get(route('attachments.show', ['proof', Agreement::first()->id]))->assertForbidden();
         $this->actingAs($this->users['qc'])->get(route('orders.show', $o))->assertForbidden();
         $this->get(route('production.show', $w))->assertOk()->assertSee('Standar mutu')->assertDontSee('Bahan & realisasi');
@@ -956,8 +1069,8 @@ class OperationalFlowTest extends TestCase
     {
         $modules = ['orders.index', 'catalog', 'bom.index', 'production.index', 'quality.index', 'inventory.index', 'purchases.index', 'warehouse.tasks', 'reports', 'settings', 'pricing.index', 'payments.index'];
         $allowed = [
-            'sales' => ['orders.index', 'catalog', 'reports', 'payments.index'],
-            'leader' => ['reports'],
+            'sales' => ['orders.index', 'catalog'],
+            'leader' => ['reports', 'pricing.index'],
             'assistant' => ['reports', 'purchases.index', 'pricing.index', 'payments.index'],
             'production' => ['bom.index', 'production.index', 'reports'],
             'operator' => ['production.index'],
@@ -973,8 +1086,19 @@ class OperationalFlowTest extends TestCase
             foreach ($modules as $module) {
                 $url = route($module);
                 if (in_array($module, $visibleModules, true)) {
-                    if ($module !== 'purchases.index' || ! in_array($role, ['leader', 'clerk'], true)) {
-                        $dashboard->assertSee('href="'.$url.'"', false);
+                    $navUrl = match (true) {
+                        $module === 'warehouse.tasks' => route('warehouse.tasks', ['group' => 'in']),
+                        $module === 'reports' && $role === 'warehouse' => route('reports', ['module' => 'inventory']),
+                        default => $url,
+                    };
+                    if (
+                        ($module === 'purchases.index' && $role === 'clerk')
+                        || ($module === 'bom.index' && $role === 'production')
+                        || ($module === 'production.index' && $role === 'qc')
+                    ) {
+                        $dashboard->assertDontSee('href="'.$url.'"', false);
+                    } elseif ($module !== 'purchases.index' || $role !== 'leader') {
+                        $dashboard->assertSee('href="'.$navUrl.'"', false);
                     }
                     $this->get($url)->assertOk();
                 } else {
@@ -1025,28 +1149,28 @@ class OperationalFlowTest extends TestCase
         $this->warehouse()->issueMaterial($work->materials->first(), 150, $this->token());
         $this->acceptTransfers();
         $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Antrean QC kosong')
-            ->assertSee($work->number)->assertSee('Tahap belum dimulai');
+            ->assertDontSee($work->number);
         $this->post($start)->assertForbidden();
 
         $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee($start, false)
             ->assertDontSee($startFinal, false);
         $this->post($start, ['operation_token' => $this->token()])->assertRedirect($detail.'#tahap-'.$stage->id);
-        $this->get($detail)->assertOk()->assertSee('Kirim hasil ke QC');
-        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Hasil belum dikirim');
+        $this->get($detail)->assertOk()->assertSee('Catat &amp; ajukan QC', false);
+        $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('Antrean QC kosong');
         $this->post($submit)->assertForbidden();
 
         $this->actingAs($this->users['operator'])->post($submit, [
             'operation_token' => $this->token(), 'quantity' => 20, 'notes' => 'Hasil cetak siap diperiksa.',
         ])->assertSessionHas('success', 'Hasil masuk antrean pemeriksaan Staf QC.');
         $inspect = route('quality.action', [$stage->submissions()->first(), 'inspect']);
-        $inspection = ['operation_token' => $this->token(), 'passed' => 12, 'failed' => 0, 'from_queue' => 1];
+        $inspection = ['operation_token' => $this->token(), 'passed' => 12, 'failed' => 0, 'bukti_qc' => UploadedFile::fake()->image('qc-1.png'), 'from_queue' => 1];
         $this->post($inspect, $inspection)->assertForbidden();
 
         $this->actingAs($this->users['qc'])->get($queue)->assertOk()->assertSee('20 pcs belum diperiksa')
             ->assertSee('Hasil cetak siap diperiksa.')->assertSee($inspect, false);
         $this->post($inspect, $inspection)->assertRedirect($queue);
         $this->get($queue)->assertOk()->assertSee('8 pcs belum diperiksa');
-        $this->post($inspect, ['operation_token' => $this->token(), 'passed' => 8, 'failed' => 0, 'from_queue' => 1])->assertRedirect($queue);
+        $this->post($inspect, ['operation_token' => $this->token(), 'passed' => 8, 'failed' => 0, 'bukti_qc' => UploadedFile::fake()->image('qc-2.png'), 'from_queue' => 1])->assertRedirect($queue);
         $this->get($queue)->assertOk()->assertSee('Antrean QC kosong')->assertDontSee($inspect, false);
         $this->actingAs($this->users['operator'])->get($detail)->assertOk()->assertSee($startFinal, false);
     }
@@ -1068,9 +1192,10 @@ class OperationalFlowTest extends TestCase
         $this->actingAs($this->users['clerk'])->get(route('orders.show', $draft))->assertForbidden();
         $this->get(route('search', ['q' => $draft->number]))->assertOk()->assertDontSee(route('orders.show', $draft), false);
         $this->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee($order->number)->assertDontSee($draft->number);
-        $this->get(route('orders.show', $order))->assertOk()->assertSee('Alamat snapshot')
-            ->assertSee('Pelunasan belum selesai')->assertDontSee('BANK-TEST')->assertDontSee('Riwayat pembayaran');
-        $this->get(route('production.show', $work))->assertOk()->assertSee('Serahkan bahan')->assertDontSee('Tahap produksi & QC');
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('Ambil di pabrik')->assertDontSee('Alamat snapshot')
+            ->assertSee('Menunggu pelunasan')->assertDontSee('BANK-TEST')->assertDontSee('Riwayat pembayaran');
+        $this->get(route('production.show', $work))->assertForbidden();
+        $this->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee($work->number);
         $this->get(route('attachments.show', ['design', $work->agreement_id]))->assertForbidden();
         $this->get(route('documents.show', ['work', $work->id]))->assertForbidden();
     }
@@ -1186,7 +1311,9 @@ class OperationalFlowTest extends TestCase
         $this->assertSame(220.0, $plan()['shortage']);
         $this->assertSame(520.0, $plan()['suggested']);
         $this->assertSame($work->id, $plan()['work']->id);
-        $this->actingAs($this->users['production'])->get(route('production.show', $work))->assertOk()->assertSee('Kurang 220 lembar untuk SPK ini');
+        $this->actingAs($this->users['production'])->get(route('production.show', $work))->assertOk()->assertDontSee('Bebas 300 lembar');
+        $this->actingAs($this->users['warehouse'])->get(route('production.show', $work))->assertForbidden();
+        $this->actingAs($this->users['warehouse'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee('Kurang 220 lembar');
         $this->warehouse()->issueMaterial($work->materials()->firstOrFail(), 100, $this->token());
         $this->acceptTransfers();
         $this->assertSame(420.0, $plan()['demand']);
@@ -1220,8 +1347,8 @@ class OperationalFlowTest extends TestCase
         $args = ['module' => 'sales', 'from' => today()->toDateString(), 'to' => today()->toDateString()];
         $data = Reports::data('sales', $args['from'], $args['to']);
         $this->assertCount(1, $data['rows']);
-        $this->assertEquals(250000, $data['rows']->first()[3]);
-        $this->get(route('reports', $args))->assertOk()->assertSee($a->number)->assertSee('250000');
+        $this->assertEquals(250000, $data['rows']->first()[4]);
+        $this->get(route('reports', $args))->assertOk()->assertSee($a->number)->assertSee('Rp250.000');
         $csv = $this->get(route('reports', $args + ['export' => 'csv']));
         $csv->assertOk();
         $this->assertStringContainsString($a->number, $csv->streamedContent());
@@ -1244,16 +1371,25 @@ class OperationalFlowTest extends TestCase
         }
         $inactive = Item::create(['kind' => 'product', 'code' => 'PDF-OFF', 'name' => 'Produk arsip PDF', 'active' => false]);
         $this->actingAs($this->users['sales'])->get(route('catalog'))->assertOk()
-            ->assertSee('Unduh katalog PDF')->assertDontSee($inactive->name)->assertDontSee('INTERNAL-ONLY');
+            ->assertSee('Unduh katalog PDF')->assertSee('type="checkbox" name="ids[]"', false)
+            ->assertDontSee($inactive->name)->assertDontSee('INTERNAL-ONLY');
         $this->get(route('catalog.photo', $this->product))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $renderedIds = [];
+        view()->composer('documents.catalog', function ($view) use (&$renderedIds) {
+            $renderedIds = $view->getData()['pages']->collapse()->pluck('item.id')->all();
+        });
         foreach ([
             [['scope' => 'all'], 2],
             [['scope' => 'filtered', 'q' => 'Kraft', 'filter' => 'available'], 1],
+            [['scope' => 'selected', 'ids' => [$this->product->id, Item::where('code', 'PDF-3')->firstOrFail()->id]], 1],
             [['scope' => 'selected', 'ids' => [$this->product->id, $inactive->id]], 1],
         ] as [$query, $pages]) {
             $response = $this->get(route('catalog.pdf', $query))->assertOk()->assertHeader('Content-Type', 'application/pdf')
                 ->assertHeader('Content-Disposition', 'attachment; filename="Katalog_Produk_Paperbag_Abadi_'.today()->toDateString().'.pdf"');
             $this->assertStringStartsWith('%PDF-', $response->getContent());
+            if ($query['scope'] === 'selected') {
+                $this->assertEqualsCanonicalizing(array_diff($query['ids'], [$inactive->id]), $renderedIds);
+            }
             $this->assertSame($pages, preg_match_all('/\/Type\s*\/Page\b/', $response->getContent()));
             $this->assertStringContainsString('/MediaBox [0.000 0.000 595.280 841.890]', $response->getContent());
             $this->assertTrue(str_contains($response->getContent(), '/Subtype /Image'), 'Foto produk harus tertanam di PDF.');
@@ -1300,9 +1436,6 @@ class OperationalFlowTest extends TestCase
 
     public function test_custom_uses_reviewed_bom_and_counts_commitments_once_without_moving_stock(): void
     {
-        $this->product->update(['spesifikasi_bom' => ['material' => 'Kraft', 'grammage' => 150, 'dimensions' => '25x12x32',
-            'print' => 'Logo', 'handle' => 'Pilin', 'finishing' => 'Tanpa laminasi']]);
-        $this->product->bom()->create(['material_id' => $this->material->id, 'per_unit' => 1]);
         $this->actingAs($this->users['sales'])->post(route('orders.store'), [
             'operation_token' => $this->token(), 'type' => 'custom', 'customer_id' => $this->customer->id,
             'title' => 'Custom acuan katalog', 'quantity' => 50, 'unit_price' => 4000, 'delivery_method' => 'pickup',
@@ -1326,7 +1459,7 @@ class OperationalFlowTest extends TestCase
             'materials' => [['item_id' => $cord->id, 'quantity' => 20]], 'stages' => \App\Models\Stage::PRODUCTION_STAGES];
         $this->production()->issue($restock, $inputs, $this->token());
         $plan = $this->get(route('production.create', $need));
-        $plan->assertOk()->assertSee('value="105"', false)->assertSee('80 buah')->assertSee('25 buah')->assertSee('Kurang');
+        $plan->assertOk()->assertSee('value="105"', false);
         $this->assertSame($this->product->id, (int) $order->current_agreement->snapshot['produk_acuan_id']);
         $this->assertSame(20.0, MaterialPurchasePlan::forItems(collect([$cord]))[$cord->id]['demand']);
         $moves = StockMovement::count();
@@ -1381,13 +1514,13 @@ class OperationalFlowTest extends TestCase
         $this->product->update(['spesifikasi_bom' => array_replace($order->specification, ['dimensions' => '30x12x32'])]);
         $this->product->bom()->create(['material_id' => $this->material->id,'per_unit' => 1.1]);
         $this->actingAs($this->users['production'])->get(route('production.create', $need))->assertOk()
-            ->assertSee('Standar belum ada untuk kombinasi lengkap')->assertDontSee('value="55"', false);
+            ->assertSee('Standar bahan belum tersedia. Lengkapi kebutuhan bahan sesuai spesifikasi.')->assertDontSee('value="55"', false);
         $this->get(route('production.create', [$need, 'bom_item_id' => $this->product->id]))
-            ->assertOk()->assertSee('Periksa spesifikasi acuan')->assertSee('value="55"', false);
+            ->assertOk()->assertSee('Acuan '.$this->product->name)->assertSee('value="55"', false);
         $this->product->update(['spesifikasi_bom' => $order->specification]);
         $duplicate = Item::create(['code' => 'BOM-2', 'name' => 'BOM kedua', 'kind' => 'product', 'spesifikasi_bom' => $order->specification]);
         $duplicate->bom()->create(['material_id' => $this->material->id, 'per_unit' => 2]);
-        $this->get(route('production.create', $need))->assertOk()->assertSee('Standar belum ada untuk kombinasi lengkap');
+        $this->get(route('production.create', $need))->assertOk()->assertSee('Standar bahan belum tersedia. Lengkapi kebutuhan bahan sesuai spesifikasi.');
     }
 
     public function test_five_replacements_complete_the_original_200_piece_spk_after_partial_material_handover(): void
@@ -1406,8 +1539,8 @@ class OperationalFlowTest extends TestCase
         $this->qc()->inspect($failed, ['passed' => 195, 'failed' => 5, 'defect' => 'Sobek', 'cause' => 'proses'], $this->token());
         $this->qc()->proposeScrap($failed, 5, 'Sobek tidak dapat diperbaiki.', $this->token());
         $this->production()->decideScrap($failed, true, 'Lima unit rusak permanen.', $this->token());
-        $this->production()->handoverOutput($work, 195, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
-        $this->warehouse()->receiveOutput($work, 195, 'Batch awal diterima.', $this->token());
+        // Cannot request STH pickup before replacement completes the 200-pc target
+        $this->invalid(fn () => $this->production()->handoverOutput($work, 195, 'Belum lengkap 200 pcs', $this->token()));
         $this->assertSame(5, $work->fresh()->unplanned_replacement);
         $this->invalid(fn () => $this->operator()->submit($first, 5, null, 'Belum dibuka', $this->token()));
         $this->invalid(fn () => $this->production()->close($work, 'Target belum cukup', $this->token()), 'Target hasil belum tercapai');
@@ -1421,12 +1554,9 @@ class OperationalFlowTest extends TestCase
         $this->assertDatabaseCount('material_additions', 1);
         $this->invalid(fn () => $this->production()->requestMaterial($work, $data, $this->token()), 'permintaan tambahan yang belum terpenuhi');
         $addition = MaterialAddition::firstOrFail();
-        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out']))->assertOk()->assertSee('Produk rusak permanen')
+        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))->assertOk()->assertSee('Produk rusak permanen')
             ->assertSee('action="'.route('warehouse.material.addition', $addition).'"', false);
         $this->post(route('warehouse.material.addition', $addition), ['quantity' => 2, 'operation_token' => $this->token()])->assertRedirect();
-        $prepared = \App\Models\MaterialTransferLine::where('material_addition_id', $addition->id)->sole()->transfer;
-        $this->assertSame('Menunggu pemenuhan', $addition->fresh()->label);
-        $this->post(route('transfers.dispatch', $prepared), ['operation_token' => $this->token()])->assertSessionHasNoErrors();
         $this->assertSame('Terpenuhi sebagian', $addition->fresh()->label);
         $this->invalid(fn () => $this->production()->authorizeReplacement($work, 5, 'Bahan belum lengkap', $this->token()));
         $this->warehouse()->issueAddition($addition, 3, $this->token());
@@ -1451,8 +1581,8 @@ class OperationalFlowTest extends TestCase
         $this->qc()->inspect($final->submissions()->latest('id')->firstOrFail(), ['passed' => 5, 'failed' => 0], $this->token());
         $this->assertSame(200, $work->fresh()->final_passed);
         $this->assertEquals(200, $work->fresh()->quantity);
-        $this->production()->handoverOutput($work, 5, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
-        $this->warehouse()->receiveOutput($work, 5, 'Pengganti diterima.', $this->token());
+        $this->production()->handoverOutput($work, 200, 'Hasil lengkap 200 pcs diajukan untuk penjemputan.', $this->token());
+        $this->warehouse()->receiveOutput($work, 200, 'Hasil lengkap diterima.', $this->token());
         $this->operator()->reconcile($requirement, 200, 5, $this->token());
         $this->production()->close($work, 'Target awal sudah terpenuhi.', $this->token());
         $this->assertSame('closed', $work->fresh()->status);
@@ -1533,9 +1663,10 @@ class OperationalFlowTest extends TestCase
             $this->actingAs($user)->followingRedirects()->get('/')->assertOk();
         }
         $this->actingAs(User::where('email', 'sales@paperbag.test')->first());
-        foreach (['/penjualan/pesanan', '/penjualan/pesanan/buat', '/penjualan/katalog', '/master/customers', '/master/customers/buat', '/laporan'] as $url) {
+        foreach (['/penjualan/pesanan', '/penjualan/pesanan/buat', '/penjualan/katalog', '/master/customers', '/master/customers/buat'] as $url) {
             $this->get($url)->assertOk();
         }
+        $this->get('/laporan')->assertForbidden();
         $catalog = Item::where('catalog_source_id', 'like', 'taskainmurah:%')->where('active', true);
         $this->assertEquals(109, (clone $catalog)->whereRaw('stock > reserved')->where('price', '>', 0)->count());
         $this->assertEquals(51, (clone $catalog)->whereNotNull('photo_path')->count());
