@@ -567,8 +567,11 @@ class FinalPolishWorkflowTest extends TestCase
         $this->actingAs($this->users['production'])
             ->get(route('production.index'))
             ->assertOk()
-            ->assertSee('Tenggat 2 hr lagi')
-            ->assertSee('Bahan hari ini');
+            ->assertSee('Bahan hari ini')
+            ->assertDontSee('Tenggat 2 hr lagi');
+        $this->get(route('production.show', $work))
+            ->assertOk()
+            ->assertSee('Tenggat 2 hr lagi');
 
         // Run SPK through all stages with 45 first-pass + 5 fail -> 5 rework pass -> BOM consumed=50, waste=2 -> close on time
         $mat = $work->materials()->sole();

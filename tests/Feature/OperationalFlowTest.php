@@ -877,7 +877,9 @@ class OperationalFlowTest extends TestCase
         $this->qc()->inspect($stage->submissions()->latest('id')->first(), ['passed' => 20, 'failed' => 0], $this->token());
         $this->assertEquals(500, $work->fresh()->final_passed);
         $this->actingAs($this->users['qc'])->get(route('quality.index', ['history' => 1]))->assertOk()
-            ->assertSee($work->number)->assertSee('Lem terlepas');
+            ->assertSee($work->number);
+        $this->get(route('documents.show', ['qc', $first->inspections()->sole()->id]))->assertOk()
+            ->assertSee('Lem terlepas');
     }
 
     public function test_material_shortage_blocks_start_and_partial_issues_cannot_exceed_requirement(): void

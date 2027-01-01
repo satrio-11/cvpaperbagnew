@@ -451,8 +451,7 @@ class QcDocumentAndDashboardTest extends TestCase
         $this->actingAs($this->users['qc'])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Menunggu pemeriksaan')
-            ->assertSee('1 pengajuan · 40 pcs belum diperiksa')
+            ->assertSeeTextInOrder(['Menunggu pemeriksaan', '1', '40 pcs belum diperiksa'])
             ->assertSee('Antrean pemeriksaan aktif')
             ->assertDontSee('Stok di bawah minimum');
 
@@ -486,16 +485,14 @@ class QcDocumentAndDashboardTest extends TestCase
         $this->actingAs($this->users['warehouse'])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Kebutuhan belum dijadwalkan')
-            ->assertSee('Pengiriman bahan terjadwal')
-            ->assertSee('1 SPK dalam pengiriman kolektif');
+            ->assertSee('Bahan belum dijadwalkan')
+            ->assertSeeTextInOrder(['Pengiriman terjadwal', '1', '1 SPK', 'Hasil siap diterima']);
 
         // Clerk dashboard: assigned collective delivery
         $this->actingAs($this->users['clerk'])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Pengiriman bahan ditugaskan')
-            ->assertSee('1 SPK dalam tugas saya');
+            ->assertSeeTextInOrder(['Pengiriman ditugaskan', '1', '1 SPK', 'Hasil siap diterima']);
 
         // Assistant & Leader dashboards
         $this->actingAs($this->users['assistant'])
@@ -713,7 +710,7 @@ class QcDocumentAndDashboardTest extends TestCase
         $this->actingAs($this->users['operator'])
             ->get(route('production.index'))
             ->assertOk()
-            ->assertSee('Daftar pekerjaan perlu diperbaiki')
+            ->assertSee('Perlu perbaikan (rework QC)')
             ->assertSee($work->number)
             ->assertSee('7 pcs')
             ->assertSee('Lipatan tidak rapi.');
