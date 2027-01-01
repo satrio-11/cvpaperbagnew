@@ -47,7 +47,7 @@ class LoginQuickAccessTest extends TestCase
         $response = $this->get('/login')->assertOk();
         $html = $response->getContent();
 
-        $response->assertSee('Akses Cepat Peran');
+        $response->assertSee('Akses cepat peran');
         $response->assertSee('<option value="" selected disabled hidden>Pilih peran</option>', false);
         $response->assertSee('<option value="sales">'.Access::ROLES['sales'].'</option>', false);
         $response->assertSee('<option value="clerk">'.Access::ROLES['clerk'].'</option>', false);
@@ -76,14 +76,14 @@ class LoginQuickAccessTest extends TestCase
         config(['app.demo_mode' => false, 'app.expo_quick_login' => false]);
         $this->get('/login')
             ->assertOk()
-            ->assertDontSee('Akses Cepat Peran')
+            ->assertDontSee('Akses cepat peran')
             ->assertDontSee('quick-role-select');
 
         User::query()->delete();
         config(['app.demo_mode' => true, 'app.expo_quick_login' => true]);
         $this->get('/login')
             ->assertOk()
-            ->assertDontSee('Akses Cepat Peran')
+            ->assertDontSee('Akses cepat peran')
             ->assertDontSee('quick-role-select');
     }
 

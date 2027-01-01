@@ -425,7 +425,7 @@ class ExpoPresentationTest extends TestCase
         config(['app.demo_mode' => true, 'app.expo_quick_login' => true]);
 
         $loginHtml = $this->get('/login')->assertOk()
-            ->assertSee('Akses Cepat Peran')
+            ->assertSee('Akses cepat peran')
             ->getContent();
         foreach (['Mode Demo', 'Data Latihan', 'DOKUMEN DEMO', 'Akun demo', 'SIMULASI'] as $forbidden) {
             $this->assertStringNotContainsStringIgnoringCase($forbidden, $loginHtml);

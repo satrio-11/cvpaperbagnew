@@ -554,7 +554,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (emailInput) emailInput.value = option.value + '@paperbag.test';
       if (passwordInput) passwordInput.value = 'PaperbagDemo!2026';
-      showStatus('Akun ' + option.textContent.trim() + ' siap digunakan. Klik Masuk ke aplikasi.');
+      showStatus('');
     });
     select.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;

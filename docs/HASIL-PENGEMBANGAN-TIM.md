@@ -177,4 +177,5 @@ Bagian ini mencatat progres lanjutan yang sudah selesai dikerjakan dan diverifik
 - **Istilah dan tab seragam**: judul kolom tombol selalu "Aksi"; judul nomor pesanan seukuran nomor SPK dan PO; tab detail SPK memakai garis bawah seperti tab pesanan.
 - **Persediaan lebih ringkas**: batas minimum atau target yang belum diatur tampil sebagai "—", tanpa keterangan berulang di tiap kartu.
 - **Tampilan ponsel**: daftar SPK dan jadwal tampil sebagai kartu sehingga produk dan tanggal tidak bertumpuk; filter daftar tersusun rata.
+- **Akses cepat peran di login**: panel lipat dengan judul ganda diganti satu kotak pilihan; memilih peran langsung mengisi email dan kata sandi tanpa pesan tambahan.
 - Tidak ada perubahan migrasi, rute, hak akses, atau alur transaksi.
