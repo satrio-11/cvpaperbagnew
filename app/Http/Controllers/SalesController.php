@@ -208,9 +208,8 @@ class SalesController extends Controller
     public function store(Request $r)
     {
         Gate::authorize('sales.manage');
-        $needsDueDate = $r->input('type') === 'custom' || $r->input('delivery_method') === 'delivery';
         $rules = ['operation_token' => 'required|uuid', 'type' => 'required|in:ready,custom', 'customer_id' => 'required|exists:pelanggan,id',
-            'title' => 'nullable|string|max:150', 'due_date' => ($needsDueDate ? 'required' : 'nullable').'|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
+            'title' => 'nullable|string|max:150', 'due_date' => 'required|date|after_or_equal:today', 'notes' => 'nullable|string|max:3000']
             + $this->shippingRules();
         $rules += $r->type === 'custom' ? $this->customOrderRules($r)
             : ['lines' => 'required|array|min:1|max:20', 'lines.*.item_id' => 'required|distinct|exists:barang,id', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
@@ -328,10 +327,8 @@ class SalesController extends Controller
                     $rules += ['lines' => 'required|array|min:1|max:20', 'lines.*.line_id' => 'required|integer|distinct', 'lines.*.quantity' => 'required|integer|min:1|max:1000000'];
                 }
                 if (in_array($order->status, ['draft', 'confirmed'], true) && $order->shipments->isEmpty()) {
-                    $targetMethod = $r->input('delivery_method', $order->delivery_method);
-                    $needsDueDate = $order->type === 'custom' || $targetMethod === 'delivery';
                     $rules += $this->shippingRules() + [
-                        'due_date' => ($needsDueDate ? 'required' : 'nullable').'|date|after_or_equal:today',
+                        'due_date' => 'required|date|after_or_equal:today',
                         'disetujui_pelanggan' => 'accepted',
                     ];
                 }

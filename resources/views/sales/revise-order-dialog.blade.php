@@ -36,19 +36,18 @@
                     $defaultDeliveryDate = max(today()->toDateString(), ($order->created_at ?? now())->copy()->addDay()->toDateString());
                     $defaultCustomDate = max(today()->toDateString(), ($order->created_at ?? now())->copy()->addDays(7)->toDateString());
                     $existingDate = old('_dialog') === 'dialog-revise-order' ? old('due_date') : $order->due_date?->toDateString();
-                    $isRequiredDate = $order->type === 'custom' || $order->delivery_method === 'delivery';
                     $reviseRestockEst = $order->waiting_stock ? $order->restockEstimate() : null;
                     $reviseDateError = old('_dialog') === 'dialog-revise-order' && $errors->has('due_date') ? $errors->first('due_date') : null;
                     $reviseOrderDateField = view('sales.order-date-field', [
                         'inputId' => 'revise-due-date',
                         'fixedType' => $order->type,
-                        'label' => $order->date_label.($isRequiredDate ? '' : ' (opsional)'),
-                        'isRequired' => $isRequiredDate,
+                        'label' => $order->date_label,
+                        'isRequired' => true,
                         'value' => $existingDate,
                         'defaultCustom' => $defaultCustomDate,
                         'defaultDelivery' => $defaultDeliveryDate,
                         'userEdited' => $existingDate ? '1' : '0',
-                        'hint' => $order->type === 'custom' ? 'Estimasi H+7.' : ($order->delivery_method === 'delivery' ? 'Default H+1, dapat diubah.' : 'Opsional.'),
+                        'hint' => $order->type === 'custom' ? 'Estimasi H+7.' : ($order->delivery_method === 'delivery' ? 'Default H+1, dapat diubah.' : 'Wajib diisi sesuai pilihan pelanggan.'),
                         'error' => $reviseDateError,
                     ])->render();
                 @endphp

@@ -52,10 +52,11 @@ class OrderDateRulesTest extends TestCase
         $res->assertSee('data-order-date-field', false);
         $res->assertSee('data-default-custom="'.now()->addDays(7)->toDateString().'"', false);
         $res->assertSee('data-default-delivery="'.now()->addDay()->toDateString().'"', false);
-        $res->assertSee('Rencana pengambilan (opsional)');
+        $res->assertSee('Rencana pengambilan');
+        $res->assertDontSee('Rencana pengambilan (opsional)');
     }
 
-    public function test_ready_pickup_date_is_optional_and_creates_no_schedule(): void
+    public function test_ready_pickup_date_is_required_flexible_and_creates_no_schedule(): void
     {
         [$sales, , $customer, $product] = $this->seedActorsAndProduct();
 
@@ -66,10 +67,20 @@ class OrderDateRulesTest extends TestCase
             'delivery_method' => 'pickup',
             'due_date' => '',
             'lines' => [['item_id' => $product->id, 'quantity' => 5]],
+        ])->assertSessionHasErrors('due_date');
+
+        $pickupDate = now()->addDays(4)->toDateString();
+        $this->actingAs($sales)->post(route('orders.store'), [
+            'operation_token' => (string) Str::uuid(),
+            'type' => 'ready',
+            'customer_id' => $customer->id,
+            'delivery_method' => 'pickup',
+            'due_date' => $pickupDate,
+            'lines' => [['item_id' => $product->id, 'quantity' => 5]],
         ])->assertRedirect();
 
         $order = Order::latest('id')->firstOrFail();
-        $this->assertNull($order->due_date);
+        $this->assertSame($pickupDate, $order->due_date?->toDateString());
         $this->assertSame('Rencana pengambilan', $order->date_label);
         $this->assertSame(0, ScheduleSlot::count());
         $this->assertSame(0, ProductionRequest::count());
@@ -77,16 +88,15 @@ class OrderDateRulesTest extends TestCase
         $this->actingAs($sales)->get(route('orders.show', $order))
             ->assertOk()
             ->assertSee('Rencana pengambilan')
-            ->assertSee('Belum ditentukan');
+            ->assertSee($order->due_date->translatedFormat('d M Y'));
 
         $this->actingAs($sales)->get(route('orders.index'))
             ->assertOk()
-            ->assertSee('Tenggat / rencana')
-            ->assertSee('Belum ditentukan');
+            ->assertSee('Tenggat / rencana');
 
         $this->actingAs($sales)->get(route('documents.show', ['quotation', $order->id]))
             ->assertOk()
-            ->assertSee('Rencana pengambilan: Belum ditentukan');
+            ->assertSee('Rencana pengambilan: '.$order->due_date->format('d/m/Y'));
     }
 
     public function test_ready_delivery_requires_date_and_does_not_create_schedule_when_stock_sufficient(): void
@@ -247,11 +257,21 @@ class OrderDateRulesTest extends TestCase
             'lines' => [['line_id' => $line->id, 'quantity' => 5]],
             'delivery_method' => 'pickup',
             'due_date' => '',
-            'reason' => 'Pelanggan ingin ambil sendiri tanpa tanggal pasti',
+            'reason' => 'Pelanggan ingin ambil sendiri',
+            'disetujui_pelanggan' => '1',
+        ])->assertSessionHasErrors('due_date');
+
+        $newPickupDate = now()->addDays(2)->toDateString();
+        $this->actingAs($sales)->post(route('orders.action', [$order, 'revise-order']), [
+            'operation_token' => (string) Str::uuid(),
+            'lines' => [['line_id' => $line->id, 'quantity' => 5]],
+            'delivery_method' => 'pickup',
+            'due_date' => $newPickupDate,
+            'reason' => 'Pelanggan ingin ambil sendiri pada tanggal dipilih',
             'disetujui_pelanggan' => '1',
         ])->assertRedirect();
 
-        $this->assertNull($order->fresh()->due_date);
+        $this->assertSame($newPickupDate, $order->fresh()->due_date?->toDateString());
 
         // Revise back to delivery without date fails
         $this->actingAs($sales)->post(route('orders.action', [$order->fresh(), 'revise-order']), [

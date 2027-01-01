@@ -25,13 +25,13 @@
     $orderDateField = view('sales.order-date-field', [
         'inputId' => $dateInputId,
         'fixedType' => null,
-        'label' => 'Rencana pengambilan (opsional)',
-        'isRequired' => false,
+        'label' => 'Rencana pengambilan',
+        'isRequired' => true,
         'value' => $dateValue,
         'defaultCustom' => $dateDefaultCustom,
         'defaultDelivery' => $dateDefaultDelivery,
         'userEdited' => $dateUserEdited,
-        'hint' => 'Opsional.',
+        'hint' => 'Wajib diisi sesuai pilihan pelanggan.',
         'error' => $dateInvalid ? $dateError : null,
     ])->render();
 @endphp

@@ -1318,9 +1318,9 @@ document.addEventListener('DOMContentLoaded', () => {
         defaultVal: wrap.dataset.defaultDelivery || '',
       },
       pickup: {
-        label: 'Rencana pengambilan (opsional)',
-        required: false,
-        hint: 'Opsional.',
+        label: 'Rencana pengambilan',
+        required: true,
+        hint: 'Wajib diisi sesuai pilihan pelanggan.',
         defaultVal: '',
       },
     }[mode];
