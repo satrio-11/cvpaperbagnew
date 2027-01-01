@@ -9,14 +9,14 @@
 <div class="page-heading">
     <div>
         <h1>{{ $isOperator ? 'Penerimaan bahan' : 'Serah terima bahan' }}</h1>
-        <p>{{ $isOperator ? 'Konfirmasi penerimaan fisik bahan baku dari Gudang untuk SPK Anda.' : 'Pantau jadwal pengiriman bahan, status penerimaan Operator, dokumen STB, dan selisih transit.' }}</p>
+        <p>{{ $isOperator ? 'Konfirmasi penerimaan fisik bahan baku dari Gudang untuk SPK Anda.' : 'Pantau jadwal pengiriman bahan, status penerimaan Operator, surat bahan, dan selisih transit.' }}</p>
     </div>
 </div>
 
 <section class="panel section-gap">
     <nav class="tabs" style="margin-bottom:14px" aria-label="Tampilan serah terima bahan">
         <a class="tab {{ $activeTab === 'pengiriman' ? 'active' : '' }}" href="{{ route('transfers.index', ['tab' => 'pengiriman']) }}">Pengiriman dari Gudang <span class="count-pill">{{ $deliveries->count() }}</span></a>
-        <a class="tab {{ $activeTab === 'stb' ? 'active' : '' }}" href="{{ route('transfers.index', ['tab' => 'stb']) }}">Dokumen STB per SPK <span class="count-pill">{{ $transfers->total() }}</span></a>
+        <a class="tab {{ $activeTab === 'stb' ? 'active' : '' }}" href="{{ route('transfers.index', ['tab' => 'stb']) }}">Surat bahan per SPK <span class="count-pill">{{ $transfers->total() }}</span></a>
     </nav>
 
     @if($activeTab === 'pengiriman')
@@ -136,7 +136,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $isOperator ? 4 : 5 }}"><x-empty title="Belum ada dokumen STB" description="Dokumen STB per SPK terbit otomatis setelah Petugas Gudang mengonfirmasi pengiriman."/></td></tr>
+                    <tr><td colspan="{{ $isOperator ? 4 : 5 }}"><x-empty title="Belum ada surat bahan" description="Surat bahan per SPK terbit otomatis setelah Petugas Gudang mengonfirmasi pengiriman."/></td></tr>
                 @endforelse
             </tbody>
         </table></div>

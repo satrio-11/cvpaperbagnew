@@ -51,8 +51,8 @@ class MaterialHandover extends Operation
             $this->audit('work', $work->id, 'Bahan keluar; menunggu Produksi', ['transfer_id' => $transfer->id]);
             $msg = $transfer->number.' untuk '.$work->number.' telah dikeluarkan Gudang dan menunggu konfirmasi penerimaan fisik.';
             $url = route('transfers.show', $transfer);
-            NotificationHub::notifyUsers([$work->operator_id], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
-            NotificationHub::notifyRoles(['production'], 'stb_dispatched', 'STB bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+            NotificationHub::notifyUsers([$work->operator_id], 'stb_dispatched', 'Bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
+            NotificationHub::notifyRoles(['production'], 'stb_dispatched', 'Bahan dikirim ke Produksi', $msg, $url, 'transfer', $transfer->id, $this->actor);
 
             return $transfer->id;
         });
@@ -110,7 +110,7 @@ class MaterialHandover extends Operation
                 }
                 $lineId = (int) ($entry['line_id'] ?? 0);
                 $line = $linesById->get($lineId);
-                $this->ensure($line !== null, 'Baris barang tidak sesuai dengan dokumen STB ini.');
+                $this->ensure($line !== null, 'Baris barang tidak sesuai dengan surat bahan ini.');
                 $this->ensure($qty == (float) ($entry['quantity'] ?? 0) && $qty <= $line->remaining, 'Penerimaan '.$line->requirement->item->name.' melebihi sisa transit.');
 
                 $line->receipts()->create([
@@ -194,7 +194,7 @@ class MaterialHandover extends Operation
                 $this->notifyMaterialsReady($work);
             }
 
-            $this->audit('work', $work->id, 'Selisih transit STB diselesaikan', [
+            $this->audit('work', $work->id, 'Selisih transit bahan diselesaikan', [
                 'transfer_id' => $line->transfer->id,
                 'line_id' => $line->id,
                 'quantity' => $qty,

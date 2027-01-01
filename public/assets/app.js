@@ -426,6 +426,11 @@ document.addEventListener('DOMContentLoaded', () => {
           params.set(`lines[${idx}][line_id]`, idInput.value);
           params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
         });
+      } else if (['stage-submission', 'return-receipt', 'purchase-receipt'].includes(mode)) {
+        ['quantity', 'parent_id', 'notes', 'accepted', 'rejected'].forEach((name) => {
+          const value = form.querySelector(`[name=${name}]`)?.value || '';
+          if (value) params.set(name, value);
+        });
       } else if (mode === 'sth-handover' || mode === 'sth-receipt') {
         const qty = form.querySelector('[name=quantity]')?.value || '';
         const notes = form.querySelector('[name=notes]')?.value || '';
@@ -434,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (mode !== 'stb-dispatch') {
         params.set('receiver', form.querySelector('[name=diterima_oleh]')?.value || '');
       }
-      const prefix = mode === 'dispatch'
+      const prefix = mode === 'stage-submission' ? 'contoh-pengajuan-qc-' : mode === 'return-receipt' ? 'contoh-terima-sisa-' : mode === 'purchase-receipt' ? 'contoh-terima-pembelian-' : mode === 'dispatch'
         ? 'contoh-serah-terima-'
         : (mode === 'agreement'
           ? 'contoh-kesepakatan-'
@@ -479,42 +484,13 @@ document.addEventListener('DOMContentLoaded', () => {
     sampleBtn?.addEventListener('click', attachSample);
     replaceBtn?.addEventListener('click', () => fileInput?.click());
     removeBtn?.addEventListener('click', () => clearPreview(true));
-  });
-
-  document.querySelectorAll('[data-live-upload-for]').forEach(box => {
-    const targetId = box.dataset.liveUploadFor;
-    const input = document.getElementById(targetId) || box.closest('.evidence-split')?.querySelector('[name="' + targetId + '"]');
-    if (!input) return;
-    const emptyEl = box.querySelector('[data-live-upload-empty]');
-    const imgEl = box.querySelector('[data-live-upload-img]');
-    const pdfEl = box.querySelector('[data-live-upload-pdf]');
-    const nameEl = box.querySelector('[data-live-upload-name]');
-    const openEl = box.querySelector('[data-live-upload-open]');
-    let objectUrl = null;
-
-    input.addEventListener('change', () => {
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-        objectUrl = null;
-      }
-      const file = input.files?.[0];
-      if (!file) {
-        if (emptyEl) emptyEl.hidden = false;
-        if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
-        if (pdfEl) pdfEl.hidden = true;
-        return;
-      }
-      objectUrl = URL.createObjectURL(file);
-      if (emptyEl) emptyEl.hidden = true;
-      if (file.type === 'application/pdf') {
-        if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
-        if (pdfEl) pdfEl.hidden = false;
-        if (nameEl) nameEl.textContent = file.name;
-        if (openEl) openEl.href = objectUrl;
-      } else if (['image/jpeg', 'image/png'].includes(file.type)) {
-        if (pdfEl) pdfEl.hidden = true;
-        if (imgEl) { imgEl.src = objectUrl; imgEl.hidden = false; }
-      }
+    form.querySelector('[data-proof-print]')?.addEventListener('click', () => {
+      const params = new URLSearchParams();
+      ['quantity', 'parent_id', 'notes'].forEach((name) => {
+        const value = form.querySelector(`[name=${name}]`)?.value || '';
+        if (value) params.set(name, value);
+      });
+      window.open(`${form.dataset.printUrl}?${params}`, '_blank', 'noopener');
     });
   });
 
@@ -908,7 +884,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-receipt-form]').forEach(form => {
     const rejected = form.querySelector('[name="rejected"]');
     const reason = form.querySelector('[name="rejection_reason"]');
-    const requireReason = () => { reason.required = Number(rejected.value) > 0; };
+    const reasonField = reason.closest('.field');
+    const requireReason = () => {
+      reason.required = Number(rejected.value) > 0;
+      if (reasonField) reasonField.hidden = !reason.required;
+    };
     rejected.addEventListener('input', requireReason);
     requireReason();
   });
@@ -2043,16 +2023,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 (() => {
   document.querySelectorAll('[data-schedule-delivery-form]').forEach((form) => {
-    const routineDates = JSON.parse(form.dataset.routineDates || '[]');
-    const dateInput = form.querySelector('#sched-date');
     const spkChecks = Array.from(form.querySelectorAll('input[name="work_order_ids[]"]'));
     const optionsStack = form.querySelector('[data-delivery-options-stack]');
     const partialWrap = form.querySelector('[data-partial-wrap]');
     const partialInput = partialWrap?.querySelector('input[type="checkbox"]');
-    const addWrap = form.querySelector('[data-additional-wrap]');
-    const toggle = form.querySelector('[data-additional-toggle]');
-    const reasonWrap = form.querySelector('[data-additional-reason-wrap]');
-    const reasonInput = reasonWrap?.querySelector('input, textarea');
 
     const sync = () => {
       const anyNeedsPartial = spkChecks.some((cb) => cb.checked && cb.dataset.needsPartial === '1');
@@ -2061,37 +2035,31 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!anyNeedsPartial && partialInput) partialInput.checked = false;
       }
 
-      const dateHasRoutine = dateInput ? routineDates.includes(dateInput.value) : false;
-      if (addWrap) {
-        addWrap.hidden = !dateHasRoutine;
-        if (!dateHasRoutine && toggle) toggle.checked = false;
-      }
-
       if (optionsStack) {
-        optionsStack.hidden = (!anyNeedsPartial) && (!dateHasRoutine);
+        optionsStack.hidden = !anyNeedsPartial;
       }
-
-      const showReason = Boolean(toggle?.checked && dateHasRoutine);
-      if (reasonWrap) reasonWrap.hidden = !showReason;
-      if (reasonInput) reasonInput.required = showReason;
     };
 
-    dateInput?.addEventListener('change', sync);
-    toggle?.addEventListener('change', sync);
     spkChecks.forEach((cb) => cb.addEventListener('change', sync));
     sync();
   });
+})();
 
-  document.querySelectorAll('[data-standalone-additional-toggle]').forEach((toggle) => {
-    const form = toggle.closest('form');
-    const wrap = form?.querySelector('[data-additional-reason-wrap]');
-    const input = wrap?.querySelector('input, textarea');
+(() => {
+  const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
+  document.querySelectorAll('[data-material-usage] .usage-row').forEach((row) => {
+    const consumed = row.querySelector('[data-usage-consumed]');
+    const waste = row.querySelector('[data-usage-waste]');
+    const info = row.querySelector('[data-usage-left]');
+    const base = info.textContent;
     const sync = () => {
-      if (!wrap) return;
-      wrap.hidden = !toggle.checked;
-      if (input) input.required = toggle.checked;
+      const left = Math.round((Number(row.dataset.usable) - Number(consumed.value) - Number(waste.value)) * 1000) / 1000;
+      const over = left < 0;
+      info.textContent = `${base} · ${over ? 'kelebihan' : 'sisa'} ${number.format(Math.abs(left))} ${row.dataset.unit}`;
+      info.classList.toggle('is-over', over);
+      consumed.setCustomValidity(over ? 'Jumlah terpakai dan rusak melebihi bahan yang diserahkan.' : '');
     };
-    toggle.addEventListener('change', sync);
+    [consumed, waste].forEach((input) => input.addEventListener('input', sync));
     sync();
   });
 })();

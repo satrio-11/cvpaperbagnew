@@ -3,7 +3,7 @@
     $uid = $inputPrefix ?? ('mat-issue-'.($addition->id ?? $requirement->id ?? Illuminate\Support\Str::random(6)));
     $sampleEnabled = App\Support\SampleMaterialProof::enabled();
     $sampleUrl = $sampleEnabled ? ($sampleUrl ?? null) : null;
-    $docNo = $workOrder?->number ?? 'STB';
+    $docNo = $workOrder?->number ?? 'bahan';
 @endphp
 @if($canIssue > 0)
     <form method="post" action="{{ $issueUrl }}" enctype="multipart/form-data" class="payment-modal-form"
@@ -47,7 +47,8 @@
         <x-proof-field
             name="bukti_keluar"
             :input-id="$uid.'-proof'"
-            label="Bukti serah bahan (opsional)"
+            label="Bukti kirim bahan"
+            :required="true"
             :sample-enabled="(bool) $sampleUrl"
             :dialog="$dialogId ?? null"
             alt="Pratinjau bukti serah bahan"
@@ -64,7 +65,7 @@
                 <button type="button" class="btn btn-outline" data-dialog-close>Batal</button>
             @endif
             @if(! empty($previewUrl))
-                <button class="btn btn-outline" type="submit" formaction="{{ $previewUrl }}" formtarget="_blank" data-print-preview><x-icon name="print"/>Cetak STB</button>
+                <button class="btn btn-outline" type="submit" formaction="{{ $previewUrl }}" formtarget="_blank" data-print-preview><x-icon name="print"/>Cetak surat bahan</button>
             @endif
             <button class="btn btn-primary" type="submit">Serahkan bahan</button>
         </div>

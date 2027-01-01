@@ -44,8 +44,8 @@
     @can('warehouse.manage')
         <a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
     @endcan
-    <a class="nav-link {{ request()->routeIs('warehouse.tasks') && in_array(request('group', 'in'), ['in', 'returns'], true) ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in']) }}"><x-icon name="clipboard"/>Barang masuk</a>
-    <a class="nav-link {{ request()->routeIs('warehouse.tasks') && request('group') === 'out' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out']) }}"><x-icon name="truck"/>Barang keluar</a>
+    <a class="nav-link {{ (request()->routeIs('warehouse.tasks') && in_array(request('group', 'in'), ['in', 'returns'], true)) || request()->routeIs('returns.show') || (request()->routeIs('purchases.*') && auth()->user()->cannot('warehouse.manage')) ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in']) }}"><x-icon name="clipboard"/>Barang masuk</a>
+    <a class="nav-link {{ (request()->routeIs('warehouse.tasks') && request('group') === 'out') || request()->routeIs('warehouse.deliveries.*', 'transfers.show') ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out']) }}"><x-icon name="truck"/>Barang keluar</a>
     @if(auth()->user()->can('reports.view') && auth()->user()->role === 'warehouse')
         <a class="nav-link {{ request()->routeIs('reports') ? 'active' : '' }}" href="{{ route('reports', ['module' => 'inventory']) }}"><x-icon name="chart"/>Laporan gudang</a>
     @endif
@@ -157,7 +157,7 @@
             @endforeach
         </ul>
     @else
-        <x-empty title="Belum ada notifikasi" description="Peristiwa lintas divisi muncul otomatis saat ada pengesahan Custom, SPK baru, STB, antrean QC, STH/SRB, atau Surat Jalan." icon="bell"/>
+        <x-empty title="Belum ada notifikasi" description="Peristiwa lintas divisi muncul otomatis saat ada pengesahan Custom, SPK baru, kiriman bahan, antrean QC, serah hasil, pengembalian bahan, atau Surat Jalan." icon="bell"/>
     @endif
 </x-dialog>
 <x-flash-messages/>

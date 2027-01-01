@@ -69,7 +69,7 @@
                         </div>
                     </a>
                 @empty
-                    <x-empty title="Belum ada pengiriman bahan aktif" description="Jadwalkan pengiriman kolektif dari tab Kebutuhan bahan." icon="truck"/>
+                    <x-empty title="Belum ada pengiriman bahan aktif" description="Buat jadwal dari Barang keluar, tab Perlu dijadwalkan." icon="truck"/>
                 @endforelse
             </div>
         @elseif($role === 'clerk')
@@ -91,7 +91,7 @@
                     @forelse($clerkReceivableOutputs->take(4) as $outWork)
                         <a class="chart-work-item" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']) }}" style="display:block">
                             <div>
-                                <strong>STH · {{ $outWork->number }}</strong>
+                                <strong>Serah hasil · {{ $outWork->number }}</strong>
                                 <span>{{ $outWork->productionRequest?->item?->name }} · Siap diterima {{ max(0, $outWork->final_passed - $outWork->received) }} pcs</span>
                             </div>
                         </a>

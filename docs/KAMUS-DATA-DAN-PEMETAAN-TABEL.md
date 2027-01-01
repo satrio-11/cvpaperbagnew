@@ -458,6 +458,7 @@ Seluruh tabel dan atribut di bawah dihasilkan langsung dari skema fisik akhir My
 | `submitted_by` | `bigint unsigned` | Ya | - | FK -> `pengguna.id` | INDEX (submitted_by) |
 | `created_at` | `timestamp` | Tidak | - | - | - |
 | `updated_at` | `timestamp` | Tidak | - | - | - |
+| `bukti_pengajuan_path` | `varchar(255)` | Tidak | - | - | - |
 
 ### Pemeriksaan QC (`pemeriksaan_qc`)
 

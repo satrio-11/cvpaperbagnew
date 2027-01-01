@@ -305,6 +305,9 @@ class Sales extends Operation
             if ($confirmed && $kind === 'receipt' && $order->completeWhenFulfilled()) {
                 $this->audit('order', $order->id, 'Pesanan selesai setelah pelunasan');
             }
+            if ($confirmed && $kind === 'receipt') {
+                $this->notifyReadyToShip($order->id);
+            }
 
             return $order->id;
         });
@@ -335,9 +338,31 @@ class Sales extends Operation
             if ($accepted && $payment->kind === 'receipt' && $order->completeWhenFulfilled()) {
                 $this->audit('order', $order->id, 'Pesanan selesai setelah pelunasan');
             }
+            if ($accepted && $payment->kind === 'receipt') {
+                $this->notifyReadyToShip($order->id);
+            }
 
             return $payment->order_id;
         });
+    }
+
+    /** Pelunasan adalah tanda bagi Gudang bahwa barang yang sudah siap boleh dikirim. */
+    private function notifyReadyToShip(int $orderId): void
+    {
+        $order = Order::with(['lines.reservation', 'payments'])->findOrFail($orderId);
+        if ($order->status !== 'confirmed' || $order->outstanding > 0 || $order->available_to_ship <= 0) {
+            return;
+        }
+        NotificationHub::notifyRoles(
+            ['clerk', 'warehouse'],
+            'order_ready_to_ship',
+            'Pesanan lunas, barang boleh dikirim',
+            $order->number.' · '.$order->customer_name.' sudah lunas. '.$order->available_to_ship.' pcs siap diserahkan dari Gudang.',
+            route('orders.show', $order),
+            'order',
+            $order->id,
+            $this->actor
+        );
     }
 
     public function confirmReceipt(Shipment $shipment, array $data, string $token): int

@@ -456,8 +456,8 @@ class AffaWorkflowTest extends TestCase
         $line = MaterialTransferLine::sole();
         $other = User::create(['name' => 'Operator lain', 'email' => 'other@affa.test', 'role' => 'operator', 'password' => 'test-password']);
         $this->actingAs($other)->get(route('transfers.show', $line->transfer))->assertForbidden();
-        $this->post(route('transfers.receive', $line), ['operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Menerima SPK orang lain.'])->assertForbidden();
-        $this->actingAs($this->actors['clerk'])->post(route('transfers.receive', $line), ['operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Mengatasnamakan Produksi.'])->assertForbidden();
+        $this->post(route('transfers.receive', $line), ['use_sample_proof' => '1', 'operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Menerima SPK orang lain.'])->assertForbidden();
+        $this->actingAs($this->actors['clerk'])->post(route('transfers.receive', $line), ['use_sample_proof' => '1', 'operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Mengatasnamakan Produksi.'])->assertForbidden();
         $this->assertDatabaseCount('penerimaan_serah_bahan', 0);
     }
 
@@ -688,7 +688,7 @@ class AffaWorkflowTest extends TestCase
 
         // Kepala Produksi CANNOT confirm receipt on STB (only monitors); assigned Operator confirms
         $payload = [
-            'operation_token' => $this->token(),
+            'use_sample_proof' => '1', 'operation_token' => $this->token(),
             'notes' => 'Ketiga bahan diterima sekaligus dalam kondisi baik.',
             'lines' => $transfer->fresh('lines')->lines->map(fn ($l) => [
                 'line_id' => $l->id,

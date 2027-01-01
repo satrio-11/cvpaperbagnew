@@ -194,7 +194,8 @@ class ReadyStockFinalizationTest extends TestCase
         // Kepala Gudang MUST be blocked on backend & UI
         $this->actingAs($this->users['warehouse'])->get(route('orders.show', $order))
             ->assertOk()
-            ->assertSee('Tampilan pemantauan saja')
+            ->assertSee('Langkah berikutnya: Kirim barang ke pelanggan')
+            ->assertSee('Menunggu Petugas Gudang')
             ->assertDontSee('Catat barang keluar');
         $this->actingAs($this->users['warehouse'])->post(route('warehouse.ship', $order), $payload)->assertForbidden();
         $this->actingAs($this->users['warehouse'])->post(route('warehouse.ship.preview', $order), $payload)->assertForbidden();

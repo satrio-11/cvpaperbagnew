@@ -202,7 +202,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Scheduled delivery CANNOT be confirmed by operator before Gudang dispatches
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.delivery.receive', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => 1, 'quantity' => 10]],
             ])
             ->assertSessionHasErrors('operation');
@@ -341,7 +341,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         $this->assertEquals(17.75, $this->glue->fresh()->stock); // 20 - (1.5+0.75)
     }
 
-    public function test_working_day_routine_rule_and_urgent_additional_delivery(): void
+    public function test_working_day_rule_and_multiple_deliveries_on_same_day(): void
     {
         $this->seedStock($this->kraft, 500);
         $spk1 = $this->createSpk([['item_id' => $this->kraft->id, 'quantity' => 50]]);
@@ -362,60 +362,39 @@ class CollectiveMaterialDeliveryTest extends TestCase
             ])
             ->assertSessionHasErrors('operation');
 
-        // 1st routine delivery succeeds
-        $this->actingAs($this->users['warehouse'])
+        $schedule = fn (string $time, array $works, ?string $notes = null) => $this->actingAs($this->users['warehouse'])
             ->post(route('warehouse.deliveries.schedule'), [
                 'operation_token' => $this->token(),
                 'scheduled_date' => $workDay,
-                'scheduled_time' => '08:00',
+                'scheduled_time' => $time,
                 'assigned_to' => $this->users['clerk']->id,
-                'work_order_ids' => [$spk1->id],
-            ])
-            ->assertRedirect();
+                'work_order_ids' => collect($works)->pluck('id')->all(),
+                'notes' => $notes,
+            ]);
+        $needs = route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'kebutuhan']);
 
-        // 2nd routine delivery on same day rejected
-        $this->actingAs($this->users['warehouse'])
-            ->post(route('warehouse.deliveries.schedule'), [
-                'operation_token' => $this->token(),
-                'scheduled_date' => $workDay,
-                'scheduled_time' => '13:00',
-                'assigned_to' => $this->users['clerk']->id,
-                'work_order_ids' => [$spk2->id],
-            ])
-            ->assertSessionHasErrors('operation');
+        $schedule('08:00', [$spk1])->assertSessionHasNoErrors();
 
-        // Additional urgent without reason rejected
-        $this->actingAs($this->users['warehouse'])
-            ->post(route('warehouse.deliveries.schedule'), [
-                'operation_token' => $this->token(),
-                'scheduled_date' => $workDay,
-                'scheduled_time' => '13:00',
-                'assigned_to' => $this->users['clerk']->id,
-                'work_order_ids' => [$spk2->id],
-                'is_additional' => '1',
-                'additional_reason' => 'abc',
-            ])
-            ->assertSessionHasErrors('operation');
+        // SPK yang seluruh bahannya sudah dijadwalkan pindah dari Kebutuhan ke Pengiriman.
+        $this->get($needs)->assertOk()
+            ->assertDontSee('dialog-spk-detail-'.$spk1->id.'"', false)
+            ->assertSee('dialog-spk-detail-'.$spk2->id.'"', false)
+            ->assertSee('Buat jadwal kirim')->assertDontSee('mendesak (pada tanggal');
+        foreach (['pengiriman', 'riwayat'] as $sub) {
+            $this->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => $sub]))->assertOk()->assertDontSee('Buat jadwal kirim');
+        }
 
-        // Additional urgent WITH valid reason succeeds
-        $this->actingAs($this->users['warehouse'])
-            ->post(route('warehouse.deliveries.schedule'), [
-                'operation_token' => $this->token(),
-                'scheduled_date' => $workDay,
-                'scheduled_time' => '14:00',
-                'assigned_to' => $this->users['clerk']->id,
-                'work_order_ids' => [$spk2->id, $spk3->id],
-                'is_additional' => '1',
-                'additional_reason' => 'Kebutuhan mendesak SPK percepatan pengiriman.',
-            ])
-            ->assertRedirect();
-
+        // Jadwal kedua pada hari yang sama cukup memakai catatan, tanpa tanda mendesak.
+        $schedule('14:00', [$spk2, $spk3], 'Bahan ditunggu Operator.')->assertSessionHasNoErrors();
         $this->assertDatabaseCount('pengiriman_bahan', 2);
+        $this->assertDatabaseHas('pengiriman_bahan', ['scheduled_time' => '14:00', 'notes' => 'Bahan ditunggu Operator.', 'is_additional' => false]);
+        $this->get($needs)->assertOk()->assertSee('Tidak ada bahan yang perlu dijadwalkan');
 
-        $this->actingAs($this->users['warehouse'])
-            ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman']))
-            ->assertOk()
-            ->assertSee('Tambahan mendesak');
+        // Jadwal dibatalkan: kebutuhannya kembali tampil.
+        $this->post(route('warehouse.deliveries.cancel', MaterialDelivery::orderBy('id')->firstOrFail()), [
+            'operation_token' => $this->token(), 'reason' => 'Jadwal diganti.',
+        ])->assertSessionHasNoErrors();
+        $this->get($needs)->assertOk()->assertSee('dialog-spk-detail-'.$spk1->id.'"', false);
     }
 
     public function test_incomplete_materials_partial_scheduling_no_double_allocation_and_schedule_change(): void
@@ -527,7 +506,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
 
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.deliveries.dispatch', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => $dispatchPayload,
             ])
             ->assertRedirect();
@@ -540,7 +519,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Operator 1 cannot confirm Operator 2's line
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.delivery.receive', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => $lineOp2->id, 'quantity' => 40]],
             ])
             ->assertSessionHasErrors('operation');
@@ -548,7 +527,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Operator 1 reports shortfall without notes -> rejected
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.delivery.receive', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => $lineOp1->id, 'quantity' => 45]],
             ])
             ->assertSessionHasErrors('operation');
@@ -556,7 +535,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Operator 1 confirms 45 of 50 with reason -> SPK1 stays 'materials', delivery becomes 'partial'
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.delivery.receive', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => $lineOp1->id, 'quantity' => 45]],
                 'notes' => '5 lembar rusak terkena air saat diantarkan.',
             ])
@@ -568,7 +547,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Operator 2 confirms their own SPK2 completely -> SPK2 becomes 'ready' independently
         $this->actingAs($this->users['operator2'])
             ->post(route('transfers.delivery.receive', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => $lineOp2->id, 'quantity' => 40]],
             ])
             ->assertRedirect();
@@ -591,7 +570,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         $delivery = MaterialDelivery::with('items')->sole();
         $gudang = route('warehouse.deliveries.show', $delivery);
         $produksi = route('transfers.delivery', $delivery);
-        $send = ['operation_token' => $this->token(), 'lines' => [['delivery_item_id' => $delivery->items->sole()->id, 'quantity' => 50]]];
+        $send = ['use_sample_proof' => '1', 'operation_token' => $this->token(), 'lines' => [['delivery_item_id' => $delivery->items->sole()->id, 'quantity' => 50]]];
 
         // Terjadwal: Kepala memantau, hanya petugas yang ditugaskan punya tugas mengirim.
         $this->actingAs($this->users['warehouse'])->get($gudang)->assertOk()->assertSee('Pantauan')
@@ -607,7 +586,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
 
         // Terkirim: Kepala Produksi memantau, hanya Operator SPK yang menerima.
         $line = MaterialTransfer::where('material_delivery_id', $delivery->id)->sole()->lines->sole();
-        $receive = ['operation_token' => $this->token(), 'lines' => [['line_id' => $line->id, 'quantity' => 50]]];
+        $receive = ['use_sample_proof' => '1', 'operation_token' => $this->token(), 'lines' => [['line_id' => $line->id, 'quantity' => 50]]];
         $this->actingAs($this->users['production'])->get($produksi)->assertOk()->assertSee('Pantauan')
             ->assertSee('Perlu diterima')->assertSee('Clerk Test')->assertDontSee('Konfirmasi penerimaan');
         $this->post(route('transfers.delivery.receive', $delivery), $receive)->assertForbidden();
@@ -618,6 +597,46 @@ class CollectiveMaterialDeliveryTest extends TestCase
         $this->get($produksi)->assertOk()->assertSee('Bagian Anda pada pengiriman ini sudah selesai.');
         $this->assertDatabaseHas('notifikasi_antardivisi', ['user_id' => $this->users['warehouse']->id, 'event_key' => 'delivery_received']);
         $this->actingAs($this->users['warehouse'])->get($gudang)->assertOk()->assertSee('1 dari 1 SPK siap');
+    }
+
+    public function test_head_can_simulate_dispatch_only_in_demo_mode(): void
+    {
+        $this->seedStock($this->kraft, 200);
+        $work = $this->createSpk([['item_id' => $this->kraft->id, 'quantity' => 50]]);
+        $this->actingAs($this->users['warehouse'])->post(route('warehouse.deliveries.schedule'), [
+            'operation_token' => $this->token(),
+            'scheduled_date' => $this->nextWorkingDate(0)->toDateString(),
+            'scheduled_time' => '10:00',
+            'assigned_to' => $this->users['clerk']->id,
+            'work_order_ids' => [$work->id],
+        ])->assertSessionHasNoErrors();
+        $delivery = MaterialDelivery::sole();
+        $show = route('warehouse.deliveries.show', $delivery);
+        $simulate = route('warehouse.deliveries.simulate-dispatch', $delivery);
+
+        config(['app.demo_mode' => false, 'app.expo_quick_login' => false]);
+        $this->get($show)->assertOk()->assertDontSee('Simulasi kirim sekarang');
+        $this->post($simulate, ['operation_token' => $this->token()])->assertForbidden();
+
+        config(['app.demo_mode' => true]);
+        foreach (['clerk', 'production', 'operator'] as $role) {
+            $this->actingAs($this->users[$role])->post($simulate, ['operation_token' => $this->token()])->assertForbidden();
+        }
+        $this->assertNull($delivery->fresh()->dispatched_at);
+
+        $this->actingAs($this->users['warehouse'])->get($show)->assertOk()->assertSee('Simulasi kirim sekarang');
+        $this->post($simulate, ['operation_token' => $this->token()])->assertRedirect($show)->assertSessionHas('success');
+        $delivery->refresh();
+        $this->assertSame($this->users['clerk']->id, (int) $delivery->dispatched_by);
+        $this->assertStringContainsString('Simulasi demo oleh Warehouse Test', $delivery->notes);
+        $this->assertDatabaseHas('jejak_audit', ['action' => 'Simulasi kirim dijalankan', 'user_id' => $this->users['warehouse']->id]);
+        Storage::disk('local')->assertExists($delivery->bukti_keluar_path);
+        $this->assertEquals(150, $this->kraft->fresh()->stock);
+
+        // Tidak dapat dikirim dua kali.
+        $this->get($show)->assertOk()->assertDontSee('Simulasi kirim sekarang');
+        $this->post($simulate, ['operation_token' => $this->token()])->assertSessionHasErrors('operation');
+        $this->assertEquals(150, $this->kraft->fresh()->stock);
     }
 
     public function test_rbac_guards_and_duplicate_dispatch_prevention(): void
@@ -646,7 +665,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
 
         $delivery = MaterialDelivery::with('items')->sole();
         $dispatchPayload = [
-            'operation_token' => $this->token(),
+            'use_sample_proof' => '1', 'operation_token' => $this->token(),
             'lines' => $delivery->items->map(fn ($di) => ['delivery_item_id' => $di->id, 'quantity' => (float) $di->planned_quantity])->all(),
         ];
 
@@ -671,7 +690,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Duplicate dispatch with new token rejected -> stock stays 150
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.deliveries.dispatch', $delivery), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => $dispatchPayload['lines'],
             ])
             ->assertSessionHasErrors('operation');
@@ -680,7 +699,7 @@ class CollectiveMaterialDeliveryTest extends TestCase
         // Warehouse head, clerk, and production head CANNOT confirm operator receipt
         $stb = MaterialTransfer::where('material_delivery_id', $delivery->id)->sole();
         $recPayload = [
-            'operation_token' => $this->token(),
+            'use_sample_proof' => '1', 'operation_token' => $this->token(),
             'lines' => [['line_id' => $stb->lines()->sole()->id, 'quantity' => 50]],
         ];
         foreach (['warehouse', 'clerk', 'production'] as $role) {

@@ -49,7 +49,7 @@ class MaterialReturnService extends Operation
                 $return->lines()->create($prepared);
             }
 
-            $this->audit('work', $work->id, 'Pengembalian sisa bahan diajukan (SRB)', [
+            $this->audit('work', $work->id, 'Pengembalian sisa bahan diajukan', [
                 'return_id' => $return->id,
                 'number' => $return->number,
                 'lines' => $preparedLines,
@@ -58,7 +58,7 @@ class MaterialReturnService extends Operation
             NotificationHub::notifyRoles(
                 ['warehouse', 'clerk'],
                 'srb_requested',
-                'Pengajuan SRB sisa bahan',
+                'Pengajuan pengembalian bahan',
                 $return->number.' dari '.$work->number.' menunggu konfirmasi penerimaan fisik Gudang.',
                 route('returns.show', $return),
                 'return',
@@ -79,9 +79,9 @@ class MaterialReturnService extends Operation
             $line = MaterialReturnLine::lockForUpdate()->findOrFail($line->id);
             $requirement = MaterialRequirement::lockForUpdate()->findOrFail($line->material_requirement_id);
 
-            $this->ensure(! $return->cancelled_at && $work->status !== 'closed', 'Dokumen SRB dibatalkan atau SPK sudah ditutup.');
+            $this->ensure(! $return->cancelled_at && $work->status !== 'closed', 'Pengembalian bahan dibatalkan atau SPK sudah ditutup.');
             $qty = round($quantity, 3);
-            $this->ensure($qty > 0 && $qty === round((float) $quantity, 3) && $qty <= $line->remaining, 'Penerimaan melebihi sisa pengembalian SRB.');
+            $this->ensure($qty > 0 && $qty === round((float) $quantity, 3) && $qty <= $line->remaining, 'Penerimaan melebihi sisa pengembalian.');
             $this->ensure(mb_strlen(trim($notes)) >= 5, 'Catat hasil pemeriksaan fisik dan kondisi penyimpanan.');
             $this->ensure($qty <= $requirement->unreconciled, 'Jumlah penerimaan melebihi saldo bahan yang belum direkonsiliasi.');
 
@@ -97,7 +97,7 @@ class MaterialReturnService extends Operation
 
             Ledger::move($this->actor, $requirement->item, $qty, 'Bahan kembali', $return->number, $token.'-'.$line->id, $notes);
 
-            $this->audit('work', $work->id, 'Sisa bahan SRB diterima Gudang', [
+            $this->audit('work', $work->id, 'Sisa bahan diterima Gudang', [
                 'return_id' => $return->id,
                 'number' => $return->number,
                 'line_id' => $line->id,
@@ -117,14 +117,14 @@ class MaterialReturnService extends Operation
             $return = MaterialReturn::lockForUpdate()->findOrFail($return->id)->load('lines');
             $work = WorkOrder::lockForUpdate()->findOrFail($return->work_order_id);
             if ($this->actor->role === 'operator') {
-                $this->ensure($work->operator_id === $this->actor->id && $return->created_by === $this->actor->id, 'Anda hanya dapat membatalkan SRB yang Anda ajukan.');
+                $this->ensure($work->operator_id === $this->actor->id && $return->created_by === $this->actor->id, 'Anda hanya dapat membatalkan pengembalian yang Anda ajukan.');
             }
-            $this->ensure($work->status !== 'closed' && ! $return->cancelled_at, 'Dokumen SRB sudah dibatalkan atau SPK ditutup.');
-            $this->ensure(round((float) $return->lines->sum('received'), 3) === 0.0, 'SRB yang sudah memiliki penerimaan fisik tidak dapat dibatalkan.');
+            $this->ensure($work->status !== 'closed' && ! $return->cancelled_at, 'Pengembalian bahan sudah dibatalkan atau SPK ditutup.');
+            $this->ensure(round((float) $return->lines->sum('received'), 3) === 0.0, 'Pengembalian yang sudah memiliki penerimaan fisik tidak dapat dibatalkan.');
             $this->ensure(mb_strlen(trim($reason)) >= 5, 'Alasan pembatalan wajib dicatat.');
 
             $return->update(['cancelled_at' => now(), 'cancelled_by' => $this->actor->id]);
-            $this->audit('work', $work->id, 'Pengajuan SRB dibatalkan', ['return_id' => $return->id, 'reason' => trim($reason)]);
+            $this->audit('work', $work->id, 'Pengembalian bahan dibatalkan', ['return_id' => $return->id, 'reason' => trim($reason)]);
 
             return $return->id;
         });

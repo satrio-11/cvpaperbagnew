@@ -128,8 +128,8 @@ class ProductionAccessAndBomTest extends TestCase
             ->assertOk()
             ->assertSee($need->number)
             ->assertSee('Kedai Kopi Demo')
-            ->assertSee('1. Kebutuhan produksi diterima')
-            ->assertSee('7. Serah hasil ke Gudang')
+            ->assertSee('1. Jadwal & SPK')
+            ->assertSee('5. Serah ke Gudang')
             ->assertDontSee('Pembayaran DP')
             ->assertDontSee('Pelunasan')
             ->assertDontSee('Jl. Rahasia Pelanggan No. 99')
@@ -316,8 +316,8 @@ class ProductionAccessAndBomTest extends TestCase
         $this->assertSame('Dalam produksi', ProductionStatus::forWorkOrder($work->fresh(['stages.submissions', 'materials']))['label']);
 
         $timeline = OrderTimeline::forProduction($need->fresh(['workOrders.stages.submissions', 'workOrders.materials', 'orderLine.order']), $slot);
-        $this->assertCount(7, $timeline);
-        $this->assertSame('1. Kebutuhan produksi diterima', $timeline[0]['label']);
-        $this->assertSame('7. Serah hasil ke Gudang', $timeline[6]['label']);
+        $this->assertCount(5, $timeline);
+        $this->assertSame('1. Jadwal & SPK', $timeline[0]['label']);
+        $this->assertSame('5. Serah ke Gudang', $timeline[4]['label']);
     }
 }

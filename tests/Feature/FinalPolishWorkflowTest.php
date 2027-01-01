@@ -477,7 +477,7 @@ class FinalPolishWorkflowTest extends TestCase
             ->assertRedirect();
         $this->assertSame(0, InterdivisionNotification::where('user_id', $this->users['warehouse']->id)->whereNull('read_at')->count());
 
-        // Verify Order Timeline appears on orders.show for sales (7 non-jargon stages) & production (full 8 stages, masked payment)
+        // Verify Order Timeline appears on orders.show for sales (5 langkah) & production (5 langkah produksi, tanpa pembayaran)
         $this->actingAs($this->users['sales'])
             ->get(route('orders.show', $order))
             ->assertOk()

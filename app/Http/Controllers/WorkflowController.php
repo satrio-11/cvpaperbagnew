@@ -16,6 +16,8 @@ use App\Models\WorkOrder;
 use App\Services\CatalogImport;
 use App\Services\MaterialHandover;
 use App\Services\MaterialReturnService;
+use App\Support\RequiredProof;
+use App\Support\SampleHandoverProof;
 use App\Support\SampleMaterialProof;
 use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
@@ -103,7 +105,7 @@ class WorkflowController extends Controller
             throw $e;
         }
 
-        return redirect()->route('transfers.show', $id)->with('success', 'Selisih transit STB berhasil diselesaikan tanpa mengubah saldo stok Gudang.');
+        return redirect()->route('transfers.show', $id)->with('success', 'Selisih transit bahan berhasil diselesaikan tanpa mengubah saldo stok Gudang.');
     }
 
     public function returns(Request $request)
@@ -131,12 +133,13 @@ class WorkflowController extends Controller
         abort_unless($request->user()->canAny(['production.manage', 'production.operate']), 403);
         $data = $request->validate([
             'operation_token' => 'required|uuid',
-            'notes' => 'required|string|min:5|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'lines' => 'required|array|min:1|max:20',
             'lines.*.material_requirement_id' => 'required|integer|exists:kebutuhan_bahan_spk,id',
             'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
         ]);
+        $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Sisa bahan dikembalikan ke Gudang.';
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-out');
         try {
             $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token'], $signaturePath);
@@ -146,7 +149,7 @@ class WorkflowController extends Controller
             }
         }
 
-        return redirect()->route('returns.show', $id)->with('success', 'Dokumen pengembalian sisa bahan (SRB) dibuat. Stok Gudang bertambah setelah konfirmasi fisik Gudang.');
+        return redirect()->route('returns.show', $id)->with('success', 'Dokumen pengembalian sisa bahan dibuat. Stok Gudang bertambah setelah konfirmasi fisik Gudang.');
     }
 
     public function receiveReturn(Request $request, MaterialReturnLine $line)
@@ -155,12 +158,24 @@ class WorkflowController extends Controller
         $data = $request->validate([
             'operation_token' => 'required|uuid',
             'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
-            'notes' => 'required|string|min:5|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
+        RequiredProof::check($request, 'bukti_terima', 'Lampirkan bukti penerimaan.');
+        $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Diterima tanpa catatan.';
+        $useSample = $request->boolean('use_sample_proof');
+        if ($useSample && ! SampleHandoverProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-in');
-        $proofPath = $request->file('bukti_terima')?->store('srb-receipts', 'local');
+        if ($useSample) {
+            $proofPath = 'srb-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proofPath, SampleHandoverProof::forReturnReceipt($line, (float) $data['quantity'], $data['notes'], $request->user()->name));
+        } else {
+            $proofPath = $request->file('bukti_terima')->store('srb-receipts', 'local');
+        }
         try {
             $id = (new MaterialReturnService($request->user()))->receiveReturn(
                 $line,
@@ -178,7 +193,16 @@ class WorkflowController extends Controller
             }
         }
 
-        return redirect()->route('returns.show', $id)->with('success', 'Penerimaan fisik sisa bahan (SRB) dikonfirmasi. Saldo Gudang diperbarui.');
+        return redirect()->route('returns.show', $id)->with('success', 'Penerimaan fisik sisa bahan dikonfirmasi. Saldo Gudang diperbarui.');
+    }
+
+    public function sampleReturnProof(Request $request, MaterialReturnLine $line)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleHandoverProof::enabled(), 403);
+        $png = SampleHandoverProof::forReturnReceipt($line, max(0.001, $request->float('quantity', (float) $line->remaining)), (string) $request->query('notes', ''), $request->user()->name);
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
 
     public function cancelReturn(Request $request, MaterialReturn $materialReturn)
@@ -187,7 +211,7 @@ class WorkflowController extends Controller
         $data = $request->validate(['operation_token' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000']);
         $id = (new MaterialReturnService($request->user()))->cancelReturn($materialReturn, $data['reason'], $data['operation_token']);
 
-        return redirect()->route('returns.show', $id)->with('success', 'Pengajuan pengembalian sisa bahan (SRB) dibatalkan.');
+        return redirect()->route('returns.show', $id)->with('success', 'Pengajuan pengembalian sisa bahan dibatalkan.');
     }
 
     public function prepare(Request $request, MaterialRequirement $material)
@@ -241,6 +265,7 @@ class WorkflowController extends Controller
         if ($useSample && ! SampleMaterialProof::enabled()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
+        RequiredProof::check($request, 'bukti_keluar', 'Lampirkan bukti pengiriman bahan.');
         $proofFile = $request->file('bukti_keluar');
         $proofPath = null;
         if ($proofFile) {
@@ -280,7 +305,7 @@ class WorkflowController extends Controller
         $data = $request->validate([
             'operation_token' => 'required|uuid',
             'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
-            'notes' => 'required|string|min:3|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'use_sample_proof' => 'nullable|boolean',
@@ -289,6 +314,8 @@ class WorkflowController extends Controller
         if ($useSample && ! SampleMaterialProof::enabled()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
+        RequiredProof::check($request, 'bukti_terima', 'Lampirkan bukti penerimaan.');
+        $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Diterima tanpa catatan.';
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
         $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
         if (! $proofPath && $useSample) {
@@ -324,7 +351,7 @@ class WorkflowController extends Controller
     {
         $data = $request->validate([
             'operation_token' => 'required|uuid',
-            'notes' => 'required|string|min:3|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'lines' => 'required|array|min:1|max:30',
             'lines.*.line_id' => 'required|integer|distinct',
             'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
@@ -336,6 +363,8 @@ class WorkflowController extends Controller
         if ($useSample && ! SampleMaterialProof::enabled()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
+        RequiredProof::check($request, 'bukti_terima', 'Lampirkan bukti penerimaan.');
+        $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Diterima tanpa catatan.';
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/stb-in');
         $proofPath = $request->file('bukti_terima')?->store('stb-receipts', 'local');
         if (! $proofPath && $useSample) {
@@ -363,7 +392,7 @@ class WorkflowController extends Controller
             }
         }
 
-        return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik bahan STB dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
+        return redirect()->route('transfers.show', $id)->with('success', 'Penerimaan fisik bahan dicatat atas akun Anda. Saldo Gudang tidak dikurangi lagi.');
     }
 
     public function design(Request $request, Order $order)

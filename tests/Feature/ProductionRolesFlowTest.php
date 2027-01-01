@@ -195,7 +195,7 @@ class ProductionRolesFlowTest extends TestCase
             ->assertRedirect();
         $this->actingAs($this->users['operator'])
             ->post(route('stages.action', [$stage1, 'submit']), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'quantity' => 100,
                 'notes' => '',
             ])
@@ -216,7 +216,7 @@ class ProductionRolesFlowTest extends TestCase
                 ->assertRedirect();
             $this->actingAs($this->users['operator'])
                 ->post(route('stages.action', [$nonQc, 'submit']), [
-                    'operation_token' => $this->token(),
+                    'use_sample_proof' => '1', 'operation_token' => $this->token(),
                     'quantity' => 100,
                 ])
                 ->assertRedirect();
@@ -229,7 +229,7 @@ class ProductionRolesFlowTest extends TestCase
             ->assertRedirect();
         $this->actingAs($this->users['operator'])
             ->post(route('stages.action', [$stage2, 'submit']), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'quantity' => 100,
             ])
             ->assertRedirect();
@@ -301,7 +301,7 @@ class ProductionRolesFlowTest extends TestCase
         // Operator reworks 10 pcs linked to parent submission & QC passes all 10
         $this->actingAs($this->users['operator'])
             ->post(route('stages.action', [$stage2, 'submit']), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'parent_id' => $submission2->id,
                 'quantity' => 10,
                 'notes' => 'Sudah dilipat ulang.',
@@ -328,7 +328,7 @@ class ProductionRolesFlowTest extends TestCase
                 ->assertRedirect();
             $this->actingAs($this->users['operator'])
                 ->post(route('stages.action', [$st, 'submit']), [
-                    'operation_token' => $this->token(),
+                    'use_sample_proof' => '1', 'operation_token' => $this->token(),
                     'quantity' => 100,
                 ])
                 ->assertRedirect();
@@ -354,21 +354,21 @@ class ProductionRolesFlowTest extends TestCase
         $this->assertSame(0, $metrics['remaining_to_produce']);
         $this->assertNull(DailyCapacity::shortfallForWork($work));
 
-        // 9. Kepala Produksi sees Terbitkan STH; Operator does NOT see Terbitkan STH button
+        // 9. Kepala Produksi dan Operator melihat tombol yang sama untuk meminta Gudang menjemput
         $this->actingAs($this->users['production'])
             ->get(route('production.show', $work))
             ->assertOk()
-            ->assertSee('Terbitkan STH');
+            ->assertSee('Ajukan jemput Gudang')->assertDontSee('STH)');
 
         $this->actingAs($this->users['operator'])
             ->get(route('production.show', $work))
             ->assertOk()
-            ->assertDontSee('Terbitkan STH');
+            ->assertSee('Ajukan jemput Gudang');
 
         // Kepala Produksi issues STH -> Petugas Gudang confirms physical receipt
         $this->actingAs($this->users['production'])
             ->post(route('production.output', $work), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'quantity' => 100,
                 'notes' => 'Dikemas rapi 2 dus untuk serah Gudang.',
             ])
@@ -376,7 +376,7 @@ class ProductionRolesFlowTest extends TestCase
 
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.output', $work), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'quantity' => 100,
                 'notes' => 'Diterima lengkap 100 pcs.',
             ])

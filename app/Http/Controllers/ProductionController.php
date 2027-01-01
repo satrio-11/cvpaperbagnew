@@ -5,23 +5,27 @@ namespace App\Http\Controllers;
 use App\Models\AuditEvent;
 use App\Models\Item;
 use App\Models\MaterialAddition;
-use App\Models\MaterialRequirement;
 use App\Models\OrderRevision;
 use App\Models\ProductionDailyLog;
 use App\Models\ProductionRequest;
-use App\Models\QcSubmission;
 use App\Models\QcInspection;
+use App\Models\QcSubmission;
+use App\Models\ScheduleResource;
+use App\Models\ScheduleSlot;
 use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
-use App\Models\ScheduleResource;
-use App\Models\ScheduleSlot;
 use App\Services\Production;
 use App\Support\MaterialPurchasePlan;
 use App\Support\MaterialRecommendation;
+use App\Support\RequiredProof;
+use App\Support\SampleQcProof;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductionController extends Controller
 {
@@ -503,7 +507,14 @@ class ProductionController extends Controller
             if ($notes === '') {
                 $notes = ! empty($d['parent_id']) ? 'Hasil perbaikan dicatat oleh Operator.' : 'Hasil tahap dicatat oleh Operator.';
             }
-            $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $notes, $r->operation_token);
+            $proofPath = $stage->requires_qc ? $this->storeSubmissionProof($r, $stage, $d, $notes) : null;
+            try {
+                $workId = $service->submit($stage, $d['quantity'], $d['parent_id'] ?? null, $notes, $r->operation_token, $proofPath);
+            } finally {
+                if ($proofPath && ! QcSubmission::where('bukti_pengajuan_path', $proofPath)->exists()) {
+                    Storage::disk('local')->delete($proofPath);
+                }
+            }
             $message = $stage->requires_qc ? 'Hasil masuk antrean pemeriksaan Staf QC.' : 'Hasil tahap tercatat.';
         } elseif ($action === 'daily') {
             $d = $r->validate(['target' => 'required|integer|min:1|max:1000000', 'quantity' => 'required|integer|min:0|max:1000000',
@@ -515,6 +526,69 @@ class ProductionController extends Controller
         }
 
         return redirect(route('production.show', $workId).'#tahap-'.$stage->id)->with('success', $message);
+    }
+
+    private function storeSubmissionProof(Request $r, Stage $stage, array $data, string $notes): string
+    {
+        $r->validate([
+            'bukti_pengajuan' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
+        ], [
+            'bukti_pengajuan.mimes' => 'Format bukti harus JPG, PNG, atau PDF.',
+            'bukti_pengajuan.max' => 'Ukuran bukti maksimal 5 MB.',
+        ]);
+        RequiredProof::check($r, 'bukti_pengajuan', 'Lampirkan bukti pengajuan bertanda tangan Operator.');
+        if ($r->boolean('use_sample_proof')) {
+            if (! SampleQcProof::enabled()) {
+                throw ValidationException::withMessages(['bukti_pengajuan' => 'Contoh bukti hanya tersedia pada mode demo atau pengujian.']);
+            }
+            // Dibuat ulang dari isian akhir agar jumlah pada bukti selalu sama dengan yang diajukan.
+            $path = 'qc-submissions/'.Str::uuid().'.png';
+            Storage::disk('local')->put($path, SampleQcProof::forSubmission($stage, (int) $data['quantity'], isset($data['parent_id']) ? (int) $data['parent_id'] : null, $notes, $r->user()->name));
+
+            return $path;
+        }
+        $path = $r->file('bukti_pengajuan')->store('qc-submissions', 'local');
+        if (! $path) {
+            throw ValidationException::withMessages(['bukti_pengajuan' => 'Bukti belum tersimpan. Unggah kembali.']);
+        }
+
+        return $path;
+    }
+
+    private function authorizeSubmission(Request $r, Stage $stage): void
+    {
+        Gate::authorize('production.operate');
+        abort_unless($stage->requires_qc && (int) $stage->workOrder->operator_id === (int) $r->user()->id, 403);
+    }
+
+    public function sampleSubmissionProof(Request $r, Stage $stage)
+    {
+        $this->authorizeSubmission($r, $stage);
+        abort_unless(SampleQcProof::enabled(), 403);
+        $png = SampleQcProof::forSubmission($stage, max(1, $r->integer('quantity', 1)), $r->integer('parent_id') ?: null, (string) $r->query('notes', ''), $r->user()->name);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.SampleQcProof::submissionFilename($stage).'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /** Lembar kosong untuk ditandatangani Operator sebelum hasil diajukan. */
+    public function previewSubmission(Request $r, Stage $stage)
+    {
+        $this->authorizeSubmission($r, $stage);
+        $submission = new QcSubmission([
+            'stage_id' => $stage->id, 'quantity' => max(1, $r->integer('quantity', 1)), 'parent_id' => $r->integer('parent_id') ?: null,
+            'notes' => trim((string) $r->query('notes', '')), 'submitted_by' => $r->user()->id,
+        ]);
+        $submission->created_at = now();
+        $submission->setRelation('stage', $stage->loadMissing('workOrder.productionRequest.item'));
+        $submission->setRelation('submitter', $r->user());
+
+        return response(view('documents.operational', ['document' => $submission, 'kind' => 'qc-submission', 'designImage' => null]))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function quality(Request $r)
@@ -748,12 +822,17 @@ class ProductionController extends Controller
         return redirect(route('production.show', $id).'#tahap-'.$submission->stage_id)->with('success', 'Keputusan mutu tersimpan.');
     }
 
-    public function reconcile(Request $r, MaterialRequirement $material)
+    public function recordMaterialUsage(Request $r, WorkOrder $work)
     {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'consumed' => 'required|numeric|decimal:0,3|min:0', 'waste' => 'required|numeric|decimal:0,3|min:0']);
-        (new Production($r->user()))->reconcile($material, $d['consumed'], $d['waste'], $d['operation_token']);
+        $d = $r->validate([
+            'operation_token' => 'required|uuid',
+            'materials' => 'required|array|min:1',
+            'materials.*.consumed' => 'required|numeric|decimal:0,3|min:0',
+            'materials.*.waste' => 'required|numeric|decimal:0,3|min:0',
+        ], [], ['materials.*.consumed' => 'jumlah terpakai', 'materials.*.waste' => 'jumlah rusak']);
+        (new Production($r->user()))->recordMaterialUsage($work, $d['materials'], $d['operation_token']);
 
-        return back()->with('success', 'Realisasi bahan diperbarui.');
+        return back()->with('success', 'Pemakaian bahan tersimpan.');
     }
 
     public function close(Request $r, WorkOrder $work)

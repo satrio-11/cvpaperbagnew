@@ -108,7 +108,7 @@ class MaterialHandoverProofTest extends TestCase
         $this->actingAs($this->users['warehouse'])
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
             ->assertOk()
-            ->assertSee('Jadwalkan pengiriman')
+            ->assertSee('Buat jadwal kirim')
             ->assertSee('dialog-spk-detail-'.$this->work->id, false)
             ->assertSee('Siap dijadwalkan');
 
@@ -168,8 +168,7 @@ class MaterialHandoverProofTest extends TestCase
             ->get(route('production.show', $this->work))
             ->assertOk()
             ->assertSee('data-proof-form="stb-receipt"', false)
-            ->assertSee('Bukti serah bahan Gudang')
-            ->assertSee('Acuan STB &amp; contoh bukti', false)
+            ->assertSee('Bukti kirim bahan')
             ->assertDontSee('Pratinjau langsung input Anda');
         $this->assertStringNotContainsString('&amp;amp;', $prodShow->getContent());
 
@@ -240,7 +239,7 @@ class MaterialHandoverProofTest extends TestCase
         $line = $transfer->lines()->sole();
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.receive-all', $transfer), [
-                'operation_token' => (string) Str::uuid(),
+                'use_sample_proof' => '1', 'operation_token' => (string) Str::uuid(),
                 'lines' => [['line_id' => $line->id, 'quantity' => 0.84]],
                 'notes' => 'Diterima lengkap.',
             ])

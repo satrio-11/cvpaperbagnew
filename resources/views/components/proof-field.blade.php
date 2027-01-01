@@ -13,7 +13,7 @@
     <label for="{{ $uid }}">{{ $label }} @if($required)<span class="required">*</span>@endif</label>
     <input type="file" id="{{ $uid }}" name="{{ $name }}" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="visually-hidden" data-proof-input @required($required)>
     <div class="payment-proof-actions">
-        <label for="{{ $uid }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas (JPG/PNG/PDF)</label>
+        <label for="{{ $uid }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas</label>
         @if($sampleEnabled)
             <button type="button" class="btn btn-soft" data-use-sample-btn>
                 <x-icon name="clipboard"/>Gunakan contoh bukti

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditEvent;
 use App\Models\MaterialDelivery;
 use App\Models\User;
 use App\Services\MaterialDeliveryService;
 use App\Support\DeliveryFlow;
 use App\Support\Format;
+use App\Support\RequiredProof;
 use App\Support\SampleMaterialProof;
 use App\Support\SignatureStorage;
 use Illuminate\Http\Request;
@@ -122,8 +124,6 @@ class MaterialDeliveryController extends Controller
             'assigned_to' => 'required|integer|exists:pengguna,id',
             'work_order_ids' => 'required|array|min:1|max:50',
             'work_order_ids.*' => 'required|integer|exists:spk_produksi,id',
-            'is_additional' => 'nullable|boolean',
-            'additional_reason' => 'nullable|string|max:500',
             'allow_partial' => 'nullable|boolean',
             'notes' => 'nullable|string|max:2000',
         ]);
@@ -133,8 +133,6 @@ class MaterialDeliveryController extends Controller
             'scheduled_time' => $data['scheduled_time'],
             'assigned_to' => (int) $data['assigned_to'],
             'work_order_ids' => $data['work_order_ids'],
-            'is_additional' => $request->boolean('is_additional'),
-            'additional_reason' => $data['additional_reason'] ?? null,
             'allow_partial' => $request->boolean('allow_partial'),
             'notes' => $data['notes'] ?? null,
         ], $data['operation_token']);
@@ -152,8 +150,6 @@ class MaterialDeliveryController extends Controller
             'scheduled_date' => 'required|date',
             'scheduled_time' => 'required|date_format:H:i',
             'assigned_to' => 'required|integer|exists:pengguna,id',
-            'is_additional' => 'nullable|boolean',
-            'additional_reason' => 'nullable|string|max:500',
             'notes' => 'nullable|string|max:2000',
         ]);
 
@@ -161,8 +157,6 @@ class MaterialDeliveryController extends Controller
             'scheduled_date' => $data['scheduled_date'],
             'scheduled_time' => $data['scheduled_time'],
             'assigned_to' => (int) $data['assigned_to'],
-            'is_additional' => $request->boolean('is_additional'),
-            'additional_reason' => $data['additional_reason'] ?? null,
             'notes' => $data['notes'] ?? null,
         ], $data['operation_token']);
 
@@ -205,6 +199,7 @@ class MaterialDeliveryController extends Controller
             throw ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
 
+        RequiredProof::check($request, 'bukti_keluar', 'Lampirkan bukti pengiriman bahan.');
         $proof = $request->file('bukti_keluar');
         $path = null;
         if ($proof) {
@@ -236,7 +231,49 @@ class MaterialDeliveryController extends Controller
 
         return redirect()
             ->route('warehouse.deliveries.show', $id)
-            ->with('success', 'Pengiriman kolektif dikonfirmasi keluar Gudang. Dokumen STB tiap SPK telah diterbitkan untuk Operator Produksi.');
+            ->with('success', 'Pengiriman kolektif dikonfirmasi keluar Gudang. Surat bahan tiap SPK telah diterbitkan untuk Operator Produksi.');
+    }
+
+    /**
+     * Khusus mode demo: Kepala Gudang menjalankan langkah kirim milik petugas yang ditugaskan.
+     * Transaksi tetap memakai akun petugas dan ditandai sebagai simulasi pada catatan serta jejak audit.
+     */
+    public function simulateDispatch(Request $request, MaterialDelivery $delivery)
+    {
+        Gate::authorize('warehouse.manage');
+        abort_unless(SampleMaterialProof::enabled(), 403);
+        $data = $request->validate(['operation_token' => 'required|uuid']);
+
+        $clerk = $delivery->assignee;
+        if (! $clerk?->active || $clerk->role !== 'clerk') {
+            throw ValidationException::withMessages(['operation' => 'Tugaskan Petugas Gudang yang aktif sebelum menjalankan simulasi.']);
+        }
+
+        $wasPending = ! $delivery->dispatched_at;
+        $path = 'delivery-dispatch/'.\Illuminate\Support\Str::uuid().'.png';
+        Storage::disk('local')->put($path, SampleMaterialProof::forMaterialDelivery($delivery, $clerk->name, []));
+
+        try {
+            $id = (new MaterialDeliveryService($clerk))->dispatch($delivery, [], [
+                'notes' => trim(($delivery->notes ? $delivery->notes.' ' : '').'(Simulasi demo oleh '.$request->user()->name.')'),
+                'bukti_keluar_path' => $path,
+            ], $data['operation_token']);
+        } finally {
+            if (! MaterialDelivery::where('bukti_keluar_path', $path)->exists()) {
+                Storage::disk('local')->delete($path);
+            }
+        }
+
+        if ($wasPending) {
+            AuditEvent::create([
+                'subject_type' => 'delivery', 'subject_id' => $id, 'action' => 'Simulasi kirim dijalankan',
+                'data' => ['clerk_id' => $clerk->id], 'user_id' => $request->user()->id,
+            ]);
+        }
+
+        return redirect()
+            ->route('warehouse.deliveries.show', $id)
+            ->with('success', 'Simulasi kirim berhasil atas nama '.$clerk->name.'. Operator Produksi dapat menerima bahan.');
     }
 
     public function receive(Request $request, MaterialDelivery $delivery)
@@ -258,6 +295,7 @@ class MaterialDeliveryController extends Controller
             throw ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
 
+        RequiredProof::check($request, 'bukti_terima', 'Lampirkan bukti penerimaan.');
         $proof = $request->file('bukti_terima');
         $path = null;
         if ($proof) {

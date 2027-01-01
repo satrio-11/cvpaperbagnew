@@ -40,7 +40,7 @@
             @if($delivery->cancelled_at)
                 <p class="order-hero-alert is-warning">Dibatalkan pada {{ $delivery->cancelled_at->format('d/m/Y H:i') }} oleh {{ $delivery->canceller?->name ?? 'Kepala Gudang' }}: {{ $delivery->cancel_reason }}</p>
             @elseif($delivery->has_transit_discrepancy)
-                <p class="order-hero-alert is-warning">Terdapat selisih transit STB yang perlu ditindaklanjuti.</p>
+                <p class="order-hero-alert is-warning">Terdapat selisih transit bahan yang perlu ditindaklanjuti.</p>
             @elseif($delivery->is_additional && $delivery->additional_reason)
                 <p class="order-hero-alert">Pengiriman tambahan: {{ $delivery->additional_reason }}</p>
             @endif
@@ -86,8 +86,8 @@
                     </div>
                 </div>
                 <form method="post" action="{{ route('warehouse.deliveries.dispatch', $delivery) }}" enctype="multipart/form-data"
-                    data-proof-form="delivery-dispatch" @if($sampleEnabled) data-sample-url="{{ route('warehouse.deliveries.sample-dispatch-proof', $delivery) }}" @endif
-                    data-confirm="Stok Gudang akan dikurangi sesuai jumlah aktual dan STB diterbitkan untuk tiap SPK. Lanjutkan konfirmasi pengiriman?">
+                    data-proof-form="delivery-dispatch" data-order-number="{{ $delivery->number }}" @if($sampleEnabled) data-sample-url="{{ route('warehouse.deliveries.sample-dispatch-proof', $delivery) }}" @endif
+                    data-confirm="Stok Gudang akan dikurangi sesuai jumlah aktual dan surat bahan dibuat untuk tiap SPK. Lanjutkan konfirmasi pengiriman?">
                     <x-token/>
                     <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
 
@@ -152,7 +152,8 @@
                             <x-proof-field
                                 name="bukti_keluar"
                                 input-id="delivery-dispatch-proof"
-                                label="Bukti pengiriman kolektif (opsional)"
+                                label="Bukti kirim bahan"
+                                :required="true"
                                 :sample-enabled="$sampleEnabled"
                                 alt="Pratinjau bukti pengiriman kolektif"
                             >
@@ -181,7 +182,7 @@
     @endcan
 
     @can('warehouse.manage')
-        <x-dialog id="dialog-reschedule-delivery" title="Ubah jadwal &amp; penugasan pengiriman" class="dialog-wide">
+        <x-dialog id="dialog-reschedule-delivery" title="Ubah jadwal dan penugasan pengiriman" class="dialog-wide">
             <form method="post" action="{{ route('warehouse.deliveries.reschedule', $delivery) }}" class="payment-modal-form delivery-modal-stack">
                 <x-token/>
                 <input type="hidden" name="_dialog" value="dialog-reschedule-delivery">
@@ -197,15 +198,6 @@
                             @endforeach
                         </select>
                     </div>
-                </div>
-
-                <label class="checkbox-line">
-                    <input type="checkbox" name="is_additional" value="1" data-standalone-additional-toggle @checked(old('is_additional', $delivery->is_additional))>
-                    <span>Tandai sebagai pengiriman tambahan mendesak</span>
-                </label>
-
-                <div data-additional-reason-wrap @unless(old('is_additional', $delivery->is_additional)) hidden @endunless>
-                    <x-field dialog="dialog-reschedule-delivery" label="Alasan pengiriman tambahan" name="additional_reason" input-id="resched-reason" :value="$delivery->additional_reason" maxlength="500" placeholder="Jelaskan kebutuhan mendesak / susulan"/>
                 </div>
 
                 <x-field dialog="dialog-reschedule-delivery" label="Catatan jadwal (opsional)" name="notes" input-id="resched-notes" type="textarea" rows="2" :value="$delivery->notes" maxlength="2000"/>
@@ -249,7 +241,7 @@
             <span class="count-pill">{{ $operatorPendingLines->count() }} baris</span>
         </div>
         <form method="post" action="{{ route('transfers.delivery.receive', $delivery) }}" enctype="multipart/form-data"
-            data-proof-form="delivery-receipt" @if($sampleEnabled) data-sample-url="{{ route('transfers.delivery.sample-receipt-proof', $delivery) }}" @endif
+            data-proof-form="delivery-receipt" data-order-number="{{ $delivery->number }}" @if($sampleEnabled) data-sample-url="{{ route('transfers.delivery.sample-receipt-proof', $delivery) }}" @endif
             data-confirm="Konfirmasi penerimaan fisik bahan untuk SPK Anda?">
             <x-token/>
             <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
@@ -257,7 +249,7 @@
             <div class="table-wrap"><table class="wh-compact-table">
                 <thead>
                     <tr>
-                        <th>SPK &amp; No. STB</th>
+                        <th>SPK &amp; No. surat bahan</th>
                         <th>Bahan</th>
                         <th class="text-right">Dikirim</th>
                         <th class="text-right" style="width:170px">Diterima aktual</th>
@@ -307,7 +299,8 @@
                     <x-proof-field
                         name="bukti_terima"
                         input-id="delivery-receipt-proof"
-                        label="Bukti penerimaan / foto fisik (opsional)"
+                        label="Bukti terima bahan"
+                        :required="true"
                         :sample-enabled="$sampleEnabled"
                         alt="Pratinjau bukti penerimaan bahan"
                     />
@@ -335,7 +328,7 @@
 <section class="panel delivery-detail-panel section-gap">
     <div class="panel-header">
         <div>
-            <h2>Rincian per SPK &amp; dokumen STB</h2>
+            <h2>Rincian per SPK &amp; surat bahan</h2>
         </div>
         <span class="count-pill">{{ $spkGroups->count() }} SPK</span>
     </div>
@@ -355,8 +348,8 @@
                     <div class="delivery-spk-actions">
                         @if($stb)
                             <x-badge :value="$stb->label" :tone="$stb->lines->contains(fn ($l) => $l->remaining > 0) ? 'yellow' : 'green'"/>
-                            <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $stb) }}">Detail STB {{ $stb->number }}</a>
-                            <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $stb->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>STB</a>
+                            <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $stb) }}">Detail {{ $stb->number }}</a>
+                            <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $stb->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak</a>
                         @else
                             <x-badge value="Menunggu pengiriman Gudang" tone="blue"/>
                         @endif

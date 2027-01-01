@@ -7,7 +7,7 @@
         <h2>Pelacakan pesanan</h2>
     </div>
     <div class="{{ $isEmbedded ? 'order-tracking-embedded-body' : 'panel-body' }}">
-        <ol class="order-timeline-grid {{ $order->type === 'ready' ? 'is-five' : '' }}">
+        <ol class="order-timeline-grid is-five">
             @foreach($timeline as $step)
                 <li class="timeline-step is-{{ $step['state'] }}">
                     <div class="timeline-step-head">

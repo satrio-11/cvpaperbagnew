@@ -20,7 +20,7 @@
 {{-- BLOK 1: Keterangan & Aksi Bahan ke/dari Gudang --}}
 <section class="action-strip" id="aksi-bahan-gudang" aria-label="Aksi bahan ke dan dari Gudang">
     <div>
-        <strong>Pengiriman &amp; penerimaan bahan (STB)</strong>
+        <strong>Pengiriman &amp; penerimaan bahan</strong>
     </div>
     <div class="action-strip-buttons">
         @can('production.manage')
@@ -112,19 +112,19 @@
     </div>
 </section>
 
-{{-- BLOK 3: Riwayat Dokumen STB & SRB (hanya tampil bila sudah ada dokumen untuk SPK ini; riwayat global ada di menu sidebar) --}}
+{{-- BLOK 3: Riwayat surat bahan & pengembalian (hanya tampil bila sudah ada dokumen untuk SPK ini; riwayat global ada di menu sidebar) --}}
 @if($transfers->isNotEmpty())
 <section class="panel" id="penerimaan-bahan">
     <div class="panel-header">
         <div>
-            <h2>Riwayat STB</h2>
+            <h2>Riwayat kiriman bahan</h2>
         </div>
-        <a class="btn-link" href="{{ route('transfers.index') }}">Semua STB</a>
+        <a class="btn-link" href="{{ route('transfers.index') }}">Semua kiriman</a>
     </div>
 
     @if($issuedTotal > 0)
         <div class="panel-body">
-            <div class="flow-meter" aria-label="Indikator progres fisik STB">
+            <div class="flow-meter" aria-label="Indikator progres kiriman bahan">
                 <div class="flow-meter-stats">
                     <span>Dikeluarkan Gudang: <strong>{{ App\Support\Format::qty($issuedTotal) }}</strong></span>
                     <span>Diterima Produksi: <strong>{{ App\Support\Format::qty($acceptedTotal) }}</strong></span>
@@ -142,7 +142,7 @@
         <table class="work-table">
             <thead>
                 <tr>
-                    <th>Dokumen STB</th>
+                    <th>Surat bahan</th>
                     <th>Status</th>
                     <th>Keluar · Diterima · Selisih · Transit</th>
                     <th class="text-right">Aksi</th>
@@ -189,7 +189,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="4"><x-empty title="Belum ada dokumen STB" description="Gudang menyiapkan dan mengeluarkan bahan terlebih dahulu." icon="clipboard"/></td></tr>
+                <tr><td colspan="4"><x-empty title="Belum ada surat bahan" description="Gudang menyiapkan dan mengeluarkan bahan terlebih dahulu." icon="clipboard"/></td></tr>
             @endforelse
             </tbody>
         </table>
@@ -201,15 +201,15 @@
 <section class="panel" id="pengembalian-sisa-bahan">
     <div class="panel-header">
         <div>
-            <h2>Riwayat SRB</h2>
+            <h2>Riwayat pengembalian bahan</h2>
         </div>
-        <a class="btn-link" href="{{ route('returns.index') }}">Semua SRB</a>
+        <a class="btn-link" href="{{ route('returns.index') }}">Semua pengembalian</a>
     </div>
     <div class="table-wrap">
         <table class="work-table">
             <thead>
                 <tr>
-                    <th>Nomor SRB</th>
+                    <th>Nomor surat</th>
                     <th>Status</th>
                     <th>Bahan &amp; diterima Gudang</th>
                     <th class="text-right">Aksi</th>
@@ -230,13 +230,13 @@
                     </td>
                     <td class="text-right">
                         <div class="table-actions">
-                            <a class="btn btn-outline btn-sm" href="{{ route('returns.show', $return) }}">{{ $return->remaining > 0 && ! $return->cancelled_at && auth()->user()->can('warehouse.execute') ? 'Terima fisik' : 'Detail SRB' }}</a>
+                            <a class="btn btn-outline btn-sm" href="{{ route('returns.show', $return) }}">{{ $return->remaining > 0 && ! $return->cancelled_at && auth()->user()->can('warehouse.execute') ? 'Terima fisik' : 'Detail' }}</a>
                             <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['return', $return->id, 'pdf' => 1]) }}">PDF</a>
                         </div>
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="4"><x-empty title="Belum ada dokumen pengembalian sisa bahan (SRB)" description="Sisa bahan layak dapat dikembalikan ke Gudang melalui pengajuan SRB." icon="box"/></td></tr>
+                <tr><td colspan="4"><x-empty title="Belum ada dokumen pengembalian sisa bahan" description="Sisa bahan layak dapat dikembalikan ke Gudang setelah diajukan." icon="box"/></td></tr>
             @endforelse
             </tbody>
         </table>
@@ -244,7 +244,7 @@
 </section>
 @endif
 
-{{-- Modals untuk STB Receive, Prepare STB, dan Request SRB --}}
+{{-- Dialog terima, siapkan, dan kembalikan bahan --}}
 @foreach($transfers as $transfer)
     @php
         $pendingLines = $transfer->issued_at && ! $transfer->cancelled_at
@@ -257,7 +257,7 @@
             $stbReceiveSampleEnabled = App\Support\SampleMaterialProof::enabled();
             $stbReceiveSampleUrl = $stbReceiveSampleEnabled ? route('transfers.sample-receipt-proof', $transfer) : null;
             $stbPrev = [[
-                'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
+                'label' => 'Surat bahan ('.$transfer->number.')',
                 'signer' => $transfer->issuer?->name,
                 'time' => $transfer->issued_at?->format('d/m/Y H:i'),
                 'url' => route('documents.show', ['transfer', $transfer->id]),
@@ -266,7 +266,7 @@
             ]];
             if ($transfer->bukti_keluar_path) {
                 array_unshift($stbPrev, [
-                    'label' => 'Bukti serah bahan Gudang ('.$transfer->number.')',
+                    'label' => 'Bukti kirim bahan ('.$transfer->number.')',
                     'signer' => $transfer->issuer?->name,
                     'time' => $transfer->issued_at?->format('d/m/Y H:i'),
                     'url' => route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]),
@@ -285,47 +285,42 @@
                 ];
             }
         @endphp
-        <x-dialog :id="'dialog-stb-receive-'.$transfer->id" :title="'Terima bahan · '.$transfer->number" class="dialog-wide">
-            <div class="evidence-split">
-                <form class="evidence-main form-stack payment-modal-form" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data"
-                    data-proof-form="stb-receipt" @if($stbReceiveSampleUrl) data-sample-url="{{ $stbReceiveSampleUrl }}" @endif data-order-number="{{ $transfer->number }}">
-                    <x-token/>
-                    <input type="hidden" name="_dialog" value="dialog-stb-receive-{{ $transfer->id }}">
-                    <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-                    <p class="inline-note">Konfirmasi jumlah fisik yang diterima untuk seluruh bahan dalam transit pada {{ $transfer->number }}. Isi <strong>0</strong> bila belum tiba.</p>
-                    <div class="form-grid payment-fields-grid">
-                        @foreach($pendingLines as $idx => $pLine)
-                            <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
-                            <x-field :label="$pLine->requirement->item->name.' (sisa '.App\Support\Format::qty($pLine->remaining).' '.$pLine->requirement->item->unit.')'"
-                                :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
-                        @endforeach
-                    </div>
-                    <x-proof-field
-                        name="bukti_terima"
-                        :input-id="$stbInProofId"
-                        label="Bukti penerimaan bahan (opsional)"
-                        :sample-enabled="$stbReceiveSampleEnabled"
-                        :dialog="'dialog-stb-receive-'.$transfer->id"
-                        alt="Pratinjau bukti penerimaan bahan"
-                    />
-                    <x-field label="Kondisi fisik / catatan" name="notes" type="textarea" rows="2" maxlength="2000" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
-                    <x-dialog-actions>
-                        <button class="btn btn-primary">Konfirmasi terima bahan</button>
-                    </x-dialog-actions>
-                </form>
-                <x-evidence-panel
-                    title="Acuan STB & contoh bukti"
-                    :previous="$stbPrev"
-                    sampleKind="stb"
+        <x-dialog :id="'dialog-stb-receive-'.$transfer->id" :title="'Terima bahan · '.$transfer->number" class="dialog-payment">
+            <x-evidence-panel :previous="$stbPrev"/>
+            <form class="payment-modal-form" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data"
+                data-proof-form="stb-receipt" @if($stbReceiveSampleUrl) data-sample-url="{{ $stbReceiveSampleUrl }}" @endif data-order-number="{{ $transfer->number }}">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-stb-receive-{{ $transfer->id }}">
+                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+                <p class="subtext">Isi <strong>0</strong> untuk bahan yang belum tiba.</p>
+                <div class="form-grid payment-fields-grid">
+                    @foreach($pendingLines as $idx => $pLine)
+                        <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
+                        <x-field :label="$pLine->requirement->item->name.' ('.$pLine->requirement->item->unit.')'"
+                            :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" :dialog="'dialog-stb-receive-'.$transfer->id" :required="true"/>
+                    @endforeach
+                </div>
+                <x-proof-field
+                    name="bukti_terima"
+                    :input-id="$stbInProofId"
+                    label="Bukti terima bahan"
+                    :required="true"
+                    :sample-enabled="$stbReceiveSampleEnabled"
+                    :dialog="'dialog-stb-receive-'.$transfer->id"
+                    alt="Pratinjau bukti penerimaan bahan"
                 />
-            </div>
+                <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Kondisi atau selisih bahan" :dialog="'dialog-stb-receive-'.$transfer->id"/>
+                <x-dialog-actions>
+                    <button class="btn btn-primary">Konfirmasi penerimaan</button>
+                </x-dialog-actions>
+            </form>
         </x-dialog>
     @endif
 @endforeach
 
 @can('warehouse.execute')
     @if($work->status !== 'closed' && ! $work->isHeld() && $materialsWithInitialLeft->isNotEmpty())
-        <x-dialog id="dialog-prepare-stb" title="Siapkan Dokumen STB Bahan Awal">
+        <x-dialog id="dialog-prepare-stb" title="Siapkan surat bahan awal">
             <div class="form-stack">
                 @foreach($materialsWithInitialLeft as $material)
                     <form class="form-grid" method="post" action="{{ route('transfers.prepare', $material) }}" style="padding-bottom:12px;border-bottom:1px solid var(--line);">
@@ -333,7 +328,7 @@
                         <div class="full-width"><strong>{{ $material->item->name }}</strong> · sisa belum disiapkan {{ App\Support\Format::qty($material->initial_remaining) }} {{ $material->item->unit }}</div>
                         <x-field label="Jumlah ({{ $material->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$material->initial_remaining" :value="$material->initial_remaining" :required="true"/>
                         <x-field label="Catatan persiapan" name="notes" :required="true"/>
-                        <div class="full-width"><button class="btn btn-primary btn-sm">Buat dokumen persiapan STB</button></div>
+                        <div class="full-width"><button class="btn btn-primary btn-sm">Buat surat bahan</button></div>
                     </form>
                 @endforeach
             </div>
@@ -342,26 +337,19 @@
 @endcan
 
 @if($canRequestSrb && $returnableMaterials->isNotEmpty())
-    <x-dialog id="dialog-request-srb" title="Ajukan Pengembalian Sisa Bahan (SRB)" class="dialog-wide">
-        <div class="evidence-split">
-            <form class="evidence-main form-stack" method="post" action="{{ route('returns.request', $work) }}">
-                <x-token/>
-                <input type="hidden" name="_dialog" value="dialog-request-srb">
-                <div class="form-grid">
-                    @foreach($returnableMaterials->values() as $idx => $mat)
-                        <input type="hidden" name="lines[{{ $idx }}][material_requirement_id]" value="{{ $mat->id }}">
-                        <x-field label="{{ $mat->item->name }} (maks. {{ App\Support\Format::qty($mat->returnable) }} {{ $mat->item->unit }})"
-                            name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->returnable" dialog="dialog-request-srb"/>
-                    @endforeach
-                </div>
-                <x-field label="Kondisi sisa bahan & alasan pengembalian" name="notes" type="textarea" minlength="5" dialog="dialog-request-srb" :required="true"/>
-                <x-dialog-actions><button class="btn btn-primary">Terbitkan dokumen SRB</button></x-dialog-actions>
-            </form>
-            <x-evidence-panel
-                title="Pratinjau & contoh SRB"
-                sampleKind="srb"
-                :previous="[['label' => 'Alur persetujuan SRB', 'empty' => 'Tidak perlu tanda tangan pada form ini. Tanda tangan pengaju dan penerima tercantum pada dokumen bukti SRB cetak/PDF.']]"
-            />
-        </div>
+    <x-dialog id="dialog-request-srb" title="Ajukan pengembalian sisa bahan" class="dialog-payment">
+        <form class="payment-modal-form" method="post" action="{{ route('returns.request', $work) }}">
+            <x-token/>
+            <input type="hidden" name="_dialog" value="dialog-request-srb">
+            <div class="form-grid">
+                @foreach($returnableMaterials->values() as $idx => $mat)
+                    <input type="hidden" name="lines[{{ $idx }}][material_requirement_id]" value="{{ $mat->id }}">
+                    <x-field label="{{ $mat->item->name }} (maks. {{ App\Support\Format::qty($mat->returnable) }} {{ $mat->item->unit }})"
+                        name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->returnable" dialog="dialog-request-srb"/>
+                @endforeach
+            </div>
+            <x-field label="Catatan (opsional)" name="notes" type="textarea" dialog="dialog-request-srb"/>
+            <x-dialog-actions><button class="btn btn-primary">Ajukan pengembalian</button></x-dialog-actions>
+        </form>
     </x-dialog>
 @endif

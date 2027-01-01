@@ -800,6 +800,11 @@ class SalesController extends Controller
             $receipt = \App\Models\MaterialReturnReceipt::with('line.materialReturn.workOrder')->findOrFail($id);
             Gate::authorize('work.read', $receipt->line->materialReturn->workOrder);
             $path = $receipt->bukti_terima_path;
+        } elseif ($kind === 'submission-proof') {
+            Gate::authorize('production.view');
+            $submission = \App\Models\QcSubmission::with('stage.workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $submission->stage->workOrder);
+            $path = $submission->bukti_pengajuan_path;
         } elseif ($kind === 'qc-proof') {
             Gate::authorize('production.view');
             $inspection = \App\Models\QcInspection::with('submission.stage.workOrder')->findOrFail($id);
@@ -844,6 +849,8 @@ class SalesController extends Controller
             'return-receipt-sig',
             'return-receipt-proof',
             'qc-proof',
+            'submission-proof',
+            'handover-proof',
         ];
         if (in_array($kind, $previewable, true) && $request->boolean('preview')) {
             $mime = Storage::mimeType($path);

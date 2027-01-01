@@ -195,7 +195,7 @@ class DemoSeeder extends Seeder
                 if ($transfer->issued_at && $line->remaining > 0) {
                     $sigIn = 'signatures/stb-in/seed-'.$line->id.'.png';
                     Storage::disk('local')->put($sigIn, \App\Support\SignatureStorage::generateHandwrittenPng(User::find($work->operator_id)?->name ?? 'Operator'));
-                    $service->receive($line, $line->remaining, 'Fisik bahan diterima lengkap dan sesuai jumlah STB.', (string) Str::uuid(), ['ttd_penerima_path' => $sigIn]);
+                    $service->receive($line, $line->remaining, 'Fisik bahan diterima lengkap dan sesuai surat bahan.', (string) Str::uuid(), ['ttd_penerima_path' => $sigIn]);
                 }
             }
         }

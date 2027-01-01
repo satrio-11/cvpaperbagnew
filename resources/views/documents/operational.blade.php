@@ -1,9 +1,10 @@
 @extends('documents.layout')
 @php($authorization = $kind === 'pickup' ? $document->printedPickupAuthorization : null)
-@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'material-delivery'=>'Pengiriman bahan kolektif', 'return'=>'Pengembalian sisa bahan (SRB)', 'output'=>'Serah hasil produksi', 'qc'=>'Lembar Hasil Pemeriksaan QC'][$kind])
+@section('document-title', ['pickup'=>'Otorisasi pengambilan', 'agreement'=>'Persetujuan desain Custom', 'transfer'=>'Serah terima bahan', 'material-delivery'=>'Pengiriman bahan kolektif', 'return'=>'Pengembalian sisa bahan', 'output'=>'Serah hasil produksi', 'qc'=>'Lembar Hasil Pemeriksaan QC', 'qc-submission'=>'Lembar Pengajuan Pemeriksaan QC'][$kind])
 @section('document-number', match($kind) {
     'transfer', 'material-delivery', 'return', 'output' => $document->number,
     'qc' => $document->document_number,
+    'qc-submission' => $document->exists ? 'Pengajuan #'.$document->id.' · '.$document->stage->workOrder->number : 'DRAF · '.$document->stage->workOrder->number,
     'pickup' => $authorization?->data['number'] ?? 'Arsip pesanan '.$document->number,
     default => 'SPD-'.$document->number.'-V'.$document->version,
 })
@@ -65,8 +66,8 @@
 <tr><td>{{ $cRow['name'] }}</td><td>{{ $cRow['unit'] }}</td><td>{{ App\Support\Format::qty($cRow['planned']) }}</td><td>{{ $document->dispatched_at ? App\Support\Format::qty($cRow['dispatched']) : '—' }}</td><td>{{ $cRow['spks'] }}</td></tr>
 @endforeach
 </tbody></table>
-<p><strong>Pembagian per SPK & dokumen STB</strong></p>
-<table><thead><tr><th>SPK & Produk</th><th>No. STB</th><th>Operator penerima</th><th>Bahan</th><th>Jumlah</th></tr></thead><tbody>
+<p><strong>Pembagian per SPK & surat bahan</strong></p>
+<table><thead><tr><th>SPK & Produk</th><th>No. surat bahan</th><th>Operator penerima</th><th>Bahan</th><th>Jumlah</th></tr></thead><tbody>
 @foreach($document->items->groupBy('work_order_id') as $workId => $rows)
 @php($work = $rows->first()->workOrder)
 @php($stb = $document->transfers->firstWhere('work_order_id', $workId))
@@ -89,6 +90,8 @@
 <div class="signatures"><div>Penyerah Gudang<span class="sig-slot">@if($delivSig)<img src="{{ $delivSig }}" alt="Tanda tangan Penyerah Gudang">@endif</span><strong>{{ $document->dispatcher?->name ?? $document->assignee?->name ?? '________________' }}</strong>@if($document->dispatched_at)<span>{{ $document->dispatched_at->format('d/m/Y H:i') }} WIB</span>@endif</div><div>Penerima Produksi<span class="sig-slot">@if($delivInSig)<img src="{{ $delivInSig }}" alt="Tanda tangan Penerima Produksi">@endif</span><strong>{{ $spkReceivers->isNotEmpty() ? $spkReceivers->implode(', ') : '________________' }}</strong>@if($lastDelivRec)<span>{{ $lastDelivRec->created_at->format('d/m/Y H:i') }} WIB</span>@endif</div></div>
 @elseif($kind === 'qc')
 @include('documents.qc-body')
+@elseif($kind === 'qc-submission')
+@include('documents.qc-submission-body')
 @elseif($kind === 'return')
 @php($srbOutSig = App\Support\SignatureStorage::dataUri($document->ttd_pengirim_path))
 @php($lastSrbRec = $document->lines->flatMap->receipts->sortBy('id')->last())

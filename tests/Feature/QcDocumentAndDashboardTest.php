@@ -545,13 +545,13 @@ class QcDocumentAndDashboardTest extends TestCase
         // Right after final QC passes: goods stay in Production waiting STH pickup request
         $work->refresh();
         $timelineBefore = OrderTimeline::forProduction($work->productionRequest->loadMissing(['workOrders.stages.submissions', 'workOrders.materials.transferLines.receipts', 'workOrders.outputHandovers.receipts', 'orderLine.order']));
-        $this->assertSame('Di area Produksi · Ajukan jemput (STH)', $timelineBefore[6]['detail']);
+        $this->assertSame('Di area Produksi · Ajukan jemput', $timelineBefore[4]['detail']);
 
         $this->actingAs($this->users['operator'])
             ->get(route('production.show', $work))
             ->assertOk()
             ->assertSee('Ajukan jemput Gudang')
-            ->assertSee('Bukti kesepakatan Produksi dan Gudang')
+            ->assertSee('Bukti serah hasil')->assertSee('Catatan (opsional)')
             ->assertDontSee('Tanda tangan penyerah Produksi')
             ->assertDontSee('Pratinjau &amp; contoh bukti STH', false)
             ->assertDontSee('Alur penjemputan hasil (STH)')
@@ -561,7 +561,7 @@ class QcDocumentAndDashboardTest extends TestCase
         $this->actingAs($this->users['clerk'])
             ->get(route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']))
             ->assertOk()
-            ->assertSee('Menunggu STH')
+            ->assertSee('Menunggu pengajuan')
             ->assertDontSee('dialog-wh-sth-'.$work->id, false);
 
         // Demo sample handover proofs enabled vs rejected in non-demo env
@@ -595,8 +595,14 @@ class QcDocumentAndDashboardTest extends TestCase
             ->get(route('warehouse.output.sample-proof', $work))
             ->assertForbidden();
 
-        // Operator / Production submits completion & pickup proof (STH) using demo sample proof (two-party agreement)
         config(['app.demo_mode' => true]);
+        // Tanpa bukti ditolak; catatan boleh kosong.
+        $this->actingAs($this->users['operator'])
+            ->post(route('production.output', $work), ['operation_token' => $this->tok(), 'quantity' => 50])
+            ->assertSessionHasErrors('bukti_serah')->assertSessionDoesntHaveErrors('notes');
+        $this->assertDatabaseCount('serah_hasil_produksi', 0);
+
+        // Operator / Production submits completion & pickup proof (STH) using demo sample proof (two-party agreement)
         $this->actingAs($this->users['operator'])
             ->post(route('production.output', $work), [
                 'operation_token' => $this->tok(),
@@ -621,7 +627,7 @@ class QcDocumentAndDashboardTest extends TestCase
             ->assertSee('Konfirmasi penerimaan');
 
         $timelinePendingPickup = OrderTimeline::forProduction($work->fresh()->productionRequest->loadMissing(['workOrders.stages.submissions', 'workOrders.materials.transferLines.receipts', 'workOrders.outputHandovers.receipts', 'orderLine.order']));
-        $this->assertStringContainsString('Menunggu Gudang jemput', $timelinePendingPickup[6]['detail']);
+        $this->assertStringContainsString('Menunggu Gudang jemput', $timelinePendingPickup[4]['detail']);
 
         // Clerk picks up and confirms physical receipt with receipt proof
         $this->actingAs($this->users['clerk'])
@@ -638,7 +644,7 @@ class QcDocumentAndDashboardTest extends TestCase
         $this->assertSame(50.0, (float) $customItem->stock);
         $this->assertSame(50.0, (float) $customItem->reserved);
         $timelineDone = OrderTimeline::forProduction($work->fresh()->productionRequest->loadMissing(['workOrders.stages.submissions', 'workOrders.materials.transferLines.receipts', 'workOrders.outputHandovers.receipts', 'orderLine.order']));
-        $this->assertSame('50/50 pcs diterima Gudang', $timelineDone[6]['detail']);
+        $this->assertSame('50/50 pcs diterima Gudang', $timelineDone[4]['detail']);
     }
 
     public function test_qc_templates_multi_defect_rework_loop_and_scrap_replacement_with_and_without_extra_material(): void
@@ -902,10 +908,10 @@ class QcDocumentAndDashboardTest extends TestCase
             ->assertDontSee('Ajukan jemput Gudang');
 
         $timelineHeld = OrderTimeline::forProduction($work->productionRequest->loadMissing(['workOrders.stages.submissions', 'workOrders.materials.transferLines.receipts', 'workOrders.outputHandovers.receipts', 'orderLine.order']));
-        $this->assertSame('blocked', $timelineHeld[5]['state']);
-        $this->assertSame('2 pcs usulan rusak permanen', $timelineHeld[5]['detail']);
-        $this->assertSame('waiting', $timelineHeld[6]['state']);
-        $this->assertSame('Menunggu target lengkap (148/150 pcs)', $timelineHeld[6]['detail']);
+        $this->assertSame('blocked', $timelineHeld[3]['state']);
+        $this->assertSame('2 pcs usulan rusak permanen', $timelineHeld[3]['detail']);
+        $this->assertSame('waiting', $timelineHeld[4]['state']);
+        $this->assertSame('Menunggu target lengkap (148/150 pcs)', $timelineHeld[4]['detail']);
 
         $this->actingAs($this->users['operator'])
             ->post(route('production.output', $work), [

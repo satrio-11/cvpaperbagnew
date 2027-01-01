@@ -124,7 +124,7 @@ class WarehouseRoleSeparationTest extends TestCase
         $this->actingAs($head)->get(route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']))
             ->assertOk()
             ->assertSee('SPK-RBAC-01')
-            ->assertSee('Menunggu STH')
+            ->assertSee('Menunggu pengajuan')
             ->assertDontSee('dialog-wh-sth-'.$this->work->id, false);
 
         $this->actingAs($head)->get(route('production.show', $this->work))
@@ -132,7 +132,7 @@ class WarehouseRoleSeparationTest extends TestCase
 
         // Head is STRICTLY FORBIDDEN on backend execution routes
         $this->actingAs($head)->post(route('warehouse.output', $this->work), [
-            'operation_token' => (string) Str::uuid(),
+            'use_sample_proof' => '1', 'operation_token' => (string) Str::uuid(),
             'quantity' => 10,
             'notes' => 'Percobaan ilegal Kepala Gudang',
         ])->assertForbidden();
@@ -144,13 +144,13 @@ class WarehouseRoleSeparationTest extends TestCase
         ])->assertForbidden();
 
         $this->actingAs($head)->post(route('warehouse.material', [$matReq, 'issue']), [
-            'operation_token' => (string) Str::uuid(),
+            'use_sample_proof' => '1', 'operation_token' => (string) Str::uuid(),
             'quantity' => 5,
         ])->assertForbidden();
 
         // Production Head also CANNOT confirm STH receipt on behalf of Gudang
         $this->actingAs($this->users['production'])->post(route('warehouse.output', $this->work), [
-            'operation_token' => (string) Str::uuid(),
+            'use_sample_proof' => '1', 'operation_token' => (string) Str::uuid(),
             'quantity' => 10,
             'notes' => 'Percobaan ilegal Kepala Produksi',
         ])->assertForbidden();
@@ -164,7 +164,7 @@ class WarehouseRoleSeparationTest extends TestCase
         // Before STH issued: clerk sees Menunggu STH and backend rejects receipt
         $this->actingAs($clerk)->get(route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']))
             ->assertOk()
-            ->assertSee('Menunggu STH')
+            ->assertSee('Menunggu pengajuan')
             ->assertDontSee('dialog-wh-sth-'.$this->work->id, false);
 
         try {
@@ -197,13 +197,13 @@ class WarehouseRoleSeparationTest extends TestCase
         $this->actingAs($this->users['warehouse'])->get(route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']))
             ->assertOk()
             ->assertSee($sth->number)
-            ->assertSee('Lihat STH')
+            ->assertSee('Lihat surat')
             ->assertDontSee('dialog-wh-sth-'.$this->work->id, false);
 
         // Clerk confirms 12 pcs (idempotent with same operation_token)
         $token = (string) Str::uuid();
         $this->actingAs($clerk)->post(route('warehouse.output', $this->work), [
-            'operation_token' => $token,
+            'use_sample_proof' => '1', 'operation_token' => $token,
             'quantity' => 12,
             'notes' => 'Diterima fisik 12 pcs baik',
         ])->assertRedirect();
@@ -213,7 +213,7 @@ class WarehouseRoleSeparationTest extends TestCase
 
         // Retry with same token MUST NOT double-increment stock
         $this->actingAs($clerk)->post(route('warehouse.output', $this->work), [
-            'operation_token' => $token,
+            'use_sample_proof' => '1', 'operation_token' => $token,
             'quantity' => 12,
             'notes' => 'Diterima fisik 12 pcs baik',
         ])->assertRedirect();

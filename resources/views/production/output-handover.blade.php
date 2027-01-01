@@ -10,13 +10,13 @@
 <section class="panel" id="serah-hasil">
     <div class="panel-header">
         <div>
-            <h2>Serah terima hasil (STH)</h2>
-            <p>Setelah QC final lolos, Produksi menyatakan selesai &amp; meminta Gudang menjemput barang beserta bukti sebelum diterima Gudang.</p>
+            <h2>Serah terima hasil</h2>
+            <p>Setelah lolos QC final, Produksi meminta Gudang menjemput barang.</p>
         </div>
         <div class="heading-actions">
             <span class="count-pill">Diajukan {{ $submittedTotal }} pcs · Diterima {{ $work->received }} pcs</span>
             @if($canIssueSth && $handoverAvailable > 0 && $work->status !== 'closed' && ! $work->isHeld())
-                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-create-sth">{{ auth()->user()->can('production.manage') ? 'Terbitkan STH' : 'Ajukan jemput Gudang' }}</button>
+                <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-create-sth">Ajukan jemput Gudang</button>
             @endif
         </div>
     </div>
@@ -31,7 +31,7 @@
         <table class="work-table">
             <thead>
                 <tr>
-                    <th>Nomor STH</th>
+                    <th>Nomor surat</th>
                     <th>Diajukan</th>
                     <th>Diterima Gudang</th>
                     <th>Menunggu jemput</th>
@@ -68,7 +68,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><x-empty title="Belum ada permintaan jemput (STH)" description="{{ $work->final_passed > 0 && ! $work->isReadyForOutputHandover() ? 'Baru '.App\Support\Format::qty($work->final_passed).'/'.App\Support\Format::qty($work->quantity).' pcs lolos QC final. Pengajuan jemput Gudang dibuka setelah seluruh target lengkap dan tidak ada unit tertahan.' : 'Barang lolos QC final berada di area Produksi hingga target SPK lengkap dan diajukan jemput ke Gudang.' }}" icon="clipboard"/></td></tr>
+                    <tr><td colspan="6"><x-empty title="Belum ada permintaan jemput" description="{{ $work->final_passed > 0 && ! $work->isReadyForOutputHandover() ? 'Baru '.App\Support\Format::qty($work->final_passed).'/'.App\Support\Format::qty($work->quantity).' pcs lolos QC final. Pengajuan jemput Gudang dibuka setelah seluruh target lengkap dan tidak ada unit tertahan.' : 'Barang lolos QC final berada di area Produksi hingga target SPK lengkap dan diajukan jemput ke Gudang.' }}" icon="clipboard"/></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -81,25 +81,25 @@
     @php
         $pickupProofId = 'sth-pickup-proof-'.$work->id;
     @endphp
-    <x-dialog id="dialog-create-sth" title="Nyatakan Selesai & Minta Gudang Menjemput (STH)" class="dialog-payment">
+    <x-dialog id="dialog-create-sth" title="Ajukan jemput Gudang" class="dialog-payment">
         <form class="payment-modal-form" method="post" action="{{ route('production.output', $work) }}" enctype="multipart/form-data" data-proof-form="sth-handover" data-sample-url="{{ route('production.output.sample-proof', $work) }}" data-order-number="{{ $work->number }}">
             <x-token/>
             <input type="hidden" name="_dialog" value="dialog-create-sth">
             <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
             <div class="form-grid">
-                <x-field label="Jumlah hasil siap dijemput (pcs)" name="quantity" type="number" min="1" :max="$handoverAvailable" :value="$handoverAvailable" dialog="dialog-create-sth" :required="true"/>
-                <x-field label="Lokasi barang / kondisi kemasan / catatan" name="notes" minlength="5" dialog="dialog-create-sth" :required="true"/>
+                <x-field label="Jumlah (pcs)" name="quantity" type="number" min="1" :max="$handoverAvailable" :value="$handoverAvailable" dialog="dialog-create-sth" :required="true"/>
+                <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Contoh: di rak A, dus rapi" dialog="dialog-create-sth"/>
             </div>
             <x-proof-field
                 name="bukti_serah"
                 :inputId="$pickupProofId"
-                label="Bukti kesepakatan Produksi dan Gudang"
+                label="Bukti serah hasil"
                 :required="true"
                 :sampleEnabled="$sthSampleEnabled"
                 dialog="dialog-create-sth"
-                alt="Pratinjau bukti kesepakatan Produksi dan Gudang"
+                alt="Pratinjau bukti serah hasil"
             />
-            <x-dialog-actions><button class="btn btn-primary">Kirim permintaan jemput (STH)</button></x-dialog-actions>
+            <x-dialog-actions><button class="btn btn-primary">Kirim permintaan</button></x-dialog-actions>
         </form>
     </x-dialog>
 @endif
@@ -108,19 +108,18 @@
     @if($work->status !== 'closed' && $handovers->sum('remaining') > 0)
         @php
             $sthProofId = 'sth-proof-'.$work->id;
-            $sthSigPreviewId = 'preview-sig-sth-in-'.$work->id;
             $maxReceivableSth = min((int) $handovers->sum('remaining'), max(0, $work->final_passed - $work->received));
             $latestPendingSth = $handovers->first(fn ($h) => $h->remaining > 0) ?? $handovers->last();
             $sthPrev = [];
             if ($latestPendingSth) {
                 $sthPrev[] = [
-                    'label' => 'Bukti kesepakatan Produksi & Gudang ('.$latestPendingSth->number.')',
+                    'label' => 'Bukti serah hasil ('.$latestPendingSth->number.')',
                     'signer' => $latestPendingSth->creator?->name,
                     'time' => $latestPendingSth->created_at->format('d/m/Y H:i'),
                     'url' => $latestPendingSth->bukti_serah_path ? route('attachments.show', ['handover-proof', $latestPendingSth->id, 'preview' => 1]) : null,
                     'downloadUrl' => $latestPendingSth->bukti_serah_path ? route('attachments.show', ['handover-proof', $latestPendingSth->id]) : null,
                     'isPdf' => $latestPendingSth->bukti_serah_path && str_ends_with(strtolower($latestPendingSth->bukti_serah_path), '.pdf'),
-                    'empty' => 'Produksi belum melampirkan berkas bukti penjemputan pada STH ini.',
+                    'empty' => 'Produksi belum melampirkan berkas bukti penjemputan pada permintaan ini.',
                 ];
                 if ($latestPendingSth->ttd_pengirim_path) {
                     $sthPrev[] = [
@@ -134,40 +133,32 @@
                 }
             } else {
                 $sthPrev[] = [
-                    'label' => 'Dokumen STH Produksi',
-                    'empty' => 'Belum ada dokumen STH aktif dengan bukti kesepakatan Produksi dan Gudang.',
+                    'label' => 'Surat serah hasil',
+                    'empty' => 'Belum ada surat serah hasil dengan bukti kesepakatan Produksi dan Gudang.',
                 ];
             }
         @endphp
-        <x-dialog id="dialog-receive-sth" title="Konfirmasi Jemput & Penerimaan Fisik Hasil (STH)" class="dialog-wide">
-            <div id="terima-hasil" class="evidence-split">
-                <form method="post" class="evidence-main form-stack" action="{{ route('warehouse.output', $work) }}" enctype="multipart/form-data" data-proof-form="sth-receipt" data-sample-url="{{ route('warehouse.output.sample-proof', $work) }}" data-order-number="{{ $work->number }}" data-confirm="Konfirmasi penjemputan dan penerimaan fisik hasil produksi? Stok Gudang akan bertambah.">
-                    <x-token/>
-                    <input type="hidden" name="_dialog" value="dialog-receive-sth">
-                    <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-                    <div class="form-grid">
-                        <x-field label="Jumlah dijemput & diterima (pcs)" name="quantity" type="number" min="1" :max="$maxReceivableSth" :value="$maxReceivableSth" dialog="dialog-receive-sth" :required="true"/>
-                        <x-field label="Hasil pemeriksaan fisik / selisih" name="notes" type="textarea" dialog="dialog-receive-sth" :required="true"/>
-                    </div>
-                    <x-proof-field
-                        name="bukti_terima"
-                        :inputId="$sthProofId"
-                        label="Bukti jemput & terima fisik Gudang (opsional)"
-                        :sampleEnabled="$sthSampleEnabled"
-                        dialog="dialog-receive-sth"
-                        alt="Pratinjau bukti terima fisik Gudang"
-                    />
-                    <x-signature-pad name="signature_data" :inputId="'sig-sth-in-'.$work->id" label="Tanda tangan penerima Gudang" :previewTarget="$sthSigPreviewId"/>
-                    <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan Gudang</button></x-dialog-actions>
-                </form>
-                <x-evidence-panel
-                    title="Bukti Produksi & pratinjau"
-                    :previous="$sthPrev"
-                    :liveUploadFor="$sthProofId"
-                    :liveSigId="$sthSigPreviewId"
-                    sampleKind="sth"
+        <x-dialog id="dialog-receive-sth" title="Terima hasil produksi" class="dialog-payment">
+            <x-evidence-panel :previous="$sthPrev" empty="Produksi belum melampirkan bukti serah hasil."/>
+            <form id="terima-hasil" method="post" class="payment-modal-form" action="{{ route('warehouse.output', $work) }}" enctype="multipart/form-data" data-proof-form="sth-receipt" data-sample-url="{{ route('warehouse.output.sample-proof', $work) }}" data-order-number="{{ $work->number }}" data-confirm="Konfirmasi penjemputan dan penerimaan fisik hasil produksi? Stok Gudang akan bertambah.">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-receive-sth">
+                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+                <div class="form-grid">
+                    <x-field label="Jumlah diterima (pcs)" name="quantity" type="number" min="1" :max="$maxReceivableSth" :value="$maxReceivableSth" dialog="dialog-receive-sth" :required="true"/>
+                    <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Kondisi atau selisih barang" dialog="dialog-receive-sth"/>
+                </div>
+                <x-proof-field
+                    name="bukti_terima"
+                    :inputId="$sthProofId"
+                    label="Bukti terima hasil"
+                    :required="true"
+                    :sampleEnabled="$sthSampleEnabled"
+                    dialog="dialog-receive-sth"
+                    alt="Pratinjau bukti terima fisik Gudang"
                 />
-            </div>
+                <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
+            </form>
         </x-dialog>
     @endif
 @endcan

@@ -3,14 +3,14 @@
 @section('content')
 <div class="page-heading">
     <div>
-        <h1>Pengembalian sisa bahan (SRB)</h1>
+        <h1>Pengembalian sisa bahan</h1>
         <p>Stok bertambah setelah Gudang mengonfirmasi penerimaan fisik.</p>
     </div>
 </div>
 
 <section class="panel">
     <x-filter-bar :action="route('returns.index')" :reset="request('status') ? route('returns.index') : null" :count="$returns->total().' dokumen'">
-        <select name="status" aria-label="Status penerimaan SRB">
+        <select name="status" aria-label="Status pengembalian bahan">
             <option value="">Semua dokumen</option>
             <option value="pending" @selected(request('status') === 'pending')>Menunggu penerimaan Gudang</option>
         </select>
@@ -19,7 +19,7 @@
         <table class="work-table">
             <thead>
                 <tr>
-                    <th>Dokumen SRB / SPK</th>
+                    <th>Pengembalian / SPK</th>
                     <th>Pengaju</th>
                     <th>Status fisik</th>
                     <th>Bahan &amp; jumlah</th>

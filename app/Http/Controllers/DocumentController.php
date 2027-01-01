@@ -11,6 +11,7 @@ use App\Models\MaterialReturn;
 use App\Models\MaterialTransfer;
 use App\Models\OutputHandover;
 use App\Models\QcInspection;
+use App\Models\QcSubmission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Dompdf\Dompdf;
@@ -33,6 +34,7 @@ class DocumentController extends Controller
             'return' => $this->materialReturn($id),
             'output' => $this->output($id),
             'qc' => $this->qc($id),
+            'qc-submission' => $this->qcSubmission($id),
             default => abort(404),
         };
 
@@ -44,7 +46,7 @@ class DocumentController extends Controller
                 $designImage = 'data:'.$mime.';base64,'.base64_encode($disk->get($path));
             }
         }
-        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'material-delivery', 'return', 'output', 'qc']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
+        $view = view(in_array($kind, ['pickup', 'agreement', 'transfer', 'material-delivery', 'return', 'output', 'qc', 'qc-submission']) ? 'documents.operational' : 'documents.show', compact('document', 'kind', 'designImage'));
         if ($request->boolean('pdf')) {
             $pdf = new Dompdf(new Options(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'DejaVu Sans']));
             $pdf->setPaper('A4');
@@ -127,6 +129,16 @@ class DocumentController extends Controller
         Gate::authorize('work.read', $handover->workOrder);
 
         return $handover;
+    }
+
+    private function qcSubmission(int $id)
+    {
+        Gate::authorize('production.view');
+        $submission = QcSubmission::with(['submitter', 'stage.workOrder.productionRequest.item', 'stage.workOrder.operator'])->findOrFail($id);
+        abort_unless($submission->stage->requires_qc, 404);
+        Gate::authorize('work.read', $submission->stage->workOrder);
+
+        return $submission;
     }
 
     private function qc(int $id)

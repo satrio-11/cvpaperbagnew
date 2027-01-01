@@ -2565,13 +2565,15 @@ button.spk-cal-day:disabled:hover {
     gap: 7px;
 }
 
-.payment-modal-form .field label {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
+.payment-modal-form .field label:not(.btn) {
+    display: block;
     line-height: 1.35;
     font-weight: 600;
+}
+
+.payment-modal-form .form-grid {
+    margin: 0;
+    gap: 16px 14px;
 }
 
 .payment-modal-form .field :is(input[type="number"], input[type="text"], input[type="date"], input[type="time"], input[type="datetime-local"], select) {
@@ -4687,35 +4689,6 @@ button.spk-cal-day:disabled:hover {
     color: #78350f;
 }
 
-.evidence-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    gap: 18px;
-    align-items: start;
-}
-
-.evidence-main {
-    min-width: 0;
-}
-
-.evidence-panel {
-    display: grid;
-    gap: 12px;
-    min-width: 0;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: #f8fafc;
-}
-
-.evidence-panel-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
 .evidence-card {
     display: grid;
     gap: 8px;
@@ -4732,41 +4705,6 @@ button.spk-cal-day:disabled:hover {
     align-items: baseline;
     justify-content: space-between;
     gap: 4px 10px;
-}
-
-.evidence-thumb,
-.evidence-live-box {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-}
-
-.evidence-thumb img,
-.evidence-sig-preview,
-.evidence-upload-preview {
-    display: block;
-    max-width: 100%;
-    max-height: 150px;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: #fff;
-    padding: 4px;
-}
-
-.evidence-pdf-badge {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 10px;
-    border: 1px dashed #94a3b8;
-    border-radius: 8px;
-    background: #f8fafc;
-    font-size: .82rem;
 }
 
 .signature-field {
@@ -4831,12 +4769,6 @@ button.spk-cal-day:disabled:hover {
     .form-dialog.dialog-wide .signature-canvas {
         height: 120px;
         max-height: 120px;
-    }
-
-    .form-dialog.dialog-wide .evidence-thumb img,
-    .form-dialog.dialog-wide .evidence-sig-preview,
-    .form-dialog.dialog-wide .evidence-upload-preview {
-        max-height: 140px;
     }
 
 .form-dialog.dialog-agreement {
@@ -4966,12 +4898,6 @@ button.spk-cal-day:disabled:hover {
     padding-top: 10px;
     border-top: 1px solid var(--line);
     justify-content: flex-end;
-}
-
-@media (max-width: 960px) {
-    .evidence-split {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 .icon-button.notification {
@@ -5630,29 +5556,47 @@ a.summary-kpi.schedule-kpi.is-active {
     padding-right: 18px;
 }
 
-.spk-reconcile-table th:nth-child(2),
-.spk-reconcile-table td:nth-child(2) {
-    width: 128px;
+.spk-reconcile-table th:nth-child(n+2):nth-child(-n+5) {
+    width: 124px;
 }
 
-.spk-reconcile-table th:nth-child(3),
-.spk-reconcile-table td:nth-child(3) {
-    width: 156px;
+.spk-reconcile-table th:nth-child(6) {
+    width: 168px;
 }
 
-.spk-reconcile-table th:nth-child(4),
-.spk-reconcile-table td:nth-child(4) {
-    width: 96px;
+.spk-reconcile-table th:nth-child(7) {
+    width: 140px;
 }
 
-.spk-reconcile-table th:nth-child(5),
-.spk-reconcile-table td:nth-child(5) {
-    width: 154px;
+.usage-row {
+    position: relative;
+    min-width: 0;
+    margin: 0;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
 }
 
-.spk-reconcile-table th:nth-child(6),
-.spk-reconcile-table td:nth-child(6) {
-    width: 156px;
+.usage-row legend {
+    float: left;
+    padding: 0;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.usage-row-left {
+    float: right;
+    color: var(--muted);
+    font-size: .88rem;
+}
+
+.usage-row-left.is-over {
+    color: var(--red, #b42318);
+}
+
+.usage-row .form-grid {
+    clear: both;
+    padding-top: 10px;
 }
 
 @media (max-width: 900px) {
@@ -5976,7 +5920,7 @@ a.summary-kpi.schedule-kpi.is-active {
 }
 
 .payment-proof-actions:has(> :nth-child(3)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, auto);
     gap: 10px;
 }
 .payment-proof-field {
@@ -6198,8 +6142,14 @@ a.summary-kpi.schedule-kpi.is-active {
     gap: 8px;
 }
 
-.qc-inspect-form .payment-proof-actions > * {
-    flex: 0 1 auto;
+.qc-inspect-form .payment-proof-actions > .btn {
+    flex: 1 1 auto;
+    width: auto;
+}
+
+/* Jarak antarbaris diatur oleh gap formulir, bukan oleh margin tiap isian. */
+:is(.payment-modal-form, .qc-inspect-form, .usage-row) .form-grid > .field {
+    margin-bottom: 0;
 }
 
 .qc-history-table {
@@ -6823,13 +6773,17 @@ html {
 .delivery-flow-role {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
+    align-items: center;
+    gap: 6px 12px;
     margin: 0;
     padding: 12px 21px;
     border-bottom: 1px solid var(--line);
     background: #f8fafc;
     font-size: .86rem;
+}
+
+.delivery-flow-role form {
+    margin: 0 0 0 auto;
 }
 
 .delivery-flow.is-watch .delivery-flow-role {
@@ -6958,7 +6912,149 @@ a.team-member:hover {
         grid-template-columns: minmax(0, 1fr);
     }
 
+    .delivery-flow-role form {
+        margin-left: 0;
+    }
+
     .team-member {
         flex-wrap: wrap;
+    }
+}
+
+/* Bukti pihak sebelumnya: satu baris ringkas di atas formulir serah terima. */
+.proof-source-list {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.proof-source {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 8px 12px 8px 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.proof-source-thumb {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 56px;
+    height: 42px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--muted);
+}
+
+.proof-source-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.proof-source-text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.proof-source-text strong {
+    font-size: .9rem;
+}
+
+.proof-source-text span {
+    color: var(--muted);
+    font-size: .82rem;
+}
+
+.proof-source .btn {
+    flex: none;
+}
+
+/* Satu irama untuk semua formulir di dalam dialog. */
+.form-dialog .form-stack {
+    gap: 16px;
+}
+
+.form-dialog .form-grid {
+    gap: 16px 14px;
+    margin: 0;
+}
+
+.form-dialog .form-stack .field,
+.form-dialog .form-grid > .field,
+.form-dialog.dialog-wide .field {
+    margin-bottom: 0;
+}
+
+.form-dialog .form-stack > p,
+.form-dialog .payment-modal-form > p {
+    margin: 0;
+}
+
+/* Kotak teks panjang selalu satu baris penuh agar tidak timpang dengan isian di sebelahnya. */
+.form-dialog .form-grid > .field:has(textarea) {
+    grid-column: 1 / -1;
+}
+
+.form-dialog .payment-fields-grid {
+    align-items: end;
+}
+
+.form-dialog .dialog-actions {
+    margin-top: 4px;
+    padding-top: 12px;
+}
+
+/* Lima langkah: judul satu baris penuh, status di bawahnya */
+.order-timeline-grid.is-five .timeline-step-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.inbound-history-table .table-actions .btn {
+    white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+    .inbound-history-table,
+    .inbound-history-table tbody {
+        display: block;
+        min-width: 0;
+    }
+
+    .inbound-history-table thead {
+        display: none;
+    }
+
+    .inbound-history-table tr {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 14px 16px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .inbound-history-table td {
+        display: block;
+        width: auto;
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .inbound-history-table .table-actions {
+        justify-content: flex-start !important;
     }
 }

@@ -13,7 +13,7 @@
 @endphp
 <a class="back-link" href="{{ route('transfers.index') }}"><x-icon name="arrow"/>Kembali ke {{ $isOperator ? 'Penerimaan bahan' : 'serah terima bahan' }}</a>
 
-<section class="panel order-hero-card section-gap" aria-label="Ringkasan dokumen STB">
+<section class="panel order-hero-card section-gap" aria-label="Ringkasan surat bahan">
     <div class="order-hero-top">
         <div class="order-hero-title">
             <div class="detail-title">
@@ -23,7 +23,7 @@
             <p class="order-hero-sub">{{ $transfer->workOrder->number }} · {{ $transfer->workOrder->productionRequest?->item?->name ?? 'Produksi' }}@if($transfer->material_delivery_id && $transfer->delivery) · Pengiriman {{ $transfer->delivery->number }}@endif</p>
         </div>
         <div class="next-action-buttons order-hero-actions">
-            <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['transfer', $transfer->id]) }}"><x-icon name="print"/>Cetak STB</a>
+            <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['transfer', $transfer->id]) }}"><x-icon name="print"/>Cetak surat bahan</a>
             <a class="btn btn-outline" href="{{ route('documents.show', ['transfer', $transfer->id, 'pdf' => 1]) }}"><x-icon name="download"/>PDF</a>
         </div>
     </div>
@@ -71,12 +71,12 @@
                 <div class="next-action-copy">
                     <span class="stat-icon tone-yellow"><x-icon name="truck"/></span>
                     <div>
-                        <strong>Dokumen STB siap dikeluarkan dari Gudang</strong>
-                        <p>Pastikan barang sudah disiapkan secara fisik. Pengeluaran STB mengurangi saldo stok Gudang satu kali.</p>
+                        <strong>Surat bahan siap dikeluarkan dari Gudang</strong>
+                        <p>Pastikan barang sudah disiapkan secara fisik. Pengeluaran ini mengurangi saldo stok Gudang satu kali.</p>
                     </div>
                 </div>
                 <div class="next-action-buttons">
-                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-dispatch">Catat pengeluaran fisik</button>
+                    <button type="button" class="btn btn-primary" data-dialog-open="dialog-stb-dispatch">Konfirmasi pengiriman</button>
                     <button type="button" class="btn btn-outline" data-dialog-open="dialog-stb-cancel">Batalkan persiapan</button>
                 </div>
             </section>
@@ -114,7 +114,7 @@
 <section class="panel delivery-detail-panel section-gap">
     <div class="panel-header">
         <div>
-            <h2>Daftar bahan STB</h2>
+            <h2>Daftar bahan</h2>
         </div>
         <span class="count-pill">{{ $transfer->lines->count() }} jenis</span>
     </div>
@@ -157,33 +157,25 @@
             $stbSampleEnabled = App\Support\SampleMaterialProof::enabled();
             $stbDispatchSampleUrl = $stbSampleEnabled ? route('transfers.sample-dispatch-proof', $transfer) : null;
         @endphp
-        <x-dialog id="dialog-stb-dispatch" :title="'Catat barang keluar · '.$transfer->number" class="dialog-wide">
-            <div class="evidence-split">
-                <form class="evidence-main form-stack payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('transfers.dispatch', $transfer) }}"
-                    data-proof-form="stb-dispatch" @if($stbDispatchSampleUrl) data-sample-url="{{ $stbDispatchSampleUrl }}" @endif data-order-number="{{ $transfer->number }}"
-                    data-confirm="Barang fisik sudah keluar dari Gudang?">
-                    <x-token/>
-                    <input type="hidden" name="_dialog" value="dialog-stb-dispatch">
-                    <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-                    <p class="inline-note">Pastikan barang sudah benar-benar diserahkan. Saldo Gudang akan berkurang satu kali.</p>
-                    <x-proof-field
-                        name="bukti_keluar"
-                        :input-id="$stbDispatchProofId"
-                        label="Bukti serah bahan keluar Gudang (opsional)"
-                        :sample-enabled="$stbSampleEnabled"
-                        dialog="dialog-stb-dispatch"
-                        alt="Pratinjau bukti serah bahan keluar Gudang"
-                    />
-                    <x-signature-pad name="signature_data" :inputId="'sig-stb-out-'.$transfer->id" label="Tanda tangan petugas Gudang pengirim (opsional)" :previewTarget="'preview-sig-stb-out-'.$transfer->id"/>
-                    <x-dialog-actions><button class="btn btn-primary">Catat pengeluaran fisik</button></x-dialog-actions>
-                </form>
-                <x-evidence-panel
-                    title="Pratinjau & contoh dokumen STB"
-                    :liveSigId="'preview-sig-stb-out-'.$transfer->id"
-                    sampleKind="stb"
-                    :previous="[['label' => 'Jejak pengeluaran Gudang', 'empty' => 'Setelah Anda melampirkan bukti atau menandatangani pengeluaran, dokumen dan bukti tampil bagi Produksi saat menerima STB.']]"
+        <x-dialog id="dialog-stb-dispatch" :title="'Kirim bahan · '.$transfer->number" class="dialog-payment">
+            <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('transfers.dispatch', $transfer) }}"
+                data-proof-form="stb-dispatch" @if($stbDispatchSampleUrl) data-sample-url="{{ $stbDispatchSampleUrl }}" @endif data-order-number="{{ $transfer->number }}"
+                data-confirm="Barang fisik sudah keluar dari Gudang?">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="dialog-stb-dispatch">
+                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+                <p class="subtext">Stok Gudang berkurang setelah dikonfirmasi.</p>
+                <x-proof-field
+                    name="bukti_keluar"
+                    :input-id="$stbDispatchProofId"
+                    label="Bukti kirim bahan"
+                    :required="true"
+                    :sample-enabled="$stbSampleEnabled"
+                    dialog="dialog-stb-dispatch"
+                    alt="Pratinjau bukti serah bahan keluar Gudang"
                 />
-            </div>
+                <x-dialog-actions><button class="btn btn-primary">Konfirmasi pengiriman</button></x-dialog-actions>
+            </form>
         </x-dialog>
 
         <x-dialog id="dialog-stb-cancel" title="Batalkan persiapan yang belum keluar">
@@ -206,7 +198,7 @@
         $stbReceiveSampleEnabled = App\Support\SampleMaterialProof::enabled();
         $stbReceiveSampleUrl = $stbReceiveSampleEnabled ? route('transfers.sample-receipt-proof', $transfer) : null;
         $stbPrev = [[
-            'label' => 'Dokumen STB keluar Gudang ('.$transfer->number.')',
+            'label' => 'Surat bahan ('.$transfer->number.')',
             'signer' => $transfer->issuer?->name,
             'time' => $transfer->issued_at?->format('d/m/Y H:i'),
             'url' => route('documents.show', ['transfer', $transfer->id]),
@@ -215,7 +207,7 @@
         ]];
         if ($transfer->bukti_keluar_path) {
             array_unshift($stbPrev, [
-                'label' => 'Bukti serah bahan Gudang ('.$transfer->number.')',
+                'label' => 'Bukti kirim bahan ('.$transfer->number.')',
                 'signer' => $transfer->issuer?->name,
                 'time' => $transfer->issued_at?->format('d/m/Y H:i'),
                 'url' => route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]),
@@ -234,38 +226,33 @@
             ];
         }
     @endphp
-    <x-dialog id="dialog-stb-receive-all" :title="'Terima bahan · '.$transfer->number" class="dialog-wide">
-        <div class="evidence-split">
-            <form class="evidence-main form-stack payment-modal-form" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data"
-                data-proof-form="stb-receipt" @if($stbReceiveSampleUrl) data-sample-url="{{ $stbReceiveSampleUrl }}" @endif data-order-number="{{ $transfer->number }}">
-                <x-token/>
-                <input type="hidden" name="_dialog" value="dialog-stb-receive-all">
-                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-                <p class="inline-note">Konfirmasi jumlah fisik yang diterima di Produksi untuk semua bahan yang masih dalam transit. Isi <strong>0</strong> jika ada barang yang belum tiba.</p>
-                <div class="form-grid payment-fields-grid">
-                    @foreach($pendingReceiveLines as $idx => $pLine)
-                        <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
-                        <x-field :label="$pLine->requirement->item->name.' (sisa '.App\Support\Format::qty($pLine->remaining).' '.$pLine->requirement->item->unit.')'"
-                            :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" dialog="dialog-stb-receive-all" :required="true"/>
-                    @endforeach
-                </div>
-                <x-proof-field
-                    name="bukti_terima"
-                    :input-id="$stbAllProofId"
-                    label="Bukti penerimaan bahan (opsional)"
-                    :sample-enabled="$stbReceiveSampleEnabled"
-                    dialog="dialog-stb-receive-all"
-                    alt="Pratinjau bukti penerimaan bahan"
-                />
-                <x-field label="Kondisi fisik / catatan" name="notes" type="textarea" rows="2" maxlength="2000" dialog="dialog-stb-receive-all" :required="true"/>
-                <x-dialog-actions><button class="btn btn-primary">Konfirmasi terima bahan</button></x-dialog-actions>
-            </form>
-            <x-evidence-panel
-                title="Acuan STB & contoh bukti"
-                :previous="$stbPrev"
-                sampleKind="stb"
+    <x-dialog id="dialog-stb-receive-all" :title="'Terima bahan · '.$transfer->number" class="dialog-payment">
+        <x-evidence-panel :previous="$stbPrev"/>
+        <form class="payment-modal-form" method="post" action="{{ route('transfers.receive-all', $transfer) }}" enctype="multipart/form-data"
+            data-proof-form="stb-receipt" @if($stbReceiveSampleUrl) data-sample-url="{{ $stbReceiveSampleUrl }}" @endif data-order-number="{{ $transfer->number }}">
+            <x-token/>
+            <input type="hidden" name="_dialog" value="dialog-stb-receive-all">
+            <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+            <p class="subtext">Isi <strong>0</strong> untuk bahan yang belum tiba.</p>
+            <div class="form-grid payment-fields-grid">
+                @foreach($pendingReceiveLines as $idx => $pLine)
+                    <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pLine->id }}">
+                    <x-field :label="$pLine->requirement->item->name.' ('.$pLine->requirement->item->unit.')'"
+                        :name="'lines['.$idx.'][quantity]'" type="number" step="0.001" min="0" :max="$pLine->remaining" :value="$pLine->remaining" dialog="dialog-stb-receive-all" :required="true"/>
+                @endforeach
+            </div>
+            <x-proof-field
+                name="bukti_terima"
+                :input-id="$stbAllProofId"
+                label="Bukti terima bahan"
+                :required="true"
+                :sample-enabled="$stbReceiveSampleEnabled"
+                dialog="dialog-stb-receive-all"
+                alt="Pratinjau bukti penerimaan bahan"
             />
-        </div>
+            <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Kondisi atau selisih bahan" dialog="dialog-stb-receive-all"/>
+            <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
+        </form>
     </x-dialog>
 @endif
 

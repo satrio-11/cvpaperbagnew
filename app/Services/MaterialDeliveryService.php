@@ -314,24 +314,11 @@ class MaterialDeliveryService extends Operation
         return $this->run('warehouse.manage', $token, 'delivery.schedule', function () use ($data) {
             $scheduledDate = Carbon::parse($data['scheduled_date'])->startOfDay();
             $scheduledTime = trim((string) ($data['scheduled_time'] ?? '08:00')) ?: '08:00';
-            $isAdditional = (bool) ($data['is_additional'] ?? false);
-            $additionalReason = trim((string) ($data['additional_reason'] ?? ''));
             $allowPartial = (bool) ($data['allow_partial'] ?? false);
             $notes = trim((string) ($data['notes'] ?? '')) ?: null;
 
             $this->ensure(! $scheduledDate->lt(today()), 'Tanggal pengiriman tidak boleh di masa lalu.');
             $this->ensure(self::isWorkingDay($scheduledDate), 'Tanggal pengiriman harus pada hari kerja aktif.');
-
-            if ($isAdditional) {
-                $this->ensure(mb_strlen($additionalReason) >= 5, 'Pengiriman tambahan wajib mencantumkan alasan minimal 5 karakter.');
-            } else {
-                $routineExists = MaterialDelivery::whereDate('scheduled_date', $scheduledDate->toDateString())
-                    ->where('is_additional', false)
-                    ->whereNull('cancelled_at')
-                    ->lockForUpdate()
-                    ->exists();
-                $this->ensure(! $routineExists, 'Sudah terdapat 1 pengiriman rutin pada '.$scheduledDate->format('d/m/Y').'. Gabungkan ke jadwal tersebut atau tandai sebagai pengiriman tambahan mendesak.');
-            }
 
             $assignee = User::whereKey((int) ($data['assigned_to'] ?? 0))
                 ->where('active', true)
@@ -450,8 +437,6 @@ class MaterialDeliveryService extends Operation
                 'number' => self::sequentialNumber('KRM', 'pengiriman_bahan'),
                 'scheduled_date' => $scheduledDate->toDateString(),
                 'scheduled_time' => $scheduledTime,
-                'is_additional' => $isAdditional,
-                'additional_reason' => $isAdditional ? $additionalReason : null,
                 'assigned_to' => $assignee->id,
                 'created_by' => $this->actor->id,
                 'notes' => $notes,
@@ -469,7 +454,6 @@ class MaterialDeliveryService extends Operation
                 'scheduled_time' => $scheduledTime,
                 'assigned_to' => $assignee->id,
                 'spk_ids' => array_keys($selectedWorkIds),
-                'is_additional' => $isAdditional,
                 'line_count' => count($plannedRows),
             ]);
 
@@ -527,24 +511,10 @@ class MaterialDeliveryService extends Operation
 
             $scheduledDate = Carbon::parse($data['scheduled_date'])->startOfDay();
             $scheduledTime = trim((string) ($data['scheduled_time'] ?? $delivery->scheduled_time ?: '08:00')) ?: '08:00';
-            $isAdditional = array_key_exists('is_additional', $data) ? (bool) $data['is_additional'] : (bool) $delivery->is_additional;
-            $additionalReason = trim((string) ($data['additional_reason'] ?? $delivery->additional_reason ?? ''));
             $notes = trim((string) ($data['notes'] ?? $delivery->notes ?? '')) ?: null;
 
             $this->ensure(! $scheduledDate->lt(today()), 'Tanggal pengiriman tidak boleh di masa lalu.');
             $this->ensure(self::isWorkingDay($scheduledDate), 'Tanggal pengiriman harus pada hari kerja aktif.');
-
-            if ($isAdditional) {
-                $this->ensure(mb_strlen($additionalReason) >= 5, 'Alasan pengiriman tambahan wajib diisi minimal 5 karakter.');
-            } else {
-                $routineExists = MaterialDelivery::where('id', '!=', $delivery->id)
-                    ->whereDate('scheduled_date', $scheduledDate->toDateString())
-                    ->where('is_additional', false)
-                    ->whereNull('cancelled_at')
-                    ->lockForUpdate()
-                    ->exists();
-                $this->ensure(! $routineExists, 'Sudah terdapat 1 pengiriman rutin pada '.$scheduledDate->format('d/m/Y').'.');
-            }
 
             $assignee = User::whereKey((int) ($data['assigned_to'] ?? $delivery->assigned_to))
                 ->where('active', true)
@@ -555,8 +525,6 @@ class MaterialDeliveryService extends Operation
             $delivery->update([
                 'scheduled_date' => $scheduledDate->toDateString(),
                 'scheduled_time' => $scheduledTime,
-                'is_additional' => $isAdditional,
-                'additional_reason' => $isAdditional ? $additionalReason : null,
                 'assigned_to' => $assignee->id,
                 'notes' => $notes,
             ]);
@@ -914,7 +882,7 @@ class MaterialDeliveryService extends Operation
                     ['warehouse'],
                     'delivery_discrepancy',
                     'Selisih penerimaan bahan dilaporkan',
-                    $delivery->number.': '.$this->actor->name.' melaporkan selisih penerimaan ('.$notes.'). Tindak lanjuti selisih transit pada dokumen STB terkait.',
+                    $delivery->number.': '.$this->actor->name.' melaporkan selisih penerimaan ('.$notes.'). Tindak lanjuti selisih transit pada surat bahan terkait.',
                     route('warehouse.deliveries.show', $delivery),
                     'delivery',
                     $delivery->id,
@@ -924,7 +892,7 @@ class MaterialDeliveryService extends Operation
                     ['production'],
                     'delivery_discrepancy',
                     'Selisih penerimaan bahan dilaporkan',
-                    $delivery->number.': '.$this->actor->name.' melaporkan selisih penerimaan ('.$notes.'). Tindak lanjuti selisih transit pada dokumen STB terkait.',
+                    $delivery->number.': '.$this->actor->name.' melaporkan selisih penerimaan ('.$notes.'). Tindak lanjuti selisih transit pada surat bahan terkait.',
                     route('transfers.delivery', $delivery),
                     'delivery',
                     $delivery->id,

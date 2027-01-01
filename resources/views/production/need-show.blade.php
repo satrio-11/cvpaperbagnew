@@ -164,7 +164,7 @@
                         @if($revision->status === 'pending')
                             <form method="post" class="section-gap" action="{{ route('revisions.decide', $revision) }}" data-confirm="Simpan keputusan revisi ini?">
                                 <x-token/>
-                                <x-field label="Penilaian dampak &amp; alasan keputusan" name="reason" type="textarea" :required="true"/>
+                                <x-field label="Penilaian dampak dan alasan keputusan" name="reason" type="textarea" :required="true"/>
                                 <div class="heading-actions">
                                     <button class="btn btn-primary btn-sm" name="decision" value="accept">Terima, minta kesepakatan baru</button>
                                     <button class="btn btn-outline btn-sm" name="decision" value="reject">Lanjutkan versi lama</button>

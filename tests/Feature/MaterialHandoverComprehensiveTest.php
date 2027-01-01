@@ -187,7 +187,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
             ->assertSee('<th>Tenggat</th>', false)
             ->assertSee('<th>Status</th>', false)
             ->assertSee('Siap dijadwalkan')
-            ->assertSee('Jadwalkan pengiriman');
+            ->assertSee('Buat jadwal kirim');
 
         // Operator CANNOT start production before materials are issued & received
         $firstStage = $customWork->stages->first();
@@ -199,7 +199,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $lines = $customWork->materials->map(fn ($m) => ['requirement_id' => $m->id, 'quantity' => (float) $m->initial_remaining])->values()->all();
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $customWork), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => $lines,
                 'notes' => 'Diserahkan lengkap untuk Custom SPK.',
             ])
@@ -221,11 +221,11 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $this->actingAs($this->users['operator'])
             ->get(route('production.show', $customWork))
             ->assertOk()
-            ->assertSee('Konfirmasi terima bahan');
+            ->assertSee('Konfirmasi penerimaan');
 
         $receiveToken = $this->token();
         $receivePayload = [
-            'operation_token' => $receiveToken,
+            'use_sample_proof' => '1', 'operation_token' => $receiveToken,
             'lines' => $transfer->lines->map(fn ($l) => ['line_id' => $l->id, 'quantity' => (float) $l->remaining])->values()->all(),
             'notes' => 'Diterima lengkap di meja produksi.',
         ];
@@ -241,7 +241,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
 
         // Second receipt attempt with NEW token after full receipt is rejected (prevent over-receipt)
         $this->actingAs($this->users['operator'])
-            ->post(route('transfers.receive-all', $transfer), array_replace($receivePayload, ['operation_token' => $this->token()]))
+            ->post(route('transfers.receive-all', $transfer), array_replace($receivePayload, ['use_sample_proof' => '1', 'operation_token' => $this->token()]))
             ->assertSessionHasErrors('operation');
 
         $this->assertSame('Bahan lengkap', $transfer->fresh('lines.receipts')->label);
@@ -263,14 +263,14 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $restockLines = $restockWork->materials->map(fn ($m) => ['requirement_id' => $m->id, 'quantity' => (float) $m->initial_remaining])->values()->all();
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $restockWork), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => $restockLines,
             ])
             ->assertRedirect();
         $restockTransfer = MaterialTransfer::where('work_order_id', $restockWork->id)->sole();
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.receive-all', $restockTransfer), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => $restockTransfer->lines->map(fn ($l) => ['line_id' => $l->id, 'quantity' => (float) $l->remaining])->values()->all(),
                 'notes' => 'Restock diterima lengkap.',
             ])
@@ -302,7 +302,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         // Over-issuing beyond available stock is rejected
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $work), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [
                     ['requirement_id' => $paperReq->id, 'quantity' => 50],
                     ['requirement_id' => $glueReq->id, 'quantity' => 0.5],
@@ -314,7 +314,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         // Partial issue of available 40 paper + 0.5 glue succeeds -> status becomes "Diserahkan sebagian"
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $work), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [
                     ['requirement_id' => $paperReq->id, 'quantity' => 40],
                     ['requirement_id' => $glueReq->id, 'quantity' => 0.5],
@@ -340,7 +340,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         // Receive 38 of 40 paper (2 discrepancy) and 0.5 of 0.5 glue
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.receive-all', $transfer1), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [
                     ['line_id' => $paperLine1->id, 'quantity' => 38],
                     ['line_id' => $glueLine1->id, 'quantity' => 0.5],
@@ -387,7 +387,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
 
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $work), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['requirement_id' => $paperReq->id, 'quantity' => 60]],
                 'notes' => 'Penyerahan sisa kebutuhan setelah PO tiba.',
             ])
@@ -399,7 +399,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $transfer2 = MaterialTransfer::where('work_order_id', $work->id)->where('id', '!=', $transfer1->id)->sole();
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.receive-all', $transfer2), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => $transfer2->lines()->sole()->id, 'quantity' => 60]],
                 'notes' => 'Sisa 60 lembar diterima lengkap.',
             ])
@@ -426,7 +426,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $addition = \App\Models\MaterialAddition::where('material_requirement_id', $paperReq->id)->sole();
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.material.addition', $addition), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'quantity' => 2,
                 'notes' => 'Pengganti transit diserahkan.',
             ])
@@ -435,7 +435,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $transfer3 = MaterialTransfer::where('work_order_id', $work->id)->latest('id')->first();
         $this->actingAs($this->users['operator'])
             ->post(route('transfers.receive-all', $transfer3), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['line_id' => $transfer3->lines()->sole()->id, 'quantity' => 2]],
                 'notes' => '2 lembar pengganti transit diterima lengkap.',
             ])
@@ -462,7 +462,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $req1 = $work1->materials->firstWhere('item_id', $this->paper->id);
         $this->actingAs($this->users['warehouse'])
             ->post(route('warehouse.work.issue', $work1), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['requirement_id' => $req1->id, 'quantity' => 40]],
             ])
             ->assertForbidden();
@@ -470,7 +470,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         // Backend RBAC: Operator CANNOT issue materials or adjust warehouse stock
         $this->actingAs($this->users['operator'])
             ->post(route('warehouse.work.issue', $work1), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['requirement_id' => $req1->id, 'quantity' => 40]],
             ])
             ->assertForbidden();
@@ -486,7 +486,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         // Clerk issues 40 paper to SPK 1 -> stock drops to 20 -> SPK 2 cannot pull 40 (> remaining 20)
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $work1), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => $work1->materials->map(fn ($m) => ['requirement_id' => $m->id, 'quantity' => (float) $m->initial_remaining])->values()->all(),
             ])
             ->assertRedirect();
@@ -495,7 +495,7 @@ class MaterialHandoverComprehensiveTest extends TestCase
         $req2 = $work2->materials->firstWhere('item_id', $this->paper->id);
         $this->actingAs($this->users['clerk'])
             ->post(route('warehouse.work.issue', $work2), [
-                'operation_token' => $this->token(),
+                'use_sample_proof' => '1', 'operation_token' => $this->token(),
                 'lines' => [['requirement_id' => $req2->id, 'quantity' => 40]],
             ])
             ->assertSessionHasErrors('operation');

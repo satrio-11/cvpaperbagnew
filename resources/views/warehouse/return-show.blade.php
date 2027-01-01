@@ -8,7 +8,7 @@
         <p>{{ $materialReturn->workOrder->number }} · {{ $materialReturn->workOrder->operator->name }}</p>
     </div>
     <div class="heading-actions">
-        <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['return', $materialReturn->id]) }}"><x-icon name="print"/>Cetak SRB</a>
+        <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['return', $materialReturn->id]) }}"><x-icon name="print"/>Cetak surat</a>
         <a class="btn btn-outline" href="{{ route('documents.show', ['return', $materialReturn->id, 'pdf' => 1]) }}"><x-icon name="download"/>Unduh PDF</a>
     </div>
 </div>
@@ -19,7 +19,7 @@
             <div class="next-action-copy">
                 <span class="stat-icon tone-blue"><x-icon name="box"/></span>
                 <div>
-                    <strong>Dokumen SRB menunggu konfirmasi penerimaan fisik Gudang</strong>
+                    <strong>Pengembalian bahan menunggu konfirmasi penerimaan fisik Gudang</strong>
                     <p>Saldo stok Gudang baru bertambah setelah petugas Gudang mengonfirmasi fisik yang layak simpan melalui modal penerimaan.</p>
                 </div>
             </div>
@@ -80,7 +80,6 @@
         @foreach($materialReturn->lines as $line)
             @if($line->remaining > 0)
                 @php($srbProofId = 'srb-proof-'.$line->id)
-                @php($srbSigPreviewId = 'preview-sig-srb-in-'.$line->id)
                 @php($srbPrev = [[
                     'label' => 'Tanda tangan pengaju Produksi ('.$materialReturn->number.')',
                     'signer' => $materialReturn->creator?->name,
@@ -88,30 +87,30 @@
                     'url' => $materialReturn->ttd_pengirim_path ? route('attachments.show', ['return-sender-sig', $materialReturn->id, 'preview' => 1]) : null,
                     'downloadUrl' => $materialReturn->ttd_pengirim_path ? route('attachments.show', ['return-sender-sig', $materialReturn->id]) : null,
                     'isPdf' => false,
-                    'empty' => 'Pengaju Produksi belum membubuhkan tanda tangan digital pada dokumen SRB ini.',
+                    'empty' => 'Pengaju Produksi belum membubuhkan tanda tangan digital pada pengembalian bahan ini.',
                 ]])
-                <x-dialog :id="'dialog-srb-receive-'.$line->id" :title="'Konfirmasi penerimaan fisik · '.$line->requirement->item->name" class="dialog-wide">
-                    <div class="evidence-split">
-                        <form class="evidence-main form-stack" method="post" action="{{ route('returns.receive', $line) }}" enctype="multipart/form-data" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
-                            <x-token/>
-                            <input type="hidden" name="_dialog" value="dialog-srb-receive-{{ $line->id }}">
-                            <p class="inline-note">Sisa diajukan: {{ App\Support\Format::qty($line->remaining) }} {{ $line->requirement->item->unit }}. Hanya konfirmasi jumlah fisik yang layak disimpan kembali ke stok Gudang.</p>
-                            <div class="form-grid">
-                                <x-field label="Jumlah diterima fisik ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-srb-receive-'.$line->id" :required="true"/>
-                                <x-field label="Hasil pemeriksaan fisik &amp; lokasi penyimpanan" name="notes" minlength="5" maxlength="2000" :dialog="'dialog-srb-receive-'.$line->id" :required="true"/>
-                                <x-field class="full-width" label="Unggah bukti fisik / foto penerimaan (opsional, JPG/PNG/PDF maks 5MB)" name="bukti_terima" :inputId="$srbProofId" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
-                            </div>
-                            <x-signature-pad name="signature_data" :inputId="'sig-srb-in-'.$line->id" label="Tanda tangan penerima Gudang" :previewTarget="$srbSigPreviewId"/>
-                            <x-dialog-actions><button class="btn btn-primary">Konfirmasi diterima Gudang</button></x-dialog-actions>
-                        </form>
-                        <x-evidence-panel
-                            title="Bukti pengaju &amp; pratinjau"
-                            :previous="$srbPrev"
-                            :liveUploadFor="$srbProofId"
-                            :liveSigId="$srbSigPreviewId"
-                            sampleKind="srb"
+                <x-dialog :id="'dialog-srb-receive-'.$line->id" :title="'Terima sisa bahan · '.$line->requirement->item->name" class="dialog-payment">
+                    <x-evidence-panel :previous="$srbPrev"/>
+                    <form class="payment-modal-form" method="post" action="{{ route('returns.receive', $line) }}" enctype="multipart/form-data" data-proof-form="return-receipt" data-sample-url="{{ route('returns.sample-proof', $line) }}" data-order-number="{{ $materialReturn->number }}" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
+                        <x-token/>
+                        <input type="hidden" name="_dialog" value="dialog-srb-receive-{{ $line->id }}">
+                        <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+                        <p class="subtext">Terima hanya bahan yang masih layak disimpan.</p>
+                        <div class="form-grid">
+                            <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-srb-receive-'.$line->id" :required="true"/>
+                            <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Kondisi atau lokasi simpan" :dialog="'dialog-srb-receive-'.$line->id"/>
+                        </div>
+                        <x-proof-field
+                            name="bukti_terima"
+                            :inputId="$srbProofId"
+                            label="Bukti terima sisa bahan"
+                            :required="true"
+                            :sampleEnabled="App\Support\SampleHandoverProof::enabled()"
+                            :dialog="'dialog-srb-receive-'.$line->id"
+                            alt="Pratinjau bukti terima sisa bahan"
                         />
-                    </div>
+                        <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
+                    </form>
                 </x-dialog>
             @endif
         @endforeach

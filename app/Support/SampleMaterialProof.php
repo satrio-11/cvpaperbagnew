@@ -49,9 +49,9 @@ final class SampleMaterialProof
         ]];
 
         return self::render(
-            'SERAH TERIMA BAHAN (STB)',
+            'SERAH TERIMA BAHAN',
             $subtitle,
-            'STB-CONTOH-'.$work->number,
+            'CONTOH-'.$work->number,
             $work,
             $issuerName,
             $work->operator?->name ?? 'Operator Produksi',
@@ -127,9 +127,9 @@ final class SampleMaterialProof
         }
 
         return self::render(
-            'SERAH TERIMA BAHAN (STB)',
+            'SERAH TERIMA BAHAN',
             'Bukti pengeluaran fisik bahan Gudang ke Produksi',
-            'STB-CONTOH-'.$work->number,
+            'CONTOH-'.$work->number,
             $work,
             $issuerName,
             $work->operator?->name ?? 'Operator Produksi',
@@ -151,7 +151,7 @@ final class SampleMaterialProof
         ])->values()->all();
 
         return self::render(
-            'SERAH TERIMA BAHAN (STB)',
+            'SERAH TERIMA BAHAN',
             'Bukti pengeluaran fisik bahan Gudang ke Produksi',
             $transfer->number,
             $work,
@@ -193,7 +193,7 @@ final class SampleMaterialProof
         })->values()->all();
 
         return self::render(
-            'SERAH TERIMA BAHAN (STB)',
+            'SERAH TERIMA BAHAN',
             'Bukti serah terima fisik bahan di Produksi',
             $transfer->number,
             $work,
@@ -267,7 +267,7 @@ final class SampleMaterialProof
         $spkNumbers = $opTransfers->map(fn ($t) => $t->workOrder?->number)->filter()->unique()->values();
 
         return self::render(
-            'SERAH TERIMA BAHAN (STB)',
+            'SERAH TERIMA BAHAN',
             'Bukti penerimaan bahan kiriman kolektif '.$delivery->number,
             $delivery->number,
             null,

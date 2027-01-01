@@ -313,7 +313,7 @@ class DashboardController extends Controller
                     'description' => 'Konfirmasi penerimaan fisik bahan agar SPK siap dijalankan.', 'href' => route('transfers.delivery', $firstDeliv).'#konfirmasi-penerimaan'];
             } elseif ($operatorLegacyPendingTransfers->isNotEmpty()) {
                 $firstStb = $operatorLegacyPendingTransfers->first();
-                $priorities[] = ['icon' => 'clipboard', 'tone' => 'blue', 'title' => $operatorLegacyPendingTransfers->count().' STB menunggu konfirmasi terima',
+                $priorities[] = ['icon' => 'clipboard', 'tone' => 'blue', 'title' => $operatorLegacyPendingTransfers->count().' kiriman bahan menunggu konfirmasi terima',
                     'description' => 'Konfirmasi penerimaan fisik bahan untuk SPK Anda.', 'href' => route('transfers.show', $firstStb)];
             }
             if ($readyWorks = $works->where('status', 'ready')->count()) {
@@ -365,8 +365,8 @@ class DashboardController extends Controller
                     'description' => 'Selesaikan selisih transit dan ajukan bahan pengganti bila diperlukan.', 'href' => route('transfers.index')];
             }
             if ($readyHandoverSpks) {
-                $priorities[] = ['icon' => 'check', 'tone' => 'green', 'title' => $readyHandoverSpks.' SPK siap serah hasil (STH)',
-                    'description' => $readyHandoverUnits.' pcs lolos QC final siap diterbitkan STH ke Gudang.', 'href' => route('production.index', ['status' => 'handover'])];
+                $priorities[] = ['icon' => 'check', 'tone' => 'green', 'title' => $readyHandoverSpks.' SPK siap serah hasil',
+                    'description' => $readyHandoverUnits.' pcs lolos QC final siap diajukan untuk dijemput Gudang.', 'href' => route('production.index', ['status' => 'handover'])];
             }
         }
 
@@ -383,7 +383,7 @@ class DashboardController extends Controller
                     'description' => 'Periksa jumlah dan metode penyerahan sebelum membuat surat jalan.', 'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan']).'#pengiriman'];
             }
             if ($clerkReceivableOutputs->isNotEmpty()) {
-                $priorities[] = ['icon' => 'box', 'tone' => 'green', 'title' => $clerkReceivableOutputs->count().' SPK memiliki STH siap diterima',
+                $priorities[] = ['icon' => 'box', 'tone' => 'green', 'title' => $clerkReceivableOutputs->count().' SPK menunggu diterima Gudang',
                     'description' => 'Terima fisik hasil produksi yang telah lolos QC final.', 'href' => route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi'])];
             }
         } elseif ($role === 'warehouse') {

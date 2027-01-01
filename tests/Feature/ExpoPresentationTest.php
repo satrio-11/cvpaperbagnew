@@ -298,7 +298,7 @@ class ExpoPresentationTest extends TestCase
         $line = $transfer->lines()->firstOrFail();
 
         $this->actingAs($this->users['clerk'])->post(route('transfers.dispatch', $transfer), [
-            'operation_token' => $this->token(),
+            'use_sample_proof' => '1', 'operation_token' => $this->token(),
             'signature_data' => $this->fakeSignatureDataUrl('Petugas Gudang STB'),
         ])->assertSessionHasNoErrors();
         $transfer->refresh();
@@ -348,7 +348,7 @@ class ExpoPresentationTest extends TestCase
 
         // 2. STH Handover (Operator signature) + Gudang receipt (Clerk signature & proof)
         $this->actingAs($this->users['operator'])->post(route('production.output', $work), [
-            'operation_token' => $this->token(),
+            'use_sample_proof' => '1', 'operation_token' => $this->token(),
             'quantity' => 50,
             'notes' => '50 pcs siap serah ke Gudang.',
             'signature_data' => $this->fakeSignatureDataUrl('Operator STH'),

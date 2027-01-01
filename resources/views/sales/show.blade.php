@@ -50,28 +50,10 @@
             <p class="order-hero-sub">
                 @can('sales.fulfillment')<strong>{{ $order->customer_name }}</strong> · @endcan{{ $order->type === 'custom' ? 'Custom' : 'Ready Stock' }}
             </p>
-            @if($order->status === 'revision' && auth()->user()->can('sales.manage'))
-                <p class="order-hero-alert is-warning">Pesanan Custom sedang ditinjau revisi oleh Kepala Produksi.</p>
-            @elseif($order->status === 'confirmed' && $awaitingReceiptCount > 0 && auth()->user()->can('sales.manage'))
-                <p class="order-hero-alert">Ada {{ $awaitingReceiptCount }} pengiriman menunggu konfirmasi penerimaan pelanggan.</p>
-            @elseif($orderDueAlert && $orderDueAlert['status'] === 'overdue' && auth()->user()->can('sales.fulfillment'))
+            @if($orderDueAlert && $orderDueAlert['status'] === 'overdue' && auth()->user()->can('sales.fulfillment'))
                 <p class="order-hero-alert is-warning">{{ $orderDueAlert['text'] }}</p>
             @elseif($scheduleWarning && auth()->user()->can('sales.private'))
                 <p class="order-hero-alert">{{ $scheduleWarning }}</p>
-            @elseif($order->status === 'draft' && $order->type === 'ready' && auth()->user()->can('sales.manage'))
-                @if($order->can_confirm)
-                    <p class="subtext text-green">Lunas dan stok mencukupi.</p>
-                @elseif($order->label === 'Menunggu stok')
-                    <p class="order-hero-alert">Stok belum mencukupi kebutuhan penuh.</p>
-                @endif
-            @elseif($order->status === 'confirmed' && auth()->user()->can('warehouse.view'))
-                @if($order->outstanding > 0)
-                    <p class="order-hero-alert">Menunggu pelunasan</p>
-                @elseif(! auth()->user()->can('sales.ship'))
-                    <p class="subtext">Tampilan pemantauan saja. Pencatatan barang keluar dilakukan oleh Petugas Gudang.</p>
-                @elseif($order->available_to_ship > 0)
-                    <p class="subtext">{{ $order->delivery_method === 'pickup' ? 'Lampirkan bukti pengambilan lalu konfirmasi barang keluar.' : 'Cetak surat jalan lalu konfirmasi barang keluar.' }}</p>
-                @endif
             @endif
         </div>
 
@@ -156,6 +138,8 @@
         </div>
     </dl>
 </section>
+
+@include('sales.next-step')
 
 {{-- Panel Terpadu: Pelacakan Pesanan (desain kartu tetap) + Tab per Fokus (Opsi B) --}}
 <section class="panel order-workspace-card section-gap" aria-label="Detail pesanan">
@@ -558,7 +542,7 @@
                                                                     <x-field label="Jumlah retur" name="quantity" type="number" min="1" :max="$sl->quantity - $sl->returned" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
                                                                     <x-field label="Lolos pemeriksaan" name="accepted" type="number" min="0" value="0" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
                                                                 </div>
-                                                                <x-field label="Alasan &amp; hasil pemeriksaan" name="reason" type="textarea" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
+                                                                <x-field label="Alasan dan hasil pemeriksaan" name="reason" type="textarea" :dialog="'retur-dialog-'.$sl->id" :required="true"/>
                                                                 <x-dialog-actions><button class="btn btn-primary">Simpan retur</button></x-dialog-actions>
                                                             </form>
                                                         </x-dialog>

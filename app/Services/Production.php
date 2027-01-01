@@ -415,7 +415,7 @@ class Production extends Operation
             NotificationHub::notifyRoles(
                 ['warehouse', 'clerk'],
                 'sth_issued',
-                'Permintaan jemput hasil produksi (STH)',
+                'Permintaan jemput hasil produksi',
                 $handover->number.' dari '.$work->number.' ('.$quantity.' pcs lolos final) selesai di area Produksi dan siap dijemput Petugas Gudang.',
                 route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']),
                 'work',
@@ -427,9 +427,9 @@ class Production extends Operation
         });
     }
 
-    public function submit(Stage $stage, int $quantity, ?int $parentId, string $notes, string $token): int
+    public function submit(Stage $stage, int $quantity, ?int $parentId, string $notes, string $token, ?string $proofPath = null): int
     {
-        return $this->run('production.operate', $token, 'stage.submit.'.$stage->id, function () use ($stage, $quantity, $parentId, $notes) {
+        return $this->run('production.operate', $token, 'stage.submit.'.$stage->id, function () use ($stage, $quantity, $parentId, $notes, $proofPath) {
             $work = WorkOrder::lockForUpdate()->findOrFail($stage->work_order_id);
             $stage = $stage->fresh(['submissions']);
             $this->operator($work);
@@ -467,7 +467,8 @@ class Production extends Operation
             } elseif (! $parentId) {
                 $this->ensure($quantity <= $unsubmittedLogs, 'Jumlah melebihi hasil harian yang belum diajukan. Catat hasil baru terlebih dahulu.');
             }
-            $submission = $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes, 'submitted_by' => $this->actor->id]);
+            $submission = $stage->submissions()->create(['parent_id' => $parentId, 'quantity' => $quantity, 'notes' => $notes,
+                'submitted_by' => $this->actor->id] + ($proofPath ? ['bukti_pengajuan_path' => $proofPath] : []));
             if (! $stage->requires_qc) {
                 // This is a production output record, not a QC decision: no
                 // inspection is created and the output never enters the QC queue.
@@ -593,16 +594,31 @@ class Production extends Operation
 
     public function reconcile(MaterialRequirement $material, float $consumed, float $waste, string $token): int
     {
-        return $this->run('production.operate', $token, 'material.reconcile.'.$material->id, function () use ($material, $consumed, $waste) {
-            $work = WorkOrder::lockForUpdate()->findOrFail($material->work_order_id);
-            $material = $material->fresh();
+        return $this->recordMaterialUsage($material->workOrder, [$material->id => ['consumed' => $consumed, 'waste' => $waste]], $token);
+    }
+
+    /** @param array<int, array{consumed: float|string, waste: float|string}> $usage Jumlah kumulatif per kebutuhan bahan. */
+    public function recordMaterialUsage(WorkOrder $work, array $usage, string $token): int
+    {
+        return $this->run('production.operate', $token, 'material.usage.'.$work->id, function () use ($work, $usage) {
+            $work = WorkOrder::lockForUpdate()->findOrFail($work->id);
             $this->operator($work);
             $this->ensure($work->status !== 'closed', 'SPK telah ditutup.');
-            $this->ensure($consumed >= 0 && $waste >= $material->transit_waste
-                && round($consumed + $waste + $material->transit_loss + $material->returned, 3) <= $material->issued,
-                'Realisasi melebihi bahan yang diserahkan atau mengurangi selisih transit tercatat.');
-            $material->update(['consumed' => $consumed, 'waste' => $waste]);
-            $this->audit('work', $work->id, 'Realisasi pemakaian bahan dicatat', ['material_id' => $material->id, 'consumed' => $consumed, 'waste' => $waste]);
+            $materials = $work->materials()->with('item')->whereIn('id', array_keys($usage))->get();
+            $this->ensure($usage !== [] && $materials->count() === count($usage), 'Bahan tidak termasuk dalam SPK ini. Muat ulang halaman.');
+
+            foreach ($materials as $material) {
+                $consumed = (float) $usage[$material->id]['consumed'];
+                $waste = (float) $usage[$material->id]['waste'];
+                $this->ensure($consumed >= 0 && $waste >= $material->transit_waste
+                    && round($consumed + $waste + $material->transit_loss + $material->returned, 3) <= (float) $material->issued,
+                    "{$material->item->name}: jumlah terpakai dan rusak melebihi bahan yang diserahkan atau mengurangi selisih transit tercatat.");
+                if ($consumed === (float) $material->consumed && $waste === (float) $material->waste) {
+                    continue;
+                }
+                $material->update(['consumed' => $consumed, 'waste' => $waste]);
+                $this->audit('work', $work->id, 'Pemakaian bahan dicatat', ['material_id' => $material->id, 'consumed' => $consumed, 'waste' => $waste]);
+            }
 
             return $work->id;
         });
@@ -619,12 +635,12 @@ class Production extends Operation
             $this->ensure($work->received >= $work->quantity || $allowShortage || $work->isHeld(),
                 'Target hasil belum tercapai. Selesaikan pengganti atau catat penutupan dengan kekurangan.');
             $this->ensure($work->materialAdditions->every(fn ($addition) => $addition->remaining <= 0), 'Tuntaskan atau batalkan sisa permintaan bahan tambahan.');
-            $this->ensure($work->materialReturns()->with('lines')->whereNull('cancelled_at')->get()->every(fn ($ret) => $ret->remaining <= 0), 'Tuntaskan atau batalkan pengembalian sisa bahan (SRB) yang masih menunggu Gudang.');
+            $this->ensure($work->materialReturns()->with('lines')->whereNull('cancelled_at')->get()->every(fn ($ret) => $ret->remaining <= 0), 'Tuntaskan atau batalkan pengembalian sisa bahan yang masih menunggu Gudang.');
             $this->ensure($work->stages->every(fn ($s) => $s->pending === 0 && $s->rework === 0 && $s->submissions->sum('scrap_proposed') === 0), 'Antrean QC, perbaikan, atau keputusan rusak belum selesai.');
             $unreconciled = $work->materials->first(fn ($m) => $m->unreconciled != 0);
             if ($unreconciled) {
                 $remaining = \App\Support\Format::qty($unreconciled->unreconciled);
-                $this->ensure(false, "Bahan belum direkonsiliasi. {$unreconciled->item->name} masih berselisih {$remaining} {$unreconciled->item->unit}. Operator mencatat pemakaian dan waste, lalu Gudang mencatat sisa fisik yang kembali.");
+                $this->ensure(false, "Pemakaian bahan belum lengkap. {$unreconciled->item->name} masih tersisa {$remaining} {$unreconciled->item->unit}. Operator mencatat bahan terpakai dan rusak, lalu sisanya dikembalikan ke Gudang.");
             }
             $work->update(['status' => 'closed', 'closing_reason' => $reason]);
             $this->audit('work', $work->id, 'SPK ditutup', ['reason' => $reason, 'shortage' => $work->quantity - $work->received]);

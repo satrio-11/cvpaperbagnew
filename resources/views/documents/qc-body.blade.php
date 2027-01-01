@@ -71,7 +71,7 @@
 
 <div class="note">
     @if(! $document->exists)
-        Cetak atau unduh lembar ini untuk ditandatangani secara fisik oleh Staf QC, lalu unggah hasil pindai/foto bertanda tangan pada kolom <strong>Bukti hasil pemeriksaan</strong> saat menyimpan. Lembar bertanda tangan kosong bukan bukti resmi.
+        Cetak atau unduh lembar ini untuk ditandatangani Operator pengaju dan Staf QC, lalu unggah hasil pindai/foto bertanda tangan pada kolom <strong>Bukti hasil pemeriksaan</strong> saat menyimpan. Lembar bertanda tangan kosong bukan bukti resmi.
     @elseif($document->bukti_qc_path)
         Pemeriksaan rutin disahkan oleh Staf QC pemeriksa dan bukti pemeriksaan bertanda tangan telah tersimpan dalam arsip sistem. Keputusan rusak permanen tetap memerlukan persetujuan Kepala Produksi.
     @else
@@ -80,6 +80,12 @@
 </div>
 
 <div class="signatures">
+    <div>
+        Operator Pengaju
+        <span class="sig-slot"></span>
+        <strong>{{ $operatorName }}</strong>
+        <span>{{ $sub->created_at?->format('d/m/Y H:i') }} WIB</span>
+    </div>
     <div>
         Staf QC Pemeriksa
         <span class="sig-slot"></span>

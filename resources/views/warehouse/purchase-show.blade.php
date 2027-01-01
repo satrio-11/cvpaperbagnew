@@ -4,22 +4,27 @@
 @section('content')
 @php
     $poRemaining = $purchase->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted));
+    $canReceive = auth()->user()->can('warehouse.execute') && in_array($purchase->status, ['ordered', 'partial'], true);
+    $receipts = $purchase->lines->flatMap(fn ($l) => $l->receipts->each(fn ($r) => $r->setRelation('purchaseLine', $l)))->sortByDesc('id')->values();
     $poDueAlert = App\Support\DeadlineAlert::forDate($purchase->expected_date, ! in_array($purchase->status, App\Models\PurchaseOrder::OPEN_SENT, true) || $poRemaining <= 0, 'Tiba');
 @endphp
-<a class="back-link" href="{{ route('purchases.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke pengadaan</a><div class="page-heading"><div><div class="detail-title"><h1>{{ $purchase->number }}</h1><x-badge :value="$purchase->label"/>@if($poDueAlert)<x-badge :value="$poDueAlert['text']" :tone="$poDueAlert['tone']"/>@endif</div><p>{{ $purchase->supplier->name }} · Perkiraan tiba {{ $purchase->expected_date->translatedFormat('d M Y') }}</p></div>
+@if(auth()->user()->can('purchase.financial'))
+<a class="back-link" href="{{ route('purchases.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke pengadaan</a>
+@else
+<a class="back-link" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'pembelian']) }}"><x-icon name="arrow"/>Kembali ke barang masuk</a>
+@endif
+<div class="page-heading"><div><div class="detail-title"><h1>{{ $purchase->number }}</h1><x-badge :value="$purchase->label"/>@if($poDueAlert)<x-badge :value="$poDueAlert['text']" :tone="$poDueAlert['tone']"/>@endif</div><p>{{ $purchase->supplier->name }} · Perkiraan tiba {{ $purchase->expected_date->translatedFormat('d M Y') }}</p></div>
 @can('purchase.financial')
 @if($purchase->status === 'supplier' || in_array($purchase->status,App\Models\PurchaseOrder::RELEASED,true))
 <a class="btn btn-outline" href="{{ route('documents.show',['purchase',$purchase->id]) }}" target="_blank"><x-icon name="print"/>Cetak PO</a>
 @endif
 @endcan
-</div><div class="detail-layout"><div class="detail-stack"><section class="form-panel"><dl class="detail-overview">
+</div><div class="detail-layout"><div class="detail-stack">
 @can('purchase.financial')
+<section class="form-panel"><dl class="detail-overview">
 <div><dt>Total nilai PO</dt><dd>{{ App\Support\Format::money($purchase->total) }}</dd></div>
-@endcan
 <div><dt>Kanal pengiriman</dt><dd>{{ $purchase->channel }}</dd></div><div><dt>Waktu penerbitan</dt><dd>{{ $purchase->sent_at ? \Carbon\Carbon::parse($purchase->sent_at)->format('d/m/Y H:i') : 'Belum diterbitkan' }}</dd></div></dl>
-@can('purchase.financial')
 <p class="inline-note section-gap">Kebutuhan: {{ $purchase->reason }}</p>
-@endcan
 
 @if($purchase->workOrder)
     @if(auth()->user()->can('production.view') && auth()->user()->can('work.read', $purchase->workOrder))
@@ -38,10 +43,13 @@
             @endif
         @endforeach
     </div>
-@endif</section><section class="panel"><div class="panel-header"><h2>Bahan & pemenuhan</h2></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th class="text-right">Dipesan</th><th class="text-right">Diterima baik</th><th class="text-right">Belum terpenuhi</th>
+@endif</section>
+@endcan
+<section class="panel"><div class="panel-header"><h2>Bahan yang dipesan</h2></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th class="text-right">Dipesan</th><th class="text-right">Diterima baik</th><th class="text-right">Belum terpenuhi</th>
 @can('purchase.financial')
 <th class="text-right">Harga satuan</th>
 @endcan
+@if($canReceive)<th class="text-right">Aksi</th>@endif
 </tr></thead><tbody>
 @foreach($purchase->lines as $line)<tr><td>
 @can('warehouse.view')
@@ -53,38 +61,70 @@
 @can('purchase.financial')
 <td class="text-right">{{ App\Support\Format::money($line->unit_price) }}</td>
 @endcan
+@if($canReceive)<td class="text-right">@if($line->accepted < $line->quantity)<button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-terima-{{ $line->id }}">Konfirmasi penerimaan</button>@else<x-badge value="Lengkap" tone="green"/>@endif</td>@endif
 </tr>
 @endforeach</tbody></table></div></section>
-@foreach($purchase->lines as $line)<section class="form-panel"><h2>Penerimaan {{ $line->item->name }}</h2>
-@forelse($line->receipts as $receipt)<div class="inline-note section-gap"><strong>{{ $receipt->number }}</strong> · {{ $receipt->created_at->format('d/m/Y H:i') }}
-@if($receipt->reference)<p>Dokumen supplier {{ $receipt->reference }}</p>@endif
-<p>Lolos {{ App\Support\Format::qty($receipt->accepted) }} · Ditolak {{ App\Support\Format::qty($receipt->rejected) }} · Diretur {{ App\Support\Format::qty($receipt->returned) }} {{ $line->item->unit }}</p>
-@if($receipt->rejection_reason)<p>Alasan ditolak: {{ $receipt->rejection_reason }}</p>@endif
-@if($receipt->notes && $receipt->notes !== $receipt->rejection_reason)<p>{{ $receipt->notes }}</p>@endif
-@if($receipt->proof_path)<a class="btn-link" href="{{ route('purchases.receipt.proof',$receipt) }}"><x-icon name="download"/>Unduh bukti penerimaan</a>@endif
+<section class="panel"><div class="panel-header"><h2>Riwayat penerimaan</h2></div><div class="table-wrap"><table class="wh-compact-table">
+    <thead><tr><th>Penerimaan</th><th>Bahan</th><th class="text-right">Lolos</th><th class="text-right">Ditolak</th><th>Diterima oleh</th><th class="text-right">Aksi</th></tr></thead>
+    <tbody>
+    @forelse($receipts as $receipt)
+        @php($canReturnSupplier = auth()->user()->can('warehouse.execute') && $receipt->rejected > $receipt->returned)
+        <tr>
+            <td><strong>{{ $receipt->number }}</strong>@if($receipt->reference)<span class="subtext">Surat supplier {{ $receipt->reference }}</span>@endif</td>
+            <td>{{ $receipt->purchaseLine->item->name }}@if($receipt->notes && $receipt->notes !== $receipt->rejection_reason)<span class="subtext">{{ $receipt->notes }}</span>@endif</td>
+            <td class="text-right tabular-nums">{{ App\Support\Format::qty($receipt->accepted) }} {{ $receipt->purchaseLine->item->unit }}</td>
+            <td class="text-right tabular-nums">{{ App\Support\Format::qty($receipt->rejected) }}@if($receipt->rejection_reason)<span class="subtext">{{ $receipt->rejection_reason }}</span>@endif @if($receipt->returned > 0)<span class="subtext">{{ App\Support\Format::qty($receipt->returned) }} sudah dikembalikan</span>@endif</td>
+            <td>{{ $receipt->receiver?->name ?? '—' }}<span class="subtext">{{ $receipt->created_at->translatedFormat('d M Y H:i') }}</span></td>
+            <td class="text-right"><div class="table-actions" style="justify-content:flex-end;flex-wrap:nowrap">
+                @if($receipt->proof_path)<a class="btn btn-outline btn-sm" href="{{ route('purchases.receipt.proof', [$receipt, 'preview' => 1]) }}" target="_blank" rel="noopener">Bukti</a>@endif
+                @if($canReturnSupplier)<button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-retur-supplier-{{ $receipt->id }}">Kembalikan</button>@endif
+            </div></td>
+        </tr>
+    @empty
+        <tr><td colspan="6"><x-empty title="Belum ada penerimaan" description="Barang yang sudah diterima Gudang tampil di sini."/></td></tr>
+    @endforelse
+    </tbody>
+</table></div></section>
+
 @can('warehouse.execute')
-@if($receipt->rejected > $receipt->returned)<details class="accordion section-gap"><summary>Catat retur barang ditolak</summary><form class="accordion-content compact-form" method="post" action="{{ route('purchases.return',$receipt) }}" data-confirm="Konfirmasi barang ditolak benar-benar dikembalikan ke supplier?"><x-token/><x-field label="Jumlah dikembalikan" name="quantity" type="number" step="0.001" min="0.001" :max="$receipt->rejected-$receipt->returned" :value="$receipt->rejected-$receipt->returned" :required="true"/><x-field label="Alasan / tanggapan supplier" name="reason" :required="true"/><button class="btn btn-primary full-width">Simpan retur supplier</button></form></details>
+    @foreach($receipts->filter(fn ($r) => $r->rejected > $r->returned) as $receipt)
+        @php($returnDialog = 'dialog-retur-supplier-'.$receipt->id)
+        <x-dialog :id="$returnDialog" title="Kembalikan barang ditolak" class="dialog-payment">
+            <form class="payment-modal-form" method="post" action="{{ route('purchases.return', $receipt) }}">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="{{ $returnDialog }}">
+                <x-field :label="'Jumlah dikembalikan ('.$receipt->purchaseLine->item->unit.')'" name="quantity" :input-id="'retur-jumlah-'.$receipt->id" type="number" step="0.001" min="0.001" :max="$receipt->rejected - $receipt->returned" :value="$receipt->rejected - $receipt->returned" :dialog="$returnDialog" :required="true"/>
+                <x-field label="Alasan atau tanggapan supplier" name="reason" :input-id="'retur-alasan-'.$receipt->id" minlength="5" :dialog="$returnDialog" :required="true"/>
+                <x-dialog-actions><button class="btn btn-primary">Simpan pengembalian</button></x-dialog-actions>
+            </form>
+        </x-dialog>
+    @endforeach
+@endcan
+
+@if($canReceive)
+    @foreach($purchase->lines->filter(fn ($l) => $l->accepted < $l->quantity) as $line)
+        @php($receiveDialog = 'dialog-terima-'.$line->id)
+        @php($openQty = round($line->quantity - $line->accepted, 3))
+        <x-dialog :id="$receiveDialog" :title="'Terima pembelian · '.$line->item->name" class="dialog-payment">
+            <form class="payment-modal-form" method="post" enctype="multipart/form-data" action="{{ route('purchases.receive', $line) }}" data-receipt-form data-proof-form="purchase-receipt" data-sample-url="{{ route('purchases.receipt.sample-proof', $line) }}" data-order-number="{{ $purchase->number }}">
+                <x-token/>
+                <input type="hidden" name="_dialog" value="{{ $receiveDialog }}">
+                <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+                <div class="form-grid">
+                    <x-field :label="'Jumlah lolos ('.$line->item->unit.')'" name="accepted" :input-id="'accepted-'.$line->id" type="number" step="0.001" min="0" :max="$openQty" :value="$openQty" :dialog="$receiveDialog" :required="true"/>
+                    <x-field :label="'Jumlah ditolak ('.$line->item->unit.')'" name="rejected" :input-id="'rejected-'.$line->id" type="number" step="0.001" min="0" :max="$openQty" value="0" :dialog="$receiveDialog" :required="true"/>
+                </div>
+                <x-field label="Alasan ditolak" name="rejection_reason" :input-id="'rejection-'.$line->id" minlength="5" :dialog="$receiveDialog"/>
+                <div class="form-grid">
+                    <x-field label="Nomor surat supplier (opsional)" name="reference" :input-id="'supplier-reference-'.$line->id" maxlength="150" :dialog="$receiveDialog"/>
+                    <x-field label="Catatan (opsional)" name="notes" :input-id="'receipt-note-'.$line->id" maxlength="2000" :dialog="$receiveDialog"/>
+                </div>
+                <x-proof-field name="proof" :inputId="'receipt-proof-'.$line->id" label="Bukti terima atau surat jalan supplier" :required="true" :sampleEnabled="App\Support\SampleHandoverProof::enabled()" :dialog="$receiveDialog" alt="Pratinjau bukti terima pembelian"/>
+                <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
+            </form>
+        </x-dialog>
+    @endforeach
 @endif
-@endcan</div>
-@empty<p class="muted section-gap"><small>Belum ada barang datang.</small></p>
-@endforelse
-@can('warehouse.execute')
-@if(in_array($purchase->status,['ordered','partial']) && $line->accepted<$line->quantity)
-    <details class="accordion section-gap" open><summary>Catat penerimaan dan pemeriksaan</summary>
-        <form method="post" enctype="multipart/form-data" action="{{ route('purchases.receive',$line) }}" class="accordion-content compact-form" data-receipt-form data-confirm="Konfirmasi jumlah sesuai barang fisik yang telah diperiksa?">
-            <x-token/>
-            <x-field :label="'Jumlah lolos ('.$line->item->unit.')'" name="accepted" :input-id="'accepted-'.$line->id" type="number" step="0.001" min="0" :max="$line->quantity-$line->accepted" value="0" :required="true"/>
-            <x-field :label="'Jumlah ditolak ('.$line->item->unit.')'" name="rejected" :input-id="'rejected-'.$line->id" type="number" step="0.001" min="0" :max="$line->quantity-$line->accepted" value="0" :required="true"/>
-            <div class="full-width"><x-field label="Alasan penolakan (wajib jika ada yang ditolak)" name="rejection_reason" :input-id="'rejection-'.$line->id" minlength="5"/></div>
-            <x-field label="Nomor surat jalan / nota supplier (opsional)" name="reference" :input-id="'supplier-reference-'.$line->id"/>
-            <x-field label="Bukti dokumen (opsional)" name="proof" :input-id="'receipt-proof-'.$line->id" type="file" accept=".jpg,.jpeg,.png,.pdf"/>
-            <div class="full-width"><x-field label="Catatan tambahan (opsional)" name="notes" :input-id="'receipt-note-'.$line->id" type="textarea"/></div>
-            <button class="btn btn-primary full-width">Konfirmasi penerimaan</button>
-        </form>
-    </details>
-@endif
-@endcan</section>
-@endforeach
 
 @can('purchase.financial')
 <section class="panel"><div class="panel-header"><h2>Riwayat pengadaan</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>

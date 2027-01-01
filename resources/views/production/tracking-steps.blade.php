@@ -6,7 +6,7 @@
         <h2>{{ $trackingTitle }}</h2>
     </div>
     <div class="order-tracking-embedded-body">
-        <ol class="order-timeline-grid">
+        <ol class="order-timeline-grid is-five">
             @foreach($timeline as $step)
                 <li class="timeline-step is-{{ $step['state'] }}">
                     <div class="timeline-step-head">

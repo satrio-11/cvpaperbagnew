@@ -23,13 +23,17 @@
     <input type="hidden" name="sample_snapshot" value="" data-qc-sample-snapshot>
     <input type="hidden" name="defect" value="" data-qc-defect-combined>
 
+    @if($submission->bukti_pengajuan_path)
+        <p class="inline-note"><strong>Bukti dari Operator:</strong> {{ $submission->submitter?->name }} · {{ $submission->created_at->format('d/m/Y H:i') }} · <a class="document-link" href="{{ route('attachments.show', ['submission-proof', $submission->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti</a></p>
+    @endif
+
     <div class="form-grid three-cols">
         <div class="field">
             <label>Jumlah diajukan</label>
             <input type="text" value="{{ number_format($submittedTotal, 0, ',', '.') }} pcs" readonly tabindex="-1">
         </div>
         <div class="field">
-            <label>Jumlah sudah diperiksa</label>
+            <label>Sudah diperiksa</label>
             <input type="text" value="{{ number_format($reviewedTotal, 0, ',', '.') }} pcs" readonly tabindex="-1">
         </div>
         <div class="field">
@@ -39,22 +43,22 @@
     </div>
 
     <div class="form-grid three-cols">
-        <x-field label="Jumlah diperiksa saat ini" name="checked_qty" :input-id="'qc-checked-'.$submission->id.'-'.($fromQueue ?? false ? 'q' : 'm')" type="number" min="1" :max="$remainingQc" :value="$remainingQc" :dialog="$dialogRef" :required="true" data-qc-checked/>
+        <x-field label="Jumlah diperiksa" name="checked_qty" :input-id="'qc-checked-'.$submission->id.'-'.($fromQueue ?? false ? 'q' : 'm')" type="number" min="1" :max="$remainingQc" :value="$remainingQc" :dialog="$dialogRef" :required="true" data-qc-checked/>
         <x-field label="Jumlah tidak lolos" name="failed" :input-id="'qc-failed-'.$submission->id.'-'.($fromQueue ?? false ? 'q' : 'm')" type="number" min="0" :max="$remainingQc" value="0" :dialog="$dialogRef" :required="true" data-qc-failed/>
         <div class="field">
-            <label>Jumlah lolos (otomatis)</label>
+            <label>Jumlah lolos</label>
             <input type="number" name="passed" value="{{ $remainingQc }}" min="0" max="{{ $remainingQc }}" readonly tabindex="-1" data-qc-passed>
         </div>
     </div>
 
     <div class="form-grid three-cols">
-        <x-field label="Usulan rusak permanen (pcs)" name="propose_scrap_qty" :input-id="'qc-scrap-'.$submission->id.'-'.($fromQueue ?? false ? 'q' : 'm')" type="number" min="0" max="0" value="0" :dialog="$dialogRef" data-qc-scrap readonly/>
+        <x-field label="Usulan rusak permanen" name="propose_scrap_qty" :input-id="'qc-scrap-'.$submission->id.'-'.($fromQueue ?? false ? 'q' : 'm')" type="number" min="0" max="0" value="0" :dialog="$dialogRef" data-qc-scrap readonly/>
         <div class="field">
-            <label>Jumlah perlu diperbaiki (otomatis)</label>
+            <label>Perlu diperbaiki</label>
             <input type="number" value="0" min="0" max="{{ $remainingQc }}" readonly tabindex="-1" data-qc-rework>
         </div>
         <div class="field">
-            <label>Tingkat kelulusan (otomatis)</label>
+            <label>Tingkat kelulusan</label>
             <input type="text" value="100,0%" readonly tabindex="-1" data-qc-pass-rate>
         </div>
     </div>
@@ -92,13 +96,13 @@
         <label for="{{ $qcProofInputId }}">Bukti hasil pemeriksaan <span class="required">*</span></label>
         <input id="{{ $qcProofInputId }}" type="file" name="bukti_qc" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="visually-hidden" data-qc-proof-input>
         <div class="payment-proof-actions">
-            <label for="{{ $qcProofInputId }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas (JPG/PNG/PDF)</label>
+            <label for="{{ $qcProofInputId }}" class="btn btn-outline"><x-icon name="plus"/>Pilih berkas</label>
             <button type="button" class="btn btn-outline" data-qc-preview-btn><x-icon name="print"/>Cetak lembar QC</button>
             @if($sampleEnabled)
                 <button type="button" class="btn btn-soft" data-qc-sample-btn><x-icon name="clipboard"/>Gunakan contoh bukti</button>
             @endif
         </div>
-        <small class="subtext">Wajib unggah bukti bertanda tangan Staf QC (JPG/PNG/PDF, maks. 5 MB). Cetak lembar QC terlebih dahulu bila membutuhkan formulir fisik kosong.</small>
+        <small class="subtext">Bertanda tangan Operator dan Staf QC. Maks. 5 MB (JPG/PNG/PDF).</small>
         <p class="field-error" data-qc-sample-stale hidden>Isian pemeriksaan berubah setelah contoh bukti dibuat. Klik "Gunakan contoh bukti" lagi atau unggah berkas terbaru.</p>
         <div class="payment-proof-preview" data-qc-sample-preview hidden>
             <div class="payment-proof-thumb">

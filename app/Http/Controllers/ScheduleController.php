@@ -15,6 +15,7 @@ use App\Support\Format;
 use App\Support\MaterialPurchasePlan;
 use App\Support\MaterialSupplyAlert;
 use App\Support\ProductionStatus;
+use App\Support\RequiredProof;
 use App\Support\SampleHandoverProof;
 use App\Support\SignatureStorage;
 use Carbon\Carbon;
@@ -503,17 +504,19 @@ class ScheduleController extends Controller
         $useSample = $request->boolean('use_sample_proof');
         if ($useSample && ! SampleHandoverProof::enabled()) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'bukti_serah' => 'Contoh bukti STH hanya tersedia pada mode demo atau pengujian.',
+                'bukti_serah' => 'Contoh bukti hanya tersedia pada mode demo atau pengujian.',
             ]);
         }
         $data = $request->validate([
             'operation_token' => 'required|uuid',
             'quantity' => 'required|integer|min:1|max:1000000',
-            'notes' => 'required|string|min:5|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_serah' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'use_sample_proof' => 'nullable|boolean',
         ]);
+        RequiredProof::check($request, 'bukti_serah', 'Lampirkan bukti serah hasil.');
+        $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Hasil siap dijemput di area Produksi.';
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/sth-out');
         $proofPath = null;
         if ($request->hasFile('bukti_serah')) {
@@ -529,7 +532,7 @@ class ScheduleController extends Controller
             Storage::disk('local')->put($proofPath, SampleHandoverProof::forPickupRequest($work, (int) $data['quantity'], (string) $data['notes'], $request->user()->name));
         }
         try {
-            $id = (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath, $proofPath);
+            (new Production($request->user()))->handoverOutput($work, $data['quantity'], $data['notes'], $data['operation_token'], $signaturePath, $proofPath);
         } finally {
             if ($signaturePath && ! OutputHandover::where('ttd_pengirim_path', $signaturePath)->exists()) {
                 Storage::disk('local')->delete($signaturePath);
@@ -539,6 +542,6 @@ class ScheduleController extends Controller
             }
         }
 
-        return redirect()->route('documents.show', ['output', $id])->with('success', 'Produksi menyatakan selesai dan permintaan jemput (STH) telah dikirim ke Gudang.');
+        return redirect(route('production.show', $work).'#serah-hasil')->with('success', 'Permintaan jemput terkirim ke Gudang.');
     }
 }

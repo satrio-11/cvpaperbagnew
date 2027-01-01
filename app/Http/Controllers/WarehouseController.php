@@ -14,14 +14,17 @@ use App\Models\OutputReceipt;
 use App\Models\PurchaseLine;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseReceipt;
-use App\Models\ShipmentLine;
 use App\Models\Shipment;
+use App\Models\ShipmentLine;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\MaterialDeliveryService;
 use App\Services\Warehouse;
+use App\Support\InboundHistory;
 use App\Support\MaterialPurchasePlan;
+use App\Support\OrderNextStep;
+use App\Support\RequiredProof;
 use App\Support\SampleDeliveryProof;
 use App\Support\SampleHandoverProof;
 use App\Support\SampleMaterialProof;
@@ -125,9 +128,10 @@ class WarehouseController extends Controller
         $outputs = collect();
         $orders = collect();
         $outboundHistory = collect();
-        $returns = collect();
         $materialReturns = collect();
         $purchases = collect();
+        $inboundHistory = collect();
+        $inboundHistoryCount = 0;
         $purchasePlans = collect();
         $recentTransfers = collect();
         $workOverviews = collect();
@@ -135,7 +139,6 @@ class WarehouseController extends Controller
         $historyDeliveries = collect();
         $legacyTransfers = collect();
         $clerks = collect();
-        $routineDates = [];
         $defaultScheduleDate = MaterialDeliveryService::nextWorkingDay(today())->toDateString();
 
         if ($group === 'in') {
@@ -144,11 +147,11 @@ class WarehouseController extends Controller
             $outputs = WorkOrder::with(['stages.submissions', 'productionRequest.item', 'scheduleSlot', 'outputHandovers.receipts'])
                 ->where('status', '!=', 'closed')->get()
                 ->filter(fn ($w) => $w->final_passed > $w->received || $w->outputHandovers->sum('remaining') > 0);
-            $returns = MaterialRequirement::with(['item', 'workOrder'])->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'closed')->where('received', '>', 0))->get()
-                ->filter(fn ($material) => $material->unreconciled > 0);
             $materialReturns = MaterialReturn::with(['workOrder', 'creator', 'lines.requirement.item', 'lines.receipts'])
                 ->whereNull('cancelled_at')->latest('id')->get()->filter(fn ($r) => $r->remaining > 0);
             $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
+            $inboundHistoryCount = InboundHistory::count($tab);
+            $inboundHistory = $sub === 'riwayat' ? InboundHistory::rows($tab) : collect();
         } else {
             $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.operator', 'workOrder.productionRequest.item', 'workOrder.materials.item', 'workOrder.materialAdditions.requirement.item', 'workOrder.materialAdditions.stage', 'workOrder.materialTransfers.lines.receipts', 'additions.stage'])->awaitingIssue()->get();
             $purchasePlans = MaterialPurchasePlan::forItems($materials->pluck('item')->unique('id'));
@@ -164,6 +167,8 @@ class WarehouseController extends Controller
                     $scheduledByReq,
                     $scheduledByAdd
                 ))
+                // SPK yang seluruh sisanya sudah masuk jadwal dipantau di tab Terjadwal & dikirim.
+                ->filter(fn ($ov) => $ov['has_unscheduled'])
                 ->sortBy(fn ($ov) => $ov['deadline_date']?->timestamp ?? PHP_INT_MAX)
                 ->values();
 
@@ -198,19 +203,12 @@ class WarehouseController extends Controller
 
             $clerks = User::where('role', 'clerk')->where('active', true)->orderBy('name')->get(['id', 'name']);
 
-            $routineDates = $allDeliveries
-                ->filter(fn ($d) => ! $d->cancelled_at && ! $d->is_additional)
-                ->map(fn ($d) => $d->scheduled_date->toDateString())
-                ->unique()
-                ->values()
-                ->all();
-
             $firstReady = $workOverviews->first(fn ($ov) => $ov['can_schedule_full']);
             if ($firstReady) {
                 $defaultScheduleDate = $firstReady['recommended_date']->toDateString();
             }
 
-            $orders = Order::with(['lines.reservation', 'payments', 'shipments'])->where('status', 'confirmed')
+            $orders = Order::with(OrderNextStep::RELATIONS)->where('status', 'confirmed')
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
                 ->latest()->get()
@@ -229,7 +227,7 @@ class WarehouseController extends Controller
                 ->get();
         }
 
-        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'outboundHistory', 'returns', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'routineDates', 'defaultScheduleDate'));
+        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'outboundHistory', 'inboundHistory', 'inboundHistoryCount', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'defaultScheduleDate'));
     }
 
     public function sampleWorkOrderProof(Request $r, WorkOrder $work)
@@ -280,6 +278,7 @@ class WarehouseController extends Controller
         if ($useSample && ! SampleMaterialProof::enabled()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
+        RequiredProof::check($r, 'bukti_keluar', 'Lampirkan bukti pengiriman bahan.');
         $proof = $r->file('bukti_keluar');
         $path = null;
         if ($proof) {
@@ -307,7 +306,7 @@ class WarehouseController extends Controller
             }
         }
 
-        return back()->with('success', 'Seluruh bahan terpilih diserahkan ke Produksi dalam satu dokumen STB.');
+        return back()->with('success', 'Seluruh bahan terpilih diserahkan ke Produksi dalam satu surat bahan.');
     }
 
     public function sampleMaterialProof(Request $r, MaterialRequirement $material)
@@ -450,6 +449,7 @@ class WarehouseController extends Controller
         if ($useSample && ! SampleMaterialProof::enabled()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['bukti_keluar' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
         }
+        RequiredProof::check($r, 'bukti_keluar', 'Lampirkan bukti pengiriman bahan.');
         $proof = $r->file('bukti_keluar');
         $path = null;
         if ($proof) {
@@ -494,11 +494,13 @@ class WarehouseController extends Controller
         $d = $r->validate([
             'operation_token' => 'required|uuid',
             'quantity' => 'required|integer|min:1|max:1000000',
-            'notes' => 'required|string|min:5|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'use_sample_proof' => 'nullable|boolean',
         ]);
+        RequiredProof::check($r, 'bukti_terima', 'Lampirkan bukti penerimaan.');
+        $d['notes'] = trim((string) ($d['notes'] ?? '')) ?: 'Diterima tanpa catatan.';
         $signaturePath = SignatureStorage::storeBase64Png($d['signature_data'] ?? null, 'signatures/sth-in');
         $proofPath = null;
         if ($r->hasFile('bukti_terima')) {
@@ -532,7 +534,13 @@ class WarehouseController extends Controller
             }
         }
 
-        return back()->with('success', 'Hasil produksi diterima. Stok dan alokasi diperbarui.');
+        $order = $work->productionRequest->type === 'custom' ? $work->productionRequest->orderLine?->order?->fresh() : null;
+        if (! $order) {
+            return back()->with('success', 'Hasil produksi diterima dan masuk stok siap jual.');
+        }
+        $next = OrderNextStep::for($order);
+
+        return back()->with('success', 'Hasil produksi diterima. Pesanan '.$order->number.': '.$next['title'].($next['owner'] ? ' (menunggu '.$next['owner'].').' : '.'));
     }
 
     public function sampleDispatchProof(Request $r, Order $order)
@@ -758,7 +766,7 @@ class WarehouseController extends Controller
     public function purchase(PurchaseOrder $purchase)
     {
         Gate::authorize('purchase.read', $purchase);
-        $purchase->load(['supplier', 'lines.item', 'lines.receipts', 'workOrder']);
+        $purchase->load(['supplier', 'lines.item', 'lines.receipts.receiver', 'workOrder']);
         $relatedWorks = collect();
         if (! $purchase->workOrder) {
             $matIds = $purchase->lines->pluck('item_id')->filter()->values();
@@ -809,10 +817,19 @@ class WarehouseController extends Controller
         $d = $r->validate(['operation_token' => 'required|uuid', 'accepted' => 'required|numeric|decimal:0,3|min:0|max:10000000',
             'rejected' => 'required|numeric|decimal:0,3|min:0|max:10000000', 'reference' => 'nullable|string|max:150', 'notes' => 'nullable|string|max:2000',
             'rejection_reason' => [Rule::requiredIf((float) $r->input('rejected') > 0), 'nullable', 'string', 'min:5', 'max:2000'],
-            'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120']);
-        $proof = $r->file('proof')?->store('supplier-receipts', 'local');
-        if ($r->hasFile('proof') && ! $proof) {
-            return back()->withInput()->withErrors(['proof' => 'Bukti penerimaan gagal disimpan. Coba unggah kembali.']);
+            'proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120', 'use_sample_proof' => 'nullable|boolean']);
+        RequiredProof::check($r, 'proof', 'Lampirkan surat jalan atau bukti terima dari supplier.');
+        if ($r->boolean('use_sample_proof')) {
+            if (! SampleHandoverProof::enabled()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['proof' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+            }
+            $proof = 'supplier-receipts/'.\Illuminate\Support\Str::uuid().'.png';
+            Storage::disk('local')->put($proof, SampleHandoverProof::forPurchaseReceipt($line, (float) $d['accepted'], (float) $d['rejected'], $r->user()->name));
+        } else {
+            $proof = $r->file('proof')->store('supplier-receipts', 'local');
+            if (! $proof) {
+                return back()->withInput()->withErrors(['proof' => 'Bukti penerimaan gagal disimpan. Coba unggah kembali.']);
+            }
         }
         try {
             (new Warehouse($r->user()))->receivePurchase($line, $d + ['proof_path' => $proof], $d['operation_token']);
@@ -825,12 +842,25 @@ class WarehouseController extends Controller
         return back()->with('success', 'Penerimaan tersimpan. Hanya bahan lolos yang menambah stok.');
     }
 
-    public function receiptProof(PurchaseReceipt $receipt)
+    public function samplePurchaseProof(Request $r, PurchaseLine $line)
+    {
+        Gate::authorize('warehouse.execute');
+        abort_unless(SampleHandoverProof::enabled(), 403);
+        $png = SampleHandoverProof::forPurchaseReceipt($line, max(0, $r->float('accepted')), max(0, $r->float('rejected')), $r->user()->name);
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function receiptProof(Request $r, PurchaseReceipt $receipt)
     {
         Gate::authorize('purchase.read', $receipt->purchaseLine->purchaseOrder);
         abort_unless($receipt->proof_path && Storage::disk('local')->exists($receipt->proof_path), 404);
 
-        return Storage::disk('local')->download($receipt->proof_path, $receipt->number.'.'.pathinfo($receipt->proof_path, PATHINFO_EXTENSION));
+        $name = $receipt->number.'.'.pathinfo($receipt->proof_path, PATHINFO_EXTENSION);
+
+        return $r->boolean('preview')
+            ? Storage::disk('local')->response($receipt->proof_path, $name, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'])
+            : Storage::disk('local')->download($receipt->proof_path, $name);
     }
 
     public function supplierReturn(Request $r, PurchaseReceipt $receipt)

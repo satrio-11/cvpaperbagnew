@@ -206,7 +206,7 @@
                     <option value="qc" @selected($status === 'qc')>Menunggu QC</option>
                     <option value="rework" @selected($status === 'rework')>Perlu perbaikan</option>
                     <option value="scrap" @selected($status === 'scrap')>Usulan rusak</option>
-                    <option value="handover" @selected($status === 'handover')>Siap serah (STH)</option>
+                    <option value="handover" @selected($status === 'handover')>Siap serah</option>
                     <option value="closed" @selected($status === 'closed')>Selesai</option>
                 </select>
             </x-filter-bar>

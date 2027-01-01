@@ -94,13 +94,9 @@ class CustomWorkflowSimplificationTest extends TestCase
             ->assertDontSee('Revisi desain &amp; spesifikasi', false)
             ->assertDontSee('Catat pengembalian dana')
             ->assertSee('Menunggu penjadwalan')
-            ->assertSee('1. Pesanan dibuat')
-            ->assertSee('2. Kesepakatan pelanggan')
-            ->assertSee('3. Pembayaran DP')
-            ->assertSee('4. Produksi')
-            ->assertSee('5. Pelunasan')
-            ->assertSee('6. Penyerahan barang')
-            ->assertSee('7. Pesanan selesai')
+            ->assertSee('Langkah berikutnya: Catat kesepakatan pelanggan')
+            ->assertSee('Giliran Anda')
+            ->assertSeeInOrder(['1. Kesepakatan', '2. Pembayaran DP', '3. Produksi', '4. Pelunasan', '5. Penyerahan'])
             ->assertDontSee('SPK &amp; Bahan (STB)', false)
             ->assertDontSee('Serah Hasil (STH)', false);
 
