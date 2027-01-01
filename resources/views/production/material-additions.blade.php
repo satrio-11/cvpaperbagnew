@@ -7,7 +7,6 @@
     <div class="panel-header">
         <div>
             <h2>Bahan tambahan &amp; produksi pengganti</h2>
-            <p>Penyerahan tambahan dicatat terikat pada SPK {{ $work->number }}.</p>
         </div>
         @can('production.manage')
             @if($work->status !== 'closed' && ! $work->isHeld())
@@ -54,7 +53,7 @@
                         <th>Tahap / hasil QC</th>
                         <th>Diminta / diserahkan</th>
                         <th>Status</th>
-                        <th class="text-right">Tindakan</th>
+                        <th class="text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>

@@ -4,10 +4,10 @@
 <div class="page-heading">
     <div>
         <h1>Pantauan pembayaran</h1>
-        <p>Pantau penerimaan dana, bukti tertunda, dan refund lintas pesanan secara read-only.</p>
+        <p>Penerimaan dana, bukti tertunda, dan refund dari semua pesanan.</p>
     </div>
 </div>
-<div class="metric-row">
+<div class="metric-row report-metrics is-three">
     <div class="metric"><small>Menunggu konfirmasi</small><strong>{{ $summary['pending'] ?? 0 }}</strong></div>
     <div class="metric"><small>Sudah dikonfirmasi</small><strong>{{ $summary['verified'] ?? 0 }}</strong></div>
     <div class="metric"><small>Ditolak</small><strong>{{ $summary['rejected'] ?? 0 }}</strong></div>
@@ -46,7 +46,7 @@
         @if($payment->notes)<p class="subtext section-gap">{{ $payment->notes }}</p>@endif
         @if($payment->proof_path)<div class="heading-actions section-gap"><a class="btn-link" href="{{ route('attachments.show',['payment',$payment->id,'preview'=>1]) }}" target="_blank" rel="noopener">Lihat bukti</a><a class="btn-link" href="{{ route('attachments.show',['payment',$payment->id]) }}"><x-icon name="download"/>Unduh bukti</a></div>@endif
         @if($payment->verifier)
-            <p class="inline-note section-gap">
+            <p class="{{ $payment->decision_note ? 'inline-note' : 'subtext' }} section-gap">
                 {{ $payment->status === 'rejected' ? 'Ditolak oleh' : 'Dikonfirmasi oleh' }} {{ $payment->verifier->name }}
                 @if($payment->verified_at) · {{ $payment->verified_at->format('d/m/Y H:i') }} @endif
                 @if($payment->decision_note)<br>{{ $payment->decision_note }}@endif

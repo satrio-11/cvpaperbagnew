@@ -60,8 +60,8 @@
     <div>
         <div class="detail-title">
             <h1>{{ $work->number }}</h1>
-            <x-badge :value="$work->label" :tone="$work->status === 'closed' ? 'gray' : ($scrapProposedTotal > 0 ? 'red' : ($pendingQcTotal > 0 || $reworkTotal > 0 ? 'yellow' : 'blue'))"/>
-            <x-badge :value="$work->priority === 'high' ? 'Prioritas tinggi' : 'Prioritas normal'" :tone="$work->priority === 'high' ? 'red' : 'gray'"/>
+            <x-badge :value="$work->label" :tone="$work->status_tone"/>
+            @if($work->priority === 'high')<x-badge value="Prioritas tinggi" tone="red"/>@endif
             @if($held)<x-badge value="Ditahan revisi pesanan" tone="red"/>@endif
         </div>
         <p>{{ $work->productionRequest->item->name }} · {{ $isCustom ? 'Custom' : 'Restock' }}</p>
@@ -405,7 +405,6 @@
                 <div class="panel-header">
                     <div>
                         <h2>Tahap produksi &amp; pemeriksaan</h2>
-                        <p>Tahap non-QC mencatat hasil selesai; titik QC diperiksa Staf QC sesuai kategori produk.</p>
                     </div>
                     <span class="count-pill">{{ $work->stages->filter(fn ($s) => $s->passed > 0)->count() }} / {{ $work->stages->count() }} tahap</span>
                 </div>
@@ -422,9 +421,9 @@
                                 <h3><span>{{ $stage->position }}</span>{{ $stage->name }}</h3>
                                 <div class="stage-head-right">
                                     @if($stage->requires_qc)
-                                        <span class="tag tag-qc-checkpoint">Titik QC {{ $qcPos }}/{{ $qcTotal }} · {{ $stage->is_final ? 'QC FINAL' : 'QC Wajib' }}</span>
+                                        <span class="tag tag-qc-checkpoint">QC {{ $qcPos }}/{{ $qcTotal }}{{ $stage->is_final ? ' · Final' : '' }}</span>
                                     @else
-                                        <span class="tag tag-non-qc">Non-QC · Catat hasil tahap</span>
+                                        <span class="tag tag-non-qc">Tanpa QC</span>
                                     @endif
                                     @if($stage->started_at)
                                         <span class="badge badge-blue">Mulai {{ $stage->started_at->format('d/m H:i') }}</span>
@@ -437,9 +436,9 @@
                             <div class="stage-counts">
                                 <span><strong>{{ $stage->passed }}</strong>{{ $stage->requires_qc ? 'lolos QC' : 'hasil tercatat' }}</span>
                                 @if($stage->requires_qc)
-                                    <span><strong>{{ $stage->pending }}</strong>menunggu QC</span>
-                                    <span><strong>{{ $stage->rework }}</strong>perlu perbaikan</span>
-                                    <span><strong>{{ $stage->submissions->sum('scrapped') }}</strong>rusak permanen</span>
+                                    @if($stage->pending > 0)<span><strong>{{ $stage->pending }}</strong>menunggu QC</span>@endif
+                                    @if($stage->rework > 0)<span><strong>{{ $stage->rework }}</strong>perlu perbaikan</span>@endif
+                                    @if($stage->submissions->sum('scrapped') > 0)<span class="text-red"><strong>{{ $stage->submissions->sum('scrapped') }}</strong>rusak permanen</span>@endif
                                 @endif
                             </div>
 
@@ -526,7 +525,7 @@
 
                                 @foreach($stage->submissions as $submission)
                                     <details class="accordion" style="margin-top:10px" @if(auth()->user()->can('quality.manage') && $submission->reviewed < $submission->quantity) open @endif>
-                                        <summary>#{{ $submission->id }} · {{ ! $stage->requires_qc ? 'Hasil tahap' : ($submission->parent_id ? 'QC ulang #'.$submission->parent_id : 'Setoran QC') }} · {{ $submission->quantity }} pcs · {{ $stage->requires_qc ? $submission->reviewed.' diperiksa' : 'tercatat non-QC' }}</summary>
+                                        <summary>#{{ $submission->id }} · {{ ! $stage->requires_qc ? 'Hasil tahap' : ($submission->parent_id ? 'QC ulang #'.$submission->parent_id : 'Setoran QC') }} · {{ $submission->quantity }} pcs{{ $stage->requires_qc ? ' · '.$submission->reviewed.' diperiksa' : '' }}</summary>
                                         <div class="accordion-content">
                                             <p class="inline-note">{{ $submission->notes }}<br>
                                                 @if($stage->requires_qc)

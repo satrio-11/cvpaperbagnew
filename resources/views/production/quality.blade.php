@@ -8,7 +8,7 @@
 <div class="page-heading">
     <div>
         <h1>Pemeriksaan QC</h1>
-        <p>Antrean hasil produksi yang benar-benar diajukan Operator sesuai tahapan produk.</p>
+        <p>Hasil produksi yang diajukan Operator dan menunggu diperiksa.</p>
     </div>
     <div class="heading-actions">
         <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan · {{ number_format($totalPendingPcs, 0, ',', '.') }} pcs</span>
@@ -20,9 +20,7 @@
     <div class="panel-header">
         <div>
             <h2>Antrean pemeriksaan aktif</h2>
-            <p>Pilih <strong>Periksa</strong> untuk melihat detail mutu, mencetak lembar QC, dan mencatat hasil.</p>
         </div>
-        <span class="count-pill">{{ $queue->total() }} pengajuan</span>
     </div>
     @if($queue->isNotEmpty())
         <div class="table-wrap">
@@ -33,7 +31,7 @@
                         <th>Tahap pemeriksaan</th>
                         <th>Operator pengaju</th>
                         <th class="text-right">Sisa belum diperiksa</th>
-                        <th class="text-right">Tindakan</th>
+                        <th class="text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>

@@ -30,20 +30,20 @@
         <h2>Status pengajuan dan riwayat harga</h2>
         @if(request()->filled('proposal'))<a class="btn-link" href="{{ route('pricing.index') }}">Lihat semua pengajuan</a>@endif
     </div>
-    <div class="table-wrap"><table><thead><tr><th>Produk atau tarif</th><th>Harga acuan</th><th>Harga diajukan</th><th>Pengaju dan keputusan</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="wh-compact-table price-history-table"><thead><tr><th>Produk atau tarif</th><th class="text-right">Harga acuan</th><th class="text-right">Harga diajukan</th><th>Status</th><th>Pengaju dan keputusan</th></tr></thead><tbody>
     @forelse($history as $entry)
         <tr>
-            <td><strong>{{ $entry->item?->name ?? 'Tarif dasar Custom' }}</strong>
-                <span class="subtext">{{ match($entry->status) {
+            <td><strong>{{ $entry->item?->name ?? 'Tarif dasar Custom' }}</strong></td>
+            <td class="text-right">{{ App\Support\Format::money($entry->previous_price) }}</td>
+            <td class="text-right"><strong>{{ App\Support\Format::money($entry->proposed_price) }}</strong></td>
+            <td><x-badge :tone="match($entry->status) { 'approved', 'recorded' => 'green', 'rejected' => 'red', 'pending' => $entry->follow_up_exists ? 'gray' : 'yellow', default => 'gray' }" :value="match($entry->status) {
                     'recorded' => 'Berlaku sejak dicatat',
                     'approved' => 'Disetujui',
                     'rejected' => 'Ditolak',
                     'pending' => $entry->follow_up_exists ? 'Sudah ditindaklanjuti' : 'Menunggu persetujuan',
                     default => $entry->status,
-                } }}</span>
+                }"/>
             </td>
-            <td>{{ App\Support\Format::money($entry->previous_price) }}</td>
-            <td>{{ App\Support\Format::money($entry->proposed_price) }}</td>
             <td>
                 {{ $entry->author->name }} · {{ $entry->reason }}
                 <span class="subtext">{{ $entry->created_at->format('d/m/Y H:i') }}</span>
@@ -68,7 +68,7 @@
                 @endcan
             </td>
         </tr>
-    @empty<tr><td colspan="4"><x-empty title="Belum ada pengajuan harga" description="Pengajuan dan keputusan Pimpinan akan tercatat di sini."/></td></tr>
+    @empty<tr><td colspan="5"><x-empty title="Belum ada pengajuan harga" description="Pengajuan dan keputusan Pimpinan akan tercatat di sini."/></td></tr>
     @endforelse
     </tbody></table></div>{{ $history->links() }}
 </section>

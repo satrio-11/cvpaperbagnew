@@ -15,7 +15,7 @@
 
 <div class="page-heading">
     <div>
-        <div class="inv-item-title-row">
+        <div class="detail-title">
             <h1>{{ $item->name }}</h1>
             <x-badge :value="\App\Models\Item::STOCK_LABELS[$item->stock_state]"/>
         </div>
@@ -105,7 +105,6 @@
     <div class="panel-header">
         <div>
             <h2>Riwayat mutasi stok</h2>
-            <p>Mutasi fisik tidak dapat dihapus. Koreksi melalui transaksi tercatat.</p>
         </div>
         @if($item->kind === 'material')
             <span class="subtext">Supplier: <strong>{{ $item->supplier?->name ?? 'Belum ditetapkan' }}</strong></span>

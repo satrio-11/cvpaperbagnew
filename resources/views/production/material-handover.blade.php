@@ -145,7 +145,7 @@
                     <th>Dokumen STB</th>
                     <th>Status</th>
                     <th>Keluar · Diterima · Selisih · Transit</th>
-                    <th class="text-right">Tindakan</th>
+                    <th class="text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -212,7 +212,7 @@
                     <th>Nomor SRB</th>
                     <th>Status</th>
                     <th>Bahan &amp; diterima Gudang</th>
-                    <th class="text-right">Tindakan</th>
+                    <th class="text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody>

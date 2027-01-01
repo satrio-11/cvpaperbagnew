@@ -4,7 +4,7 @@
 <div class="page-heading">
     <div>
         <h1>Pengembalian sisa bahan (SRB)</h1>
-        <p>Pengembalian dua pihak: Produksi mengajukan sisa bahan layak, stok Gudang bertambah hanya saat Gudang mengonfirmasi penerimaan fisik.</p>
+        <p>Stok bertambah setelah Gudang mengonfirmasi penerimaan fisik.</p>
     </div>
 </div>
 
@@ -23,7 +23,7 @@
                     <th>Pengaju</th>
                     <th>Status fisik</th>
                     <th>Bahan &amp; jumlah</th>
-                    <th class="text-right">Tindakan</th>
+                    <th class="text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody>

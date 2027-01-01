@@ -32,7 +32,6 @@
             <div class="panel-header">
                 <div>
                     <h2>Antrean pemeriksaan aktif</h2>
-                    <p>Pengajuan hasil produksi dari Operator yang menunggu diperiksa</p>
                 </div>
                 <a class="btn-link" href="{{ route('quality.index') }}">Buka antrean QC <x-icon name="arrow"/></a>
             </div>
@@ -57,8 +56,7 @@
         @elseif($role === 'warehouse')
             <div class="panel-header">
                 <div>
-                    <h2>Jadwal pengiriman bahan kolektif</h2>
-                    <p>Perjalanan kirim bahan gabungan lintas SPK dan penerimaan hasil jadi</p>
+                    <h2>Jadwal pengiriman bahan</h2>
                 </div>
                 <a class="btn-link" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman']) }}">Lihat pengiriman <x-icon name="arrow"/></a>
             </div>
@@ -78,7 +76,6 @@
             <div class="panel-header">
                 <div>
                     <h2>Pengiriman bahan yang ditugaskan</h2>
-                    <p>Tugas pengiriman kolektif menuju Area Produksi</p>
                 </div>
                 <a class="btn-link" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman']) }}">Lihat tugas <x-icon name="arrow"/></a>
             </div>
@@ -106,8 +103,7 @@
         @elseif($role === 'operator')
             <div class="panel-header">
                 <div>
-                    <h2>Pekerjaan saya &amp; langkah berikutnya</h2>
-                    <p>SPK aktif yang ditugaskan kepada Anda beserta status bahan</p>
+                    <h2>Pekerjaan saya</h2>
                 </div>
                 <a class="btn-link" href="{{ route('production.index') }}">Lihat semua <x-icon name="arrow"/></a>
             </div>
@@ -127,7 +123,7 @@
                                 @if($hasPendingDelivery)
                                     Bahan tiba ({{ $hasPendingDelivery->number }}) — klik untuk Terima bahan
                                 @else
-                                    {{ $work->label }} · Realisasi {{ $metrics['realized_qty'] }} / {{ $work->quantity }} pcs · Lolos QC final {{ $work->final_passed }} pcs
+                                    {{ $work->label }} · Hasil {{ $metrics['realized_qty'] }} / {{ $work->quantity }} pcs · Lolos QC {{ $work->final_passed }} pcs
                                 @endif
                             </span>
                         </div>
@@ -141,10 +137,10 @@
             {{-- Kepala Produksi --}}
             <div class="panel-header">
                 <div>
-                    <h2>Progres pekerjaan &amp; kapasitas hari ini</h2>
+                    <h2>Progres pekerjaan</h2>
                     <p>
                         @if($todayCapacity)
-                            Beban lini hari ini: {{ number_format((int) round($todayCapacity['used_load']), 0, ',', '.') }} / {{ number_format($todayCapacity['daily_capacity'], 0, ',', '.') }} pcs ({{ $todayCapacity['job_count'] }} SPK terjadwal)
+                            Beban lini hari ini: {{ number_format((int) round($todayCapacity['used_load']), 0, ',', '.') }} / {{ number_format($todayCapacity['daily_capacity'], 0, ',', '.') }} pcs ({{ $todayCapacity['job_count'] }} SPK)
                         @else
                             Realisasi produksi dan hasil lolos QC final terhadap target SPK
                         @endif
@@ -158,7 +154,7 @@
                     <a class="chart-work-item" href="{{ route('production.show', $work) }}" style="display:block">
                         <div>
                             <strong>{{ $work->number }} · {{ $work->productionRequest?->item?->name }}</strong>
-                            <span>{{ $work->label }} · Realisasi {{ $m['realized_qty'] }} · Lolos QC final {{ $work->final_passed }} · Diterima Gudang {{ $work->received }} / {{ $work->quantity }} pcs</span>
+                            <span>{{ $work->label }} · Hasil {{ $m['realized_qty'] }} / {{ $work->quantity }} pcs · Lolos QC {{ $work->final_passed }} pcs</span>
                         </div>
                         <div class="progress-track"><div class="progress-fill" style="width:{{ $work->quantity > 0 ? min(100, round($m['realized_qty'] / $work->quantity * 100)) : 0 }}%"></div></div>
                     </a>

@@ -38,9 +38,9 @@
             @endif
         @endforeach
     </div>
-@endif</section><section class="panel"><div class="panel-header"><h2>Bahan & pemenuhan</h2></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th>Dipesan</th><th>Lolos diterima</th><th>Sisa kewajiban</th>
+@endif</section><section class="panel"><div class="panel-header"><h2>Bahan & pemenuhan</h2></div><div class="table-wrap"><table><thead><tr><th>Bahan</th><th class="text-right">Dipesan</th><th class="text-right">Diterima baik</th><th class="text-right">Belum terpenuhi</th>
 @can('purchase.financial')
-<th>Harga satuan</th>
+<th class="text-right">Harga satuan</th>
 @endcan
 </tr></thead><tbody>
 @foreach($purchase->lines as $line)<tr><td>
@@ -49,18 +49,18 @@
 @else
 <strong>{{ $line->item->name }}</strong>
 @endcan
-<span class="subtext">{{ $line->item->unit }}</span></td><td>{{ App\Support\Format::qty($line->quantity) }}</td><td>{{ App\Support\Format::qty($line->accepted) }}</td><td><strong>{{ App\Support\Format::qty($line->quantity-$line->accepted) }}</strong></td>
+<span class="subtext">{{ $line->item->unit }}</span></td><td class="text-right">{{ App\Support\Format::qty($line->quantity) }}</td><td class="text-right">{{ App\Support\Format::qty($line->accepted) }}</td><td class="text-right"><strong>{{ App\Support\Format::qty($line->quantity-$line->accepted) }}</strong></td>
 @can('purchase.financial')
-<td>{{ App\Support\Format::money($line->unit_price) }}</td>
+<td class="text-right">{{ App\Support\Format::money($line->unit_price) }}</td>
 @endcan
 </tr>
 @endforeach</tbody></table></div></section>
-@foreach($purchase->lines as $line)<section class="form-panel"><h2>{{ $line->item->name }}</h2>
+@foreach($purchase->lines as $line)<section class="form-panel"><h2>Penerimaan {{ $line->item->name }}</h2>
 @forelse($line->receipts as $receipt)<div class="inline-note section-gap"><strong>{{ $receipt->number }}</strong> · {{ $receipt->created_at->format('d/m/Y H:i') }}
 @if($receipt->reference)<p>Dokumen supplier {{ $receipt->reference }}</p>@endif
 <p>Lolos {{ App\Support\Format::qty($receipt->accepted) }} · Ditolak {{ App\Support\Format::qty($receipt->rejected) }} · Diretur {{ App\Support\Format::qty($receipt->returned) }} {{ $line->item->unit }}</p>
-@if($receipt->rejection_reason)<p>Alasan ditolak {{ $receipt->rejection_reason }}</p>@endif
-@if($receipt->notes)<p>{{ $receipt->notes }}</p>@endif
+@if($receipt->rejection_reason)<p>Alasan ditolak: {{ $receipt->rejection_reason }}</p>@endif
+@if($receipt->notes && $receipt->notes !== $receipt->rejection_reason)<p>{{ $receipt->notes }}</p>@endif
 @if($receipt->proof_path)<a class="btn-link" href="{{ route('purchases.receipt.proof',$receipt) }}"><x-icon name="download"/>Unduh bukti penerimaan</a>@endif
 @can('warehouse.execute')
 @if($receipt->rejected > $receipt->returned)<details class="accordion section-gap"><summary>Catat retur barang ditolak</summary><form class="accordion-content compact-form" method="post" action="{{ route('purchases.return',$receipt) }}" data-confirm="Konfirmasi barang ditolak benar-benar dikembalikan ke supplier?"><x-token/><x-field label="Jumlah dikembalikan" name="quantity" type="number" step="0.001" min="0.001" :max="$receipt->rejected-$receipt->returned" :value="$receipt->rejected-$receipt->returned" :required="true"/><x-field label="Alasan / tanggapan supplier" name="reason" :required="true"/><button class="btn btn-primary full-width">Simpan retur supplier</button></form></details>
@@ -89,9 +89,7 @@
 @can('purchase.financial')
 <section class="panel"><div class="panel-header"><h2>Riwayat pengadaan</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>
 @endcan
-</div><aside class="detail-stack"><section class="action-panel"><span class="eyebrow">STATUS PENGADAAN</span><h3>{{ $purchase->label }}</h3>
-@if($purchase->status === 'supplier')<p>Asisten Pimpinan dapat mencetak PO, mengirimkannya kepada supplier, lalu mencatat pengirimannya di sini.</p>@endif
-</section>
+</div><aside class="detail-stack">@if($purchase->status === 'supplier')<section class="action-panel"><p>Asisten Pimpinan dapat mencetak PO, mengirimkannya kepada supplier, lalu mencatat pengirimannya di sini.</p></section>@endif
 @if(auth()->user()->can('purchase.approve') && in_array($purchase->status,App\Models\PurchaseOrder::AWAITING_APPROVAL,true))
 <form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'review']) }}">
     <x-token/>

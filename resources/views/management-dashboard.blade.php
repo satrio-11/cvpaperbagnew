@@ -32,7 +32,7 @@
         <a href="{{ route('pricing.index') }}" class="stat-card">
             <div class="stat-top"><span>Pengajuan harga menunggu</span><span class="stat-icon tone-purple"><x-icon name="tag"/></span></div>
             <strong class="stat-number">{{ $pendingPriceProposals }}</strong>
-            <span class="stat-note">Menunggu persetujuan Pimpinan</span>
+            <span class="stat-note">Diputuskan Pimpinan</span>
         </a>
     </div>
 @else
@@ -53,9 +53,9 @@
             <span class="stat-note">{{ $overdueWorks > 0 ? $overdueWorks.' SPK melewati tenggat' : 'Berjalan & menunggu bahan' }}</span>
         </a>
         <a href="{{ route('reports', ['module' => 'efficiency']) }}" class="stat-card">
-            <div class="stat-top"><span>First-Pass Yield QC (bln ini)</span><span class="stat-icon tone-purple"><x-icon name="check"/></span></div>
+            <div class="stat-top"><span>First-Pass Yield QC</span><span class="stat-icon tone-purple"><x-icon name="check"/></span></div>
             <strong class="stat-number">{{ $fpyLabel }}</strong>
-            <span class="stat-note">{{ $monthRework }} rework · {{ $monthScrap }} rusak</span>
+            <span class="stat-note">Bulan ini · {{ $monthRework }} rework · {{ $monthScrap }} rusak</span>
         </a>
         <a href="{{ route('reports', ['module' => 'inventory']) }}" class="stat-card">
             <div class="stat-top"><span>Bahan stok rendah</span><span class="stat-icon tone-red"><x-icon name="box"/></span></div>
@@ -67,7 +67,8 @@
 
 <section class="panel section-gap" id="priorities">
     <div class="panel-header">
-        <h2>{{ $isAssistant ? 'Pengadaan dan pemantauan operasional' : 'Status operasional' }}</h2>
+        <h2>{{ $isAssistant ? 'Pemantauan penjualan dan produksi' : 'Status operasional' }}</h2>
+        <a class="btn-link" href="{{ route('reports') }}">Buka laporan <x-icon name="arrow"/></a>
     </div>
     <div class="table-wrap">
         <table>
@@ -75,10 +76,11 @@
                 <tr>
                     <th>Area pemantauan</th>
                     <th>Ringkasan aktual</th>
-                    <th class="text-right">Tindakan</th>
+                    <th class="text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody>
+                @unless($isAssistant)
                 <tr>
                     <td>Permintaan pengadaan menunggu keputusan</td>
                     <td><strong>{{ $pendingPurchases }} pengajuan</strong> ({{ \App\Support\Format::money($pendingPurchasesValue) }})</td>
@@ -89,6 +91,7 @@
                     <td><strong>{{ $approvedPurchases }} PO</strong> · {{ $openSentPurchases }} PO sedang berjalan</td>
                     <td class="text-right"><a class="btn-link" href="{{ $isAssistant ? route('purchases.index', ['status' => 'supplier']) : route('reports', ['module' => 'procurement']) }}">Lihat PO</a></td>
                 </tr>
+                @else
                 <tr>
                     <td>Penjualan &amp; piutang berjalan</td>
                     <td>Penjualan bln ini <strong>{{ $monthSalesCount }} pesanan</strong> · Sisa piutang <strong>{{ \App\Support\Format::money($openReceivables) }}</strong></td>
@@ -99,18 +102,10 @@
                     <td><strong>{{ $activeWorks }} SPK aktif</strong> ({{ $overdueWorks }} terlambat) · FPY QC {{ $fpyLabel }}</td>
                     <td class="text-right"><a class="btn-link" href="{{ route('reports', ['module' => 'efficiency']) }}">Efisiensi &amp; QC</a></td>
                 </tr>
+                @endunless
             </tbody>
         </table>
     </div>
 </section>
 
-<div class="heading-actions section-gap" style="flex-wrap:wrap">
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'sales']) }}">Laporan penjualan</a>
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'payments']) }}">Laporan pembayaran</a>
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'production']) }}">Laporan produksi</a>
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'efficiency']) }}">Laporan efisiensi &amp; QC</a>
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'warehouse']) }}">Laporan mutasi gudang</a>
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'inventory']) }}">Laporan saldo &amp; stok</a>
-    <a class="btn btn-outline" href="{{ route('reports', ['module' => 'procurement']) }}">Laporan pengadaan</a>
-</div>
 @endsection

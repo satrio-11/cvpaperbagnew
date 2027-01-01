@@ -18,7 +18,7 @@
                         @elseif($step['state'] === 'blocked')
                             <span class="badge badge-red">Tertahan</span>
                         @else
-                            <span class="badge badge-yellow">Menunggu</span>
+                            <span class="badge badge-gray">Menunggu</span>
                         @endif
                     </div>
                     <p class="subtext">{{ $step['detail'] }}</p>

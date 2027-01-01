@@ -1,13 +1,19 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#182a42"><title>
 @yield('title','Ringkasan') · Paperbag Abadi</title><link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml"><link rel="stylesheet" href="{{ asset('assets/app.css') }}"><script src="{{ asset('assets/app.js') }}?v={{ filemtime(public_path('assets/app.js')) }}" defer></script><x-readable-assets/></head>
+@php
+    $sectionLabel = match (true) {
+        request()->routeIs('orders.*', 'catalog') || request()->is('master/customers*') => 'Penjualan',
+        request()->routeIs('production.*', 'schedule.*', 'quality.*', 'transfers.*', 'returns.*', 'bom.*') => 'Produksi',
+        request()->routeIs('inventory.*', 'purchases.*', 'warehouse.*') || request()->is('master/suppliers*', 'master/materials*') => 'Gudang',
+        default => null,
+    };
+@endphp
 <body class="workspace-body"><a href="#main" class="skip-link">Langsung ke konten</a><div class="sidebar-overlay" data-sidebar-close></div>
 <aside id="workspace-sidebar" class="sidebar" aria-label="Navigasi utama">
     <a href="{{ route('dashboard') }}" class="brand" aria-label="CV Paperbag Abadi"><span class="brand-symbol"><x-icon name="bag"/></span><span>paperbag<span class="brand-abadi">ABADI<span class="brand-dot">.</span></span></span></a>
     <nav class="sidebar-nav">
     <p class="nav-label">UTAMA</p>
     <a class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}"><x-icon name="grid"/>Ringkasan<span class="active-dot"></span></a>
-@can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
-
 @can('sales.view')
     <p class="nav-label">PENJUALAN</p>
     <a class="nav-link {{ request()->routeIs('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}"><x-icon name="bag"/>Pesanan</a>
@@ -45,10 +51,10 @@
     @endif
 @endcan
 @canany(['payments.view','settings.manage','prices.view','purchase.approve'])
-    <p class="nav-label">WORKSPACE</p>
+    <p class="nav-label">MANAJEMEN</p>
 @else
     @if(auth()->user()->can('reports.view') && auth()->user()->role !== 'warehouse')
-        <p class="nav-label">WORKSPACE</p>
+        <p class="nav-label">MANAJEMEN</p>
     @endif
 @endcanany
 
@@ -69,6 +75,7 @@
 @can('settings.manage')
 <a class="nav-link {{ request()->routeIs('settings*') ? 'active' : '' }}" href="{{ route('settings') }}"><x-icon name="settings"/>Pengaturan</a>
 <a class="nav-link {{ request()->is('master/products*') ? 'active' : '' }}" href="{{ route('master.index','products') }}"><x-icon name="bag"/>Data produk</a>
+@can('products.manage')<a class="nav-link {{ request()->routeIs('catalog.import*') ? 'active' : '' }}" href="{{ route('catalog.import') }}"><x-icon name="box"/>Impor katalog</a>@endcan
 <a class="nav-link {{ request()->is('master/users*') ? 'active' : '' }}" href="{{ route('master.index','users') }}"><x-icon name="users"/>Pengguna &amp; peran</a>
 @endcan
     </nav>
@@ -102,7 +109,7 @@
         </div>
     </div>
 </aside>
-<div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb"><span class="breadcrumb-root">Ruang kerja</span><x-icon name="chevron"/><strong>
+<div class="app-shell"><header class="topbar"><div class="topbar-left"><button type="button" class="icon-button mobile-menu" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="workspace-sidebar" aria-expanded="false"><x-icon name="menu"/></button><span class="breadcrumb">@if($sectionLabel)<span class="breadcrumb-root">{{ $sectionLabel }}</span><x-icon name="chevron"/>@endif<strong>
 @yield('title','Ringkasan')</strong></span></div><div class="topbar-right">
 @can('workspace.search')
 @unless(request()->routeIs('search'))
@@ -116,8 +123,7 @@
 <span class="topbar-divider"></span>
 @endcan
 <button type="button" class="icon-button notification {{ ($unreadNotificationCount ?? 0) > 0 ? 'has-unread' : '' }}" data-dialog-open="notifikasi-panel" aria-label="Notifikasi antardivisi ({{ $unreadNotificationCount ?? 0 }} belum dibaca)"><x-icon name="bell"/>@if(($unreadNotificationCount ?? 0) > 0)<span class="notif-count">{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>@endif</button>
-<span class="topbar-divider"></span>
-<div class="topbar-user"><span class="avatar avatar-small">{{ mb_substr(auth()->user()->name,0,1) }}</span><span class="topbar-user-role">{{ App\Support\Access::ROLES[auth()->user()->role] }}</span></div></div></header>
+</div></header>
 <main id="main" class="main-content">
 @yield('content')
 <footer class="page-footer"><span>© {{ date('Y') }} CV Paperbag Abadi</span><span>ISCP <span>·</span> Integrated Supply Chain Platform</span></footer></main></div>

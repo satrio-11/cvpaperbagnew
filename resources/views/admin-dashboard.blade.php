@@ -37,7 +37,6 @@
         <div class="panel-header">
             <div>
                 <h2>Distribusi pengguna per peran</h2>
-                <p>Matriks akses operasional dan administratif sesuai peran aktif</p>
             </div>
             <a class="btn-link" href="{{ route('master.index', 'users') }}">Kelola pengguna <x-icon name="arrow"/></a>
         </div>

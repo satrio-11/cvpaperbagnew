@@ -11,7 +11,7 @@
         <span class="count-pill">{{ $categoryTemplates->count() }}</span>
     </div>
     <div class="table-wrap"><table>
-        <thead><tr><th>Kategori</th><th>Kode template</th><th>Komponen</th><th>Status</th><th>Diperbarui</th><th class="text-right">Tindakan</th></tr></thead>
+        <thead><tr><th>Kategori</th><th>Kode template</th><th>Komponen</th><th>Status</th><th>Diperbarui</th><th class="text-right">Aksi</th></tr></thead>
         <tbody>
             @foreach($categoryTemplates as $tpl)
                 <tr>
@@ -32,7 +32,7 @@
         <x-search-input label="Cari nama atau kode produk" :value="request('q')"/>
     </x-filter-bar>
     <div class="table-wrap"><table>
-        <thead><tr><th>Produk / kode</th><th>Spesifikasi</th><th>Komponen</th><th>Status</th><th class="text-right">Tindakan</th></tr></thead>
+        <thead><tr><th>Produk / kode</th><th>Spesifikasi</th><th>Komponen</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
         <tbody>
             @forelse($items as $item)
                 <tr>

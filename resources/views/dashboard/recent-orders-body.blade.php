@@ -32,4 +32,3 @@
         </tbody>
     </table>
 </div>
-<div class="table-footer"><span>Menampilkan {{ $recent->count() }} pesanan terbaru</span><span>Data tersimpan terpusat</span></div>

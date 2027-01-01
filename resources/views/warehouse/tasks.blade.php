@@ -23,7 +23,7 @@
                 <span class="count-pill">{{ $purchases->count() }}</span>
             </div>
             <div class="table-wrap"><table>
-                <thead><tr><th>Dokumen PO</th><th>Supplier</th><th>Status</th><th>Estimasi datang</th><th class="text-right">Tindakan</th></tr></thead>
+                <thead><tr><th>Dokumen PO</th><th>Supplier</th><th>Status</th><th>Estimasi datang</th><th class="text-right">Aksi</th></tr></thead>
                 <tbody>
                     @forelse($purchases as $po)
                         <tr>
@@ -61,7 +61,7 @@
                         <th class="text-right">Diterima</th>
                         <th class="text-right">Sisa</th>
                         <th>Status</th>
-                        <th class="text-right">Tindakan</th>
+                        <th class="text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -195,7 +195,7 @@
                 <span class="count-pill">{{ $materialReturns->count() }}</span>
             </div>
             <div class="table-wrap"><table>
-                <thead><tr><th>Dokumen SRB / SPK</th><th>Pengaju</th><th>Bahan &amp; sisa diajukan</th><th class="text-right">Tindakan</th></tr></thead>
+                <thead><tr><th>Dokumen SRB / SPK</th><th>Pengaju</th><th>Bahan &amp; sisa diajukan</th><th class="text-right">Aksi</th></tr></thead>
                 <tbody>
                     @forelse($materialReturns as $srb)
                         <tr>
@@ -220,7 +220,7 @@
             <section class="panel section-gap">
                 <div class="panel-header"><h2>Rekonsiliasi sisa bahan SPK</h2></div>
                 <div class="table-wrap"><table>
-                    <thead><tr><th>SPK</th><th>Bahan</th><th>Selisih pencatatan</th><th class="text-right">Tindakan</th></tr></thead>
+                    <thead><tr><th>SPK</th><th>Bahan</th><th>Selisih pencatatan</th><th class="text-right">Aksi</th></tr></thead>
                     <tbody>
                         @foreach($returns as $material)
                             <tr>
@@ -240,7 +240,7 @@
                 <div><h2>Retur pelanggan</h2><p>Retur wajib melalui pemeriksaan kondisi sebelum menambah stok siap jual.</p></div>
             </div>
             <div class="table-wrap"><table>
-                <thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Surat jalan</th><th class="text-right">Tindakan</th></tr></thead>
+                <thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Surat jalan</th><th class="text-right">Aksi</th></tr></thead>
                 <tbody>
                     @forelse($orders as $order)
                         <tr>
@@ -736,7 +736,7 @@
                 </table></div>
             @else
                 <div class="table-wrap"><table class="outbound-order-table" role="table">
-                    <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
+                    <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Aksi</th></tr></thead>
                     <tbody role="rowgroup">
                         @forelse($orders as $order)
                             @php

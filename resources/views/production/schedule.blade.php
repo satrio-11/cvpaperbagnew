@@ -227,7 +227,7 @@
                         <th scope="col" role="columnheader">Petugas</th>
                     @endif
                     <th scope="col" role="columnheader">Status</th>
-                    <th scope="col" role="columnheader" class="schedule-actions-col">Aksi</th>
+                    <th scope="col" role="columnheader" class="schedule-actions-col text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody role="rowgroup">

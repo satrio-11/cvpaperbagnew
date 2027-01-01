@@ -285,13 +285,7 @@
                         </td>
                         <td class="tabular-nums">{{ $work->final_passed }} / {{ $work->quantity }} pcs</td>
                         <td>
-                            <x-badge :value="$work->label" :tone="match(true) {
-                                $work->status === 'closed' => 'gray',
-                                $scrapProposed > 0 => 'red',
-                                $reworkActive > 0 || $pendingQc > 0 || $work->status === 'materials' => 'yellow',
-                                $work->final_passed > $work->received => 'green',
-                                default => 'blue',
-                            }"/>
+                            <x-badge :value="$work->label" :tone="$work->status_tone"/>
                         </td>
                         <td class="text-right">
                             <div class="table-actions schedule-row-actions">
@@ -316,21 +310,19 @@
     <section class="panel section-gap" id="daftar-perbaikan-qc" aria-label="Pekerjaan perlu diperbaiki">
         <div class="panel-header">
             <div>
-                <h2>Daftar pekerjaan perlu diperbaiki (Rework QC)</h2>
-                <p>Unit gagal QC yang perlu diperbaiki lalu diajukan QC ulang pada tahap asal.</p>
+                <h2>Perlu perbaikan (rework QC)</h2>
             </div>
             <span class="count-pill">{{ $reworkTasks->sum(fn ($s) => $s->availableForRework()) }} pcs</span>
         </div>
         <div class="table-wrap">
-            <table class="work-table">
+            <table class="work-table rework-table">
                 <thead>
                     <tr>
-                        <th>Nomor SPK</th>
-                        <th>Nama produk</th>
-                        <th>Tahapan QC gagal</th>
-                        <th class="text-right">Perlu diperbaiki</th>
+                        <th>Produk</th>
+                        <th>Tahap</th>
+                        <th class="text-right">Jumlah</th>
                         <th>Jenis cacat</th>
-                        <th class="text-right">Tindakan</th>
+                        <th class="text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -341,8 +333,7 @@
                         $rwInsp = $rwSub->inspections->where('failed', '>', 0)->last() ?? $rwSub->inspections->last();
                     @endphp
                     <tr>
-                        <td><a class="document-link" href="{{ route('production.show', $rwWork) }}#tahap-{{ $rwStage->id }}">{{ $rwWork->number }}</a></td>
-                        <td>{{ $rwWork->productionRequest?->item?->name ?? 'Produk' }}</td>
+                        <td><a class="document-link" href="{{ route('production.show', $rwWork) }}#tahap-{{ $rwStage->id }}">{{ $rwWork->productionRequest?->item?->name ?? 'Produk' }}</a><span class="subtext">{{ $rwWork->number }}</span></td>
                         <td>{{ $rwStage->name }}</td>
                         <td class="text-right tabular-nums"><x-badge :value="$rwSub->availableForRework().' pcs'" tone="red"/></td>
                         <td>

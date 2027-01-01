@@ -47,7 +47,7 @@
 
     @if($viewMode === 'table')
         <div class="table-wrap"><table class="wh-compact-table">
-            <thead><tr><th>Item</th><th>Tersedia</th><th>Minimum</th><th>Target</th><th>Status</th><th>Rencana pasokan</th><th class="text-right">Tindakan</th></tr></thead>
+            <thead><tr><th>Item</th><th>Tersedia</th><th>Minimum</th><th>Target</th><th>Status</th><th>Rencana pasokan</th><th class="text-right">Aksi</th></tr></thead>
             <tbody>
             @forelse($items as $item)
                 @php
@@ -59,8 +59,8 @@
                 <tr>
                     <td><a class="document-link" href="{{ $detailUrl }}">{{ $item->name }}</a><span class="subtext">{{ $item->code }} · {{ $kindLabels[$item->kind] ?? $item->kind }}</span></td>
                     <td class="tabular-nums"><strong @class(['text-red' => $attention])>{{ App\Support\Format::qty($item->available) }} {{ $item->unit }}</strong></td>
-                    <td class="tabular-nums">{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->minimum) }}</td>
-                    <td class="tabular-nums">{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->target) }}</td>
+                    <td class="tabular-nums">{{ $item->kind === 'custom' || $item->minimum == 0 ? '—' : App\Support\Format::qty($item->minimum) }}</td>
+                    <td class="tabular-nums">{{ $item->kind === 'custom' || $item->target == 0 ? '—' : App\Support\Format::qty($item->target) }}</td>
                     <td><x-badge :value="\App\Models\Item::STOCK_LABELS[$item->stock_state]"/>
                         @if(($purchase['shortage'] ?? 0) > 0)<span class="subtext">Kurang SPK {{ App\Support\Format::qty($purchase['shortage']) }} {{ $item->unit }}</span>@endif
                     </td>
@@ -71,7 +71,6 @@
                         @if(($purchase['deadline_gap'] ?? 0) > 0)<span class="subtext text-red">Lewat tenggat SPK</span>@endif
                         @if($restock && $attention && $item->target > 0 && $restock['suggested'] > 0)<strong>Restock {{ $restock['suggested'] }} pcs</strong>@endif
                         @if(($restock['planned'] ?? 0) > 0)<span class="subtext">Restock · {{ $restock['planned'] }} pcs</span>@endif
-                        @if($item->kind !== 'custom' && $item->target == 0)<span class="subtext">Atur target stok</span>@endif
                         @if($item->kind === 'custom')<span class="muted">Sesuai pesanan</span>@endif
                     </td>
                     <td class="text-right">
@@ -141,17 +140,15 @@
                         </div>
                         <div>
                             <span>Min.</span>
-                            <strong>{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->minimum) }}</strong>
+                            <strong>{{ $item->kind === 'custom' || $item->minimum == 0 ? '—' : App\Support\Format::qty($item->minimum) }}</strong>
                         </div>
                         <div>
                             <span>Target</span>
-                            <strong>{{ $item->kind === 'custom' ? '—' : App\Support\Format::qty($item->target) }}</strong>
+                            <strong>{{ $item->kind === 'custom' || $item->target == 0 ? '—' : App\Support\Format::qty($item->target) }}</strong>
                         </div>
                     </div>
                     @if(! empty($planHints))
                         <p class="inv-card-hint @if(($purchase['deadline_gap'] ?? 0) > 0) text-red @endif">{{ implode(' · ', $planHints) }}</p>
-                    @elseif($item->kind !== 'custom' && $item->target == 0)
-                        <p class="inv-card-hint">Target stok belum diatur</p>
                     @elseif($item->kind === 'custom')
                         <p class="inv-card-hint">Sesuai pesanan</p>
                     @endif

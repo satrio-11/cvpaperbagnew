@@ -21,7 +21,7 @@
                         @elseif($step['state'] === 'na')
                             <span class="badge badge-gray">N/A</span>
                         @else
-                            <span class="badge badge-yellow">Menunggu</span>
+                            <span class="badge badge-gray">Menunggu</span>
                         @endif
                     </div>
                     <p class="subtext">{{ $step['detail'] }}</p>

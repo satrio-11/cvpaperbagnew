@@ -16,7 +16,7 @@
 @selected(request('status')===$v)>{{ $label }}</option>
 @endforeach</select>
 </x-filter-bar>
-<div class="table-wrap"><table><thead><tr><th>Dokumen</th><th>Supplier</th><th>Perkiraan tiba</th>
+<div class="table-wrap"><table class="wh-compact-table"><thead><tr><th>Dokumen</th><th>Supplier</th><th>Perkiraan tiba</th>
 @can('purchase.financial')
 <th class="text-right">Nilai PO</th>
 @endcan
