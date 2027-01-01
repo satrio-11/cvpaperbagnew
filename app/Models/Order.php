@@ -20,6 +20,11 @@ class Order extends Record
         return $this->belongsTo(Customer::class, 'customer_id');
     }
 
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function lines()
     {
         return $this->hasMany(OrderLine::class, 'order_id')->where('active', true);

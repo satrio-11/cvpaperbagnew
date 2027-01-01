@@ -13,7 +13,9 @@ use App\Models\Stage;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Production;
+use App\Services\Sales;
 use App\Services\Warehouse;
+use App\Support\SampleDeliveryProof;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -308,5 +310,87 @@ class WarehouseRoleSeparationTest extends TestCase
         $this->assertSame(10.0, (float) $customItem->fresh()->stock);
         $this->assertSame(10.0, (float) $customItem->fresh()->reserved);
         $this->assertSame(0.0, (float) $customItem->fresh()->available);
+    }
+
+    public function test_pickup_proof_hides_auth_buttons_from_clerk_and_outbound_history_is_accessible(): void
+    {
+        $customer = Customer::create([
+            'name' => 'Studio Ruang Uji',
+            'phone' => '08123456789',
+            'address' => 'Jl. Pengambilan',
+        ]);
+        $sales = new Sales($this->users['sales']);
+        $orderId = $sales->create([
+            'type' => 'ready',
+            'customer_id' => $customer->id,
+            'delivery_method' => 'pickup',
+            'title' => 'Order Pickup Riwayat Uji',
+            'lines' => [['item_id' => $this->product->id, 'quantity' => 5]],
+        ], (string) Str::uuid());
+        $order = Order::findOrFail($orderId);
+
+        $sales->payment($order, [
+            'amount' => $order->total,
+            'kind' => 'receipt',
+            'method' => 'cash',
+            'reference' => 'NOTA-'.$order->id,
+            'notes' => 'Dana uji diterima.',
+        ], (string) Str::uuid(), true);
+        $sales->confirm($order->fresh(), (string) Str::uuid());
+        $sales->issuePickupAuthorization($order->fresh(), (string) Str::uuid());
+
+        // Petugas Gudang & Kepala Gudang do NOT see Cetak otorisasi pengambilan / PDF pengambilan buttons
+        $this->actingAs($this->users['clerk'])->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('Cetak otorisasi pengambilan')
+            ->assertDontSee('PDF pengambilan');
+
+        $this->actingAs($this->users['warehouse'])->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('Cetak otorisasi pengambilan')
+            ->assertDontSee('PDF pengambilan');
+
+        // Admin Penjualan still sees Cetak otorisasi pengambilan / PDF pengambilan
+        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Cetak otorisasi pengambilan')
+            ->assertSee('PDF pengambilan');
+
+        // SampleDeliveryProof PNG renders cleanly with 3 signature blocks (Admin Penjualan + Petugas Gudang + Pelanggan)
+        $png = SampleDeliveryProof::forOrderDispatch(
+            $order->fresh('creator'),
+            'Studio Ruang Uji',
+            null,
+            [['name' => $this->product->name, 'specs' => [], 'qty' => 5, 'unit' => 'pcs']],
+            $this->users['clerk']->name
+        );
+        $this->assertSame("\x89PNG\r\n\x1a\n", substr($png, 0, 8));
+
+        // Clerk dispatches pickup order with sample proof -> completed order moves to Outbound Riwayat
+        config(['app.demo_mode' => true]);
+        $this->actingAs($this->users['clerk'])->post(route('warehouse.ship', $order), [
+            'operation_token' => (string) Str::uuid(),
+            'recipient' => 'Studio Ruang Uji',
+            'use_sample_proof' => '1',
+            'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 5]],
+        ])->assertSessionHasNoErrors();
+
+        $shipment = $order->fresh()->shipments()->sole();
+        $this->actingAs($this->users['clerk'])->get(route('documents.show', ['delivery', $shipment->id]))
+            ->assertOk()
+            ->assertSee('Admin Penjualan')
+            ->assertSee('Petugas Gudang')
+            ->assertSee('Pelanggan atau perwakilan');
+
+        $aktifResponse = $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'aktif']));
+        $aktifResponse->assertOk()->assertSee('0 pesanan')->assertSee('Tidak ada pesanan yang sesuai');
+        $this->assertStringNotContainsString($order->number, explode('<footer', $aktifResponse->getContent())[0]);
+
+        $this->actingAs($this->users['clerk'])->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'riwayat']))
+            ->assertOk()
+            ->assertSee($shipment->number)
+            ->assertSee($order->number)
+            ->assertSee('Studio Ruang Uji')
+            ->assertSee('Lihat bukti');
     }
 }

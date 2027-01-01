@@ -34,7 +34,7 @@
         return $s->awaiting_receipt;
     })->count();
     $canSeeCustomDocs = $order->type === 'custom' && auth()->user()->can('schedule.view');
-    $canSeePickupDocs = $order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0 && auth()->user()->can('sales.fulfillment');
+    $canSeePickupDocs = $order->delivery_method === 'pickup' && in_array($order->status, ['confirmed', 'completed'], true) && $order->outstanding === 0 && auth()->user()->can('sales.manage');
     $hasHeroActions = auth()->user()->can('sales.manage')
         || auth()->user()->can('sales.private')
         || (auth()->user()->can('sales.ship') && $order->status === 'confirmed' && $order->outstanding === 0 && $order->available_to_ship > 0);

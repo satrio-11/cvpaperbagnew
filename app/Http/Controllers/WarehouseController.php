@@ -109,7 +109,7 @@ class WarehouseController extends Controller
         $filters = $request->validate([
             'group' => 'nullable|in:in,out,returns',
             'tab' => 'nullable|in:pembelian,produksi,sisa,retur,bahan,pelanggan',
-            'sub' => 'nullable|in:kebutuhan,pengiriman,riwayat',
+            'sub' => 'nullable|in:kebutuhan,pengiriman,riwayat,aktif',
             'q' => 'nullable|string|max:100',
         ]);
         $rawGroup = $filters['group'] ?? 'in';
@@ -117,11 +117,14 @@ class WarehouseController extends Controller
         $validTabs = $group === 'in' ? ['pembelian', 'produksi', 'sisa', 'retur'] : ['pelanggan', 'bahan'];
         $defaultTab = $rawGroup === 'returns' ? 'retur' : ($group === 'in' ? 'produksi' : 'pelanggan');
         $tab = in_array($filters['tab'] ?? null, $validTabs, true) ? $filters['tab'] : $defaultTab;
-        $sub = $filters['sub'] ?? 'kebutuhan';
+        $validSubs = $tab === 'bahan' ? ['kebutuhan', 'pengiriman', 'riwayat'] : ['aktif', 'riwayat'];
+        $defaultSub = $tab === 'bahan' ? 'kebutuhan' : 'aktif';
+        $sub = in_array($filters['sub'] ?? null, $validSubs, true) ? $filters['sub'] : $defaultSub;
 
         $materials = collect();
         $outputs = collect();
         $orders = collect();
+        $outboundHistory = collect();
         $returns = collect();
         $materialReturns = collect();
         $purchases = collect();
@@ -212,9 +215,21 @@ class WarehouseController extends Controller
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
                 ->latest()->get()
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
+
+            $outboundHistory = Shipment::with(['order.lines.item', 'creator', 'lines.orderLine.item'])
+                ->whereNotNull('waktu_diterima')
+                ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($q) => $q
+                    ->where('number', 'like', '%'.$term.'%')
+                    ->orWhere('recipient', 'like', '%'.$term.'%')
+                    ->orWhere('diterima_oleh', 'like', '%'.$term.'%')
+                    ->orWhereHas('order', fn ($oq) => $oq->where('number', 'like', '%'.$term.'%')
+                        ->orWhere('customer_name', 'like', '%'.$term.'%'))))
+                ->latest('waktu_diterima')
+                ->latest('id')
+                ->get();
         }
 
-        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'returns', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'routineDates', 'defaultScheduleDate'));
+        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'outboundHistory', 'returns', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'routineDates', 'defaultScheduleDate'));
     }
 
     public function sampleWorkOrderProof(Request $r, WorkOrder $work)

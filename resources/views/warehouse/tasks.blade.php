@@ -658,37 +658,108 @@
     @else
         <section class="panel section-gap" id="pengiriman">
             <div class="panel-header">
-                <div><h2>Penyerahan pesanan pelanggan</h2><p>Pesanan siap diserahkan tampil lebih dahulu.</p></div>
+                <div>
+                    <h2>Penyerahan pesanan pelanggan</h2>
+                    <p>{{ $sub === 'riwayat' ? 'Riwayat penyerahan dan pengiriman pesanan pelanggan yang telah selesai diterima.' : 'Pesanan aktif yang menunggu penyerahan atau konfirmasi penerimaan.' }}</p>
+                </div>
             </div>
-            <x-filter-bar :action="route('warehouse.tasks').'#pengiriman'" :reset="request()->filled('q') ? route('warehouse.tasks',['group'=>'out','tab'=>'pelanggan']).'#pengiriman' : null" :count="$orders->count().' pesanan'" label="Cari pesanan untuk diserahkan">
+            <nav class="tabs" style="margin-bottom:14px" aria-label="Submenu penyerahan pelanggan">
+                <a class="tab {{ $sub === 'aktif' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'aktif'] + request()->only('q')) }}#pengiriman">Aktif <span class="count-pill">{{ $orders->count() }}</span></a>
+                <a class="tab {{ $sub === 'riwayat' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'riwayat'] + request()->only('q')) }}#pengiriman">Riwayat <span class="count-pill">{{ $outboundHistory->count() }}</span></a>
+            </nav>
+            <x-filter-bar :action="route('warehouse.tasks').'#pengiriman'" :reset="request()->filled('q') ? route('warehouse.tasks',['group'=>'out','tab'=>'pelanggan','sub'=>$sub]).'#pengiriman' : null" :count="($sub === 'riwayat' ? $outboundHistory->count().' riwayat' : $orders->count().' pesanan')" :label="$sub === 'riwayat' ? 'Cari riwayat barang keluar' : 'Cari pesanan untuk diserahkan'">
                 <input type="hidden" name="group" value="out">
                 <input type="hidden" name="tab" value="pelanggan">
-                <x-search-input label="Nomor pesanan atau pelanggan" placeholder="Nomor atau pelanggan" :value="request('q')"/>
+                <input type="hidden" name="sub" value="{{ $sub }}">
+                <x-search-input label="Nomor dokumen, pesanan, atau pelanggan" placeholder="Nomor atau pelanggan" :value="request('q')"/>
             </x-filter-bar>
-            <div class="table-wrap"><table class="outbound-order-table" role="table">
-                <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
-                <tbody role="rowgroup">
-                    @forelse($orders as $order)
-                        @php
-                            $readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0;
-                            $inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt);
-                            $detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out','tab'=>'pelanggan'] + request()->only('q')]);
-                        @endphp
-                        <tr role="row" class="outbound-order">
-                            <td role="cell"><a class="document-link" href="{{ $detail }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
-                            <td role="cell" class="outbound-customer">{{ $order->customer_name }}</td>
-                            <td role="cell" class="text-right"><span class="outbound-mobile-label">Teralokasi </span>{{ App\Support\Format::qty($order->available_to_ship) }} pcs</td>
-                            <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($inTransit ? 'Dikirim' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi'))"/>
-                                @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu penerimaan</span>@endif
-                            </td>
-                            <td role="cell">{{ $order->delivery_label }}</td>
-                            <td role="cell" class="text-right"><a class="btn btn-outline btn-sm" href="{{ $detail }}{{ ! $readyToShip && $inTransit ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip && auth()->user()->can('sales.ship') ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
+            @if($sub === 'riwayat')
+                <div class="table-wrap"><table class="wh-compact-table" role="table">
+                    <thead>
+                        <tr>
+                            <th>Dokumen &amp; pesanan</th>
+                            <th>Pelanggan &amp; penerima</th>
+                            <th>Produk &amp; jumlah</th>
+                            <th>Waktu selesai</th>
+                            <th>Petugas Gudang</th>
+                            <th class="text-right">Detail dokumen</th>
                         </tr>
-                    @empty
-                        <tr role="row"><td role="cell" colspan="6"><x-empty title="Tidak ada pesanan yang sesuai" :description="request()->filled('q') ? 'Periksa nomor pesanan atau nama pelanggan.' : 'Pesanan muncul setelah disahkan oleh Penjualan.'" icon="bag"/></td></tr>
-                    @endforelse
-                </tbody>
-            </table></div>
+                    </thead>
+                    <tbody>
+                        @forelse($outboundHistory as $shipment)
+                            @php
+                                $order = $shipment->order;
+                                $detail = route('orders.show', ['order' => $order, 'list' => ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'riwayat'] + request()->only('q')]);
+                                $shippedQty = (int) $shipment->lines->sum('quantity');
+                                $productNames = $shipment->lines->map(fn ($sl) => $sl->orderLine?->name)->filter()->unique()->join(', ');
+                                $proofUrl = $shipment->bukti_penerimaan_path
+                                    ? route('attachments.show', ['shipment-receipt-proof', $shipment->id, 'preview' => 1])
+                                    : ($shipment->bukti_keluar_path ? route('attachments.show', ['shipment-dispatch-proof', $shipment->id, 'preview' => 1]) : null);
+                            @endphp
+                            <tr>
+                                <td>
+                                    <a class="document-link" href="{{ $detail }}#penyerahan">{{ $shipment->number }}</a>
+                                    <span class="subtext">{{ $order->number }} · {{ $order->delivery_label }}</span>
+                                </td>
+                                <td>
+                                    <strong>{{ $order->customer_name }}</strong>
+                                    <span class="subtext">Diterima: {{ $shipment->diterima_oleh ?: $shipment->recipient }}</span>
+                                </td>
+                                <td>
+                                    <strong>{{ $productNames ?: $order->title }}</strong>
+                                    <span class="subtext tabular-nums">{{ App\Support\Format::qty($shippedQty) }} pcs</span>
+                                </td>
+                                <td>
+                                    {{ ($shipment->waktu_diterima ?? $shipment->waktu_kirim ?? $shipment->updated_at)->translatedFormat('d M Y H:i') }}
+                                    @if($shipment->waktu_kirim)
+                                        <span class="subtext">Keluar {{ $shipment->waktu_kirim->translatedFormat('d M H:i') }}</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    {{ $shipment->creator?->name ?? '—' }}
+                                    <div><x-badge :value="$order->status === 'completed' ? 'Selesai' : $shipment->label" :tone="$order->status === 'completed' ? 'green' : 'blue'"/></div>
+                                </td>
+                                <td class="text-right">
+                                    <div class="table-actions" style="justify-content:flex-end">
+                                        @if($proofUrl)
+                                            <a class="btn btn-outline btn-sm" href="{{ $proofUrl }}" target="_blank" rel="noopener">Lihat bukti</a>
+                                        @endif
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['delivery', $shipment->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Bukti' : 'Surat jalan' }}</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ $detail }}#penyerahan">Detail</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6"><x-empty title="Belum ada riwayat barang keluar" :description="request()->filled('q') ? 'Periksa nomor dokumen, nomor pesanan, atau nama pelanggan.' : 'Penyerahan pesanan yang telah selesai diterima pelanggan akan tampil di sini.'" icon="bag"/></td></tr>
+                        @endforelse
+                    </tbody>
+                </table></div>
+            @else
+                <div class="table-wrap"><table class="outbound-order-table" role="table">
+                    <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Tindakan</th></tr></thead>
+                    <tbody role="rowgroup">
+                        @forelse($orders as $order)
+                            @php
+                                $readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0;
+                                $inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt);
+                                $detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out','tab'=>'pelanggan'] + request()->only('q')]);
+                            @endphp
+                            <tr role="row" class="outbound-order">
+                                <td role="cell"><a class="document-link" href="{{ $detail }}#pengiriman">{{ $order->number }}</a><span class="subtext">{{ $order->lines->pluck('name')->join(', ') }}</span></td>
+                                <td role="cell" class="outbound-customer">{{ $order->customer_name }}</td>
+                                <td role="cell" class="text-right"><span class="outbound-mobile-label">Teralokasi </span>{{ App\Support\Format::qty($order->available_to_ship) }} pcs</td>
+                                <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($inTransit ? 'Dikirim' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi'))"/>
+                                    @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu penerimaan</span>@endif
+                                </td>
+                                <td role="cell">{{ $order->delivery_label }}</td>
+                                <td role="cell" class="text-right"><a class="btn btn-outline btn-sm" href="{{ $detail }}{{ ! $readyToShip && $inTransit ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip && auth()->user()->can('sales.ship') ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
+                            </tr>
+                        @empty
+                            <tr role="row"><td role="cell" colspan="6"><x-empty title="Tidak ada pesanan yang sesuai" :description="request()->filled('q') ? 'Periksa nomor pesanan atau nama pelanggan.' : 'Pesanan muncul setelah disahkan oleh Penjualan.'" icon="bag"/></td></tr>
+                        @endforelse
+                    </tbody>
+                </table></div>
+            @endif
         </section>
     @endif
 @endif

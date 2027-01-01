@@ -25,6 +25,15 @@ final class SampleDeliveryProof
         };
     }
 
+    private static function salesIssuerName(Order $order): string
+    {
+        $order->loadMissing('creator');
+
+        return $order->pickupAuthorization()?->data['issuer_name']
+            ?? $order->creator?->name
+            ?? 'Admin Penjualan';
+    }
+
     public static function forOrderDispatch(Order $order, string $recipient, ?string $courier, array $lines, string $officerName): string
     {
         $isDelivery = $order->delivery_method === 'delivery';
@@ -39,6 +48,7 @@ final class SampleDeliveryProof
                 ['Pelanggan / penerima', $recipient ?: $order->customer_name, 'blank'],
             ]
             : [
+                ['Admin Penjualan', self::salesIssuerName($order), 'signed'],
                 ['Petugas Gudang', $officerName, 'signed'],
                 ['Pelanggan / perwakilan', $recipient ?: $order->customer_name, 'signed'],
             ];
@@ -122,6 +132,7 @@ final class SampleDeliveryProof
                 ['Pelanggan / penerima', $actualReceiver ?: $shipment->recipient, 'signed'],
             ]
             : [
+                ['Admin Penjualan', self::salesIssuerName($order), 'signed'],
                 ['Petugas Gudang', $shipment->creator?->name ?? 'Petugas Gudang', 'signed'],
                 ['Pelanggan / perwakilan', $actualReceiver ?: $shipment->recipient, 'signed'],
             ];

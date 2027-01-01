@@ -93,12 +93,22 @@
         </tr></tbody>
     </table>
     <p>Kurir menyerahkan surat jalan yang telah ditandatangani ketiga pihak kepada Admin Penjualan untuk diunggah.</p>
+@elseif($document->order->delivery_method === 'pickup')
+    @php($pickupAuth = $document->order->pickupAuthorization())
+    <table class="delivery-signatures" aria-label="Tanda tangan penyerahan">
+        <thead><tr><th scope="col">Diterbitkan oleh</th><th scope="col">Diserahkan oleh</th><th scope="col">Diterima oleh</th></tr></thead>
+        <tbody><tr>
+            <td><strong>Admin Penjualan</strong><span class="signature-space"></span>Nama: {{ $pickupAuth?->data['issuer_name'] ?? $document->order->creator?->name ?? '__________________' }}@if($pickupAuth)<br><small>{{ $pickupAuth->created_at->format('d/m/Y H:i') }}</small>@endif</td>
+            <td><strong>Petugas Gudang</strong><span class="signature-space">@if($warehouseSig)<img src="{{ $warehouseSig }}" alt="Tanda tangan Petugas Gudang" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->creator?->name ?? '________________' }}@if($document->waktu_kirim)<br><small>{{ $document->waktu_kirim->format('d/m/Y H:i') }}</small>@endif</td>
+            <td><strong>Pelanggan atau perwakilan</strong><span class="signature-space">@if($receiverSig)<img src="{{ $receiverSig }}" alt="Tanda tangan penerima" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->diterima_oleh ?: '__________________' }}@if($document->dikonfirmasi_pada)<br><small>{{ $document->dikonfirmasi_pada->format('d/m/Y H:i') }}</small>@endif</td>
+        </tr></tbody>
+    </table>
 @else
     <table class="delivery-signatures" aria-label="Tanda tangan surat jalan">
         <thead><tr><th scope="col">Diserahkan oleh</th><th scope="col">Diterima oleh</th></tr></thead>
         <tbody><tr>
             <td><strong>Petugas Gudang</strong><span class="signature-space">@if($warehouseSig)<img src="{{ $warehouseSig }}" alt="Tanda tangan Petugas Gudang" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->creator?->name ?? '________________' }}@if($document->waktu_kirim)<br><small>{{ $document->waktu_kirim->format('d/m/Y H:i') }}</small>@endif</td>
-            <td><strong>{{ $document->order->delivery_method === 'pickup' ? 'Pelanggan atau perwakilan' : 'Pihak ekspedisi' }}</strong><span class="signature-space">@if($receiverSig)<img src="{{ $receiverSig }}" alt="Tanda tangan penerima" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->diterima_oleh ?: '__________________' }}@if($document->dikonfirmasi_pada)<br><small>{{ $document->dikonfirmasi_pada->format('d/m/Y H:i') }}</small>@endif</td>
+            <td><strong>Pihak ekspedisi</strong><span class="signature-space">@if($receiverSig)<img src="{{ $receiverSig }}" alt="Tanda tangan penerima" style="max-height:46px;max-width:160px;object-fit:contain">@endif</span>Nama: {{ $document->diterima_oleh ?: '__________________' }}@if($document->dikonfirmasi_pada)<br><small>{{ $document->dikonfirmasi_pada->format('d/m/Y H:i') }}</small>@endif</td>
         </tr></tbody>
     </table>
 @endif
