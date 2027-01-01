@@ -54,22 +54,15 @@ class SalesScheduleAccessTest extends TestCase
         return (string) Str::uuid();
     }
 
-    public function test_sales_has_read_only_schedule_access_without_mutations_while_production_can_manage(): void
+    public function test_sales_cannot_access_schedule_menu_or_endpoints_while_production_can(): void
     {
-        // Sales dashboard includes read-only Jadwal produksi sidebar link
+        // Sales dashboard has no Jadwal produksi sidebar link
         $this->actingAs($this->users['sales'])->get(route('dashboard'))
             ->assertOk()
-            ->assertSee(route('schedule.index'), false);
+            ->assertDontSee(route('schedule.index'), false);
 
-        // Sales can view schedule board read-only (no management controls or operator column), and cannot mutate
-        $this->get(route('schedule.index'))
-            ->assertOk()
-            ->assertSee('Minggu')
-            ->assertSee('Mode pantau estimasi (read-only)')
-            ->assertSee('beban produksi aktif')
-            ->assertDontSee('Tetapkan jadwal')
-            ->assertDontSee('dialog-capacity-settings', false)
-            ->assertDontSee('>Petugas<', false);
+        // Backend strictly forbids schedule index and mutations for Sales
+        $this->get(route('schedule.index'))->assertForbidden();
 
         $this->post(route('schedule.store'), [
             'operation_token' => $this->token(),
@@ -138,9 +131,8 @@ class SalesScheduleAccessTest extends TestCase
 
         $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom']))
             ->assertOk()
-            ->assertDontSee('Antrean aktif')
-            ->assertDontSee('Estimasi mulai')
-            ->assertDontSee('Estimasi selesai')
+            ->assertSee('Kapasitas produksi harian')
+            ->assertSee('1.000 / 1.000')
             ->assertDontSee('Pembatalan internal lama')
             ->assertDontSee('Operator Uji')
             ->assertDontSee('Slot rahasia internal');
@@ -189,8 +181,8 @@ class SalesScheduleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Jadwal produksi')
             ->assertSee('Jadwal produksi aktual berakhir')
-            ->assertSee('Lihat jadwal produksi')
-            ->assertSee(route('schedule.index', ['order' => $order->id]), false)
+            ->assertDontSee('Lihat jadwal produksi')
+            ->assertDontSee(route('schedule.index', ['order' => $order->id]), false)
             ->assertDontSee('Jadwal melebihi target');
     }
 

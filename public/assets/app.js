@@ -1433,6 +1433,45 @@ document.addEventListener('DOMContentLoaded', () => {
     balance.querySelector('[data-balance]').textContent = amount(bill - minimum);
   }
   orderForm?.addEventListener('input', calculate); orderForm?.addEventListener('change', calculate); calculate();
+  const salesCapCal = document.querySelector('[data-sales-cap-calendar]');
+  if (salesCapCal) {
+    const pages = Array.from(salesCapCal.querySelectorAll('[data-sales-cap-page]'));
+    const prevBtn = salesCapCal.querySelector('[data-sales-cap-prev]');
+    const nextBtn = salesCapCal.querySelector('[data-sales-cap-next]');
+    const rangeEl = salesCapCal.querySelector('[data-sales-cap-range]');
+    const dueDateEl = document.getElementById('due_date');
+    const dueWrap = dueDateEl?.closest('[data-order-date-field]');
+    let pageIdx = 0;
+
+    const showPage = idx => {
+      pageIdx = Math.max(0, Math.min(pages.length - 1, idx));
+      pages.forEach((p, i) => { p.hidden = i !== pageIdx; });
+      if (prevBtn) prevBtn.disabled = pageIdx === 0;
+      if (nextBtn) nextBtn.disabled = pageIdx >= pages.length - 1;
+      if (rangeEl && pages[pageIdx]) rangeEl.textContent = pages[pageIdx].dataset.rangeLabel || '';
+    };
+    prevBtn?.addEventListener('click', () => showPage(pageIdx - 1));
+    nextBtn?.addEventListener('click', () => showPage(pageIdx + 1));
+
+    const syncSelectedCapDay = () => {
+      const val = dueDateEl?.value || '';
+      salesCapCal.querySelectorAll('[data-sales-cap-date]').forEach(btn => {
+        btn.classList.toggle('is-selected', Boolean(val) && btn.dataset.salesCapDate === val);
+      });
+    };
+    salesCapCal.querySelectorAll('[data-sales-cap-date]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!dueDateEl || btn.disabled) return;
+        dueDateEl.value = btn.dataset.salesCapDate;
+        if (dueWrap) dueWrap.dataset.userEdited = '1';
+        syncSelectedCapDay();
+      });
+    });
+    dueDateEl?.addEventListener('input', syncSelectedCapDay);
+    dueDateEl?.addEventListener('change', syncSelectedCapDay);
+    showPage(0);
+    syncSelectedCapDay();
+  }
   document.querySelector('[data-customer-select]')?.addEventListener('change', e => {
     const field = document.querySelector('[name=address]'); if (field) field.value = e.target.selectedOptions[0]?.dataset.address || '';
   });

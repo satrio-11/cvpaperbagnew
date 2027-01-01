@@ -4135,6 +4135,136 @@ button.spk-cal-day:disabled:hover {
     padding: 20px 16px;
 }
 
+.sales-cap-box {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.sales-cap-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.sales-cap-head strong {
+    display: block;
+    font-size: .88rem;
+    color: var(--ink);
+    margin-bottom: 2px;
+}
+
+.sales-cap-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sales-cap-page {
+    display: grid;
+    gap: 8px;
+}
+
+.sales-cap-page[hidden] {
+    display: none;
+}
+
+.sales-cap-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.sales-cap-day {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    text-align: left;
+    font: inherit;
+    min-width: 0;
+    transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+
+.sales-cap-day:not(:disabled):hover {
+    border-color: var(--navy);
+    background: #f8fafc;
+}
+
+.sales-cap-day.is-selected {
+    border-color: var(--navy);
+    box-shadow: 0 0 0 2px rgba(24, 42, 66, .15);
+    background: #f8fafc;
+}
+
+.sales-cap-day.is-today {
+    border-color: #93c5fd;
+}
+
+.sales-cap-day.is-busy {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.sales-cap-day.is-full,
+.sales-cap-day.is-overtime {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.sales-cap-day.is-holiday,
+.sales-cap-day.is-past {
+    background: #f8fafc;
+    color: var(--muted);
+    cursor: default;
+}
+
+.sales-cap-day.is-past {
+    opacity: .6;
+}
+
+.sales-cap-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    font-size: .7rem;
+    color: var(--muted);
+}
+
+.sales-cap-num {
+    font-size: .95rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+}
+
+.sales-cap-foot {
+    font-size: .68rem;
+    color: var(--slate);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 720px) {
+    .sales-cap-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 460px) {
+    .sales-cap-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 .material-plan.is-request-only .material-select {
     width: 38%;
     min-width: 220px;

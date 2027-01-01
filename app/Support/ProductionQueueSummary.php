@@ -4,10 +4,72 @@ namespace App\Support;
 
 use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
+use App\Services\DailyCapacity;
 use Carbon\Carbon;
 
 class ProductionQueueSummary
 {
+    /**
+     * Aggregate-only daily capacity calendar for Sales estimation (no SPK/product/operator details).
+     *
+     * @return array{daily_capacity: int, weeks: array<int, array{label: string, days: array<int, array<string, mixed>>}>}
+     */
+    public static function capacityCalendar(int $weeks = 4): array
+    {
+        $resource = ScheduleResource::where('active', true)->orderBy('id')->first();
+        $dailyCap = $resource ? DailyCapacity::settings($resource)['daily_capacity'] : 2000;
+        $today = today();
+        $cursor = $today->copy()->startOfWeek(Carbon::MONDAY);
+        $resultWeeks = [];
+
+        for ($w = 0; $w < max(1, $weeks); $w++) {
+            $days = [];
+            $weekStart = $cursor->copy();
+            for ($d = 0; $d < 7; $d++) {
+                $day = $cursor->copy();
+                if ($resource) {
+                    $usage = DailyCapacity::dayUsage($resource, $day);
+                    $usedQty = (int) round($usage['used_load']);
+                    $cap = (int) $usage['daily_capacity'];
+                    $pct = min(100, (int) ($usage['pct'] ?? 0));
+                    $isWorking = (bool) $usage['is_working'];
+                    $tone = $usage['tone'];
+                } else {
+                    $usedQty = 0;
+                    $cap = $dailyCap;
+                    $pct = 0;
+                    $isWorking = ! $day->isSunday();
+                    $tone = $isWorking ? 'available' : 'holiday';
+                }
+
+                $days[] = [
+                    'date_string' => $day->toDateString(),
+                    'day_short' => DailyCapacity::WEEKDAY_LABELS[(int) $day->dayOfWeekIso] ?? $day->format('D'),
+                    'day_num' => $day->day,
+                    'month_short' => $day->copy()->locale('id')->translatedFormat('M'),
+                    'used_qty' => $usedQty,
+                    'daily_capacity' => $cap,
+                    'pct' => $pct,
+                    'is_working' => $isWorking,
+                    'is_past' => $day->lt($today),
+                    'is_today' => $day->isSameDay($today),
+                    'tone' => $tone,
+                ];
+                $cursor->addDay();
+            }
+
+            $resultWeeks[] = [
+                'label' => Format::dateRange($weekStart, $weekStart->copy()->addDays(6), true),
+                'days' => $days,
+            ];
+        }
+
+        return [
+            'daily_capacity' => $dailyCap,
+            'weeks' => $resultWeeks,
+        ];
+    }
+
     public static function current(?int $defaultLeadDays = 7): array
     {
         $today = today();

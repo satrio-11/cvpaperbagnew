@@ -202,7 +202,8 @@ class SalesController extends Controller
             'customTariff' => $customTariff, 'customPriceMinimum' => OrderPricing::minimum($customTariff),
             'shippingPolicy' => ShippingTerms::policy(),
             'designSamplesEnabled' => DesignReferenceSamples::enabled(),
-            'designSamples' => DesignReferenceSamples::enabled() ? DesignReferenceSamples::all() : []]);
+            'designSamples' => DesignReferenceSamples::enabled() ? DesignReferenceSamples::all() : [],
+            'capacityCalendar' => \App\Support\ProductionQueueSummary::capacityCalendar(4)]);
     }
 
     public function store(Request $r)

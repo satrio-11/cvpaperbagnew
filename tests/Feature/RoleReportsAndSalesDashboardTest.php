@@ -52,7 +52,7 @@ class RoleReportsAndSalesDashboardTest extends TestCase
             ->assertSee('Menunggu pembayaran')
             ->assertSee('Custom dalam produksi')
             ->assertSee('Siap diserahkan')
-            ->assertSee(route('schedule.index'), false)
+            ->assertDontSee(route('schedule.index'), false)
             ->assertDontSee(route('reports'), false);
 
         // Backend strictly forbids reports, print, and CSV export for Sales

@@ -461,7 +461,7 @@ class QcDocumentAndDashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Custom dalam produksi')
-            ->assertSee(route('schedule.index'));
+            ->assertDontSee(route('schedule.index'));
 
         // Production dashboard: capacity & filtered link consistency
         $this->actingAs($this->users['production'])
