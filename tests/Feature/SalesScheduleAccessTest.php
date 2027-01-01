@@ -121,10 +121,9 @@ class SalesScheduleAccessTest extends TestCase
 
         $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom']))
             ->assertOk()
-            ->assertSee('Antrean aktif')
-            ->assertSee('1 slot')
-            ->assertSee('Estimasi mulai')
-            ->assertSee('Estimasi selesai')
+            ->assertDontSee('Antrean aktif')
+            ->assertDontSee('Estimasi mulai')
+            ->assertDontSee('Estimasi selesai')
             ->assertDontSee('Pembatalan internal lama')
             ->assertDontSee('Operator Uji')
             ->assertDontSee('Slot rahasia internal');

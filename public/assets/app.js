@@ -1489,34 +1489,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const queueSummary = document.querySelector('[data-queue-summary]');
-  const dueDateInput = document.getElementById('due_date');
-  if (queueSummary && dueDateInput) {
-    const warnEl = queueSummary.querySelector('[data-queue-warning]');
-    const updateQueueWarning = () => {
-      if (!warnEl) return;
-      const isCustom = document.querySelector('input[name="type"]:checked')?.value === 'custom';
-      const val = dueDateInput.value;
-      const earliest = queueSummary.dataset.earliestStart;
-      const estFinish = queueSummary.dataset.estimatedFinish;
-      const isBusy = queueSummary.dataset.queueBusy === '1';
-      let msg = '';
-      if (isCustom && val) {
-        if (earliest && val < earliest) {
-          msg = 'Antrean produksi terisi hingga sebelum ' + queueSummary.dataset.earliestLabel + '; target yang dipilih berisiko mundur.';
-        } else if (isBusy && estFinish && val < estFinish) {
-          msg = 'Antrean produksi cukup padat; estimasi selesai awal sekitar ' + queueSummary.dataset.estimatedLabel + '.';
-        }
-      }
-      warnEl.textContent = msg;
-      warnEl.hidden = !msg;
-    };
-    dueDateInput.addEventListener('input', updateQueueWarning);
-    dueDateInput.addEventListener('change', updateQueueWarning);
-    document.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener('change', () => setTimeout(updateQueueWarning, 0)));
-    updateQueueWarning();
-  }
-
   document.querySelectorAll('[data-revise-custom-form]').forEach(form => {
     const grid = form.querySelector('[data-custom-spec-grid]');
     const matSel = form.querySelector('[data-spec-material]');

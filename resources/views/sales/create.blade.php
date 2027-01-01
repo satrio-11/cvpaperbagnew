@@ -180,31 +180,6 @@
         </div>
     </div>
 </section>
-@if(! empty($queueSummary))
-    <section class="form-panel" data-order-type="custom" data-queue-summary
-        data-earliest-start="{{ $queueSummary['earliest_start']->toDateString() }}"
-        data-earliest-label="{{ $queueSummary['earliest_start']->translatedFormat('d M Y') }}"
-        data-estimated-finish="{{ $queueSummary['estimated_finish']->toDateString() }}"
-        data-estimated-label="{{ $queueSummary['estimated_finish']->translatedFormat('d M Y') }}"
-        data-queue-busy="{{ $queueSummary['is_busy'] ? '1' : '0' }}"
-        aria-label="Ringkasan antrean produksi">
-        <div class="queue-summary-strip">
-            <div>
-                <span>Antrean aktif</span>
-                <strong>{{ $queueSummary['active_slots'] }} slot{{ $queueSummary['active_resources'] ? ' · '.$queueSummary['active_resources'].' lini' : '' }}</strong>
-            </div>
-            <div>
-                <span>Estimasi mulai</span>
-                <strong class="tabular-nums">{{ $queueSummary['earliest_start']->translatedFormat('d M Y') }}</strong>
-            </div>
-            <div>
-                <span>Estimasi selesai</span>
-                <strong class="tabular-nums">{{ $queueSummary['estimated_finish']->translatedFormat('d M Y') }}</strong>
-            </div>
-        </div>
-        <p class="inline-note queue-summary-warning" data-queue-warning hidden></p>
-    </section>
-@endif
 @include('sales.custom-design-references')
 <section class="form-panel"><x-field label="Catatan pesanan" name="notes" type="textarea" placeholder="Instruksi atau catatan tambahan (opsional)"/></section></div>
 <aside class="form-panel summary-card"><h2>Ringkasan tagihan</h2>
