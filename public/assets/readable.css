@@ -6647,3 +6647,103 @@ a.summary-kpi.schedule-kpi.is-active {
         font-size: 1.65rem;
     }
 }
+
+/* Pesan kosong di dalam tabel selalu muat di kotaknya. */
+.main-content td[colspan] {
+    white-space: normal;
+}
+
+/* Ponsel: daftar SPK menjadi kartu, filter rata, dan tombol tampilan sejajar. */
+@media (max-width: 760px) {
+    .spk-list-table,
+    .spk-list-table tbody {
+        display: block;
+        min-width: 0;
+    }
+
+    .spk-list-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .spk-list-table tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 10px 14px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .spk-list-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .spk-list-table tbody td:nth-child(n) {
+        width: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    .spk-list-table td:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .spk-list-table td:nth-child(3),
+    .spk-list-table td:last-child:not(:first-child) {
+        text-align: right;
+    }
+
+    .spk-list-table a.schedule-product-name {
+        white-space: normal;
+    }
+
+    .spk-mat-table {
+        min-width: 800px;
+    }
+
+    .inv-view-toggle {
+        margin: 6px 14px 10px;
+    }
+}
+
+@media (max-width: 560px) {
+    .toolbar .filters select {
+        flex: 1 1 calc(50% - 8px);
+        min-width: 0;
+        max-width: none;
+    }
+}
+
+/* Ponsel: tujuh hari muat selebar layar; rincian muncul saat tanggal dipilih. */
+@media (max-width: 560px) {
+    :is(.week-strip-panel, .spk-calendar-section) :is(.month-weekdays, .month-cal-grid) {
+        min-width: 0;
+        gap: 4px;
+    }
+
+    :is(.week-strip-panel, .spk-calendar-section) .month-weekdays span {
+        padding-left: 0;
+        text-align: center;
+    }
+
+    :is(.week-strip-panel, .spk-calendar-section) .month-day-cell {
+        min-height: 52px;
+        padding: 6px 2px;
+        justify-content: flex-start;
+        text-align: center;
+    }
+
+    :is(.week-strip-panel, .spk-calendar-section) .month-day-cell .week-day-top {
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+    }
+
+    :is(.week-strip-panel, .spk-calendar-section) .month-day-cell :is(.month-cap-text, .week-today-dot) {
+        display: none;
+    }
+}

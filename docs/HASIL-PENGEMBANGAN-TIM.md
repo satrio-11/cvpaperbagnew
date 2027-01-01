@@ -176,4 +176,5 @@ Bagian ini mencatat progres lanjutan yang sudah selesai dikerjakan dan diverifik
 - **Kartu dan judul seragam**: kartu angka, judul panel, tombol judul halaman, dan breadcrumb (Penjualan, Produksi, Gudang) memakai pola yang sama. Gaya bersama ada di akhir `public/assets/readable.css`.
 - **Istilah dan tab seragam**: judul kolom tombol selalu "Aksi"; judul nomor pesanan seukuran nomor SPK dan PO; tab detail SPK memakai garis bawah seperti tab pesanan.
 - **Persediaan lebih ringkas**: batas minimum atau target yang belum diatur tampil sebagai "—", tanpa keterangan berulang di tiap kartu.
+- **Tampilan ponsel**: daftar SPK dan jadwal tampil sebagai kartu sehingga produk dan tanggal tidak bertumpuk; filter daftar tersusun rata.
 - Tidak ada perubahan migrasi, rute, hak akses, atau alur transaksi.
