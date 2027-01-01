@@ -10,63 +10,76 @@ use Carbon\Carbon;
 class ProductionQueueSummary
 {
     /**
-     * Aggregate-only daily capacity calendar for Sales estimation (no SPK/product/operator details).
+     * Aggregate-only month calendar grid for Sales estimation (no SPK/product/operator details).
      *
-     * @return array{daily_capacity: int, weeks: array<int, array{label: string, days: array<int, array<string, mixed>>}>}
+     * @return array{daily_capacity: int, months: array<int, array{month: string, month_label: string, days: array<int, array<string, mixed>>}>}
      */
-    public static function capacityCalendar(int $weeks = 4): array
+    public static function capacityMonths(int $months = 3): array
     {
         $resource = ScheduleResource::where('active', true)->orderBy('id')->first();
         $dailyCap = $resource ? DailyCapacity::settings($resource)['daily_capacity'] : 2000;
         $today = today();
-        $cursor = $today->copy()->startOfWeek(Carbon::MONDAY);
-        $resultWeeks = [];
+        $anchor = $today->copy()->startOfMonth();
+        $resultMonths = [];
 
-        for ($w = 0; $w < max(1, $weeks); $w++) {
-            $days = [];
-            $weekStart = $cursor->copy();
-            for ($d = 0; $d < 7; $d++) {
-                $day = $cursor->copy();
-                if ($resource) {
-                    $usage = DailyCapacity::dayUsage($resource, $day);
-                    $usedQty = (int) round($usage['used_load']);
-                    $cap = (int) $usage['daily_capacity'];
-                    $pct = min(100, (int) ($usage['pct'] ?? 0));
-                    $isWorking = (bool) $usage['is_working'];
-                    $tone = $usage['tone'];
-                } else {
-                    $usedQty = 0;
-                    $cap = $dailyCap;
-                    $pct = 0;
-                    $isWorking = ! $day->isSunday();
-                    $tone = $isWorking ? 'available' : 'holiday';
+        for ($m = 0; $m < max(1, $months); $m++) {
+            if ($resource) {
+                $grid = DailyCapacity::monthGrid($resource, $anchor);
+                $days = array_map(fn ($d) => [
+                    'date_string' => $d['date_string'],
+                    'day_num' => $d['day_num'],
+                    'month_short' => $d['month_short'],
+                    'day_short' => $d['day_short'],
+                    'in_month' => $d['in_month'],
+                    'is_today' => $d['is_today'],
+                    'is_past' => $d['is_past'],
+                    'is_working' => $d['is_working'],
+                    'used_qty' => $d['used_qty'],
+                    'daily_capacity' => $d['daily_capacity'],
+                    'pct' => $d['pct'],
+                    'tone' => $d['tone'],
+                    'selectable' => ! $d['is_past'] && $d['is_working'],
+                ], $grid['days']);
+                $monthLabel = $grid['month_label'];
+            } else {
+                $gridStart = $anchor->copy()->startOfMonth()->startOfWeek(Carbon::MONDAY);
+                $gridEnd = $anchor->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
+                $days = [];
+                $cursor = $gridStart->copy();
+                while ($cursor->lte($gridEnd)) {
+                    $isPast = $cursor->lt($today);
+                    $isWorking = ! $cursor->isSunday();
+                    $days[] = [
+                        'date_string' => $cursor->toDateString(),
+                        'day_num' => $cursor->day,
+                        'month_short' => $cursor->copy()->locale('id')->translatedFormat('M'),
+                        'day_short' => DailyCapacity::WEEKDAY_LABELS[(int) $cursor->dayOfWeekIso] ?? $cursor->format('D'),
+                        'in_month' => $cursor->month === $anchor->month,
+                        'is_today' => $cursor->isSameDay($today),
+                        'is_past' => $isPast,
+                        'is_working' => $isWorking,
+                        'used_qty' => 0,
+                        'daily_capacity' => $dailyCap,
+                        'pct' => 0,
+                        'tone' => $isWorking ? 'available' : 'holiday',
+                        'selectable' => ! $isPast && $isWorking,
+                    ];
+                    $cursor->addDay();
                 }
-
-                $days[] = [
-                    'date_string' => $day->toDateString(),
-                    'day_short' => DailyCapacity::WEEKDAY_LABELS[(int) $day->dayOfWeekIso] ?? $day->format('D'),
-                    'day_num' => $day->day,
-                    'month_short' => $day->copy()->locale('id')->translatedFormat('M'),
-                    'used_qty' => $usedQty,
-                    'daily_capacity' => $cap,
-                    'pct' => $pct,
-                    'is_working' => $isWorking,
-                    'is_past' => $day->lt($today),
-                    'is_today' => $day->isSameDay($today),
-                    'tone' => $tone,
-                ];
-                $cursor->addDay();
+                $monthLabel = ucfirst($anchor->copy()->locale('id')->translatedFormat('F Y'));
             }
 
-            $resultWeeks[] = [
-                'label' => Format::dateRange($weekStart, $weekStart->copy()->addDays(6), true),
+            $resultMonths[] = [
+                'month' => $anchor->format('Y-m'),
+                'month_label' => $monthLabel,
                 'days' => $days,
             ];
+            $anchor->addMonth();
         }
 
         return [
             'daily_capacity' => $dailyCap,
-            'weeks' => $resultWeeks,
+            'months' => $resultMonths,
         ];
     }
 

@@ -124,10 +124,37 @@ class Order extends Record
         return ShippingTerms::METHODS[$this->delivery_method] ?? $this->delivery_method;
     }
 
+    public function confirmedProductionSlot(): ?ScheduleSlot
+    {
+        if ($this->type !== 'custom') {
+            return null;
+        }
+
+        return ScheduleSlot::query()
+            ->where('status', 'confirmed')
+            ->where(function ($q) {
+                $q->where(fn ($sub) => $sub->where('order_id', $this->id)->where('order_version', $this->version))
+                    ->orWhereIn('production_request_id', ProductionRequest::query()
+                        ->whereIn('order_line_id', $this->lines()->select('id'))
+                        ->select('id'));
+            })
+            ->latest('id')
+            ->first();
+    }
+
+    public function effectiveDueDate(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->type === 'custom') {
+            return $this->confirmedProductionSlot()?->end_date ?? $this->due_date;
+        }
+
+        return $this->due_date;
+    }
+
     public function getDateLabelAttribute(): string
     {
         if ($this->type === 'custom') {
-            return 'Target selesai';
+            return $this->confirmedProductionSlot() ? 'Jadwal selesai pasti' : 'Estimasi selesai';
         }
 
         return match ($this->delivery_method) {

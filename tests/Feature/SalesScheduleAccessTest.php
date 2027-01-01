@@ -131,8 +131,9 @@ class SalesScheduleAccessTest extends TestCase
 
         $this->actingAs($this->users['sales'])->get(route('orders.create', ['type' => 'custom']))
             ->assertOk()
-            ->assertSee('Lihat kapasitas tanggal')
-            ->assertSee('Kapasitas produksi harian')
+            ->assertSee('Pilih estimasi target selesai')
+            ->assertSee('data-sales-cal-trigger', false)
+            ->assertDontSee('Lihat kapasitas tanggal')
             ->assertSee('1.000 / 1.000')
             ->assertDontSee('Pembatalan internal lama')
             ->assertDontSee('Operator Uji')
@@ -164,27 +165,45 @@ class SalesScheduleAccessTest extends TestCase
         ], $this->token());
         $order = Order::findOrFail($id);
 
-        // Create actual confirmed slot ending AFTER the order target date (+5 > +3)
-        ScheduleSlot::create([
+        // Before Kepala Produksi sets a schedule, detail & nota show the initial estimate clearly
+        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Estimasi selesai')
+            ->assertSee('Menunggu kepastian Kepala Produksi');
+        $this->actingAs($this->users['sales'])->get(route('documents.show', ['quotation', $order]))
+            ->assertOk()
+            ->assertSee('Estimasi selesai: '.$order->due_date->format('d/m/Y'))
+            ->assertSee('estimasi awal; jadwal pasti oleh Produksi');
+
+        // Create actual confirmed slot via Scheduling service ending AFTER Sales' initial estimate (+5 > +3)
+        $this->resource->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
+        $scheduling = new \App\Services\Scheduling($this->users['production']);
+        $scheduling->propose([
             'schedule_resource_id' => $this->resource->id,
             'order_id' => $order->id,
-            'order_version' => $order->version,
-            'start_date' => today()->addDay(),
-            'end_date' => today()->addDays(5),
-            'material_due_date' => today()->addDay(),
-            'status' => 'confirmed',
-            'created_by' => $this->users['production']->id,
-            'confirmed_by' => $this->users['production']->id,
+            'start_date' => today()->addDays(5)->toDateString(),
+            'end_date' => today()->addDays(6)->toDateString(),
+            'material_due_date' => today()->addDays(4)->toDateString(),
             'reason' => 'Jadwal melebihi target',
-        ]);
+        ], $this->token());
+
+        $confirmedEnd = ScheduleSlot::where('order_id', $order->id)->where('status', 'confirmed')->value('end_date');
+        $confirmedCarbon = \Carbon\Carbon::parse($confirmedEnd);
 
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))
             ->assertOk()
             ->assertSee('Jadwal produksi')
+            ->assertSee('Jadwal selesai pasti')
+            ->assertSee($confirmedCarbon->translatedFormat('d M Y'))
+            ->assertSee('Estimasi awal:')
             ->assertSee('Jadwal produksi aktual berakhir')
             ->assertDontSee('Lihat jadwal produksi')
             ->assertDontSee(route('schedule.index', ['order' => $order->id]), false)
             ->assertDontSee('Jadwal melebihi target');
+
+        $this->actingAs($this->users['sales'])->get(route('documents.show', ['quotation', $order]))
+            ->assertOk()
+            ->assertSee('Jadwal selesai pasti: '.$confirmedCarbon->format('d/m/Y'));
     }
 
     public function test_production_sees_late_po_and_material_shortage_alerts_without_raw_stock_numbers(): void

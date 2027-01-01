@@ -1284,31 +1284,42 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     picker.addEventListener('close', () => productTrigger?.focus());
   }
+  const formatIdDate = iso => {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'Pilih estimasi tanggal selesai';
+    const [y, m, d] = iso.split('-');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${d} ${months[Number(m) - 1] || m} ${y}`;
+  };
   function syncOrderDateField(form, fixedType = null) {
     const wrap = form.querySelector('[data-order-date-field]');
     if (!wrap) return;
-    const input = wrap.querySelector('[name="due_date"]');
+    const nativeInput = wrap.querySelector('[data-order-date-native]') || wrap.querySelector('[name="due_date"]');
+    const calInput = wrap.querySelector('[data-sales-cal-input]');
+    const calTrigger = wrap.querySelector('[data-sales-cal-trigger]');
+    const calLabel = wrap.querySelector('[data-sales-cal-label]');
+    const fieldLabelEl = wrap.querySelector('[data-date-field-label]');
     const labelEl = wrap.querySelector('[data-date-label]');
     const reqEl = wrap.querySelector('[data-date-required]');
     const hintEl = wrap.querySelector('[data-date-hint]');
-    if (!input) return;
+    if (!nativeInput) return;
 
     const type = fixedType || wrap.dataset.fixedType || form.querySelector('[name=type]:checked')?.value || 'ready';
     const method = form.querySelector('[name=delivery_method]')?.value || 'pickup';
     const mode = type === 'custom' ? 'custom' : (method === 'delivery' ? 'delivery' : 'pickup');
-    const prevMode = input.dataset.lastMode || '';
+    const useCustomPicker = mode === 'custom' && Boolean(calInput && calTrigger);
+    const prevMode = wrap.dataset.lastMode || '';
 
-    if (!input.dataset.dateListenerBound) {
-      input.dataset.dateListenerBound = '1';
-      input.addEventListener('input', () => { wrap.dataset.userEdited = '1'; });
-      input.addEventListener('change', () => { wrap.dataset.userEdited = '1'; });
+    if (!nativeInput.dataset.dateListenerBound) {
+      nativeInput.dataset.dateListenerBound = '1';
+      nativeInput.addEventListener('input', () => { wrap.dataset.userEdited = '1'; });
+      nativeInput.addEventListener('change', () => { wrap.dataset.userEdited = '1'; });
     }
 
     const meta = {
       custom: {
-        label: 'Target selesai',
+        label: 'Estimasi target selesai',
         required: true,
-        hint: 'Estimasi H+7 · jadwal oleh Produksi.',
+        hint: 'Estimasi awal H+7; jadwal pasti menunggu Kepala Produksi dan diperbarui pada pesanan & nota.',
         defaultVal: wrap.dataset.defaultCustom || '',
       },
       delivery: {
@@ -1327,18 +1338,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (labelEl) labelEl.textContent = meta.label;
     if (reqEl) reqEl.hidden = !meta.required;
-    input.required = meta.required;
     if (hintEl) hintEl.textContent = meta.hint;
+
+    const activeInput = useCustomPicker ? calInput : nativeInput;
+    const inactiveInput = useCustomPicker ? nativeInput : calInput;
+
+    if (inactiveInput) {
+      if (!inactiveInput.value && activeInput.value) inactiveInput.value = activeInput.value;
+      inactiveInput.disabled = true;
+      inactiveInput.required = false;
+    }
+    activeInput.disabled = false;
+    activeInput.required = !useCustomPicker && meta.required;
+    nativeInput.hidden = useCustomPicker;
+    if (calTrigger) calTrigger.hidden = !useCustomPicker;
+    if (fieldLabelEl && fieldLabelEl.dataset.baseId) {
+      fieldLabelEl.htmlFor = useCustomPicker ? `${fieldLabelEl.dataset.baseId}-trigger` : fieldLabelEl.dataset.baseId;
+    }
 
     if (prevMode !== mode) {
       const userEdited = wrap.dataset.userEdited === '1';
       if (mode === 'pickup') {
-        if (!userEdited) input.value = '';
-      } else if (!input.value || !userEdited) {
-        input.value = meta.defaultVal;
+        if (!userEdited) activeInput.value = '';
+      } else if (!activeInput.value || !userEdited) {
+        activeInput.value = meta.defaultVal;
         wrap.dataset.userEdited = '0';
       }
-      input.dataset.lastMode = mode;
+      wrap.dataset.lastMode = mode;
+    }
+
+    if (calLabel && calInput) {
+      calLabel.textContent = formatIdDate(calInput.value);
     }
   }
   function updateShipping(form, subtotal) {
@@ -1435,42 +1465,49 @@ document.addEventListener('DOMContentLoaded', () => {
   orderForm?.addEventListener('input', calculate); orderForm?.addEventListener('change', calculate); calculate();
   const salesCapCal = document.querySelector('[data-sales-cap-calendar]');
   if (salesCapCal) {
-    const pages = Array.from(salesCapCal.querySelectorAll('[data-sales-cap-page]'));
+    const months = Array.from(salesCapCal.querySelectorAll('[data-sales-cap-month]'));
     const prevBtn = salesCapCal.querySelector('[data-sales-cap-prev]');
     const nextBtn = salesCapCal.querySelector('[data-sales-cap-next]');
-    const rangeEl = salesCapCal.querySelector('[data-sales-cap-range]');
-    const dueDateEl = document.getElementById('due_date');
-    const dueWrap = dueDateEl?.closest('[data-order-date-field]');
-    let pageIdx = 0;
+    const monthLabelEl = salesCapCal.querySelector('[data-sales-cap-month-label]');
+    const calInput = document.querySelector('[data-sales-cal-input]');
+    const calTrigger = document.querySelector('[data-sales-cal-trigger]');
+    const calLabel = document.querySelector('[data-sales-cal-label]');
+    const dueWrap = calInput?.closest('[data-order-date-field]');
+    let monthIdx = 0;
 
-    const showPage = idx => {
-      pageIdx = Math.max(0, Math.min(pages.length - 1, idx));
-      pages.forEach((p, i) => { p.hidden = i !== pageIdx; });
-      if (prevBtn) prevBtn.disabled = pageIdx === 0;
-      if (nextBtn) nextBtn.disabled = pageIdx >= pages.length - 1;
-      if (rangeEl && pages[pageIdx]) rangeEl.textContent = pages[pageIdx].dataset.rangeLabel || '';
+    const showMonth = idx => {
+      monthIdx = Math.max(0, Math.min(months.length - 1, idx));
+      months.forEach((m, i) => { m.hidden = i !== monthIdx; });
+      if (prevBtn) prevBtn.disabled = monthIdx === 0;
+      if (nextBtn) nextBtn.disabled = monthIdx >= months.length - 1;
+      if (monthLabelEl && months[monthIdx]) monthLabelEl.textContent = months[monthIdx].dataset.monthLabel || '';
     };
-    prevBtn?.addEventListener('click', () => showPage(pageIdx - 1));
-    nextBtn?.addEventListener('click', () => showPage(pageIdx + 1));
+    prevBtn?.addEventListener('click', () => showMonth(monthIdx - 1));
+    nextBtn?.addEventListener('click', () => showMonth(monthIdx + 1));
 
     const syncSelectedCapDay = () => {
-      const val = dueDateEl?.value || '';
+      const val = calInput?.value || '';
       salesCapCal.querySelectorAll('[data-sales-cap-date]').forEach(btn => {
         btn.classList.toggle('is-selected', Boolean(val) && btn.dataset.salesCapDate === val);
       });
     };
     salesCapCal.querySelectorAll('[data-sales-cap-date]').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (!dueDateEl || btn.disabled) return;
-        dueDateEl.value = btn.dataset.salesCapDate;
+        if (!calInput || btn.disabled) return;
+        calInput.value = btn.dataset.salesCapDate;
+        if (calLabel) calLabel.textContent = formatIdDate(calInput.value);
         if (dueWrap) dueWrap.dataset.userEdited = '1';
         syncSelectedCapDay();
         salesCapCal.closest('dialog')?.close();
       });
     });
-    dueDateEl?.addEventListener('input', syncSelectedCapDay);
-    dueDateEl?.addEventListener('change', syncSelectedCapDay);
-    showPage(0);
+    calTrigger?.addEventListener('click', () => {
+      const val = calInput?.value || '';
+      const targetIdx = months.findIndex(m => Boolean(val) && m.querySelector(`[data-sales-cap-date="${val}"]:not(.is-outside)`));
+      showMonth(targetIdx >= 0 ? targetIdx : 0);
+      syncSelectedCapDay();
+    });
+    showMonth(0);
     syncSelectedCapDay();
   }
   document.querySelector('[data-customer-select]')?.addEventListener('change', e => {

@@ -6,10 +6,12 @@
 @if(in_array($kind,['quotation','invoice']))
 @php
     $docRestockEst = $document->waiting_stock ? $document->restockEstimate() : null;
+    $docSlot = $document->type === 'custom' ? $document->confirmedProductionSlot() : null;
+    $docDueDate = $docSlot?->end_date ?? $document->due_date;
     $docDateText = $docRestockEst
         ? 'Estimasi tersedia: '.$docRestockEst['date']->format('d/m/Y')
-        : ($document->due_date
-            ? $document->date_label.': '.$document->due_date->format('d/m/Y')
+        : ($docDueDate
+            ? $document->date_label.': '.$docDueDate->format('d/m/Y').($document->type === 'custom' && ! $docSlot ? ' (estimasi awal; jadwal pasti oleh Produksi)' : '')
             : ($document->waiting_stock ? 'Estimasi tersedia: Menunggu jadwal produksi' : $document->date_label.': Belum ditentukan'));
 @endphp
 <div class="meta"><div><span class="label">Kepada pelanggan</span><strong>{{ $document->customer_name }}</strong><span class="muted">{{ $document->address }}</span></div><div><span class="label">Informasi pesanan</span><strong>{{ $document->type==='custom' ? 'Custom' : 'Ready Stock' }} · Versi {{ $document->version }}</strong><span class="muted">Tanggal: {{ $document->created_at->format('d/m/Y') }}<br>{{ $docDateText }}<br>Status pembayaran: {{ $document->payment_label }}</span></div></div><strong>{{ $document->title }}</strong><table><thead><tr><th>Produk / spesifikasi</th><th class="right">Jumlah</th><th class="right">Harga satuan</th><th class="right">Subtotal</th></tr></thead><tbody>
@@ -57,7 +59,8 @@
         @if($document->order->delivery_method !== 'pickup')<span class="muted">Penerima tujuan: {{ $document->recipient }}<br>{{ $document->order->address }}</span>@endif
     </div>
     <div><span class="label">Nomor pesanan</span><strong>{{ $document->order->number }}</strong><span class="muted">{{ $document->order->delivery_label }}
-        @if($document->order->due_date)<br>{{ $document->order->date_label }}: {{ $document->order->due_date->format('d/m/Y') }}@endif<br>
+        @php $deliveryDue = $document->order->effectiveDueDate(); @endphp
+        @if($deliveryDue)<br>{{ $document->order->date_label }}: {{ $deliveryDue->format('d/m/Y') }}@endif<br>
         @if($document->exists)
             {{ $document->label }} · Keluar {{ ($document->waktu_kirim ?? $document->created_at)->format('d/m/Y H:i') }}
         @else

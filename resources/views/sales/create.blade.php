@@ -32,7 +32,7 @@
         'defaultDelivery' => $dateDefaultDelivery,
         'userEdited' => $dateUserEdited,
         'hint' => 'Wajib diisi sesuai pilihan pelanggan.',
-        'hasCapacityModal' => ! empty($capacityCalendar['weeks']),
+        'hasCapacityModal' => ! empty($capacityMonths['months']),
         'error' => $dateInvalid ? $dateError : null,
     ])->render();
 @endphp
@@ -195,64 +195,49 @@
 <div class="summary-row" data-balance-row hidden><span>Pelunasan setelah DP minimum</span><strong data-balance>Rp0</strong></div>
 <div class="summary-hint">Catat dana yang diterima dan sahkan pesanan pada halaman detail.</div><button class="btn btn-primary btn-block" type="submit" data-testid="pesanan-simpan">Simpan pesanan <x-icon name="arrow"/></button><a class="btn btn-outline btn-block" href="{{ route('orders.index') }}" style="margin-top:10px">Kembali</a></aside></div></form>
 @include('sales.ready-product-picker')
-@if(! empty($capacityCalendar['weeks']))
-    <x-dialog id="dialog-sales-capacity" title="Kapasitas produksi harian" class="dialog-wide">
-        @php
-            $calPages = array_chunk($capacityCalendar['weeks'], 2);
-        @endphp
-        <div class="sales-cap-box in-dialog" data-sales-cap-calendar>
-            <div class="sales-cap-head">
+@if(! empty($capacityMonths['months']))
+    <x-dialog id="dialog-sales-capacity" title="Pilih estimasi target selesai" class="dialog-wide spk-cal-dialog">
+        <div class="spk-cal-wrap" data-sales-cap-calendar>
+            <div class="week-strip-header">
                 <div>
-                    <span class="subtext">Beban terpakai / maks. {{ number_format($capacityCalendar['daily_capacity'], 0, ',', '.') }} pcs per hari · klik tanggal kerja untuk mengisi Target selesai.</span>
+                    <h3 class="spk-cal-month" data-sales-cap-month-label>{{ $capacityMonths['months'][0]['month_label'] }}</h3>
+                    <span class="subtext">Maks. {{ number_format($capacityMonths['daily_capacity'], 0, ',', '.') }} pcs/hari · hanya estimasi awal, jadwal pasti ditetapkan Kepala Produksi.</span>
                 </div>
-                @if(count($calPages) > 1)
-                    <div class="sales-cap-nav" role="group" aria-label="Navigasi minggu kapasitas">
-                        <button type="button" class="btn btn-outline btn-sm" data-sales-cap-prev disabled aria-label="2 minggu sebelumnya">‹</button>
-                        <span class="subtext" data-sales-cap-range>{{ $calPages[0][0]['days'][0]['day_num'].' '.$calPages[0][0]['days'][0]['month_short'] }} – {{ end($calPages[0][count($calPages[0]) - 1]['days'])['day_num'].' '.end($calPages[0][count($calPages[0]) - 1]['days'])['month_short'] }}</span>
-                        <button type="button" class="btn btn-outline btn-sm" data-sales-cap-next aria-label="2 minggu berikutnya">›</button>
+                @if(count($capacityMonths['months']) > 1)
+                    <div class="week-strip-nav">
+                        <button type="button" class="btn btn-outline btn-sm" data-sales-cap-prev disabled aria-label="Bulan sebelumnya">‹</button>
+                        <button type="button" class="btn btn-outline btn-sm" data-sales-cap-next aria-label="Bulan berikutnya">›</button>
                     </div>
                 @endif
             </div>
-            @foreach($calPages as $pageIdx => $weeksChunk)
-                @php
-                    $firstDay = $weeksChunk[0]['days'][0];
-                    $lastWeekDays = $weeksChunk[count($weeksChunk) - 1]['days'];
-                    $lastDay = $lastWeekDays[count($lastWeekDays) - 1];
-                    $pageRange = $firstDay['day_num'].' '.$firstDay['month_short'].' – '.$lastDay['day_num'].' '.$lastDay['month_short'];
-                @endphp
-                <div class="sales-cap-page" data-sales-cap-page="{{ $pageIdx }}" data-range-label="{{ $pageRange }}" @if($pageIdx > 0) hidden @endif>
-                    @foreach($weeksChunk as $week)
-                        <div class="sales-cap-grid">
-                            @foreach($week['days'] as $day)
-                                @php
-                                    $disabledDay = ! $day['is_working'] || $day['is_past'];
-                                @endphp
-                                <button type="button"
-                                    class="sales-cap-day is-{{ $day['tone'] }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['is_past'] ? 'is-past' : '' }}"
-                                    data-sales-cap-date="{{ $day['date_string'] }}"
-                                    @if($disabledDay) disabled @endif
-                                    title="{{ $day['is_working'] ? $day['day_short'].', '.$day['day_num'].' '.$day['month_short'].': '.number_format($day['used_qty'], 0, ',', '.').' / '.number_format($day['daily_capacity'], 0, ',', '.').' pcs' : 'Libur' }}">
-                                    <div class="sales-cap-top">
-                                        <span>{{ $day['day_short'] }}</span>
-                                        @if($day['is_today'])
-                                            <span class="week-today-dot">Hari ini</span>
-                                        @else
-                                            <small>{{ $day['month_short'] }}</small>
-                                        @endif
-                                    </div>
-                                    <strong class="sales-cap-num">{{ $day['day_num'] }}</strong>
-                                    @if(! $day['is_working'])
-                                        <span class="sales-cap-foot">Libur</span>
-                                    @else
-                                        <div class="week-cap-bar" aria-hidden="true">
-                                            <span class="week-cap-fill is-{{ $day['tone'] }}" style="width:{{ $day['pct'] }}%"></span>
-                                        </div>
-                                        <span class="sales-cap-foot tabular-nums">{{ number_format($day['used_qty'], 0, ',', '.') }} / {{ number_format($day['daily_capacity'], 0, ',', '.') }}</span>
+            @foreach($capacityMonths['months'] as $mIdx => $month)
+                <div class="sales-cap-month" data-sales-cap-month="{{ $mIdx }}" data-month-label="{{ $month['month_label'] }}" @if($mIdx > 0) hidden @endif>
+                    <div class="month-weekdays" aria-hidden="true">
+                        @foreach(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $wd)
+                            <span>{{ $wd }}</span>
+                        @endforeach
+                    </div>
+                    <div class="month-cal-grid">
+                        @foreach($month['days'] as $day)
+                            <button type="button"
+                                class="month-day-cell spk-cal-day is-{{ $day['tone'] }} {{ ! $day['in_month'] ? 'is-outside' : '' }} {{ $day['is_today'] ? 'is-today' : '' }}"
+                                data-sales-cap-date="{{ $day['date_string'] }}"
+                                @disabled(! $day['selectable'])
+                                title="{{ $day['is_working'] ? $day['day_short'].', '.$day['day_num'].' '.$day['month_short'].': '.number_format($day['used_qty'], 0, ',', '.').' / '.number_format($day['daily_capacity'], 0, ',', '.').' pcs' : 'Libur' }}">
+                                <div class="week-day-top">
+                                    <span class="month-day-num">{{ $day['day_num'] }}</span>
+                                    @if($day['is_today'])
+                                        <span class="week-today-dot">Hari ini</span>
                                     @endif
-                                </button>
-                            @endforeach
-                        </div>
-                    @endforeach
+                                </div>
+                                @if(! $day['is_working'])
+                                    <span class="month-cap-text is-holiday">Libur</span>
+                                @else
+                                    <strong class="month-cap-text tabular-nums">{{ number_format($day['used_qty'], 0, ',', '.') }} / {{ number_format($day['daily_capacity'], 0, ',', '.') }}</strong>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
             @endforeach
             <div class="cap-legend" aria-label="Keterangan warna kapasitas">
@@ -260,7 +245,7 @@
                 <span><i class="cap-dot is-busy"></i>Padat ≥80%</span>
                 <span><i class="cap-dot is-full"></i>Penuh</span>
                 <span><i class="cap-dot is-overtime"></i>Lembur</span>
-                <span><i class="cap-dot is-holiday"></i>Libur</span>
+                <span><i class="cap-dot is-holiday"></i>Libur / Lewat</span>
             </div>
         </div>
     </x-dialog>

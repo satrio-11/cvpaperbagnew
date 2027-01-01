@@ -47,8 +47,9 @@
 @forelse($orders as $order)
 @php
     $restockEst = $order->waiting_stock ? $order->restockEstimate() : null;
-    $displayDate = $restockEst ? $restockEst['date'] : $order->due_date;
-    $dueAlert = $order->waiting_stock ? null : App\Support\DeadlineAlert::forDate($order->due_date, in_array($order->status, ['completed', 'cancelled'], true), $order->type === 'custom' ? 'Tenggat' : 'Rencana');
+    $effectiveDue = $order->effectiveDueDate();
+    $displayDate = $restockEst ? $restockEst['date'] : $effectiveDue;
+    $dueAlert = $order->waiting_stock ? null : App\Support\DeadlineAlert::forDate($effectiveDue, in_array($order->status, ['completed', 'cancelled'], true), $order->type === 'custom' ? ($order->confirmedProductionSlot() ? 'Jadwal' : 'Estimasi') : 'Rencana');
 @endphp
 <tr><td><a class="document-link" href="{{ route('orders.show',['order'=>$order,'list'=>request()->only(['type','q','status','sort','penerimaan','page'])]) }}">{{ $order->number }}</a><span class="subtext">{{ $order->title }}</span><span class="subtext">{{ $order->type==='custom' ? 'Custom' : 'Ready Stock' }}</span></td>
 @can('sales.private')<td>{{ $order->customer_name }}</td>

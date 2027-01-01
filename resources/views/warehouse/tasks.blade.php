@@ -742,6 +742,7 @@
                             @php
                                 $readyToShip = $order->outstanding === 0 && $order->available_to_ship > 0;
                                 $inTransit = $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt);
+                                $whDue = $order->effectiveDueDate();
                                 $detail = route('orders.show',['order'=>$order,'list'=>['group'=>'out','tab'=>'pelanggan'] + request()->only('q')]);
                             @endphp
                             <tr role="row" class="outbound-order">
@@ -751,7 +752,7 @@
                                 <td role="cell"><x-badge :value="$readyToShip ? 'Siap diserahkan' : ($inTransit ? 'Dikirim' : ($order->outstanding > 0 ? 'Menunggu pelunasan' : 'Menunggu alokasi'))"/>
                                     @if($readyToShip && $inTransit)<span class="subtext">Ada pengiriman menunggu penerimaan</span>@endif
                                 </td>
-                                <td role="cell">{{ $order->delivery_label }}</td>
+                                <td role="cell">{{ $order->delivery_label }}@if($whDue)<span class="subtext">{{ $order->date_label }}: {{ $whDue->translatedFormat('d M Y') }}</span>@endif</td>
                                 <td role="cell" class="text-right"><a class="btn btn-outline btn-sm" href="{{ $detail }}{{ ! $readyToShip && $inTransit ? '#retur-pelanggan' : '#pengiriman' }}">{{ $readyToShip && auth()->user()->can('sales.ship') ? 'Serahkan pesanan' : 'Lihat status' }}</a></td>
                             </tr>
                         @empty

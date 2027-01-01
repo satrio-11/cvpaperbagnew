@@ -203,7 +203,7 @@ class SalesController extends Controller
             'shippingPolicy' => ShippingTerms::policy(),
             'designSamplesEnabled' => DesignReferenceSamples::enabled(),
             'designSamples' => DesignReferenceSamples::enabled() ? DesignReferenceSamples::all() : [],
-            'capacityCalendar' => \App\Support\ProductionQueueSummary::capacityCalendar(4)]);
+            'capacityMonths' => \App\Support\ProductionQueueSummary::capacityMonths(3)]);
     }
 
     public function store(Request $r)

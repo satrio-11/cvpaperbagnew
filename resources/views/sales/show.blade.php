@@ -9,10 +9,9 @@
 
 @php
     $restockEst = $order->waiting_stock ? $order->restockEstimate() : null;
-    $orderDueAlert = $order->waiting_stock ? null : App\Support\DeadlineAlert::forDate($order->due_date, in_array($order->status, ['completed', 'cancelled'], true), $order->type === 'custom' ? 'Tenggat' : 'Rencana');
-    $scheduleSlot = $order->type === 'custom'
-        ? App\Models\ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->first()
-        : null;
+    $scheduleSlot = $order->confirmedProductionSlot();
+    $effectiveDueDate = $order->effectiveDueDate();
+    $orderDueAlert = $order->waiting_stock ? null : App\Support\DeadlineAlert::forDate($effectiveDueDate, in_array($order->status, ['completed', 'cancelled'], true), $order->type === 'custom' ? ($scheduleSlot ? 'Jadwal' : 'Estimasi') : 'Rencana');
     $scheduleWarning = ($order->type === 'custom' && $order->status !== 'completed' && $order->status !== 'cancelled')
         ? App\Support\ProductionQueueSummary::warningForTarget($order->due_date, $queueSummary ?? App\Support\ProductionQueueSummary::current(), $scheduleSlot)
         : null;
@@ -139,8 +138,13 @@
                     <span class="subtext">{{ $restockEst['label'] }}</span>
                 @elseif($order->waiting_stock && ! $order->due_date)
                     <span class="muted">Menunggu jadwal produksi</span>
-                @elseif($order->due_date)
-                    {{ $order->due_date->translatedFormat('d M Y') }}
+                @elseif($effectiveDueDate)
+                    {{ $effectiveDueDate->translatedFormat('d M Y') }}
+                    @if($scheduleSlot && $order->due_date && ! $scheduleSlot->end_date->isSameDay($order->due_date))
+                        <span class="subtext">Estimasi awal: {{ $order->due_date->translatedFormat('d M Y') }}</span>
+                    @elseif($order->type === 'custom' && ! $scheduleSlot)
+                        <span class="subtext">Menunggu kepastian Kepala Produksi</span>
+                    @endif
                 @else
                     <span class="muted">Belum ditentukan</span>
                 @endif
