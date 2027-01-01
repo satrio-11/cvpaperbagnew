@@ -6713,3 +6713,252 @@ a.summary-kpi.schedule-kpi.is-active {
         display: none;
     }
 }
+
+.panel-note {
+    margin: 0;
+    padding: 12px 18px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .82rem;
+}
+
+/* Bilah gulir selalu ada agar isi tidak bergeser saat tinggi halaman berbeda. */
+html {
+    overflow-y: scroll;
+}
+
+/* Kolom tetap di tempat yang sama saat berpindah tab. */
+@media (min-width: 1340px) {
+    .outbound-order-table,
+    .material-tab-table,
+    .sales-order-table.has-finance {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .outbound-order-table .outbound-customer,
+    .outbound-order-table td:nth-child(5) {
+        max-width: none;
+    }
+
+    .outbound-order-table .table-actions,
+    .material-tab-table .table-actions {
+        flex-wrap: nowrap;
+    }
+
+    .outbound-order-table :is(th, td):nth-child(1) {
+        width: 22%;
+    }
+
+    .outbound-order-table :is(th, td):nth-child(2) {
+        width: 15%;
+    }
+
+    .outbound-order-table :is(th, td):nth-child(3) {
+        width: 10%;
+    }
+
+    .outbound-order-table :is(th, td):nth-child(4) {
+        width: 18%;
+    }
+
+    .outbound-order-table :is(th, td):nth-child(5) {
+        width: 16%;
+    }
+
+    .outbound-order-table :is(th, td):nth-child(6) {
+        width: 19%;
+    }
+
+    .material-tab-table :is(th, td):nth-child(1) {
+        width: 31%;
+    }
+
+    .material-tab-table :is(th, td):nth-child(2) {
+        width: 15%;
+    }
+
+    .material-tab-table :is(th, td):nth-child(3) {
+        width: 18%;
+    }
+
+    .material-tab-table :is(th, td):nth-child(4) {
+        width: 17%;
+    }
+
+    .material-tab-table :is(th, td):nth-child(5) {
+        width: 19%;
+    }
+
+    .sales-order-table.has-finance :is(th, td):nth-child(1) {
+        width: 23%;
+    }
+
+    .sales-order-table.has-finance :is(th, td):nth-child(2) {
+        width: 13%;
+    }
+
+    .sales-order-table.has-finance :is(th, td):nth-child(3) {
+        width: 13%;
+    }
+
+    .sales-order-table.has-finance :is(th, td):nth-child(4) {
+        width: 12%;
+    }
+
+    .sales-order-table.has-finance :is(th, td):nth-child(5) {
+        width: 27%;
+    }
+
+    .sales-order-table.has-finance :is(th, td):nth-child(6) {
+        width: 12%;
+    }
+}
+
+/* Alur pengiriman bahan: Kepala memantau (biru), pelaksana punya tugas (kuning). */
+.delivery-flow {
+    overflow: hidden;
+}
+
+.delivery-flow-role {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 12px 21px;
+    border-bottom: 1px solid var(--line);
+    background: #f8fafc;
+    font-size: .86rem;
+}
+
+.delivery-flow.is-watch .delivery-flow-role {
+    background: #eaf1fa;
+    color: #24476b;
+}
+
+.delivery-flow.is-task .delivery-flow-role {
+    background: #fcf3dd;
+    color: #6f4f10;
+}
+
+.delivery-flow-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 16px 21px 20px;
+    list-style: none;
+}
+
+.delivery-flow-step {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-top: 3px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.delivery-flow-step.is-done {
+    border-top-color: #518d73;
+}
+
+.delivery-flow-step.is-active {
+    border-top-color: #d3a13f;
+    background: #fffcf4;
+}
+
+.delivery-flow-step.is-blocked {
+    border-top-color: #c65b52;
+    background: #fff8f7;
+}
+
+.delivery-flow-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+
+.delivery-flow-person {
+    color: var(--ink);
+    font-size: .88rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.team-board {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 21px 20px;
+}
+
+.team-member {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid #cbd5e1;
+    border-radius: 9px;
+}
+
+.team-member.is-yellow {
+    border-left-color: #d3a13f;
+}
+
+.team-member.is-blue {
+    border-left-color: #54799f;
+}
+
+.team-member.is-green {
+    border-left-color: #518d73;
+}
+
+.team-member.is-red {
+    border-left-color: #c65b52;
+}
+
+a.team-member:hover {
+    background: #f8fafc;
+}
+
+.team-member-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: .84rem;
+    overflow-wrap: anywhere;
+}
+
+.team-member-body small {
+    color: var(--muted);
+}
+
+.team-member .badge {
+    flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+    .delivery-flow-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .delivery-flow-steps {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .team-member {
+        flex-wrap: wrap;
+    }
+}

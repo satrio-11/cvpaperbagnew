@@ -183,9 +183,9 @@ class MaterialHandoverComprehensiveTest extends TestCase
             ->get(route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan']))
             ->assertOk()
             ->assertSee('Produk &amp; nomor SPK', false)
-            ->assertSee('Jumlah jenis bahan')
-            ->assertSee('Tenggat kebutuhan')
-            ->assertSee('Status kesiapan')
+            ->assertSee('<th>Jenis bahan</th>', false)
+            ->assertSee('<th>Tenggat</th>', false)
+            ->assertSee('<th>Status</th>', false)
             ->assertSee('Siap dijadwalkan')
             ->assertSee('Jadwalkan pengiriman');
 

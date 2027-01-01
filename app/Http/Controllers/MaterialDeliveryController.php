@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MaterialDelivery;
 use App\Models\User;
 use App\Services\MaterialDeliveryService;
+use App\Support\DeliveryFlow;
 use App\Support\Format;
 use App\Support\SampleMaterialProof;
 use App\Support\SignatureStorage;
@@ -95,6 +96,9 @@ class MaterialDeliveryController extends Controller
             ? User::where('role', 'clerk')->where('active', true)->orderBy('name')->get(['id', 'name'])
             : collect();
 
+        $flowSteps = DeliveryFlow::steps($delivery, $spkGroups);
+        $flowViewer = DeliveryFlow::viewer($delivery, $request->user(), $spkGroups, $delivery->dispatched_at && $operatorPendingLines->isNotEmpty());
+
         return view('warehouse.delivery-show', compact(
             'delivery',
             'isWarehouseContext',
@@ -102,7 +106,9 @@ class MaterialDeliveryController extends Controller
             'spkGroups',
             'operatorTransfers',
             'operatorPendingLines',
-            'clerks'
+            'clerks',
+            'flowSteps',
+            'flowViewer'
         ));
     }
 

@@ -768,6 +768,16 @@ class MaterialDeliveryService extends Operation
                 $delivery->id,
                 $this->actor
             );
+            NotificationHub::notifyRoles(
+                ['warehouse'],
+                'stb_dispatched',
+                'Petugas sudah mengirim bahan',
+                $delivery->number.' ('.count($linesByWork).' SPK) telah dikirim oleh '.$this->actor->name.' dan menunggu konfirmasi Operator.',
+                route('warehouse.deliveries.show', $delivery),
+                'delivery',
+                $delivery->id,
+                $this->actor
+            );
 
             return $delivery->id;
         });
@@ -885,6 +895,19 @@ class MaterialDeliveryService extends Operation
                 'work_ids' => array_keys($workIds),
                 'has_shortfall' => $hasShortfall,
             ]);
+
+            if (! $hasShortfall) {
+                NotificationHub::notifyRoles(
+                    ['warehouse'],
+                    'delivery_received',
+                    'Bahan diterima Operator',
+                    $delivery->number.' telah diterima oleh '.$this->actor->name.' tanpa selisih.',
+                    route('warehouse.deliveries.show', $delivery),
+                    'delivery',
+                    $delivery->id,
+                    $this->actor
+                );
+            }
 
             if ($hasShortfall) {
                 NotificationHub::notifyRoles(

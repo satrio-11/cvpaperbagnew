@@ -237,7 +237,7 @@
     @else
         <section class="panel section-gap">
             <div class="panel-header">
-                <div><h2>Retur pelanggan</h2><p>Retur wajib melalui pemeriksaan kondisi sebelum menambah stok siap jual.</p></div>
+                <div><h2>Retur pelanggan</h2></div>
             </div>
             <div class="table-wrap"><table>
                 <thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Surat jalan</th><th class="text-right">Aksi</th></tr></thead>
@@ -255,6 +255,7 @@
                 </tbody>
             </table></div>
             {{ $orders->links() }}
+            <p class="panel-note">Retur wajib melalui pemeriksaan kondisi sebelum menambah stok siap jual.</p>
         </section>
     @endif
 @else
@@ -280,17 +281,17 @@
                 </div>
             </div>
 
-            <nav class="tabs" style="margin-bottom:14px" aria-label="Submenu bahan ke produksi">
+            <nav class="tabs" aria-label="Submenu bahan ke produksi">
                 <a class="tab {{ $sub === 'kebutuhan' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'kebutuhan']) }}">Kebutuhan <span class="count-pill">{{ $workOverviews->count() }}</span></a>
                 <a class="tab {{ $sub === 'pengiriman' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman']) }}">Pengiriman <span class="count-pill">{{ $activeDeliveries->count() }}</span></a>
                 <a class="tab {{ $sub === 'riwayat' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'riwayat']) }}">Riwayat <span class="count-pill">{{ $historyDeliveries->count() + $legacyTransfers->count() }}</span></a>
             </nav>
 
             @if($sub === 'pengiriman')
-                <div class="table-wrap"><table class="wh-compact-table">
+                <div class="table-wrap"><table class="wh-compact-table material-tab-table">
                     <thead>
                         <tr>
-                            <th>Tanggal &amp; waktu pengiriman</th>
+                            <th>Jadwal kirim</th>
                             <th>Jumlah SPK</th>
                             <th>Petugas Gudang</th>
                             <th>Status</th>
@@ -325,15 +326,14 @@
                     </tbody>
                 </table></div>
             @elseif($sub === 'riwayat')
-                <div class="table-wrap"><table class="wh-compact-table">
+                <div class="table-wrap"><table class="wh-compact-table material-tab-table">
                     <thead>
                         <tr>
-                            <th>Dokumen / nomor pengiriman</th>
-                            <th>Tanggal</th>
-                            <th>Petugas Gudang</th>
+                            <th>Nomor pengiriman</th>
                             <th>Jumlah SPK</th>
-                            <th>Status penerimaan</th>
-                            <th class="text-right">Detail dokumen</th>
+                            <th>Petugas Gudang</th>
+                            <th>Status</th>
+                            <th class="text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -344,16 +344,13 @@
                                     @if($delivery->is_additional)
                                         <span class="subtext">Pengiriman tambahan</span>
                                     @endif
+                                    <span class="subtext">{{ ($delivery->dispatched_at ?? $delivery->scheduled_date)->translatedFormat('d M Y') }} · {{ $delivery->scheduled_time }} WIB</span>
                                 </td>
-                                <td>
-                                    {{ ($delivery->dispatched_at ?? $delivery->scheduled_date)->translatedFormat('d M Y') }}
-                                    <span class="subtext">{{ $delivery->scheduled_time }} WIB</span>
-                                </td>
-                                <td>{{ $delivery->dispatcher?->name ?? $delivery->assignee?->name ?? '—' }}</td>
                                 <td>
                                     <strong>{{ $delivery->spk_count }} SPK</strong>
                                     <span class="subtext">{{ $delivery->material_kind_count }} jenis bahan</span>
                                 </td>
+                                <td>{{ $delivery->dispatcher?->name ?? $delivery->assignee?->name ?? '—' }}</td>
                                 <td>
                                     <x-badge :value="$delivery->label" :tone="$delivery->tone"/>
                                     @if($delivery->has_transit_discrepancy)
@@ -376,36 +373,38 @@
                                 <td>
                                     <a class="document-link" href="{{ route('transfers.show', $transfer) }}">{{ $transfer->number }}</a>
                                     <span class="subtext">Arsip STB langsung · {{ $transfer->workOrder->number }}</span>
+                                    @if($transfer->issued_at)<span class="subtext">{{ $transfer->issued_at->translatedFormat('d M Y H:i') }}</span>@endif
                                 </td>
-                                <td>{{ $transfer->issued_at?->translatedFormat('d M Y H:i') }}</td>
-                                <td>{{ $transfer->issuer?->name ?? 'Gudang' }}</td>
                                 <td><strong>1 SPK</strong><span class="subtext">{{ $transfer->lines->count() }} jenis bahan</span></td>
-                                <td><x-badge :value="$transfer->label" :tone="$hasTransit ? 'yellow' : 'green'"/></td>
+                                <td>{{ $transfer->issuer?->name ?? 'Gudang' }}</td>
+                                <td>
+                                    <x-badge :value="$transfer->label" :tone="$hasTransit ? 'yellow' : 'green'"/>
+                                    @if($transfer->bukti_keluar_path)
+                                        <div><a class="btn-link" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a></div>
+                                    @endif
+                                </td>
                                 <td class="text-right">
                                     <div class="table-actions" style="justify-content:flex-end">
-                                        @if($transfer->bukti_keluar_path)
-                                            <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['transfer-dispatch-proof', $transfer->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti kirim</a>
-                                        @endif
-                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $transfer->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak STB</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['transfer', $transfer->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>Cetak</a>
                                         <a class="btn btn-outline btn-sm" href="{{ route('transfers.show', $transfer) }}">Detail</a>
                                     </div>
                                 </td>
                             </tr>
                         @endforeach
                         @if($historyDeliveries->isEmpty() && $legacyTransfers->isEmpty())
-                            <tr><td colspan="6"><x-empty title="Belum ada riwayat pengiriman" description="Pengiriman yang telah diterima lengkap atau dibatalkan tampil di sini."/></td></tr>
+                            <tr><td colspan="5"><x-empty title="Belum ada riwayat pengiriman" description="Pengiriman yang telah diterima lengkap atau dibatalkan tampil di sini."/></td></tr>
                         @endif
                     </tbody>
                 </table></div>
             @else
-                <div class="table-wrap"><table class="wh-compact-table">
+                <div class="table-wrap"><table class="wh-compact-table material-tab-table">
                     <thead>
                         <tr>
                             <th>Produk &amp; nomor SPK</th>
-                            <th>Jumlah jenis bahan</th>
-                            <th>Tenggat kebutuhan</th>
-                            <th>Status kesiapan</th>
-                            <th class="text-right">Detail</th>
+                            <th>Jenis bahan</th>
+                            <th>Tenggat</th>
+                            <th>Status</th>
+                            <th class="text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -660,71 +659,57 @@
             <div class="panel-header">
                 <div>
                     <h2>Penyerahan pesanan pelanggan</h2>
-                    <p>{{ $sub === 'riwayat' ? 'Riwayat penyerahan dan pengiriman pesanan pelanggan yang telah selesai diterima.' : 'Pesanan aktif yang menunggu penyerahan atau konfirmasi penerimaan.' }}</p>
+                    <p>Pesanan yang menunggu diserahkan dan yang sudah selesai diterima.</p>
                 </div>
             </div>
-            <nav class="tabs" style="margin-bottom:14px" aria-label="Submenu penyerahan pelanggan">
-                <a class="tab {{ $sub === 'aktif' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'aktif'] + request()->only('q')) }}#pengiriman">Aktif <span class="count-pill">{{ $orders->count() }}</span></a>
-                <a class="tab {{ $sub === 'riwayat' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'riwayat'] + request()->only('q')) }}#pengiriman">Riwayat <span class="count-pill">{{ $outboundHistory->count() }}</span></a>
+            <nav class="tabs" aria-label="Submenu penyerahan pelanggan">
+                <a class="tab {{ $sub === 'aktif' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'aktif'] + request()->only('q')) }}">Aktif <span class="count-pill">{{ $orders->count() }}</span></a>
+                <a class="tab {{ $sub === 'riwayat' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'riwayat'] + request()->only('q')) }}">Riwayat <span class="count-pill">{{ $outboundHistory->count() }}</span></a>
             </nav>
-            <x-filter-bar :action="route('warehouse.tasks').'#pengiriman'" :reset="request()->filled('q') ? route('warehouse.tasks',['group'=>'out','tab'=>'pelanggan','sub'=>$sub]).'#pengiriman' : null" :count="($sub === 'riwayat' ? $outboundHistory->count().' riwayat' : $orders->count().' pesanan')" :label="$sub === 'riwayat' ? 'Cari riwayat barang keluar' : 'Cari pesanan untuk diserahkan'">
+            <x-filter-bar :action="route('warehouse.tasks')" :reset="request()->filled('q') ? route('warehouse.tasks',['group'=>'out','tab'=>'pelanggan','sub'=>$sub]) : null" :count="($sub === 'riwayat' ? $outboundHistory->count().' riwayat' : $orders->count().' pesanan')" :label="$sub === 'riwayat' ? 'Cari riwayat barang keluar' : 'Cari pesanan untuk diserahkan'">
                 <input type="hidden" name="group" value="out">
                 <input type="hidden" name="tab" value="pelanggan">
                 <input type="hidden" name="sub" value="{{ $sub }}">
                 <x-search-input label="Nomor dokumen, pesanan, atau pelanggan" placeholder="Nomor atau pelanggan" :value="request('q')"/>
             </x-filter-bar>
             @if($sub === 'riwayat')
-                <div class="table-wrap"><table class="wh-compact-table" role="table">
-                    <thead>
-                        <tr>
-                            <th>Dokumen &amp; pesanan</th>
-                            <th>Pelanggan &amp; penerima</th>
-                            <th>Produk &amp; jumlah</th>
-                            <th>Waktu selesai</th>
-                            <th>Petugas Gudang</th>
-                            <th class="text-right">Detail dokumen</th>
-                        </tr>
-                    </thead>
+                <div class="table-wrap"><table class="outbound-order-table" role="table" aria-label="Riwayat penyerahan pesanan">
+                    <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Jumlah</th><th role="columnheader">Status</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Aksi</th></tr></thead>
                     <tbody>
                         @forelse($outboundHistory as $shipment)
                             @php
                                 $order = $shipment->order;
                                 $detail = route('orders.show', ['order' => $order, 'list' => ['group' => 'out', 'tab' => 'pelanggan', 'sub' => 'riwayat'] + request()->only('q')]);
                                 $shippedQty = (int) $shipment->lines->sum('quantity');
+                                $receiver = $shipment->diterima_oleh ?: $shipment->recipient;
                                 $productNames = $shipment->lines->map(fn ($sl) => $sl->orderLine?->name)->filter()->unique()->join(', ');
                                 $proofUrl = $shipment->bukti_penerimaan_path
                                     ? route('attachments.show', ['shipment-receipt-proof', $shipment->id, 'preview' => 1])
                                     : ($shipment->bukti_keluar_path ? route('attachments.show', ['shipment-dispatch-proof', $shipment->id, 'preview' => 1]) : null);
                             @endphp
-                            <tr>
-                                <td>
-                                    <a class="document-link" href="{{ $detail }}#penyerahan">{{ $shipment->number }}</a>
-                                    <span class="subtext">{{ $order->number }} · {{ $order->delivery_label }}</span>
+                            <tr role="row" class="outbound-order">
+                                <td role="cell">
+                                    <a class="document-link" href="{{ $detail }}#penyerahan">{{ $order->number }}</a>
+                                    <span class="subtext">{{ $productNames ?: $order->title }}</span>
+                                    <span class="subtext">{{ $shipment->number }}</span>
                                 </td>
-                                <td>
-                                    <strong>{{ $order->customer_name }}</strong>
-                                    <span class="subtext">Diterima: {{ $shipment->diterima_oleh ?: $shipment->recipient }}</span>
+                                <td role="cell" class="outbound-customer">
+                                    {{ $order->customer_name }}
+                                    @if($receiver && $receiver !== $order->customer_name)<span class="subtext">Diterima {{ $receiver }}</span>@endif
                                 </td>
-                                <td>
-                                    <strong>{{ $productNames ?: $order->title }}</strong>
-                                    <span class="subtext tabular-nums">{{ App\Support\Format::qty($shippedQty) }} pcs</span>
+                                <td role="cell" class="text-right"><span class="outbound-mobile-label">Jumlah </span>{{ App\Support\Format::qty($shippedQty) }} pcs</td>
+                                <td role="cell">
+                                    <x-badge :value="$order->status === 'completed' ? 'Selesai' : $shipment->label" :tone="$order->status === 'completed' ? 'green' : 'blue'"/>
+                                    @if($shipment->creator)<span class="subtext">Petugas {{ $shipment->creator->name }}</span>@endif
                                 </td>
-                                <td>
-                                    {{ ($shipment->waktu_diterima ?? $shipment->waktu_kirim ?? $shipment->updated_at)->translatedFormat('d M Y H:i') }}
-                                    @if($shipment->waktu_kirim)
-                                        <span class="subtext">Keluar {{ $shipment->waktu_kirim->translatedFormat('d M H:i') }}</span>
-                                    @endif
+                                <td role="cell">
+                                    {{ $order->delivery_label }}
+                                    <span class="subtext">Selesai: {{ ($shipment->waktu_diterima ?? $shipment->waktu_kirim ?? $shipment->updated_at)->translatedFormat('d M Y') }}</span>
+                                    @if($proofUrl)<a class="btn-link" href="{{ $proofUrl }}" target="_blank" rel="noopener">Lihat bukti</a>@endif
                                 </td>
-                                <td>
-                                    {{ $shipment->creator?->name ?? '—' }}
-                                    <div><x-badge :value="$order->status === 'completed' ? 'Selesai' : $shipment->label" :tone="$order->status === 'completed' ? 'green' : 'blue'"/></div>
-                                </td>
-                                <td class="text-right">
-                                    <div class="table-actions" style="justify-content:flex-end">
-                                        @if($proofUrl)
-                                            <a class="btn btn-outline btn-sm" href="{{ $proofUrl }}" target="_blank" rel="noopener">Lihat bukti</a>
-                                        @endif
-                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['delivery', $shipment->id]) }}" target="_blank" rel="noopener"><x-icon name="print"/>{{ $order->delivery_method === 'pickup' ? 'Bukti' : 'Surat jalan' }}</a>
+                                <td role="cell" class="text-right">
+                                    <div class="table-actions">
+                                        <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['delivery', $shipment->id]) }}" target="_blank" rel="noopener" aria-label="Cetak {{ $order->delivery_method === 'pickup' ? 'bukti pengambilan' : 'surat jalan' }} {{ $shipment->number }}"><x-icon name="print"/>Cetak</a>
                                         <a class="btn btn-outline btn-sm" href="{{ $detail }}#penyerahan">Detail</a>
                                     </div>
                                 </td>
@@ -735,8 +720,8 @@
                     </tbody>
                 </table></div>
             @else
-                <div class="table-wrap"><table class="outbound-order-table" role="table">
-                    <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status penyerahan</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Aksi</th></tr></thead>
+                <div class="table-wrap"><table class="outbound-order-table" role="table" aria-label="Pesanan menunggu diserahkan">
+                    <thead role="rowgroup"><tr role="row"><th role="columnheader">Pesanan / produk</th><th role="columnheader">Pelanggan</th><th role="columnheader" class="text-right">Teralokasi</th><th role="columnheader">Status</th><th role="columnheader">Metode</th><th role="columnheader" class="text-right">Aksi</th></tr></thead>
                     <tbody role="rowgroup">
                         @forelse($orders as $order)
                             @php

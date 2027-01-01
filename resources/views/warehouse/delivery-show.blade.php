@@ -36,7 +36,7 @@
                 <h1>{{ $delivery->number }}</h1>
                 <x-badge :value="$delivery->label" :tone="$deliveryStatusTone"/>
             </div>
-            <p class="order-hero-sub">Pengiriman kolektif ke Area Produksi · {{ $delivery->spk_count }} SPK · {{ $delivery->material_kind_count }} jenis bahan</p>
+            <p class="order-hero-sub">Jadwal kirim <strong>{{ $delivery->scheduled_date->translatedFormat('d M Y') }}, {{ $delivery->scheduled_time }} WIB</strong> · {{ $delivery->spk_count }} SPK · {{ $delivery->material_kind_count }} jenis bahan</p>
             @if($delivery->cancelled_at)
                 <p class="order-hero-alert is-warning">Dibatalkan pada {{ $delivery->cancelled_at->format('d/m/Y H:i') }} oleh {{ $delivery->canceller?->name ?? 'Kepala Gudang' }}: {{ $delivery->cancel_reason }}</p>
             @elseif($delivery->has_transit_discrepancy)
@@ -58,26 +58,6 @@
         </div>
     </div>
 
-    <dl class="order-hero-kpis delivery-hero-kpis">
-        <div>
-            <dt>Jadwal pengiriman</dt>
-            <dd class="tabular-nums">
-                {{ $delivery->scheduled_date->translatedFormat('d M Y') }} · {{ $delivery->scheduled_time }} WIB
-                @if(! $delivery->dispatched_at && ! $delivery->cancelled_at)
-                    <span class="subtext">{{ $delivery->time_remaining_label }}@if($delivery->is_additional) · Pengiriman tambahan @endif</span>
-                @endif
-            </dd>
-        </div>
-        <div>
-            <dt>Petugas Gudang</dt>
-            <dd>{{ $delivery->assignee?->name ?? 'Belum ditugaskan' }}@if($isWarehouseView)<span class="subtext">Dijadwalkan oleh {{ $delivery->creator?->name ?? 'Kepala Gudang' }}</span>@endif</dd>
-        </div>
-        <div>
-            <dt>Pengiriman fisik</dt>
-            <dd class="tabular-nums">{{ $delivery->dispatched_at ? $delivery->dispatched_at->translatedFormat('d M Y · H:i').' WIB' : ($delivery->cancelled_at ? 'Dibatalkan' : 'Belum dikirim') }}</dd>
-        </div>
-    </dl>
-
     @if($delivery->bukti_keluar_path || $delivery->ttd_pengirim_path || ($delivery->notes && ! $delivery->cancelled_at))
         <div class="order-hero-meta">
             @if($delivery->bukti_keluar_path)
@@ -93,6 +73,7 @@
     @endif
 </section>
 
+@include('warehouse.delivery-flow')
 
 @if($isWarehouseView && ! $delivery->dispatched_at && ! $delivery->cancelled_at)
     @can('warehouse.execute')
@@ -101,7 +82,7 @@
                 <div class="panel-header">
                     <div>
                         <h2>Konfirmasi pengiriman kolektif</h2>
-                        <p>Sesuaikan jumlah aktual bila berbeda, lampirkan satu bukti pengiriman untuk seluruh daftar bahan ini, lalu klik Konfirmasi pengiriman.</p>
+                        <p>Ubah jumlah hanya jika berbeda dari rencana. Satu bukti berlaku untuk seluruh daftar.</p>
                     </div>
                 </div>
                 <form method="post" action="{{ route('warehouse.deliveries.dispatch', $delivery) }}" enctype="multipart/form-data"
@@ -196,10 +177,6 @@
                     </div>
                 </form>
             </section>
-        @else
-            <section class="panel section-gap">
-                <p class="subtext">Pengiriman ini ditugaskan kepada <strong>{{ $delivery->assignee?->name ?? 'Petugas Gudang lain' }}</strong>.</p>
-            </section>
         @endif
     @endcan
 
@@ -267,7 +244,7 @@
         <div class="panel-header">
             <div>
                 <h2>Konfirmasi terima bahan (SPK Anda)</h2>
-                <p>Menampilkan seluruh bahan pada pengiriman ini untuk SPK yang menjadi tanggung jawab Anda ({{ $user->name }}). Ubah jumlah aktual hanya jika terdapat selisih.</p>
+                <p>Ubah jumlah hanya jika ada selisih.</p>
             </div>
             <span class="count-pill">{{ $operatorPendingLines->count() }} baris</span>
         </div>

@@ -577,6 +577,49 @@ class CollectiveMaterialDeliveryTest extends TestCase
         $this->assertEquals(110, $this->kraft->fresh()->stock); // Still 200 - 90; receipts never change stock!
     }
 
+    public function test_heads_monitor_delivery_flow_while_workers_execute_it(): void
+    {
+        $this->seedStock($this->kraft, 200);
+        $work = $this->createSpk([['item_id' => $this->kraft->id, 'quantity' => 50]]);
+        $this->actingAs($this->users['warehouse'])->post(route('warehouse.deliveries.schedule'), [
+            'operation_token' => $this->token(),
+            'scheduled_date' => $this->nextWorkingDate(0)->toDateString(),
+            'scheduled_time' => '10:00',
+            'assigned_to' => $this->users['clerk']->id,
+            'work_order_ids' => [$work->id],
+        ])->assertSessionHasNoErrors();
+        $delivery = MaterialDelivery::with('items')->sole();
+        $gudang = route('warehouse.deliveries.show', $delivery);
+        $produksi = route('transfers.delivery', $delivery);
+        $send = ['operation_token' => $this->token(), 'lines' => [['delivery_item_id' => $delivery->items->sole()->id, 'quantity' => 50]]];
+
+        // Terjadwal: Kepala memantau, hanya petugas yang ditugaskan punya tugas mengirim.
+        $this->actingAs($this->users['warehouse'])->get($gudang)->assertOk()->assertSee('Pantauan')
+            ->assertSee('Perlu dikirim')->assertSee('Operator Test')->assertDontSee('Tugas Anda')->assertDontSee('Konfirmasi pengiriman');
+        $this->post(route('warehouse.deliveries.dispatch', $delivery), $send)->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertSee('Pantauan Petugas Gudang')->assertSee('Perlu mengirim')
+            ->assertSee('Tidak ada kiriman')->assertSee('Pengiriman kolektif bahan dijadwalkan');
+        $this->actingAs($this->users['clerk2'])->get($gudang)->assertOk()->assertSee('Tidak ada tugas')->assertDontSee('Tugas Anda');
+        $this->actingAs($this->users['clerk'])->get(route('dashboard'))->assertOk()->assertDontSee('Pantauan Petugas Gudang');
+        $this->get($gudang)->assertOk()->assertSee('Tugas Anda')->assertSee('Konfirmasi pengiriman');
+        $this->post(route('warehouse.deliveries.dispatch', $delivery), $send)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('notifikasi_antardivisi', ['user_id' => $this->users['warehouse']->id, 'event_key' => 'stb_dispatched']);
+
+        // Terkirim: Kepala Produksi memantau, hanya Operator SPK yang menerima.
+        $line = MaterialTransfer::where('material_delivery_id', $delivery->id)->sole()->lines->sole();
+        $receive = ['operation_token' => $this->token(), 'lines' => [['line_id' => $line->id, 'quantity' => 50]]];
+        $this->actingAs($this->users['production'])->get($produksi)->assertOk()->assertSee('Pantauan')
+            ->assertSee('Perlu diterima')->assertSee('Clerk Test')->assertDontSee('Konfirmasi penerimaan');
+        $this->post(route('transfers.delivery.receive', $delivery), $receive)->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertSee('Pantauan Operator Produksi')->assertSee('Perlu menerima bahan');
+        $this->actingAs($this->users['operator'])->get($produksi)->assertOk()->assertSee('Tugas Anda')->assertSee('Konfirmasi penerimaan');
+        $this->post(route('transfers.delivery.receive', $delivery), $receive)->assertSessionHasNoErrors();
+
+        $this->get($produksi)->assertOk()->assertSee('Bagian Anda pada pengiriman ini sudah selesai.');
+        $this->assertDatabaseHas('notifikasi_antardivisi', ['user_id' => $this->users['warehouse']->id, 'event_key' => 'delivery_received']);
+        $this->actingAs($this->users['warehouse'])->get($gudang)->assertOk()->assertSee('1 dari 1 SPK siap');
+    }
+
     public function test_rbac_guards_and_duplicate_dispatch_prevention(): void
     {
         $this->seedStock($this->kraft, 200);

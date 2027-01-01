@@ -161,7 +161,7 @@ class MaterialHandoverProofTest extends TestCase
             ->assertOk()
             ->assertSee($transfer->number)
             ->assertSee('Lihat bukti kirim')
-            ->assertSee('Cetak STB');
+            ->assertSee('Cetak');
 
         // Production detail page shows clean "Acuan STB & contoh bukti" (no double &amp;) and proof actions
         $prodShow = $this->actingAs($this->users['operator'])

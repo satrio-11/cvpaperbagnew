@@ -21,6 +21,7 @@ use App\Models\WorkOrder;
 use App\Services\DailyCapacity;
 use App\Services\MaterialDeliveryService;
 use App\Support\Access;
+use App\Support\DeliveryFlow;
 use App\Support\Format;
 use App\Support\MaterialPurchasePlan;
 use App\Support\Settings;
@@ -450,10 +451,11 @@ class DashboardController extends Controller
         $activity = AuditEvent::with('user');
         $activity = match ($role) {
             'sales' => $activity->whereIn('subject_type', ['order', 'payment', 'customers']),
-            'production' => $activity->whereIn('subject_type', ['work', 'request']),
+            'production' => $activity->whereIn('subject_type', ['work', 'request', 'delivery']),
             'operator' => $activity->where('subject_type', 'work')->whereIn('subject_id', WorkOrder::where('operator_id', $user->id)->select('id')),
             'qc' => $activity->where('subject_type', 'work')->whereIn('action', ['Hasil tahap diajukan QC', 'Perbaikan diajukan QC ulang', 'QC diperiksa', 'Rusak permanen diusulkan', 'Rusak permanen ditetapkan', 'Usulan rusak ditolak']),
-            'warehouse', 'clerk' => $activity->whereIn('subject_type', ['work', 'item', 'request', 'items', 'suppliers', 'material_delivery'])->whereIn('user_id', User::whereIn('role', ['warehouse', 'clerk'])->select('id')),
+            'warehouse', 'clerk' => $activity->whereIn('subject_type', ['work', 'item', 'request', 'items', 'suppliers', 'delivery'])
+                ->where(fn ($query) => $query->where('subject_type', 'delivery')->orWhereIn('user_id', User::whereIn('role', ['warehouse', 'clerk'])->select('id'))),
         };
         $events = $activity->latest('id')->limit(5)->get();
         $chart = [];
@@ -463,10 +465,16 @@ class DashboardController extends Controller
             $chart[] = ['label' => $day->translatedFormat('D'), 'amount' => $amount];
         }
 
+        $team = match ($role) {
+            'warehouse' => DeliveryFlow::clerkBoard($activeDeliveries),
+            'production' => DeliveryFlow::operatorBoard($works, $activeDeliveries),
+            default => null,
+        };
+
         return view('dashboard', compact(
             'cards', 'priorities', 'recent', 'works', 'events', 'chart', 'month', 'role',
             'pendingQcSubmissions', 'todayCapacity', 'activeDeliveries', 'assignedDeliveries',
-            'operatorPendingDeliveries', 'operatorLegacyPendingTransfers', 'clerkReceivableOutputs'
+            'operatorPendingDeliveries', 'operatorLegacyPendingTransfers', 'clerkReceivableOutputs', 'team'
         ));
     }
 

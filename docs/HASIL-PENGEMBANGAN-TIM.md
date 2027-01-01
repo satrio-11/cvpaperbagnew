@@ -178,4 +178,7 @@ Bagian ini mencatat progres lanjutan yang sudah selesai dikerjakan dan diverifik
 - **Persediaan lebih ringkas**: batas minimum atau target yang belum diatur tampil sebagai "—", tanpa keterangan berulang di tiap kartu.
 - **Tampilan ponsel**: daftar SPK dan jadwal tampil sebagai kartu sehingga produk dan tanggal tidak bertumpuk; filter daftar tersusun rata.
 - **Akses cepat peran di login**: panel lipat dengan judul ganda diganti satu kotak pilihan; memilih peran langsung mengisi email dan kata sandi tanpa pesan tambahan.
-- Tidak ada perubahan migrasi, rute, hak akses, atau alur transaksi.
+- **Perpindahan tab stabil**: di Barang keluar, tab Aktif/Riwayat dan Kebutuhan/Pengiriman/Riwayat memakai letak kolom yang sama dan halaman tidak lagi melompat; tombol riwayat cukup Cetak dan Detail.
+- **Pantauan alur bahan**: halaman pengiriman bahan menampilkan langkah Dijadwalkan, Dikirim, Diterima, dan Produksi beserta penanggung jawabnya. Kepala Gudang dan Kepala Produksi melihat tanda Pantauan (biru); Petugas Gudang dan Operator melihat Tugas Anda (kuning).
+- **Pantauan tim di Ringkasan**: Kepala Gudang melihat pekerjaan tiap Petugas Gudang, Kepala Produksi melihat pekerjaan tiap Operator. Kepala Gudang kini juga mendapat notifikasi saat bahan dikirim dan diterima.
+- Tidak ada perubahan migrasi, rute, atau hak akses.

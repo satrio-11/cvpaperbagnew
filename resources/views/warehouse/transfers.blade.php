@@ -25,7 +25,7 @@
                 <tr>
                     <th>Nomor &amp; jadwal</th>
                     <th>SPK terkait</th>
-                    <th>Petugas Gudang</th>
+                    <th>{{ $isOperator ? 'Petugas Gudang' : 'Pengirim & penerima' }}</th>
                     <th>Status</th>
                     <th class="text-right">Aksi</th>
                 </tr>
@@ -53,7 +53,12 @@
                             <strong>{{ $delivery->spk_count }} SPK</strong>
                             <span class="subtext">{{ $spkList->implode(', ') }}</span>
                         </td>
-                        <td>{{ $delivery->dispatcher?->name ?? $delivery->assignee?->name ?? '—' }}</td>
+                        <td>
+                            {{ $delivery->dispatcher?->name ?? $delivery->assignee?->name ?? '—' }}
+                            @unless($isOperator)
+                                <span class="subtext">Penerima: {{ $delivery->items->map(fn ($i) => $i->workOrder?->operator?->name)->filter()->unique()->join(', ') ?: '—' }}</span>
+                            @endunless
+                        </td>
                         <td>
                             <x-badge :value="$delivery->label" :tone="$delivery->tone"/>
                             @if($delivery->has_transit_discrepancy)

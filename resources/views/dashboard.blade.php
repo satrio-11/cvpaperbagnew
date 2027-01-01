@@ -187,10 +187,13 @@
     </section>
 </div>
 
-<div @class(['dashboard-grid', 'is-single' => ! auth()->user()->canAny(['sales.view', 'warehouse.execute'])])>
+<div @class(['dashboard-grid', 'is-single' => ! $team && ! auth()->user()->canAny(['sales.view', 'warehouse.execute'])])>
     @canany(['sales.view', 'warehouse.execute'])
         @include('dashboard.recent-orders')
     @endcanany
+    @if($team)
+        @include('dashboard.team-board')
+    @endif
     <section class="panel">
         <div class="panel-header"><h2>Aktivitas terbaru</h2></div>
         <div class="panel-body"><x-timeline :events="$events"/></div>
