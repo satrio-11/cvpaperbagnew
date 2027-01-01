@@ -18,9 +18,13 @@ class CatalogDemoSeeder extends Seeder
     public function run(): void
     {
         $database = DB::connection();
-        if ($database->getDriverName() !== 'sqlite'
-            || (! app()->environment('testing') && (! app()->environment('local') || basename($database->getDatabaseName()) !== 'demo.sqlite'))) {
-            throw new \RuntimeException('Katalog simulasi hanya untuk demo.sqlite lokal atau pengujian SQLite.');
+        $allowedSqlite = $database->getDriverName() === 'sqlite'
+            && (app()->environment('testing') || (app()->environment('local') && basename($database->getDatabaseName()) === 'demo.sqlite'));
+        $allowedLocalMysql = $database->getDriverName() === 'mysql'
+            && app()->environment('local')
+            && $database->getDatabaseName() === 'cvpaperbagnew';
+        if (! $allowedSqlite && ! $allowedLocalMysql) {
+            throw new \RuntimeException('Katalog simulasi hanya untuk database demo lokal (demo.sqlite / cvpaperbagnew) atau pengujian.');
         }
         if (Settings::get('catalog_demo_v2_seeded')) {
             return;
