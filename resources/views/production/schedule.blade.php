@@ -3,6 +3,7 @@
 @section('content')
 @php
     $canManage = auth()->user()->can('production.manage');
+    $showOperatorColumn = $showOperatorColumn ?? (auth()->user()->role !== 'sales');
     $isMonthView = $calendarView === 'month';
     $prevMonth = $monthAnchor->copy()->subMonth()->format('Y-m');
     $nextMonth = $monthAnchor->copy()->addMonth()->format('Y-m');
@@ -217,7 +218,9 @@
                         <th scope="col" role="columnheader">Lini</th>
                     @endif
                     <th scope="col" role="columnheader">Jadwal</th>
-                    <th scope="col" role="columnheader">Petugas</th>
+                    @if($showOperatorColumn)
+                        <th scope="col" role="columnheader">Petugas</th>
+                    @endif
                     <th scope="col" role="columnheader">Status</th>
                     <th scope="col" role="columnheader" class="schedule-actions-col">Aksi</th>
                 </tr>
@@ -265,10 +268,12 @@
                                 @endif
                             @endif
                         </td>
-                        <td role="cell">
-                            <span class="schedule-cell-label" aria-hidden="true">Petugas</span>
-                            <span class="{{ $entry->work ? '' : 'muted' }}">{{ $entry->operator_name }}</span>
-                        </td>
+                        @if($showOperatorColumn)
+                            <td role="cell">
+                                <span class="schedule-cell-label" aria-hidden="true">Petugas</span>
+                                <span class="{{ $entry->work ? '' : 'muted' }}">{{ $entry->operator_name }}</span>
+                            </td>
+                        @endif
                         <td role="cell">
                             <span class="schedule-cell-label" aria-hidden="true">Status</span>
                             <x-badge :value="$entry->status_label" :tone="$entry->status_tone"/>
@@ -286,7 +291,7 @@
                     </tr>
                 @empty
                     <tr role="row">
-                        <td role="cell" colspan="{{ $showLineColumn ? 6 : 5 }}">
+                        <td role="cell" colspan="{{ 4 + ($showLineColumn ? 1 : 0) + ($showOperatorColumn ? 1 : 0) }}">
                             <x-empty title="Tidak ada jadwal yang cocok" description="{{ $selectedDate ? 'Tidak ada SPK aktif yang dialokasikan pada tanggal ini.' : 'Jadwal otomatis tercatat saat SPK diterbitkan atau ditetapkan.' }}"/>
                         </td>
                     </tr>

@@ -12,6 +12,8 @@ use App\Services\DailyCapacity;
 use App\Services\Production;
 use App\Services\Scheduling;
 use App\Support\Format;
+use App\Support\MaterialPurchasePlan;
+use App\Support\MaterialSupplyAlert;
 use App\Support\ProductionStatus;
 use App\Support\SampleHandoverProof;
 use App\Support\SignatureStorage;
@@ -75,6 +77,9 @@ class ScheduleController extends Controller
         $selectedDate = isset($filters['date']) ? Carbon::parse($filters['date'])->startOfDay() : null;
         $today = today();
         $isOperator = $request->user()->role === 'operator';
+        $isSales = $request->user()->role === 'sales';
+        $canManage = $request->user()->can('production.manage');
+        $showOperatorColumn = ! $isSales;
         $userId = $request->user()->id;
 
         $resources = ScheduleResource::where('active', true)->orderBy('id')->get();
@@ -121,18 +126,33 @@ class ScheduleController extends Controller
             ->orderBy('due_date')
             ->get();
 
-        $buildEntry = function (?ScheduleSlot $slot, ?WorkOrder $work) use ($today, $request, $selectedDate) {
+        $materialPlans = $canManage
+            ? MaterialPurchasePlan::forItems(
+                $rawSlots->pluck('workOrder')
+                    ->concat($unslottedWorks)
+                    ->filter()
+                    ->flatMap(fn ($w) => $w->materials->pluck('item'))
+                    ->filter()
+                    ->unique('id')
+            )
+            : collect();
+
+        $buildEntry = function (?ScheduleSlot $slot, ?WorkOrder $work) use ($today, $request, $selectedDate, $isSales, $canManage, $materialPlans) {
             $order = $slot?->order ?? $work?->productionRequest?->orderLine?->order ?? $slot?->productionRequest?->orderLine?->order;
             $need = $slot?->productionRequest ?? $work?->productionRequest;
             $firstLine = $order?->lines?->first();
 
             $isCustom = ($order !== null) || ($need?->type === 'custom');
             $kindLabel = $isCustom ? 'Custom' : 'Restock';
-            $productName = $firstLine?->title
-                ?? $firstLine?->item?->name
-                ?? $need?->item?->name
-                ?? $order?->title
-                ?? 'Produk produksi';
+            $productName = $isSales
+                ? ($isCustom
+                    ? ($firstLine?->title ?? $firstLine?->item?->name ?? $need?->item?->name ?? 'Pesanan Custom')
+                    : ($need?->item?->name ?? 'Restock stok gudang'))
+                : ($firstLine?->title
+                    ?? $firstLine?->item?->name
+                    ?? $need?->item?->name
+                    ?? $order?->title
+                    ?? 'Produk produksi');
 
             $startDate = $slot?->start_date ?? $work?->start_date ?? $today;
             $endDate = $slot?->end_date ?? $work?->due_date ?? $startDate;
@@ -170,18 +190,26 @@ class ScheduleController extends Controller
 
             $isOverdue = $isActive && $endDate->lt($today);
             $waitingMaterials = in_array($status['code'], ['waiting_spk', 'materials'], true);
-            $isMaterialLate = $isActive && $waitingMaterials && $materialDue->lt($today);
+            $isMaterialLate = ! $isSales && $isActive && $waitingMaterials && $materialDue->lt($today);
 
             $materialNote = null;
-            if ($isMaterialLate) {
-                $materialNote = 'Bahan terlambat';
-            } elseif ($isActive && $waitingMaterials && $materialDue->isSameDay($today) && ! $materialDue->isSameDay($startDate)) {
-                $materialNote = 'Bahan hari ini';
-            } elseif ($isActive && ! $materialDue->isSameDay($startDate)) {
-                $materialNote = 'Bahan siap '.Format::dateShort($materialDue);
+            if (! $isSales) {
+                $supplyAlerts = ($isActive && $waitingMaterials && $work && $canManage)
+                    ? MaterialSupplyAlert::forWorkOrder($work, $materialPlans)
+                    : [];
+                if ($supplyAlerts !== []) {
+                    $materialNote = $supplyAlerts[0]['short_label'];
+                    $isMaterialLate = true;
+                } elseif ($isMaterialLate) {
+                    $materialNote = 'Bahan terlambat';
+                } elseif ($isActive && $waitingMaterials && $materialDue->isSameDay($today) && ! $materialDue->isSameDay($startDate)) {
+                    $materialNote = 'Bahan hari ini';
+                } elseif ($isActive && ! $materialDue->isSameDay($startDate)) {
+                    $materialNote = 'Bahan siap '.Format::dateShort($materialDue);
+                }
             }
 
-            $shortfall = ($isActive && $work && $slot && $request->user()->can('production.manage'))
+            $shortfall = (! $isSales && $isActive && $work && $slot && $canManage)
                 ? DailyCapacity::shortfallForWork($work)
                 : null;
 
@@ -194,15 +222,20 @@ class ScheduleController extends Controller
 
             $openUrl = null;
             $openLabel = 'Buka SPK';
-            if ($work && $request->user()->can('work.read', $work)) {
+            if ($isSales) {
+                if ($order && $request->user()->can('order.read', $order)) {
+                    $openUrl = route('orders.show', $order);
+                    $openLabel = 'Pesanan';
+                }
+            } elseif ($work && $request->user()->can('work.read', $work)) {
                 $openUrl = route('production.show', $work);
                 $openLabel = 'Buka SPK';
-            } elseif ($need && $request->user()->can('production.manage')) {
+            } elseif ($need && $canManage) {
                 $openUrl = route('production.need', $need);
                 $openLabel = 'Detail';
             } elseif ($order && $request->user()->can('order.read', $order)) {
                 $slotNeed = $order->lines->map->productionRequest->filter()->first();
-                if ($request->user()->can('production.manage') && ! $request->user()->can('sales.private') && $slotNeed) {
+                if ($canManage && ! $request->user()->can('sales.private') && $slotNeed) {
                     $openUrl = route('production.need', $slotNeed);
                     $openLabel = 'Detail';
                 } else {
@@ -218,7 +251,7 @@ class ScheduleController extends Controller
                 'need' => $need,
                 'product_name' => $productName,
                 'kind_label' => $kindLabel,
-                'ref_code' => $work?->number ?? 'Belum terbit SPK',
+                'ref_code' => $isSales ? ($order?->number ?? ($work ? 'SPK aktif' : 'Terjadwal')) : ($work?->number ?? 'Belum terbit SPK'),
                 'line_name' => $slot?->resource?->name ?? '—',
                 'start_date' => $startDate,
                 'end_date' => $endDate,
@@ -233,7 +266,7 @@ class ScheduleController extends Controller
                 'has_overtime' => $hasOvertime,
                 'overtime_qty' => $overtimeQty,
                 'shortfall' => $shortfall,
-                'operator_name' => $work?->operator?->name ?? 'Belum ditetapkan',
+                'operator_name' => $isSales ? null : ($work?->operator?->name ?? 'Belum ditetapkan'),
                 'status_code' => $status['code'],
                 'status_label' => $status['label'],
                 'status_tone' => $status['tone'],
@@ -244,10 +277,10 @@ class ScheduleController extends Controller
                 'is_overdue' => $isOverdue,
                 'is_material_late' => $isMaterialLate,
                 'state_group' => $stateGroup,
-                'reschedule_count' => (int) ($slot?->reschedule_count ?? 0),
+                'reschedule_count' => $isSales ? 0 : (int) ($slot?->reschedule_count ?? 0),
                 'open_url' => $openUrl,
                 'open_label' => $openLabel,
-                'can_edit' => $request->user()->can('production.manage') && $slot !== null && ! $isCancelled && ! $isClosed,
+                'can_edit' => $canManage && $slot !== null && ! $isCancelled && ! $isClosed,
             ];
         };
 
@@ -389,7 +422,7 @@ class ScheduleController extends Controller
 
         return view('production.schedule', compact(
             'slots', 'orders', 'restocks', 'resources', 'primaryResource', 'capacitySettings',
-            'showLineColumn', 'kpis', 'calendarView', 'calendarDays', 'monthAnchor', 'weekStart',
+            'showLineColumn', 'showOperatorColumn', 'kpis', 'calendarView', 'calendarDays', 'monthAnchor', 'weekStart',
             'periodLabel', 'selectedDate', 'activeFilter', 'stateFilter', 'tentativeCount'
         ));
     }

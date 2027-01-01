@@ -348,8 +348,10 @@ class AffaWorkflowTest extends TestCase
         $a = $this->order(true);
         $b = $this->order(true);
 
-        // Sales no longer has access to /jadwal-produksi page or slot creation.
-        $this->actingAs($this->actors['sales'])->get(route('schedule.index'))->assertForbidden();
+        // Sales has read-only access to /jadwal-produksi without slot creation.
+        $this->actingAs($this->actors['sales'])->get(route('schedule.index'))
+            ->assertOk()
+            ->assertDontSee('Tetapkan jadwal');
         $this->actingAs($this->actors['sales'])->post(route('schedule.store'), [
             'operation_token' => $this->token(),
             'schedule_resource_id' => ScheduleResource::first()->id,

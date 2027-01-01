@@ -4,10 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\Item;
+use App\Models\MaterialRequirement;
 use App\Models\Order;
+use App\Models\PurchaseOrder;
 use App\Models\ScheduleResource;
 use App\Models\ScheduleSlot;
+use App\Models\Supplier;
 use App\Models\User;
+use App\Models\WorkOrder;
+use App\Services\Production;
 use App\Services\Sales;
 use App\Support\ProductionQueueSummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,15 +54,21 @@ class SalesScheduleAccessTest extends TestCase
         return (string) Str::uuid();
     }
 
-    public function test_sales_cannot_access_schedule_menu_or_endpoints_while_production_can(): void
+    public function test_sales_has_read_only_schedule_access_without_mutations_while_production_can_manage(): void
     {
-        // Sales dashboard has no Jadwal produksi sidebar link
+        // Sales dashboard includes read-only Jadwal produksi sidebar link
         $this->actingAs($this->users['sales'])->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee(route('schedule.index'), false);
+            ->assertSee(route('schedule.index'), false);
 
-        // Backend strictly forbids schedule index and mutations for Sales
-        $this->get(route('schedule.index'))->assertForbidden();
+        // Sales can view schedule board read-only (no management controls or operator column), and cannot mutate
+        $this->get(route('schedule.index'))
+            ->assertOk()
+            ->assertSee('Minggu')
+            ->assertDontSee('Tetapkan jadwal')
+            ->assertDontSee('dialog-capacity-settings', false)
+            ->assertDontSee('>Petugas<', false);
+
         $this->post(route('schedule.store'), [
             'operation_token' => $this->token(),
             'schedule_resource_id' => $this->resource->id,
@@ -72,12 +83,12 @@ class SalesScheduleAccessTest extends TestCase
             'notes' => 'Tidak boleh ditambahkan oleh Sales.',
         ])->assertForbidden();
 
-        // Kepala Produksi accesses schedule inside SPK & pekerjaan and keeps direct route access
+        // Kepala Produksi accesses schedule inside SPK & pekerjaan and keeps direct route access with edit controls
         $this->actingAs($this->users['production'])->get(route('dashboard'))
             ->assertOk()
             ->assertSee(route('production.index'), false);
         $this->get(route('production.index', ['tab' => 'jadwal']))->assertOk()->assertSee('Minggu');
-        $this->get(route('schedule.index'))->assertOk();
+        $this->get(route('schedule.index'))->assertOk()->assertSee('Tetapkan jadwal');
     }
 
     public function test_custom_create_shows_queue_summary_without_sensitive_production_details(): void
@@ -172,9 +183,81 @@ class SalesScheduleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Jadwal produksi')
             ->assertSee('Jadwal produksi aktual berakhir')
-            ->assertDontSee('Lihat jadwal produksi')
-            ->assertDontSee(route('schedule.index', ['order' => $order->id]), false)
+            ->assertSee('Lihat jadwal produksi')
+            ->assertSee(route('schedule.index', ['order' => $order->id]), false)
             ->assertDontSee('Jadwal melebihi target');
+    }
+
+    public function test_production_sees_late_po_and_material_shortage_alerts_without_raw_stock_numbers(): void
+    {
+        $material = Item::create([
+            'code' => 'BB-PO-TEST',
+            'name' => 'Kertas Kraft Uji PO',
+            'kind' => 'material',
+            'unit' => 'lembar',
+            'stock' => 37,
+            'reserved' => 0,
+            'minimum' => 50,
+            'target' => 300,
+            'active' => true,
+        ]);
+        $product = Item::create([
+            'code' => 'PRD-PO-TEST',
+            'name' => 'Paperbag Restock PO Uji',
+            'kind' => 'product',
+            'unit' => 'pcs',
+            'stock' => 0,
+            'reserved' => 0,
+            'price' => 5000,
+            'active' => true,
+        ]);
+        $need = \App\Models\ProductionRequest::create([
+            'number' => 'KEB-PO-UJI',
+            'type' => 'restock',
+            'item_id' => $product->id,
+            'quantity' => 100,
+            'due_date' => today()->addDays(6),
+            'reason' => 'Restock uji alert PO',
+        ]);
+        $this->resource->update(['work_days' => [1, 2, 3, 4, 5, 6, 7]]);
+        $workId = (new Production($this->users['production']))->issue($need, [
+            'operator_id' => $this->users['operator']->id,
+            'schedule_resource_id' => $this->resource->id,
+            'start_date' => today()->addDays(2)->toDateString(),
+            'due_date' => today()->addDays(5)->toDateString(),
+            'material_due_date' => today()->addDays(2)->toDateString(),
+            'quantity' => 100,
+            'quality_standard' => 'Standar mutu uji',
+            'priority' => 'normal',
+            'materials' => [['item_id' => $material->id, 'quantity' => 120]],
+        ], $this->token());
+        $work = WorkOrder::findOrFail($workId);
+
+        $supplier = Supplier::create(['name' => 'PT Bahan Uji', 'phone' => '08123', 'address' => 'Jl. Supplier']);
+        $po = PurchaseOrder::create([
+            'number' => 'PO-UJI-TELAT',
+            'supplier_id' => $supplier->id,
+            'work_order_id' => $work->id,
+            'expected_date' => today()->addDays(4),
+            'total' => 500000,
+            'reason' => 'Pengadaan bahan uji terlambat',
+            'status' => 'ordered',
+            'channel' => 'WhatsApp',
+            'created_by' => $this->users['warehouse']->id,
+        ]);
+        $po->lines()->create(['item_id' => $material->id, 'quantity' => 200, 'unit_price' => 2500]);
+
+        $this->actingAs($this->users['production'])->get(route('production.show', $work))
+            ->assertOk()
+            ->assertSee('PO-UJI-TELAT')
+            ->assertSee('melewati tenggat bahan')
+            ->assertDontSee('37 lembar')
+            ->assertDontSee('Tersedia bebas');
+
+        $this->actingAs($this->users['production'])->get(route('schedule.index'))
+            ->assertOk()
+            ->assertSee('PO-UJI-TELAT')
+            ->assertSee('lewat tenggat');
     }
 
     public function test_ready_stock_with_sufficient_stock_needs_no_schedule(): void
@@ -206,6 +289,7 @@ class SalesScheduleAccessTest extends TestCase
         $this->assertSame(0, ScheduleSlot::where('order_id', $order->id)->count());
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))
             ->assertOk()
-            ->assertDontSee('Jadwal produksi');
+            ->assertDontSee('<small>Jadwal produksi</small>', false)
+            ->assertDontSee('Lihat jadwal produksi');
     }
 }

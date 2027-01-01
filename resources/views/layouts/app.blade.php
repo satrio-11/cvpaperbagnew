@@ -15,6 +15,7 @@
 
 @can('sales.manage')<a class="nav-link {{ request()->is('master/customers*') ? 'active' : '' }}" href="{{ route('master.index','customers') }}"><x-icon name="users"/>Pelanggan</a>
 @endcan
+@can('schedule.view')<a class="nav-link {{ request()->routeIs('schedule.*') ? 'active' : '' }}" href="{{ route('schedule.index') }}"><x-icon name="calendar"/>Jadwal produksi</a>@endcan
 @endcan
 @can('production.view')
     <p class="nav-label">PRODUKSI</p>

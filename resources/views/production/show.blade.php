@@ -201,11 +201,19 @@
                 @if($scheduledDeliveryItem?->delivery)
                     <p>Terjadwal diantar: <strong>{{ $scheduledDeliveryItem->delivery->number }}</strong> pada {{ $scheduledDeliveryItem->delivery->scheduled_date->translatedFormat('d M Y') }} {{ $scheduledDeliveryItem->delivery->scheduled_time }} WIB.</p>
                 @endif
+                @foreach($materialSupplyAlerts ?? [] as $supplyAlert)
+                    <p class="text-red" style="margin-top:4px">{{ $supplyAlert['message'] }}</p>
+                @endforeach
             </div>
         </div>
-        @if($scheduledDeliveryItem?->delivery)
+        @if($scheduledDeliveryItem?->delivery || (! empty($materialSupplyAlerts) && $work->scheduleSlot && auth()->user()->can('production.manage')))
             <div class="next-action-buttons">
-                <a class="btn btn-outline" href="{{ route('transfers.delivery', $scheduledDeliveryItem->delivery) }}">Lihat jadwal {{ $scheduledDeliveryItem->delivery->number }}</a>
+                @if($scheduledDeliveryItem?->delivery)
+                    <a class="btn btn-outline" href="{{ route('transfers.delivery', $scheduledDeliveryItem->delivery) }}">Lihat jadwal {{ $scheduledDeliveryItem->delivery->number }}</a>
+                @endif
+                @if(! empty($materialSupplyAlerts) && $work->scheduleSlot && auth()->user()->can('production.manage'))
+                    <a class="btn btn-outline" href="{{ route('schedule.index') }}">Tinjau / ubah jadwal</a>
+                @endif
             </div>
         @endif
         @can('warehouse.execute')

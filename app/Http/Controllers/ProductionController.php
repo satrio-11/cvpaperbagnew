@@ -425,12 +425,15 @@ class ProductionController extends Controller
         $events = AuditEvent::with('user')->where('subject_type', 'work')->where('subject_id', $work->id)->latest()->get();
         $purchasePlans = auth()->user()->can('warehouse.view')
             ? MaterialPurchasePlan::forItems($work->materials->pluck('item')) : collect();
+        $materialSupplyAlerts = auth()->user()->can('production.manage') && $work->status === 'materials'
+            ? \App\Support\MaterialSupplyAlert::forWorkOrder($work, $purchasePlans->isNotEmpty() ? $purchasePlans : null)
+            : [];
         $dailyLogs = ProductionDailyLog::whereHas('stage', fn ($q) => $q->where('work_order_id', $work->id))
             ->with(['stage', 'operator', 'allocations'])->latest('id')->get();
 
         $materials = auth()->user()->can('production.manage') ? Item::where('kind', 'material')->orderBy('name')->get() : collect();
 
-        return view('production.show', compact('work', 'events', 'purchasePlans', 'materials', 'dailyLogs'));
+        return view('production.show', compact('work', 'events', 'purchasePlans', 'materialSupplyAlerts', 'materials', 'dailyLogs'));
     }
 
     public function requestMaterial(Request $r, WorkOrder $work)
