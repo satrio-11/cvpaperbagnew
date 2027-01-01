@@ -4135,10 +4135,25 @@ button.spk-cal-day:disabled:hover {
     padding: 20px 16px;
 }
 
+.sales-cap-trigger {
+    padding: 0;
+    border: 0;
+    background: none;
+    justify-self: start;
+    width: fit-content;
+    margin-top: 2px;
+}
+
 .sales-cap-box {
     margin-top: 18px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+}
+
+.sales-cap-box.in-dialog {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .sales-cap-head {

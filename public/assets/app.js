@@ -1465,6 +1465,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dueDateEl.value = btn.dataset.salesCapDate;
         if (dueWrap) dueWrap.dataset.userEdited = '1';
         syncSelectedCapDay();
+        salesCapCal.closest('dialog')?.close();
       });
     });
     dueDateEl?.addEventListener('input', syncSelectedCapDay);
