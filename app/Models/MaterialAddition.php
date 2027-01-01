@@ -4,6 +4,8 @@ namespace App\Models;
 
 class MaterialAddition extends Record
 {
+    protected $table = 'tambahan_bahan_spk';
+
     public const REASONS = [
         'shortage' => 'Kekurangan bahan',
         'damage' => 'Kerusakan bahan saat produksi',
@@ -20,7 +22,7 @@ class MaterialAddition extends Record
 
     public function stage()
     {
-        return $this->belongsTo(Stage::class);
+        return $this->belongsTo(Stage::class, 'stage_id');
     }
 
     public function submission()

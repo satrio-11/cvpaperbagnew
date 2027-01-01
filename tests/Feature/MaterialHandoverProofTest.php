@@ -376,7 +376,7 @@ class MaterialHandoverProofTest extends TestCase
             ->assertRedirect(route('transfers.show', $transfer));
 
         $this->assertSame('ready', $multiWork->fresh()->status);
-        $this->assertDatabaseCount('material_transfer_receipts', 3);
+        $this->assertDatabaseCount('penerimaan_serah_bahan', 3);
     }
 
     public function test_sample_material_proof_is_disabled_outside_demo_mode(): void

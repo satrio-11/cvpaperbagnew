@@ -4,6 +4,8 @@ namespace App\Models;
 
 class Stage extends Record
 {
+    protected $table = 'tahap_produksi';
+
     public const PRODUCTION_STAGES = ['Potong & persiapan', 'Cetak', 'Finishing pelipat', 'Finishing penali', 'Sebelum packing'];
 
     public const QC_CHECKPOINTS = ['Finishing pelipat', 'Finishing penali', 'Sebelum packing'];
@@ -58,12 +60,12 @@ class Stage extends Record
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function submissions()
     {
-        return $this->hasMany(QcSubmission::class);
+        return $this->hasMany(QcSubmission::class, 'stage_id');
     }
 
     public function remainingFresh(int $capacity): int

@@ -4,6 +4,8 @@ namespace App\Models;
 
 class ScheduleSlot extends Record
 {
+    protected $table = 'jadwal_produksi';
+
     protected function casts(): array
     {
         return ['start_date' => 'date', 'end_date' => 'date', 'material_due_date' => 'date', 'expires_at' => 'datetime', 'rescheduled_at' => 'datetime'];
@@ -52,22 +54,22 @@ class ScheduleSlot extends Record
 
     public function order()
     {
-        return $this->belongsTo(Order::class);
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
     public function productionRequest()
     {
-        return $this->belongsTo(ProductionRequest::class);
+        return $this->belongsTo(ProductionRequest::class, 'production_request_id');
     }
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function allocations()
     {
-        return $this->hasMany(ScheduleAllocation::class)->orderBy('work_date');
+        return $this->hasMany(ScheduleAllocation::class, 'schedule_slot_id')->orderBy('work_date');
     }
 
     public function getLabelAttribute(): string

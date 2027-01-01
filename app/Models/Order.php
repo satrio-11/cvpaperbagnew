@@ -7,6 +7,8 @@ use App\Support\ShippingTerms;
 
 class Order extends Record
 {
+    protected $table = 'pesanan';
+
     protected function casts(): array
     {
         return ['specification' => 'array', 'due_date' => 'date', 'confirmed_at' => 'datetime', 'waiting_stock' => 'boolean',
@@ -15,22 +17,22 @@ class Order extends Record
 
     public function customer()
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(Customer::class, 'customer_id');
     }
 
     public function lines()
     {
-        return $this->hasMany(OrderLine::class)->where('active', true);
+        return $this->hasMany(OrderLine::class, 'order_id')->where('active', true);
     }
 
     public function allLines()
     {
-        return $this->hasMany(OrderLine::class);
+        return $this->hasMany(OrderLine::class, 'order_id');
     }
 
     public function revisions()
     {
-        return $this->hasMany(OrderRevision::class);
+        return $this->hasMany(OrderRevision::class, 'order_id');
     }
 
     public function pickupAuthorization(): ?AuditEvent
@@ -77,17 +79,17 @@ class Order extends Record
 
     public function payments()
     {
-        return $this->hasMany(Payment::class);
+        return $this->hasMany(Payment::class, 'order_id');
     }
 
     public function agreements()
     {
-        return $this->hasMany(Agreement::class);
+        return $this->hasMany(Agreement::class, 'order_id');
     }
 
     public function shipments()
     {
-        return $this->hasMany(Shipment::class);
+        return $this->hasMany(Shipment::class, 'order_id');
     }
 
     public function referenceProduct()

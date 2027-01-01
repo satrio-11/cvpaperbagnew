@@ -1,701 +1,701 @@
 erDiagram
-    agreements {
-        integer id PK
-        integer order_id FK
-        integer version
-        text snapshot
-        varchar channel
-        varchar contact
-        datetime agreed_at
-        varchar proof_path
-        varchar design_path
-        integer created_by FK
-        datetime created_at
-        datetime updated_at
+    alokasi_jadwal_produksi {
+        bigint_unsigned id PK
+        bigint_unsigned schedule_slot_id FK
+        bigint_unsigned work_order_id FK
+        date work_date
+        varchar_32_ category
+        int_unsigned normal_qty
+        int_unsigned overtime_qty
+        int_unsigned quantity
+        int_unsigned completed_qty
+        varchar_255_ notes
+        timestamp created_at
+        timestamp updated_at
     }
-    audit_events {
-        integer id PK
-        varchar subject_type
-        integer subject_id
-        varchar action
-        text data
-        integer user_id FK
-        datetime created_at
-        datetime updated_at
+    alokasi_log_produksi {
+        bigint_unsigned id PK
+        bigint_unsigned production_daily_log_id FK
+        bigint_unsigned qc_submission_id FK
+        int_unsigned quantity
     }
-    boms {
-        integer id PK
-        integer item_id FK
-        integer material_id FK
-        numeric per_unit
-        numeric cadangan_persen
-        text catatan
+    alokasi_stok {
+        bigint_unsigned id PK
+        bigint_unsigned order_line_id FK
+        bigint_unsigned item_id FK
+        decimal_14_3_ quantity
+        timestamp created_at
+        timestamp updated_at
     }
-    customers {
-        integer id PK
-        varchar name
-        varchar phone
-        text address
-        text notes
-        datetime created_at
-        datetime updated_at
-    }
-    interdivision_notifications {
-        integer id PK
-        integer user_id FK
-        varchar event_key
-        varchar title
-        varchar message
-        varchar url
-        varchar subject_type
-        integer subject_id
-        integer actor_id FK
-        datetime read_at
-        datetime created_at
-        datetime updated_at
-    }
-    items {
-        integer id PK
-        varchar code
-        varchar name
-        varchar kind
-        varchar unit
-        varchar material
-        varchar dimensions
-        varchar color
-        integer price
-        numeric stock
-        numeric reserved
-        numeric minimum
-        numeric target
-        varchar location
-        integer supplier_id FK
-        datetime created_at
-        datetime updated_at
+    barang {
+        bigint_unsigned id PK
+        varchar_255_ code
+        varchar_255_ name
+        varchar_255_ kind
+        varchar_255_ unit
+        varchar_255_ material
+        varchar_255_ dimensions
+        varchar_255_ color
+        bigint_unsigned price
+        decimal_14_3_ stock
+        decimal_14_3_ reserved
+        decimal_14_3_ minimum
+        decimal_14_3_ target
+        varchar_255_ location
+        bigint_unsigned supplier_id FK
+        timestamp created_at
+        timestamp updated_at
         tinyint_1_ active
-        varchar photo_path
-        datetime bom_updated_at
-        text spesifikasi_bom
-        varchar catalog_source_id
-        text catalog_metadata
-        integer catalog_price
-        datetime stock_verified_at
-        datetime price_verified_at
+        varchar_255_ photo_path
+        timestamp bom_updated_at
+        json spesifikasi_bom
+        varchar_255_ catalog_source_id
+        json catalog_metadata
+        bigint_unsigned catalog_price
+        timestamp stock_verified_at
+        timestamp price_verified_at
     }
-    material_additions {
-        integer id PK
-        integer material_requirement_id FK
-        integer stage_id FK
-        integer qc_submission_id FK
-        numeric quantity
-        numeric issued
-        varchar reason
-        text notes
-        integer created_by FK
-        datetime cancelled_at
-        datetime created_at
-        datetime updated_at
+    detail_pembelian {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_order_id FK
+        bigint_unsigned item_id FK
+        decimal_14_3_ quantity
+        bigint_unsigned unit_price
+        decimal_14_3_ accepted
+        timestamp created_at
+        timestamp updated_at
     }
-    material_deliveries {
-        integer id PK
-        varchar number
-        date scheduled_date
-        varchar scheduled_time
-        tinyint_1_ is_additional
-        text additional_reason
-        integer assigned_to FK
-        integer created_by FK
-        integer dispatched_by FK
-        datetime dispatched_at
-        integer cancelled_by FK
-        datetime cancelled_at
-        text cancel_reason
-        text notes
-        varchar bukti_keluar_path
-        varchar ttd_pengirim_path
-        datetime created_at
-        datetime updated_at
+    detail_pengembalian_bahan {
+        bigint_unsigned id PK
+        bigint_unsigned material_return_id FK
+        bigint_unsigned material_requirement_id FK
+        decimal_14_3_ quantity
+        decimal_14_3_ received
+        timestamp created_at
+        timestamp updated_at
     }
-    material_delivery_items {
-        integer id PK
-        integer material_delivery_id FK
-        integer work_order_id FK
-        integer material_requirement_id FK
-        integer material_addition_id FK
-        numeric planned_quantity
-        numeric dispatched_quantity
-        datetime created_at
-        datetime updated_at
+    detail_pengiriman_bahan {
+        bigint_unsigned id PK
+        bigint_unsigned material_delivery_id FK
+        bigint_unsigned work_order_id FK
+        bigint_unsigned material_requirement_id FK
+        bigint_unsigned material_addition_id FK
+        decimal_14_3_ planned_quantity
+        decimal_14_3_ dispatched_quantity
+        timestamp created_at
+        timestamp updated_at
     }
-    material_requirements {
-        integer id PK
-        integer work_order_id FK
-        integer item_id FK
-        numeric quantity
-        numeric issued
-        numeric returned
-        numeric consumed
-        numeric waste
-        datetime created_at
-        datetime updated_at
-        numeric initial_quantity
-        numeric standard_quantity
-        text dasar_perhitungan
-        numeric transit_loss
+    detail_penyerahan {
+        bigint_unsigned id PK
+        bigint_unsigned shipment_id FK
+        bigint_unsigned order_line_id FK
+        int_unsigned quantity
+        int_unsigned returned
     }
-    material_return_lines {
-        integer id PK
-        integer material_return_id FK
-        integer material_requirement_id FK
-        numeric quantity
-        numeric received
-        datetime created_at
-        datetime updated_at
+    detail_pesanan {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned item_id FK
+        varchar_255_ name
+        int_unsigned quantity
+        bigint_unsigned unit_price
+        int_unsigned delivered
+        timestamp created_at
+        timestamp updated_at
+        tinyint_1_ active
     }
-    material_return_receipts {
-        integer id PK
-        integer material_return_line_id FK
-        numeric quantity
-        text notes
-        integer received_by FK
-        datetime created_at
-        datetime updated_at
-        varchar ttd_penerima_path
-        varchar bukti_terima_path
-    }
-    material_returns {
-        integer id PK
-        varchar number
-        integer work_order_id FK
-        text notes
-        integer created_by FK
-        datetime cancelled_at
-        integer cancelled_by FK
-        datetime created_at
-        datetime updated_at
-        varchar ttd_pengirim_path
-    }
-    material_transfer_lines {
-        integer id PK
-        integer material_transfer_id FK
-        integer material_requirement_id FK
-        integer material_addition_id FK
-        numeric quantity
-        datetime created_at
-        datetime updated_at
-        numeric discrepancy_quantity
-        varchar discrepancy_disposition
+    detail_serah_bahan {
+        bigint_unsigned id PK
+        bigint_unsigned material_transfer_id FK
+        bigint_unsigned material_requirement_id FK
+        bigint_unsigned material_addition_id FK
+        decimal_14_3_ quantity
+        timestamp created_at
+        timestamp updated_at
+        decimal_14_3_ discrepancy_quantity
+        varchar_32_ discrepancy_disposition
         text discrepancy_reason
-        varchar discrepancy_proof_path
-        integer discrepancy_resolved_by FK
-        datetime discrepancy_resolved_at
+        varchar_255_ discrepancy_proof_path
+        bigint_unsigned discrepancy_resolved_by FK
+        timestamp discrepancy_resolved_at
     }
-    material_transfer_receipts {
-        integer id PK
-        integer material_transfer_line_id FK
-        numeric quantity
-        integer received_by FK
-        text notes
-        datetime created_at
-        datetime updated_at
-        varchar ttd_penerima_path
-        varchar bukti_terima_path
-    }
-    material_transfers {
-        integer id PK
-        varchar number
-        integer work_order_id FK
-        integer created_by FK
-        integer issued_by FK
-        datetime issued_at
-        text notes
-        datetime created_at
-        datetime updated_at
-        datetime cancelled_at
-        integer cancelled_by FK
-        varchar ttd_pengirim_path
-        varchar bukti_keluar_path
-        integer material_delivery_id FK
-    }
-    operations {
-        varchar token PK
-        varchar scope
-        integer user_id FK
-        integer result_id
-        datetime created_at
-        datetime updated_at
-    }
-    order_lines {
-        integer id PK
-        integer order_id FK
-        integer item_id FK
-        varchar name
-        integer quantity
-        integer unit_price
-        integer delivered
-        datetime created_at
-        datetime updated_at
-        tinyint_1_ active
-    }
-    order_revisions {
-        integer id PK
-        integer order_id FK
-        text proposal
-        text reason
-        varchar status
-        text decision_reason
-        integer requested_by FK
-        integer decided_by FK
-        datetime decided_at
-        datetime created_at
-        datetime updated_at
-    }
-    orders {
-        integer id PK
-        varchar number
-        varchar type
-        integer customer_id FK
-        varchar customer_name
-        text address
-        varchar delivery_method
-        varchar title
-        varchar status
-        date due_date
-        integer total
-        integer deposit_percent
-        text specification
-        integer version
-        text notes
-        datetime confirmed_at
-        integer created_by FK
-        datetime created_at
-        datetime updated_at
-        tinyint_1_ waiting_stock
-        integer official_unit_price
-        integer ongkos_kirim
-        text ketentuan_pengiriman
-        integer produk_acuan_id FK
-        varchar draft_design_path
-        tinyint_1_ requires_schedule
-    }
-    output_handovers {
-        integer id PK
-        varchar number
-        integer work_order_id FK
-        integer quantity
-        integer created_by FK
-        text notes
-        datetime created_at
-        datetime updated_at
-        varchar ttd_pengirim_path
-        varchar bukti_serah_path
-    }
-    output_receipts {
-        integer id PK
-        integer output_handover_id FK
-        integer quantity
-        integer received_by FK
-        text notes
-        datetime created_at
-        datetime updated_at
-        varchar ttd_penerima_path
-        varchar bukti_terima_path
-    }
-    payments {
-        integer id PK
-        integer order_id FK
-        varchar kind
-        integer amount
-        varchar method
-        varchar reference
-        varchar proof_path
-        varchar status
-        text notes
-        integer created_by FK
-        integer verified_by FK
-        datetime verified_at
-        datetime created_at
-        datetime updated_at
-        text decision_note
-    }
-    price_proposals {
-        integer id PK
-        integer item_id FK
-        integer previous_price
-        integer proposed_price
-        text reason
-        varchar status
-        integer created_by FK
-        integer decided_by FK
-        text decision_note
-        datetime decided_at
-        datetime created_at
-        datetime updated_at
-        integer source_proposal_id FK
-    }
-    production_daily_logs {
-        integer id PK
-        integer stage_id FK
-        integer operator_id FK
-        date work_date
-        integer target
-        integer quantity
-        datetime started_at
-        datetime finished_at
-        text notes
-        datetime created_at
-        datetime updated_at
-    }
-    production_log_allocations {
-        integer id PK
-        integer production_daily_log_id FK
-        integer qc_submission_id FK
-        integer quantity
-    }
-    production_requests {
-        integer id PK
-        varchar number
-        varchar type
-        integer order_line_id FK
-        integer item_id FK
-        integer quantity
-        date due_date
-        text reason
-        datetime created_at
-        datetime updated_at
-    }
-    purchase_lines {
-        integer id PK
-        integer purchase_order_id FK
-        integer item_id FK
-        numeric quantity
-        integer unit_price
-        numeric accepted
-        datetime created_at
-        datetime updated_at
-    }
-    purchase_orders {
-        integer id PK
-        varchar number
-        integer supplier_id FK
-        integer work_order_id FK
-        date expected_date
-        varchar status
-        integer total
-        text reason
-        text closing_reason
-        varchar channel
-        datetime sent_at
-        integer created_by FK
-        integer approved_by FK
-        datetime created_at
-        datetime updated_at
-    }
-    purchase_receipts {
-        integer id PK
-        integer purchase_line_id FK
-        varchar reference
-        numeric accepted
-        numeric rejected
-        numeric returned
-        text notes
-        integer received_by FK
-        datetime created_at
-        datetime updated_at
-        text rejection_reason
-        varchar proof_path
-    }
-    qc_inspections {
-        integer id PK
-        integer qc_submission_id FK
-        integer passed
-        integer failed
-        varchar defect
-        varchar cause
-        text notes
-        integer inspected_by FK
-        datetime created_at
-        datetime updated_at
-        varchar bukti_qc_path
-        varchar number
-        integer remaining_after
-        integer rework_qty
-        integer scrap_proposed_qty
-        text scrap_reason
-    }
-    qc_submissions {
-        integer id PK
-        integer stage_id FK
-        integer parent_id FK
-        integer quantity
-        integer reviewed
-        integer passed
-        integer failed
-        integer scrapped
-        integer scrap_proposed
-        text notes
-        integer submitted_by FK
-        datetime created_at
-        datetime updated_at
-    }
-    reservations {
-        integer id PK
-        integer order_line_id FK
-        integer item_id FK
-        numeric quantity
-        datetime created_at
-        datetime updated_at
-    }
-    schedule_allocations {
-        integer id PK
-        integer schedule_slot_id FK
-        integer work_order_id FK
-        date work_date
-        varchar category
-        integer normal_qty
-        integer overtime_qty
-        integer quantity
-        integer completed_qty
-        varchar notes
-        datetime created_at
-        datetime updated_at
-    }
-    schedule_resources {
-        integer id PK
-        varchar name
-        text notes
-        tinyint_1_ active
-        datetime created_at
-        datetime updated_at
-        integer daily_capacity
-        integer overtime_limit
-        text work_days
-        text category_capacities
-    }
-    schedule_slots {
-        integer id PK
-        integer schedule_resource_id FK
-        integer order_id FK
-        integer order_version
-        integer production_request_id FK
-        integer work_order_id FK
+    jadwal_produksi {
+        bigint_unsigned id PK
+        bigint_unsigned schedule_resource_id FK
+        bigint_unsigned order_id FK
+        int_unsigned order_version
+        bigint_unsigned production_request_id FK
+        bigint_unsigned work_order_id FK
         date start_date
         date end_date
         date material_due_date
-        varchar status
-        datetime expires_at
-        integer created_by FK
-        integer confirmed_by FK
+        varchar_255_ status
+        timestamp expires_at
+        bigint_unsigned created_by FK
+        bigint_unsigned confirmed_by FK
         text reason
-        datetime created_at
-        datetime updated_at
-        integer rescheduled_by FK
-        datetime rescheduled_at
-        integer reschedule_count
+        timestamp created_at
+        timestamp updated_at
+        bigint_unsigned rescheduled_by FK
+        timestamp rescheduled_at
+        int_unsigned reschedule_count
     }
-    settings {
-        varchar key PK
-        text value
+    jejak_audit {
+        bigint_unsigned id PK
+        varchar_255_ subject_type
+        bigint_unsigned subject_id
+        varchar_255_ action
+        json data
+        bigint_unsigned user_id FK
+        timestamp created_at
+        timestamp updated_at
     }
-    shipment_lines {
-        integer id PK
-        integer shipment_id FK
-        integer order_line_id FK
-        integer quantity
-        integer returned
+    kebutuhan_bahan_spk {
+        bigint_unsigned id PK
+        bigint_unsigned work_order_id FK
+        bigint_unsigned item_id FK
+        decimal_14_3_ quantity
+        decimal_14_3_ issued
+        decimal_14_3_ returned
+        decimal_14_3_ consumed
+        decimal_14_3_ waste
+        timestamp created_at
+        timestamp updated_at
+        decimal_14_3_ initial_quantity
+        decimal_14_3_ standard_quantity
+        json dasar_perhitungan
+        decimal_14_3_ transit_loss
     }
-    shipments {
-        integer id PK
-        varchar number
-        integer order_id FK
-        varchar recipient
-        varchar reference
+    kebutuhan_produksi {
+        bigint_unsigned id PK
+        varchar_255_ number
+        varchar_255_ type
+        bigint_unsigned order_line_id FK
+        bigint_unsigned item_id FK
+        int_unsigned quantity
+        date due_date
+        text reason
+        timestamp created_at
+        timestamp updated_at
+    }
+    kesepakatan_custom {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        int_unsigned version
+        json snapshot
+        varchar_255_ channel
+        varchar_255_ contact
+        timestamp agreed_at
+        varchar_255_ proof_path
+        varchar_255_ design_path
+        bigint_unsigned created_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    lini_produksi {
+        bigint_unsigned id PK
+        varchar_255_ name
         text notes
-        integer created_by FK
-        datetime created_at
-        datetime updated_at
-        varchar nama_ekspedisi
-        datetime waktu_kirim
-        datetime waktu_diterima
-        varchar diterima_oleh
-        integer dikonfirmasi_oleh FK
-        text catatan_penerimaan
-        varchar sumber_konfirmasi
-        varchar bukti_penerimaan_path
-        datetime dikonfirmasi_pada
-        tinyint_1_ requires_receipt
-        varchar nama_kurir
-        varchar bukti_keluar_path
-        varchar ttd_gudang_path
-        varchar ttd_penerima_path
+        int_unsigned daily_capacity
+        int_unsigned overtime_limit
+        json work_days
+        json category_capacities
+        tinyint_1_ active
+        timestamp created_at
+        timestamp updated_at
     }
-    stages {
-        integer id PK
-        integer work_order_id FK
-        varchar name
-        integer position
-        tinyint_1_ is_final
-        datetime started_at
-        text obstacle
-        datetime created_at
-        datetime updated_at
-        tinyint_1_ requires_qc
-    }
-    stock_movements {
-        integer id PK
-        integer item_id FK
-        numeric quantity
-        numeric balance_after
-        varchar type
-        varchar reference
-        varchar operation_key
+    log_produksi_harian {
+        bigint_unsigned id PK
+        bigint_unsigned stage_id FK
+        bigint_unsigned operator_id FK
+        date work_date
+        int_unsigned target
+        int_unsigned quantity
+        timestamp started_at
+        timestamp finished_at
         text notes
-        integer created_by FK
-        datetime created_at
-        datetime updated_at
+        timestamp created_at
+        timestamp updated_at
     }
-    suppliers {
-        integer id PK
-        varchar name
-        varchar phone
+    mutasi_persediaan {
+        bigint_unsigned id PK
+        bigint_unsigned item_id FK
+        decimal_14_3_ quantity
+        decimal_14_3_ balance_after
+        varchar_255_ type
+        varchar_255_ reference
+        varchar_255_ operation_key
+        text notes
+        bigint_unsigned created_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    notifikasi_antardivisi {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+        varchar_60_ event_key
+        varchar_160_ title
+        varchar_500_ message
+        varchar_255_ url
+        varchar_40_ subject_type
+        bigint_unsigned subject_id
+        bigint_unsigned actor_id FK
+        timestamp read_at
+        timestamp created_at
+        timestamp updated_at
+    }
+    pelanggan {
+        bigint_unsigned id PK
+        varchar_255_ name
+        varchar_255_ phone
         text address
         text notes
-        datetime created_at
-        datetime updated_at
+        timestamp created_at
+        timestamp updated_at
     }
-    users {
-        integer id PK
-        varchar name
-        varchar email
-        datetime email_verified_at
-        varchar password
-        varchar remember_token
-        datetime created_at
-        datetime updated_at
-        varchar role
+    pemasok {
+        bigint_unsigned id PK
+        varchar_255_ name
+        varchar_255_ phone
+        text address
+        text notes
+        timestamp created_at
+        timestamp updated_at
+    }
+    pembayaran {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        varchar_255_ kind
+        bigint_unsigned amount
+        varchar_255_ method
+        varchar_255_ reference
+        varchar_255_ proof_path
+        varchar_255_ status
+        text notes
+        bigint_unsigned created_by FK
+        bigint_unsigned verified_by FK
+        timestamp verified_at
+        timestamp created_at
+        timestamp updated_at
+        text decision_note
+    }
+    pemeriksaan_qc {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned qc_submission_id FK
+        int_unsigned passed
+        int_unsigned failed
+        int_unsigned remaining_after
+        varchar_255_ defect
+        varchar_255_ cause
+        text notes
+        int_unsigned rework_qty
+        int_unsigned scrap_proposed_qty
+        text scrap_reason
+        varchar_255_ bukti_qc_path
+        bigint_unsigned inspected_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    penerimaan_hasil_produksi {
+        bigint_unsigned id PK
+        bigint_unsigned output_handover_id FK
+        int_unsigned quantity
+        bigint_unsigned received_by FK
+        text notes
+        timestamp created_at
+        timestamp updated_at
+        varchar_255_ ttd_penerima_path
+        varchar_255_ bukti_terima_path
+    }
+    penerimaan_pembelian {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_line_id FK
+        varchar_255_ reference
+        decimal_14_3_ accepted
+        decimal_14_3_ rejected
+        decimal_14_3_ returned
+        text notes
+        bigint_unsigned received_by FK
+        timestamp created_at
+        timestamp updated_at
+        text rejection_reason
+        varchar_255_ proof_path
+    }
+    penerimaan_pengembalian_bahan {
+        bigint_unsigned id PK
+        bigint_unsigned material_return_line_id FK
+        decimal_14_3_ quantity
+        text notes
+        bigint_unsigned received_by FK
+        timestamp created_at
+        timestamp updated_at
+        varchar_255_ ttd_penerima_path
+        varchar_255_ bukti_terima_path
+    }
+    penerimaan_serah_bahan {
+        bigint_unsigned id PK
+        bigint_unsigned material_transfer_line_id FK
+        decimal_14_3_ quantity
+        bigint_unsigned received_by FK
+        text notes
+        timestamp created_at
+        timestamp updated_at
+        varchar_255_ ttd_penerima_path
+        varchar_255_ bukti_terima_path
+    }
+    pengajuan_qc {
+        bigint_unsigned id PK
+        bigint_unsigned stage_id FK
+        bigint_unsigned parent_id FK
+        int_unsigned quantity
+        int_unsigned reviewed
+        int_unsigned passed
+        int_unsigned failed
+        int_unsigned scrapped
+        int_unsigned scrap_proposed
+        text notes
+        bigint_unsigned submitted_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    pengaturan {
+        varchar_255_ key PK
+        text value
+    }
+    pengembalian_bahan {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned work_order_id FK
+        text notes
+        bigint_unsigned created_by FK
+        timestamp cancelled_at
+        bigint_unsigned cancelled_by FK
+        timestamp created_at
+        timestamp updated_at
+        varchar_255_ ttd_pengirim_path
+    }
+    pengguna {
+        bigint_unsigned id PK
+        varchar_255_ name
+        varchar_255_ email
+        timestamp email_verified_at
+        varchar_255_ password
+        varchar_100_ remember_token
+        timestamp created_at
+        timestamp updated_at
+        varchar_255_ role
         tinyint_1_ active
     }
-    work_orders {
-        integer id PK
-        varchar number
-        integer production_request_id FK
-        integer agreement_id FK
-        integer quantity
-        integer operator_id FK
+    pengiriman_bahan {
+        bigint_unsigned id PK
+        varchar_255_ number
+        date scheduled_date
+        varchar_10_ scheduled_time
+        tinyint_1_ is_additional
+        text additional_reason
+        bigint_unsigned assigned_to FK
+        bigint_unsigned created_by FK
+        bigint_unsigned dispatched_by FK
+        timestamp dispatched_at
+        bigint_unsigned cancelled_by FK
+        timestamp cancelled_at
+        text cancel_reason
+        text notes
+        varchar_255_ bukti_keluar_path
+        varchar_255_ ttd_pengirim_path
+        timestamp created_at
+        timestamp updated_at
+    }
+    penyerahan {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned order_id FK
+        varchar_255_ recipient
+        varchar_255_ reference
+        text notes
+        bigint_unsigned created_by FK
+        timestamp created_at
+        timestamp updated_at
+        varchar_150_ nama_ekspedisi
+        timestamp waktu_kirim
+        timestamp waktu_diterima
+        varchar_150_ diterima_oleh
+        bigint_unsigned dikonfirmasi_oleh FK
+        text catatan_penerimaan
+        varchar_24_ sumber_konfirmasi
+        varchar_255_ bukti_penerimaan_path
+        timestamp dikonfirmasi_pada
+        tinyint_1_ requires_receipt
+        varchar_150_ nama_kurir
+        varchar_255_ bukti_keluar_path
+        varchar_255_ ttd_gudang_path
+        varchar_255_ ttd_penerima_path
+    }
+    pesanan {
+        bigint_unsigned id PK
+        varchar_255_ number
+        varchar_255_ type
+        bigint_unsigned customer_id FK
+        varchar_255_ customer_name
+        text address
+        varchar_255_ delivery_method
+        varchar_255_ title
+        varchar_255_ status
+        date due_date
+        bigint_unsigned total
+        tinyint_unsigned deposit_percent
+        json specification
+        int_unsigned version
+        text notes
+        timestamp confirmed_at
+        bigint_unsigned created_by FK
+        timestamp created_at
+        timestamp updated_at
+        tinyint_1_ waiting_stock
+        bigint_unsigned official_unit_price
+        bigint_unsigned ongkos_kirim
+        json ketentuan_pengiriman
+        bigint_unsigned produk_acuan_id FK
+        varchar_255_ draft_design_path
+        tinyint_1_ requires_schedule
+    }
+    pesanan_pembelian {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned supplier_id FK
+        bigint_unsigned work_order_id FK
+        date expected_date
+        varchar_255_ status
+        bigint_unsigned total
+        text reason
+        text closing_reason
+        varchar_255_ channel
+        timestamp sent_at
+        bigint_unsigned created_by FK
+        bigint_unsigned approved_by FK
+        timestamp created_at
+        timestamp updated_at
+    }
+    revisi_pesanan {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        json proposal
+        text reason
+        varchar_255_ status
+        text decision_reason
+        bigint_unsigned requested_by FK
+        bigint_unsigned decided_by FK
+        timestamp decided_at
+        timestamp created_at
+        timestamp updated_at
+    }
+    riwayat_harga {
+        bigint_unsigned id PK
+        bigint_unsigned item_id FK
+        bigint_unsigned previous_price
+        bigint_unsigned proposed_price
+        text reason
+        varchar_255_ status
+        bigint_unsigned created_by FK
+        bigint_unsigned decided_by FK
+        text decision_note
+        timestamp decided_at
+        timestamp created_at
+        timestamp updated_at
+        bigint_unsigned source_proposal_id FK
+    }
+    serah_bahan {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned work_order_id FK
+        bigint_unsigned material_delivery_id FK
+        bigint_unsigned created_by FK
+        bigint_unsigned issued_by FK
+        timestamp issued_at
+        text notes
+        timestamp created_at
+        timestamp updated_at
+        timestamp cancelled_at
+        bigint_unsigned cancelled_by FK
+        varchar_255_ ttd_pengirim_path
+        varchar_255_ bukti_keluar_path
+    }
+    serah_hasil_produksi {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned work_order_id FK
+        int_unsigned quantity
+        bigint_unsigned created_by FK
+        text notes
+        timestamp created_at
+        timestamp updated_at
+        varchar_255_ ttd_pengirim_path
+        varchar_255_ bukti_serah_path
+    }
+    spk_produksi {
+        bigint_unsigned id PK
+        varchar_255_ number
+        bigint_unsigned production_request_id FK
+        bigint_unsigned agreement_id FK
+        int_unsigned quantity
+        bigint_unsigned operator_id FK
         date start_date
         date due_date
-        varchar status
-        varchar priority
+        varchar_255_ status
+        varchar_255_ priority
         text quality_standard
-        integer received
+        int_unsigned received
         text closing_reason
-        integer created_by FK
-        datetime created_at
-        datetime updated_at
-        integer bom_item_id FK
-        integer replacement_quantity
+        bigint_unsigned created_by FK
+        timestamp created_at
+        timestamp updated_at
+        bigint_unsigned bom_item_id FK
+        int_unsigned replacement_quantity
         tinyint_1_ requires_material_receipt
     }
-    users ||--o{ agreements : "created_by"
-    orders ||--o{ agreements : "order_id"
-    users ||--o{ audit_events : "user_id"
-    items ||--o{ boms : "material_id"
-    items ||--o{ boms : "item_id"
-    users |o--o{ interdivision_notifications : "actor_id"
-    users ||--o{ interdivision_notifications : "user_id"
-    suppliers |o--o{ items : "supplier_id"
-    users ||--o{ material_additions : "created_by"
-    qc_submissions |o--o{ material_additions : "qc_submission_id"
-    stages ||--o{ material_additions : "stage_id"
-    material_requirements ||--o{ material_additions : "material_requirement_id"
-    users |o--o{ material_deliveries : "cancelled_by"
-    users |o--o{ material_deliveries : "dispatched_by"
-    users ||--o{ material_deliveries : "created_by"
-    users ||--o{ material_deliveries : "assigned_to"
-    material_additions |o--o{ material_delivery_items : "material_addition_id"
-    material_requirements ||--o{ material_delivery_items : "material_requirement_id"
-    work_orders ||--o{ material_delivery_items : "work_order_id"
-    material_deliveries ||--o{ material_delivery_items : "material_delivery_id"
-    items ||--o{ material_requirements : "item_id"
-    work_orders ||--o{ material_requirements : "work_order_id"
-    material_requirements ||--o{ material_return_lines : "material_requirement_id"
-    material_returns ||--o{ material_return_lines : "material_return_id"
-    users ||--o{ material_return_receipts : "received_by"
-    material_return_lines ||--o{ material_return_receipts : "material_return_line_id"
-    users |o--o{ material_returns : "cancelled_by"
-    users ||--o{ material_returns : "created_by"
-    work_orders ||--o{ material_returns : "work_order_id"
-    users |o--o{ material_transfer_lines : "discrepancy_resolved_by"
-    material_transfers ||--o{ material_transfer_lines : "material_transfer_id"
-    material_requirements ||--o{ material_transfer_lines : "material_requirement_id"
-    material_additions |o--o{ material_transfer_lines : "material_addition_id"
-    users ||--o{ material_transfer_receipts : "received_by"
-    material_transfer_lines ||--o{ material_transfer_receipts : "material_transfer_line_id"
-    material_deliveries |o--o{ material_transfers : "material_delivery_id"
-    users |o--o{ material_transfers : "issued_by"
-    users ||--o{ material_transfers : "created_by"
-    work_orders ||--o{ material_transfers : "work_order_id"
-    users |o--o{ material_transfers : "cancelled_by"
-    users ||--o{ operations : "user_id"
-    items ||--o{ order_lines : "item_id"
-    orders ||--o{ order_lines : "order_id"
-    users |o--o{ order_revisions : "decided_by"
-    users ||--o{ order_revisions : "requested_by"
-    orders ||--o{ order_revisions : "order_id"
-    users ||--o{ orders : "created_by"
-    customers ||--o{ orders : "customer_id"
-    items |o--o{ orders : "produk_acuan_id"
-    users ||--o{ output_handovers : "created_by"
-    work_orders ||--o{ output_handovers : "work_order_id"
-    users ||--o{ output_receipts : "received_by"
-    output_handovers ||--o{ output_receipts : "output_handover_id"
-    users |o--o{ payments : "verified_by"
-    users ||--o{ payments : "created_by"
-    orders ||--o{ payments : "order_id"
-    price_proposals |o--o{ price_proposals : "source_proposal_id"
-    items |o--o{ price_proposals : "item_id"
-    users ||--o{ price_proposals : "created_by"
-    users |o--o{ price_proposals : "decided_by"
-    users ||--o{ production_daily_logs : "operator_id"
-    stages ||--o{ production_daily_logs : "stage_id"
-    qc_submissions ||--o{ production_log_allocations : "qc_submission_id"
-    production_daily_logs ||--o{ production_log_allocations : "production_daily_log_id"
-    items ||--o{ production_requests : "item_id"
-    order_lines |o--o| production_requests : "order_line_id"
-    items ||--o{ purchase_lines : "item_id"
-    purchase_orders ||--o{ purchase_lines : "purchase_order_id"
-    users |o--o{ purchase_orders : "approved_by"
-    users ||--o{ purchase_orders : "created_by"
-    work_orders |o--o{ purchase_orders : "work_order_id"
-    suppliers ||--o{ purchase_orders : "supplier_id"
-    purchase_lines ||--o{ purchase_receipts : "purchase_line_id"
-    users ||--o{ purchase_receipts : "received_by"
-    users ||--o{ qc_inspections : "inspected_by"
-    qc_submissions ||--o{ qc_inspections : "qc_submission_id"
-    users ||--o{ qc_submissions : "submitted_by"
-    qc_submissions |o--o{ qc_submissions : "parent_id"
-    stages ||--o{ qc_submissions : "stage_id"
-    items ||--o{ reservations : "item_id"
-    order_lines ||--o| reservations : "order_line_id"
-    work_orders |o--o{ schedule_allocations : "work_order_id"
-    schedule_slots ||--o{ schedule_allocations : "schedule_slot_id"
-    users |o--o{ schedule_slots : "rescheduled_by"
-    schedule_resources ||--o{ schedule_slots : "schedule_resource_id"
-    orders |o--o{ schedule_slots : "order_id"
-    production_requests |o--o{ schedule_slots : "production_request_id"
-    work_orders |o--o| schedule_slots : "work_order_id"
-    users ||--o{ schedule_slots : "created_by"
-    users |o--o{ schedule_slots : "confirmed_by"
-    order_lines ||--o{ shipment_lines : "order_line_id"
-    shipments ||--o{ shipment_lines : "shipment_id"
-    users |o--o{ shipments : "dikonfirmasi_oleh"
-    orders ||--o{ shipments : "order_id"
-    users ||--o{ shipments : "created_by"
-    work_orders ||--o{ stages : "work_order_id"
-    users ||--o{ stock_movements : "created_by"
-    items ||--o{ stock_movements : "item_id"
-    items |o--o{ work_orders : "bom_item_id"
-    production_requests ||--o{ work_orders : "production_request_id"
-    agreements |o--o{ work_orders : "agreement_id"
-    users ||--o{ work_orders : "operator_id"
-    users ||--o{ work_orders : "created_by"
+    standar_bahan_bom {
+        bigint_unsigned id PK
+        bigint_unsigned item_id FK
+        bigint_unsigned material_id FK
+        decimal_12_5_ per_unit
+        decimal_5_2_ cadangan_persen
+        text catatan
+    }
+    tahap_produksi {
+        bigint_unsigned id PK
+        bigint_unsigned work_order_id FK
+        varchar_255_ name
+        int_unsigned position
+        tinyint_1_ is_final
+        timestamp started_at
+        text obstacle
+        timestamp created_at
+        timestamp updated_at
+        tinyint_1_ requires_qc
+    }
+    tambahan_bahan_spk {
+        bigint_unsigned id PK
+        bigint_unsigned material_requirement_id FK
+        bigint_unsigned stage_id FK
+        bigint_unsigned qc_submission_id FK
+        decimal_14_3_ quantity
+        decimal_14_3_ issued
+        varchar_40_ reason
+        text notes
+        bigint_unsigned created_by FK
+        timestamp cancelled_at
+        timestamp created_at
+        timestamp updated_at
+    }
+    token_operasi {
+        char_36_ token PK
+        varchar_255_ scope
+        bigint_unsigned user_id FK
+        bigint_unsigned result_id
+        timestamp created_at
+        timestamp updated_at
+    }
+    jadwal_produksi ||--o{ alokasi_jadwal_produksi : "schedule_slot_id"
+    spk_produksi |o--o{ alokasi_jadwal_produksi : "work_order_id"
+    log_produksi_harian ||--o{ alokasi_log_produksi : "production_daily_log_id"
+    pengajuan_qc ||--o{ alokasi_log_produksi : "qc_submission_id"
+    barang ||--o{ alokasi_stok : "item_id"
+    detail_pesanan ||--o| alokasi_stok : "order_line_id"
+    pemasok |o--o{ barang : "supplier_id"
+    barang ||--o{ detail_pembelian : "item_id"
+    pesanan_pembelian ||--o{ detail_pembelian : "purchase_order_id"
+    kebutuhan_bahan_spk ||--o{ detail_pengembalian_bahan : "material_requirement_id"
+    pengembalian_bahan ||--o{ detail_pengembalian_bahan : "material_return_id"
+    tambahan_bahan_spk |o--o{ detail_pengiriman_bahan : "material_addition_id"
+    pengiriman_bahan ||--o{ detail_pengiriman_bahan : "material_delivery_id"
+    kebutuhan_bahan_spk ||--o{ detail_pengiriman_bahan : "material_requirement_id"
+    spk_produksi ||--o{ detail_pengiriman_bahan : "work_order_id"
+    detail_pesanan ||--o{ detail_penyerahan : "order_line_id"
+    penyerahan ||--o{ detail_penyerahan : "shipment_id"
+    barang ||--o{ detail_pesanan : "item_id"
+    pesanan ||--o{ detail_pesanan : "order_id"
+    pengguna |o--o{ detail_serah_bahan : "discrepancy_resolved_by"
+    tambahan_bahan_spk |o--o{ detail_serah_bahan : "material_addition_id"
+    kebutuhan_bahan_spk ||--o{ detail_serah_bahan : "material_requirement_id"
+    serah_bahan ||--o{ detail_serah_bahan : "material_transfer_id"
+    pengguna |o--o{ jadwal_produksi : "confirmed_by"
+    pengguna ||--o{ jadwal_produksi : "created_by"
+    pesanan |o--o{ jadwal_produksi : "order_id"
+    kebutuhan_produksi |o--o{ jadwal_produksi : "production_request_id"
+    pengguna |o--o{ jadwal_produksi : "rescheduled_by"
+    lini_produksi ||--o{ jadwal_produksi : "schedule_resource_id"
+    spk_produksi |o--o| jadwal_produksi : "work_order_id"
+    pengguna ||--o{ jejak_audit : "user_id"
+    barang ||--o{ kebutuhan_bahan_spk : "item_id"
+    spk_produksi ||--o{ kebutuhan_bahan_spk : "work_order_id"
+    barang ||--o{ kebutuhan_produksi : "item_id"
+    detail_pesanan |o--o| kebutuhan_produksi : "order_line_id"
+    pengguna ||--o{ kesepakatan_custom : "created_by"
+    pesanan ||--o{ kesepakatan_custom : "order_id"
+    pengguna ||--o{ log_produksi_harian : "operator_id"
+    tahap_produksi ||--o{ log_produksi_harian : "stage_id"
+    pengguna ||--o{ mutasi_persediaan : "created_by"
+    barang ||--o{ mutasi_persediaan : "item_id"
+    pengguna |o--o{ notifikasi_antardivisi : "actor_id"
+    pengguna ||--o{ notifikasi_antardivisi : "user_id"
+    pengguna ||--o{ pembayaran : "created_by"
+    pesanan ||--o{ pembayaran : "order_id"
+    pengguna |o--o{ pembayaran : "verified_by"
+    pengguna ||--o{ pemeriksaan_qc : "inspected_by"
+    pengajuan_qc ||--o{ pemeriksaan_qc : "qc_submission_id"
+    serah_hasil_produksi ||--o{ penerimaan_hasil_produksi : "output_handover_id"
+    pengguna ||--o{ penerimaan_hasil_produksi : "received_by"
+    detail_pembelian ||--o{ penerimaan_pembelian : "purchase_line_id"
+    pengguna ||--o{ penerimaan_pembelian : "received_by"
+    detail_pengembalian_bahan ||--o{ penerimaan_pengembalian_bahan : "material_return_line_id"
+    pengguna ||--o{ penerimaan_pengembalian_bahan : "received_by"
+    detail_serah_bahan ||--o{ penerimaan_serah_bahan : "material_transfer_line_id"
+    pengguna ||--o{ penerimaan_serah_bahan : "received_by"
+    pengajuan_qc |o--o{ pengajuan_qc : "parent_id"
+    tahap_produksi ||--o{ pengajuan_qc : "stage_id"
+    pengguna ||--o{ pengajuan_qc : "submitted_by"
+    pengguna |o--o{ pengembalian_bahan : "cancelled_by"
+    pengguna ||--o{ pengembalian_bahan : "created_by"
+    spk_produksi ||--o{ pengembalian_bahan : "work_order_id"
+    pengguna ||--o{ pengiriman_bahan : "assigned_to"
+    pengguna |o--o{ pengiriman_bahan : "cancelled_by"
+    pengguna ||--o{ pengiriman_bahan : "created_by"
+    pengguna |o--o{ pengiriman_bahan : "dispatched_by"
+    pengguna ||--o{ penyerahan : "created_by"
+    pengguna |o--o{ penyerahan : "dikonfirmasi_oleh"
+    pesanan ||--o{ penyerahan : "order_id"
+    pengguna ||--o{ pesanan : "created_by"
+    pelanggan ||--o{ pesanan : "customer_id"
+    barang |o--o{ pesanan : "produk_acuan_id"
+    pengguna |o--o{ pesanan_pembelian : "approved_by"
+    pengguna ||--o{ pesanan_pembelian : "created_by"
+    pemasok ||--o{ pesanan_pembelian : "supplier_id"
+    spk_produksi |o--o{ pesanan_pembelian : "work_order_id"
+    pengguna |o--o{ revisi_pesanan : "decided_by"
+    pesanan ||--o{ revisi_pesanan : "order_id"
+    pengguna ||--o{ revisi_pesanan : "requested_by"
+    pengguna ||--o{ riwayat_harga : "created_by"
+    pengguna |o--o{ riwayat_harga : "decided_by"
+    barang |o--o{ riwayat_harga : "item_id"
+    riwayat_harga |o--o{ riwayat_harga : "source_proposal_id"
+    pengguna |o--o{ serah_bahan : "cancelled_by"
+    pengguna ||--o{ serah_bahan : "created_by"
+    pengguna |o--o{ serah_bahan : "issued_by"
+    pengiriman_bahan |o--o{ serah_bahan : "material_delivery_id"
+    spk_produksi ||--o{ serah_bahan : "work_order_id"
+    pengguna ||--o{ serah_hasil_produksi : "created_by"
+    spk_produksi ||--o{ serah_hasil_produksi : "work_order_id"
+    kesepakatan_custom |o--o{ spk_produksi : "agreement_id"
+    barang |o--o{ spk_produksi : "bom_item_id"
+    pengguna ||--o{ spk_produksi : "created_by"
+    pengguna ||--o{ spk_produksi : "operator_id"
+    kebutuhan_produksi ||--o{ spk_produksi : "production_request_id"
+    barang ||--o{ standar_bahan_bom : "item_id"
+    barang ||--o{ standar_bahan_bom : "material_id"
+    spk_produksi ||--o{ tahap_produksi : "work_order_id"
+    pengguna ||--o{ tambahan_bahan_spk : "created_by"
+    kebutuhan_bahan_spk ||--o{ tambahan_bahan_spk : "material_requirement_id"
+    pengajuan_qc |o--o{ tambahan_bahan_spk : "qc_submission_id"
+    tahap_produksi ||--o{ tambahan_bahan_spk : "stage_id"
+    pengguna ||--o{ token_operasi : "user_id"

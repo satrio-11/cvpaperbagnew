@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class MaterialRequirement extends Record
 {
+    protected $table = 'kebutuhan_bahan_spk';
+
     protected function casts(): array
     {
         return ['dasar_perhitungan' => 'array'];
@@ -46,17 +48,17 @@ class MaterialRequirement extends Record
 
     public function additions()
     {
-        return $this->hasMany(MaterialAddition::class);
+        return $this->hasMany(MaterialAddition::class, 'material_requirement_id');
     }
 
     public function transferLines()
     {
-        return $this->hasMany(MaterialTransferLine::class);
+        return $this->hasMany(MaterialTransferLine::class, 'material_requirement_id');
     }
 
     public function returnLines()
     {
-        return $this->hasMany(MaterialReturnLine::class);
+        return $this->hasMany(MaterialReturnLine::class, 'material_requirement_id');
     }
 
     public function getAcceptedInitialAttribute(): float
@@ -113,11 +115,11 @@ class MaterialRequirement extends Record
 
     public function item()
     {
-        return $this->belongsTo(Item::class);
+        return $this->belongsTo(Item::class, 'item_id');
     }
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 }

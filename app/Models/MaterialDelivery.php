@@ -6,6 +6,8 @@ use Illuminate\Support\Carbon;
 
 class MaterialDelivery extends Record
 {
+    protected $table = 'pengiriman_bahan';
+
     protected function casts(): array
     {
         return [
@@ -38,12 +40,12 @@ class MaterialDelivery extends Record
 
     public function items()
     {
-        return $this->hasMany(MaterialDeliveryItem::class);
+        return $this->hasMany(MaterialDeliveryItem::class, 'material_delivery_id');
     }
 
     public function transfers()
     {
-        return $this->hasMany(MaterialTransfer::class);
+        return $this->hasMany(MaterialTransfer::class, 'material_delivery_id');
     }
 
     public function getStatusCodeAttribute(): string

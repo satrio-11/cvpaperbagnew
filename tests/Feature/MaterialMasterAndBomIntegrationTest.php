@@ -322,7 +322,7 @@ class MaterialMasterAndBomIntegrationTest extends TestCase
         $need = \App\Models\ProductionRequest::where('item_id', $product->id)->where('type', 'restock')->sole();
         $this->assertSame(150, $need->quantity);
 
-        $this->assertDatabaseHas('interdivision_notifications', [
+        $this->assertDatabaseHas('notifikasi_antardivisi', [
             'user_id' => $this->users['production']->id,
             'event_key' => 'restock_requested',
             'subject_id' => $need->id,
@@ -378,6 +378,6 @@ class MaterialMasterAndBomIntegrationTest extends TestCase
             'stages' => $stagePlan['stages'],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->assertDatabaseHas('work_orders', ['production_request_id' => $need->id, 'quantity' => 150]);
+        $this->assertDatabaseHas('spk_produksi', ['production_request_id' => $need->id, 'quantity' => 150]);
     }
 }

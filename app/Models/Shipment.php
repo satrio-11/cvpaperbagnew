@@ -4,6 +4,8 @@ namespace App\Models;
 
 class Shipment extends Record
 {
+    protected $table = 'penyerahan';
+
     public const CONFIRMATION_SOURCES = [
         'whatsapp' => 'WhatsApp',
         'telepon' => 'Telepon',
@@ -42,7 +44,7 @@ class Shipment extends Record
 
     public function order()
     {
-        return $this->belongsTo(Order::class);
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
     public function creator()
@@ -52,6 +54,6 @@ class Shipment extends Record
 
     public function lines()
     {
-        return $this->hasMany(ShipmentLine::class);
+        return $this->hasMany(ShipmentLine::class, 'shipment_id');
     }
 }

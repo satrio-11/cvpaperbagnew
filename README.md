@@ -26,6 +26,7 @@ Dokumentasi:
 - Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
 - [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md) · [Alur penyerahan final](docs/ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](docs/QC-TIGA-TITIK.md)
 - [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
+- [Pemetaan Tabel Database, Penelusuran Gudang & Kamus Data SKPL](docs/KAMUS-DATA-DAN-PEMETAAN-TABEL.md)
 - [ERD seluruh kolom](docs/ERD-detail.mmd) · [Schema aktual JSON](docs/schema-aktual.json)
 - [Audit, asumsi dan batas implementasi](docs/AUDIT-DAN-ASUMSI.md) · [Hasil pengembangan tim](docs/HASIL-PENGEMBANGAN-TIM.md)
 

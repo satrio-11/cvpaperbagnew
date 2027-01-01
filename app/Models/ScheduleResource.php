@@ -4,6 +4,8 @@ namespace App\Models;
 
 class ScheduleResource extends Record
 {
+    protected $table = 'lini_produksi';
+
     protected function casts(): array
     {
         return [

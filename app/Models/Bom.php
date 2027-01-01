@@ -4,6 +4,8 @@ namespace App\Models;
 
 class Bom extends Record
 {
+    protected $table = 'standar_bahan_bom';
+
     public $timestamps = false;
 
     public function quantityFor(int $target, ?float $reserve = null): float

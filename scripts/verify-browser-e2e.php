@@ -46,7 +46,7 @@ $checks = [
     'restock_completed' => $restock->status === 'closed' && $restock->received === 100 && $restock->productionRequest->order_line_id === null,
     'ready_stock_200' => $product->stock == 200 && $product->reserved == 0,
     'all_ledgers_consistent' => Item::all()->every(fn ($i) => round($i->stock - StockMovement::where('item_id', $i->id)->sum('quantity'), 3) == 0),
-    'all_reservations_consistent' => Item::all()->every(fn ($i) => round($i->reserved - DB::table('reservations')->where('item_id', $i->id)->sum('quantity'), 3) == 0),
+    'all_reservations_consistent' => Item::all()->every(fn ($i) => round($i->reserved - DB::table('alokasi_stok')->where('item_id', $i->id)->sum('quantity'), 3) == 0),
 ];
 $report = ['passed' => ! in_array(false, $checks, true), 'checks' => $checks, 'product' => ['physical' => $product->stock, 'allocated' => $product->reserved], 'material' => $material->stock, 'custom_paid' => $custom->paid];
 file_put_contents(base_path('artifacts/browser-e2e-database.json'), json_encode($report, JSON_PRETTY_PRINT));

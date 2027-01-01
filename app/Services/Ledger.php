@@ -22,7 +22,7 @@ class Ledger
         if ($quantity == 0) {
             return;
         }
-        $changed = DB::table('items')->where('id', $item->id)
+        $changed = DB::table('barang')->where('id', $item->id)
             ->whereRaw('ROUND(stock + ?, 3) >= reserved', [$quantity])
             ->update(['stock' => DB::raw('ROUND(stock + '.(float) $quantity.', 3)'), 'updated_at' => now()]);
         if (! $changed) {

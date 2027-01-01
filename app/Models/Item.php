@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class Item extends Record
 {
+    protected $table = 'barang';
+
     public const STOCK_LABELS = ['empty' => 'Habis', 'low' => 'Stok rendah', 'minimum' => 'Batas minimum', 'safe' => 'Aman'];
 
     public const CATALOG_GROUPS = [
@@ -68,12 +70,12 @@ class Item extends Record
 
     public function supplier()
     {
-        return $this->belongsTo(Supplier::class);
+        return $this->belongsTo(Supplier::class, 'supplier_id');
     }
 
     public function bom()
     {
-        return $this->hasMany(Bom::class);
+        return $this->hasMany(Bom::class, 'item_id');
     }
 
     public function usesWholeUnits(): bool
@@ -89,6 +91,6 @@ class Item extends Record
 
     public function movements()
     {
-        return $this->hasMany(StockMovement::class);
+        return $this->hasMany(StockMovement::class, 'item_id');
     }
 }

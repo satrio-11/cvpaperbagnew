@@ -82,12 +82,12 @@ class MaterialDeliveryService extends Operation
     public static function scheduledReservedByItem(): Collection
     {
         return MaterialDeliveryItem::query()
-            ->join('material_deliveries', 'material_deliveries.id', '=', 'material_delivery_items.material_delivery_id')
-            ->join('material_requirements', 'material_requirements.id', '=', 'material_delivery_items.material_requirement_id')
-            ->whereNull('material_deliveries.dispatched_at')
-            ->whereNull('material_deliveries.cancelled_at')
-            ->groupBy('material_requirements.item_id')
-            ->selectRaw('material_requirements.item_id as item_id, SUM(material_delivery_items.planned_quantity) as total_planned')
+            ->join('pengiriman_bahan', 'pengiriman_bahan.id', '=', 'detail_pengiriman_bahan.material_delivery_id')
+            ->join('kebutuhan_bahan_spk', 'kebutuhan_bahan_spk.id', '=', 'detail_pengiriman_bahan.material_requirement_id')
+            ->whereNull('pengiriman_bahan.dispatched_at')
+            ->whereNull('pengiriman_bahan.cancelled_at')
+            ->groupBy('kebutuhan_bahan_spk.item_id')
+            ->selectRaw('kebutuhan_bahan_spk.item_id as item_id, SUM(detail_pengiriman_bahan.planned_quantity) as total_planned')
             ->pluck('total_planned', 'item_id')
             ->map(fn ($qty) => round((float) $qty, 3));
     }
@@ -98,12 +98,12 @@ class MaterialDeliveryService extends Operation
     public static function scheduledByRequirement(): Collection
     {
         return MaterialDeliveryItem::query()
-            ->join('material_deliveries', 'material_deliveries.id', '=', 'material_delivery_items.material_delivery_id')
-            ->whereNull('material_deliveries.dispatched_at')
-            ->whereNull('material_deliveries.cancelled_at')
-            ->whereNull('material_delivery_items.material_addition_id')
-            ->groupBy('material_delivery_items.material_requirement_id')
-            ->selectRaw('material_delivery_items.material_requirement_id as req_id, SUM(material_delivery_items.planned_quantity) as total_planned')
+            ->join('pengiriman_bahan', 'pengiriman_bahan.id', '=', 'detail_pengiriman_bahan.material_delivery_id')
+            ->whereNull('pengiriman_bahan.dispatched_at')
+            ->whereNull('pengiriman_bahan.cancelled_at')
+            ->whereNull('detail_pengiriman_bahan.material_addition_id')
+            ->groupBy('detail_pengiriman_bahan.material_requirement_id')
+            ->selectRaw('detail_pengiriman_bahan.material_requirement_id as req_id, SUM(detail_pengiriman_bahan.planned_quantity) as total_planned')
             ->pluck('total_planned', 'req_id')
             ->map(fn ($qty) => round((float) $qty, 3));
     }
@@ -114,12 +114,12 @@ class MaterialDeliveryService extends Operation
     public static function scheduledByAddition(): Collection
     {
         return MaterialDeliveryItem::query()
-            ->join('material_deliveries', 'material_deliveries.id', '=', 'material_delivery_items.material_delivery_id')
-            ->whereNull('material_deliveries.dispatched_at')
-            ->whereNull('material_deliveries.cancelled_at')
-            ->whereNotNull('material_delivery_items.material_addition_id')
-            ->groupBy('material_delivery_items.material_addition_id')
-            ->selectRaw('material_delivery_items.material_addition_id as add_id, SUM(material_delivery_items.planned_quantity) as total_planned')
+            ->join('pengiriman_bahan', 'pengiriman_bahan.id', '=', 'detail_pengiriman_bahan.material_delivery_id')
+            ->whereNull('pengiriman_bahan.dispatched_at')
+            ->whereNull('pengiriman_bahan.cancelled_at')
+            ->whereNotNull('detail_pengiriman_bahan.material_addition_id')
+            ->groupBy('detail_pengiriman_bahan.material_addition_id')
+            ->selectRaw('detail_pengiriman_bahan.material_addition_id as add_id, SUM(detail_pengiriman_bahan.planned_quantity) as total_planned')
             ->pluck('total_planned', 'add_id')
             ->map(fn ($qty) => round((float) $qty, 3));
     }
@@ -447,7 +447,7 @@ class MaterialDeliveryService extends Operation
             $this->ensure(! empty($plannedRows), 'Tidak ada bahan dengan stok tersedia yang dapat dijadwalkan untuk SPK terpilih.');
 
             $delivery = MaterialDelivery::create([
-                'number' => self::sequentialNumber('KRM', 'material_deliveries'),
+                'number' => self::sequentialNumber('KRM', 'pengiriman_bahan'),
                 'scheduled_date' => $scheduledDate->toDateString(),
                 'scheduled_time' => $scheduledTime,
                 'is_additional' => $isAdditional,

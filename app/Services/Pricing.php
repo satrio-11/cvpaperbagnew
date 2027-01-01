@@ -81,16 +81,16 @@ class Pricing extends Operation
 
     private function lockSetting(string $key, int $default): int
     {
-        DB::table('settings')->insertOrIgnore(['key' => $key, 'value' => (string) $default]);
+        DB::table('pengaturan')->insertOrIgnore(['key' => $key, 'value' => (string) $default]);
 
-        return (int) DB::table('settings')->where('key', $key)->lockForUpdate()->value('value');
+        return (int) DB::table('pengaturan')->where('key', $key)->lockForUpdate()->value('value');
     }
 
     public function shippingPolicy(array $policy, string $reason, string $token): int
     {
         return $this->run('pricing.policies', $token, 'price.shipping-policy', function () use ($policy, $reason) {
-            DB::table('settings')->insertOrIgnore(['key' => ShippingTerms::SETTING, 'value' => json_encode(ShippingTerms::DEFAULTS, JSON_THROW_ON_ERROR)]);
-            DB::table('settings')->where('key', ShippingTerms::SETTING)->lockForUpdate()->first();
+            DB::table('pengaturan')->insertOrIgnore(['key' => ShippingTerms::SETTING, 'value' => json_encode(ShippingTerms::DEFAULTS, JSON_THROW_ON_ERROR)]);
+            DB::table('pengaturan')->where('key', ShippingTerms::SETTING)->lockForUpdate()->first();
             $before = ShippingTerms::policy();
             $after = array_replace(ShippingTerms::DEFAULTS, $policy);
             $this->ensure($before !== $after, 'Isi perubahan kebijakan sebelum menyimpan.');

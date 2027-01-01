@@ -4,6 +4,8 @@ namespace App\Models;
 
 class MaterialTransferLine extends Record
 {
+    protected $table = 'detail_serah_bahan';
+
     public const DISPOSITIONS = [
         'waste' => 'Rusak / hilang transit (beban waste SPK)',
         'shortage' => 'Selisih kurang transit (kurang kirim / hilang di jalan)',
@@ -31,7 +33,7 @@ class MaterialTransferLine extends Record
 
     public function receipts()
     {
-        return $this->hasMany(MaterialTransferReceipt::class);
+        return $this->hasMany(MaterialTransferReceipt::class, 'material_transfer_line_id');
     }
 
     public function resolver()

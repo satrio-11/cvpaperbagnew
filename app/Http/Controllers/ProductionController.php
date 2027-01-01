@@ -80,22 +80,22 @@ class ProductionController extends Controller
             ->when($status === 'active', fn ($q) => $q->whereIn('status', ['ready', 'running']))
             ->when(in_array($status, ['materials', 'ready', 'running', 'closed'], true), fn ($q) => $q->where('status', $status))
             ->when($status === 'qc', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages', fn ($s) => $s->where('requires_qc', true)->whereHas('submissions', fn ($sub) => $sub->whereColumn('quantity', '>', 'reviewed'))))
-            ->when($status === 'rework', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))
+            ->when($status === 'rework', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM pengajuan_qc r WHERE r.parent_id = pengajuan_qc.id), 0)')))
             ->when($status === 'scrap', fn ($q) => $q->where('status', '!=', 'closed')->whereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)))
             ->when($status === 'troubled', fn ($q) => $q->where('status', '!=', 'closed')->where(fn ($t) => $t
                 ->whereDate('due_date', '<', today())
-                ->orWhereRaw('replacement_quantity < COALESCE((SELECT SUM(qs.scrapped) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id), 0)')
+                ->orWhereRaw('replacement_quantity < COALESCE((SELECT SUM(qs.scrapped) FROM pengajuan_qc qs JOIN tahap_produksi st ON st.id = qs.stage_id WHERE st.work_order_id = spk_produksi.id), 0)')
                 ->orWhereHas('stages.submissions', fn ($sub) => $sub->where('scrap_proposed', '>', 0)
-                    ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)'))))
+                    ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM pengajuan_qc r WHERE r.parent_id = pengajuan_qc.id), 0)'))))
             ->when($status === 'handover', fn ($q) => $q->where('status', '!=', 'closed')
-                ->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)')
+                ->whereRaw('received < COALESCE((SELECT SUM(qs.passed) FROM pengajuan_qc qs JOIN tahap_produksi st ON st.id = qs.stage_id WHERE st.work_order_id = spk_produksi.id AND st.is_final = 1), 0)')
                 ->where(fn ($h) => $h
-                    ->whereHas('outputHandovers', fn ($oh) => $oh->whereRaw('quantity > COALESCE((SELECT SUM(r.quantity) FROM output_receipts r WHERE r.output_handover_id = output_handovers.id), 0)'))
+                    ->whereHas('outputHandovers', fn ($oh) => $oh->whereRaw('quantity > COALESCE((SELECT SUM(r.quantity) FROM penerimaan_hasil_produksi r WHERE r.output_handover_id = serah_hasil_produksi.id), 0)'))
                     ->orWhere(fn ($complete) => $complete
-                        ->whereRaw('quantity <= COALESCE((SELECT SUM(qs.passed) FROM qc_submissions qs JOIN stages st ON st.id = qs.stage_id WHERE st.work_order_id = work_orders.id AND st.is_final = 1), 0)')
+                        ->whereRaw('quantity <= COALESCE((SELECT SUM(qs.passed) FROM pengajuan_qc qs JOIN tahap_produksi st ON st.id = qs.stage_id WHERE st.work_order_id = spk_produksi.id AND st.is_final = 1), 0)')
                         ->whereDoesntHave('stages.submissions', fn ($sub) => $sub->whereColumn('quantity', '>', 'reviewed')
                             ->orWhere('scrap_proposed', '>', 0)
-                            ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))));
+                            ->orWhereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM pengajuan_qc r WHERE r.parent_id = pengajuan_qc.id), 0)')))));
 
         $works = ($activeTab === 'jadwal' ? $worksQuery->orderBy('start_date')->orderBy('due_date') : $worksQuery->latest())
             ->paginate(10)->withQueryString();
@@ -190,7 +190,7 @@ class ProductionController extends Controller
                 ->whereNull('cancelled_at')
                 ->whereHas('transfers', fn ($tq) => $tq->whereNull('cancelled_at')
                     ->whereHas('workOrder', fn ($wq) => $wq->where('operator_id', $indexUser->id))
-                    ->whereHas('lines', fn ($lq) => $lq->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id) + COALESCE(discrepancy_quantity, 0)')))
+                    ->whereHas('lines', fn ($lq) => $lq->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM penerimaan_serah_bahan WHERE material_transfer_line_id = detail_serah_bahan.id) + COALESCE(discrepancy_quantity, 0)')))
                 ->latest('dispatched_at')
                 ->get()
                 ->values();
@@ -203,7 +203,7 @@ class ProductionController extends Controller
                 'inspections',
                 'reworks',
             ])
-                ->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')
+                ->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM pengajuan_qc r WHERE r.parent_id = pengajuan_qc.id), 0)')
                 ->whereHas('stage.workOrder', fn ($wq) => $wq->where('status', '!=', 'closed')
                     ->when($indexUser->role === 'operator', fn ($opQ) => $opQ->where('operator_id', $indexUser->id)))
                 ->latest('id')
@@ -304,7 +304,7 @@ class ProductionController extends Controller
     {
         Gate::authorize('production.manage');
         $d = $r->validate([
-            'resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'resource_id' => 'nullable|integer|exists:lini_produksi,id',
             'quantity' => 'required|integer|min:1|max:1000000',
             'start_date' => 'nullable|date',
             'month' => 'nullable|date_format:Y-m',
@@ -389,16 +389,16 @@ class ProductionController extends Controller
     public function store(Request $r, ProductionRequest $need)
     {
         $d = $r->validate(['operation_token' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:1000000',
-            'operator_id' => 'required|exists:users,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
-            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'operator_id' => 'required|exists:pengguna,id', 'start_date' => 'required|date', 'due_date' => 'required|date|after_or_equal:start_date',
+            'schedule_resource_id' => 'nullable|integer|exists:lini_produksi,id',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',
             'allow_overtime' => 'nullable|boolean',
             'priority' => 'required|in:normal,high', 'quality_standard' => 'nullable|string|max:3000',
-            'bom_item_id' => ['nullable', 'integer', Rule::exists('items', 'id')->whereIn('kind', ['product', 'bom_template'])],
+            'bom_item_id' => ['nullable', 'integer', Rule::exists('barang', 'id')->whereIn('kind', ['product', 'bom_template'])],
             'bom_revision' => 'nullable|string|size:64',
             'versi_desain' => 'nullable|integer|min:1',
             'tinjau_acuan' => 'nullable|boolean',
-            'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:items,id',
+            'materials' => 'required|array|min:1|max:20', 'materials.*.item_id' => 'required|distinct|exists:barang,id',
             'materials.*.per_unit' => 'nullable|numeric|decimal:0,5|min:0.00001|max:10000',
             'materials.*.quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
             'materials.*.cadangan_persen' => 'nullable|numeric|decimal:0,2|min:0|max:100',
@@ -438,12 +438,12 @@ class ProductionController extends Controller
         if ($r->has('items')) {
             $d = $r->validate([
                 'operation_token' => 'required|uuid',
-                'stage_id' => 'required|integer|exists:stages,id',
-                'qc_submission_id' => 'nullable|integer|exists:qc_submissions,id',
+                'stage_id' => 'required|integer|exists:tahap_produksi,id',
+                'qc_submission_id' => 'nullable|integer|exists:pengajuan_qc,id',
                 'reason' => ['required', Rule::in(array_keys(MaterialAddition::REASONS))],
                 'notes' => 'nullable|string|max:2000',
                 'items' => 'required|array|min:1|max:30',
-                'items.*.item_id' => ['required', Rule::exists('items', 'id')->where('kind', 'material')],
+                'items.*.item_id' => ['required', Rule::exists('barang', 'id')->where('kind', 'material')],
                 'items.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
             ]);
             $requested = collect($d['items'])
@@ -458,8 +458,8 @@ class ProductionController extends Controller
             }
             $d['items'] = $requested;
         } else {
-            $d = $r->validate(['operation_token' => 'required|uuid', 'item_id' => ['required', Rule::exists('items', 'id')->where('kind', 'material')],
-                'stage_id' => 'required|integer|exists:stages,id', 'qc_submission_id' => 'nullable|integer|exists:qc_submissions,id',
+            $d = $r->validate(['operation_token' => 'required|uuid', 'item_id' => ['required', Rule::exists('barang', 'id')->where('kind', 'material')],
+                'stage_id' => 'required|integer|exists:tahap_produksi,id', 'qc_submission_id' => 'nullable|integer|exists:pengajuan_qc,id',
                 'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
                 'reason' => ['required', Rule::in(array_keys(MaterialAddition::REASONS))], 'notes' => 'nullable|string|max:2000']);
         }
@@ -532,7 +532,7 @@ class ProductionController extends Controller
                 'inspector',
             ])
                 ->when($filter === 'rework', fn ($q) => $q->whereHas('submission', fn ($sub) => $sub
-                    ->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM qc_submissions r WHERE r.parent_id = qc_submissions.id), 0)')))
+                    ->whereRaw('(failed - scrapped - scrap_proposed) > COALESCE((SELECT SUM(r.quantity) FROM pengajuan_qc r WHERE r.parent_id = pengajuan_qc.id), 0)')))
                 ->when($filter === 'scrap', fn ($q) => $q->whereHas('submission', fn ($sub) => $sub->where('scrap_proposed', '>', 0)))
                 ->when($filter === 'final_today', fn ($q) => $q->whereDate('created_at', today())
                     ->whereHas('submission.stage', fn ($st) => $st->where('is_final', true)))

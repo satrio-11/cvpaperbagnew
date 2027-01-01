@@ -67,7 +67,7 @@ class WorkflowController extends Controller
 
         $transfers = MaterialTransfer::with(['workOrder.operator', 'delivery', 'lines.requirement.item', 'lines.receipts'])
             ->when($user->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $user->id)))
-            ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM material_transfer_receipts WHERE material_transfer_line_id = material_transfer_lines.id)')))
+            ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM penerimaan_serah_bahan WHERE material_transfer_line_id = detail_serah_bahan.id)')))
             ->latest('id')->paginate(12)->withQueryString();
 
         return view('warehouse.transfers', compact('transfers', 'deliveries', 'transferTab'));
@@ -134,7 +134,7 @@ class WorkflowController extends Controller
             'notes' => 'required|string|min:5|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'lines' => 'required|array|min:1|max:20',
-            'lines.*.material_requirement_id' => 'required|integer|exists:material_requirements,id',
+            'lines.*.material_requirement_id' => 'required|integer|exists:kebutuhan_bahan_spk,id',
             'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
         ]);
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-out');

@@ -10,6 +10,8 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    protected $table = 'pengguna';
+
     protected $attributes = ['active' => true, 'role' => 'sales'];
 
     /** @use HasFactory<UserFactory> */

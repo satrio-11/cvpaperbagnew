@@ -25,7 +25,7 @@ class ScheduleController extends Controller
 {
     public function resource(Request $request)
     {
-        $data = $request->validate(['operation_token' => 'required|uuid', 'name' => 'required|string|max:100|unique:schedule_resources,name', 'notes' => 'required|string|min:10|max:2000']);
+        $data = $request->validate(['operation_token' => 'required|uuid', 'name' => 'required|string|max:100|unique:lini_produksi,name', 'notes' => 'required|string|min:10|max:2000']);
         (new Scheduling($request->user()))->resource($data['name'], $data['notes'], $data['operation_token']);
 
         return back()->with('success', 'Lini produksi ditambahkan.');
@@ -398,9 +398,9 @@ class ScheduleController extends Controller
     {
         $data = $request->validate([
             'operation_token' => 'required|uuid',
-            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
-            'order_id' => 'nullable|integer|exists:orders,id',
-            'production_request_id' => 'nullable|integer|exists:production_requests,id',
+            'schedule_resource_id' => 'nullable|integer|exists:lini_produksi,id',
+            'order_id' => 'nullable|integer|exists:pesanan,id',
+            'production_request_id' => 'nullable|integer|exists:kebutuhan_produksi,id',
             'start_date' => 'required|date|after_or_equal:today',
             'end_date' => 'required|date|after_or_equal:start_date',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',
@@ -427,7 +427,7 @@ class ScheduleController extends Controller
     {
         $data = $request->validate([
             'operation_token' => 'required|uuid',
-            'schedule_resource_id' => 'nullable|integer|exists:schedule_resources,id',
+            'schedule_resource_id' => 'nullable|integer|exists:lini_produksi,id',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'material_due_date' => 'nullable|date|before_or_equal:start_date',

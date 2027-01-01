@@ -4,6 +4,8 @@ namespace App\Models;
 
 class MaterialReturn extends Record
 {
+    protected $table = 'pengembalian_bahan';
+
     protected function casts(): array
     {
         return ['cancelled_at' => 'datetime'];
@@ -11,12 +13,12 @@ class MaterialReturn extends Record
 
     public function workOrder()
     {
-        return $this->belongsTo(WorkOrder::class);
+        return $this->belongsTo(WorkOrder::class, 'work_order_id');
     }
 
     public function lines()
     {
-        return $this->hasMany(MaterialReturnLine::class);
+        return $this->hasMany(MaterialReturnLine::class, 'material_return_id');
     }
 
     public function creator()

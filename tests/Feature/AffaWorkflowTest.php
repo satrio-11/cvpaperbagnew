@@ -168,7 +168,7 @@ class AffaWorkflowTest extends TestCase
             'qc_workflow' => 'legacy', 'stages' => ['Potong & persiapan', 'Cetak', 'Finishing pelipat', 'Finishing penali']];
         $this->actingAs($this->actors['production'])->post(route('production.store', $need), $payload)
             ->assertSessionHasErrors('operation');
-        $this->assertDatabaseCount('work_orders', 0);
+        $this->assertDatabaseCount('spk_produksi', 0);
         $payload['stages'] = array_reverse(\App\Models\Stage::PRODUCTION_STAGES);
         $this->post(route('production.store', $need), $payload)->assertSessionHasNoErrors()->assertRedirect();
         $stages = WorkOrder::sole()->stages;
@@ -190,7 +190,7 @@ class AffaWorkflowTest extends TestCase
         $this->rejected(fn () => $this->operator()->submit($print, 21, null, 'Melebihi hasil potong.', $this->token()));
         $this->operator()->submit($cut, 30, null, 'Sisa potong selesai.', $this->token());
         $this->operator()->submit($print, 50, null, 'Cetak selesai tanpa pemeriksaan QC.', $this->token());
-        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertDatabaseCount('pemeriksaan_qc', 0);
         $this->assertSame(0, $cut->fresh()->pending);
         $this->rejected(fn () => $qc->inspect($cut->submissions()->first(), ['passed' => 1, 'failed' => 0], $this->token()));
         $this->actingAs($this->actors['qc'])->get(route('quality.index'))->assertOk()
@@ -219,7 +219,7 @@ class AffaWorkflowTest extends TestCase
             $this->assertSame(50, $stage->fresh()->passed);
             $this->assertSame(0, $stage->fresh()->rework);
         }
-        $this->assertDatabaseCount('qc_inspections', 6);
+        $this->assertDatabaseCount('pemeriksaan_qc', 6);
         $this->assertSame(50, $work->fresh()->final_passed);
         $this->assertEquals(0, $work->productionRequest->item->fresh()->stock);
         $this->operator()->handoverOutput($work, 50, 'Hasil lolos ketiga pemeriksaan diserahkan.', $this->token());
@@ -246,7 +246,7 @@ class AffaWorkflowTest extends TestCase
     public function test_snapshot_import_is_dry_run_then_idempotent_and_preserves_overrides_and_ledger(): void
     {
         $this->artisan('catalog:import')->assertExitCode(0);
-        $this->assertDatabaseCount('items', 2);
+        $this->assertDatabaseCount('barang', 2);
         $importer = new CatalogImport;
         $data = $importer->read(base_path('docs/data/taskainmurah-catalog.snapshot.json'));
         $counts = $importer->apply($data, $this->actors['admin']);
@@ -260,8 +260,8 @@ class AffaWorkflowTest extends TestCase
         $this->assertSame(0, $importer->apply($data, $this->actors['admin'])['created']);
         $this->assertSame('Nama internal ditinjau', $item->fresh()->name);
         $this->assertEquals(1200, $item->fresh()->price);
-        $this->assertDatabaseCount('items', 111);
-        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertDatabaseCount('barang', 111);
+        $this->assertDatabaseCount('mutasi_persediaan', 2);
         $this->assertNull(Item::where('catalog_source_id', 'taskainmurah:112')->sole()->catalog_price);
         $this->assertSame(2, Item::whereRaw('LOWER(name) = ?', ['tb 1 g1'])->count());
     }
@@ -367,7 +367,7 @@ class AffaWorkflowTest extends TestCase
         $this->assertSame('confirmed', $slot->status);
         $this->assertNull($slot->expires_at);
         $this->rejected(fn () => $this->schedule($b, start: 1, end: 1));
-        $this->assertDatabaseCount('schedule_slots', 1);
+        $this->assertDatabaseCount('jadwal_produksi', 1);
         $res->update(['daily_capacity' => 1000, 'overtime_limit' => 200]);
 
         // Legacy tentative slot expired > 48h still cannot be confirmed.
@@ -458,7 +458,7 @@ class AffaWorkflowTest extends TestCase
         $this->actingAs($other)->get(route('transfers.show', $line->transfer))->assertForbidden();
         $this->post(route('transfers.receive', $line), ['operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Menerima SPK orang lain.'])->assertForbidden();
         $this->actingAs($this->actors['clerk'])->post(route('transfers.receive', $line), ['operation_token' => $this->token(), 'quantity' => 50, 'notes' => 'Mengatasnamakan Produksi.'])->assertForbidden();
-        $this->assertDatabaseCount('material_transfer_receipts', 0);
+        $this->assertDatabaseCount('penerimaan_serah_bahan', 0);
     }
 
     public function test_daily_logs_and_qc_share_output_without_double_counting(): void
@@ -473,7 +473,7 @@ class AffaWorkflowTest extends TestCase
         $this->assertEquals(50, ProductionDailyLog::sum('quantity'));
         $this->rejected(fn () => $this->operator()->logDaily($stage, ['target' => 1, 'quantity' => 1, 'started_at' => $start, 'finished_at' => now(), 'notes' => 'Melebihi target.'], $this->token()));
         $this->operator()->submit($stage, 50, null, 'Lima puluh hasil unik diajukan.', $this->token());
-        $this->assertEquals(50, DB::table('production_log_allocations')->sum('quantity'));
+        $this->assertEquals(50, DB::table('alokasi_log_produksi')->sum('quantity'));
         $this->assertEquals(0, ProductionDailyLog::with('allocations')->get()->sum('unsubmitted'));
         (new Production($this->actors['qc']))->inspect($stage->submissions()->sole(), ['passed' => 45, 'failed' => 5, 'defect' => 'Sobek', 'cause' => 'proses'], $this->token());
         $this->assertSame(45, $work->fresh()->final_passed);
@@ -497,7 +497,7 @@ class AffaWorkflowTest extends TestCase
         $this->warehouse()->receiveOutput($work, 30, 'Ulang jaringan.', $token);
         $this->assertEquals(50, $work->productionRequest->item->fresh()->stock);
         $this->assertEquals(50, $work->productionRequest->item->fresh()->reserved);
-        $this->assertDatabaseCount('output_receipts', 2);
+        $this->assertDatabaseCount('penerimaan_hasil_produksi', 2);
     }
 
     public function test_operational_documents_are_real_pdfs_and_access_is_checked(): void
@@ -522,7 +522,7 @@ class AffaWorkflowTest extends TestCase
         $id = $this->production()->issue($need, $data, $this->token());
         $this->assertNotSame($first->id, $id);
         $this->assertEquals(50, $need->workOrders()->sum('quantity'));
-        $this->assertDatabaseCount('schedule_slots', 1);
+        $this->assertDatabaseCount('jadwal_produksi', 1);
         $this->rejected(fn () => $this->production()->issue($need, array_replace($data, ['quantity' => 1]), $this->token()));
     }
 
@@ -552,7 +552,7 @@ class AffaWorkflowTest extends TestCase
         $this->actingAs($this->actors['sales'])->post(route('schedule.resource'), $data)->assertForbidden();
         $this->actingAs($this->actors['production'])->post(route('schedule.resource'), $data)->assertSessionHasNoErrors();
         $this->post(route('schedule.resource'), $data)->assertSessionHasErrors('name');
-        $this->assertDatabaseCount('schedule_resources', 2);
+        $this->assertDatabaseCount('lini_produksi', 2);
     }
 
     public function test_new_operational_pages_respect_all_nine_role_permissions(): void
@@ -600,8 +600,8 @@ class AffaWorkflowTest extends TestCase
         $this->assertSame($path, Agreement::sole()->design_path);
         $this->sales()->revise($order, ['specification' => $order->specification, 'reason' => 'Perubahan logo sebelum produksi.'], $this->token());
         $this->assertNull($order->fresh()->draft_design_path);
-        $this->assertDatabaseHas('agreements', ['order_id' => $order->id, 'version' => 1]);
-        $this->assertDatabaseHas('schedule_slots', ['id' => $slot->id, 'status' => 'cancelled']);
+        $this->assertDatabaseHas('kesepakatan_custom', ['order_id' => $order->id, 'version' => 1]);
+        $this->assertDatabaseHas('jadwal_produksi', ['id' => $slot->id, 'status' => 'cancelled']);
         $this->get(route('documents.show', ['agreement', $order->id]))->assertOk()->assertSee('Belum diunggah');
     }
 
@@ -617,7 +617,7 @@ class AffaWorkflowTest extends TestCase
         Storage::assertExists($path);
         $this->assertSame($path, $order->fresh()->draft_design_path);
         $this->assertCount(0, Storage::files('agreements'));
-        $this->assertDatabaseCount('agreements', 0);
+        $this->assertDatabaseCount('kesepakatan_custom', 0);
     }
 
     public function test_prepared_material_can_be_voided_without_losing_history_or_changing_stock(): void
@@ -632,8 +632,8 @@ class AffaWorkflowTest extends TestCase
         $this->assertEquals(100, $this->material->fresh()->stock);
         $this->rejected(fn () => $service->dispatch($transfer, $this->token()));
         $service->prepare($work->materials()->sole(), 50, 'Persiapan baru telah ditinjau.', $this->token());
-        $this->assertDatabaseCount('material_transfers', 2);
-        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertDatabaseCount('serah_bahan', 2);
+        $this->assertDatabaseCount('mutasi_persediaan', 2);
     }
 
     public function test_issuing_multiple_initial_materials_groups_them_into_one_stb_and_pdf(): void
@@ -703,6 +703,6 @@ class AffaWorkflowTest extends TestCase
             ->assertRedirect(route('transfers.show', $transfer));
 
         $this->assertSame('ready', $work->fresh()->status);
-        $this->assertDatabaseCount('material_transfer_receipts', 3);
+        $this->assertDatabaseCount('penerimaan_serah_bahan', 3);
     }
 }
