@@ -7,6 +7,7 @@ use App\Models\MaterialReturn;
 use App\Models\MaterialReturnLine;
 use App\Models\WorkOrder;
 use Illuminate\Support\Facades\Gate;
+use Ramsey\Uuid\Uuid;
 
 class MaterialReturnService extends Operation
 {
@@ -70,6 +71,24 @@ class MaterialReturnService extends Operation
         });
     }
 
+    /** @param array<int, array{line_id: int|string, quantity: float|string}> $rows Semua bahan diambil dengan satu bukti. */
+    public function receiveAll(MaterialReturn $return, array $rows, string $notes, string $token, array $evidence = []): int
+    {
+        return $this->run('warehouse.execute', $token, 'return.receive-all.'.$return->id, function () use ($return, $rows, $notes, $token, $evidence) {
+            $lines = $return->lines()->get()->keyBy('id');
+            $rows = collect($rows)->filter(fn ($row) => (float) $row['quantity'] > 0);
+            $this->ensure($rows->isNotEmpty(), 'Isi jumlah minimal satu bahan yang diambil.');
+            $this->ensure($rows->every(fn ($row) => $lines->has((int) $row['line_id']))
+                && $rows->pluck('line_id')->unique()->count() === $rows->count(), 'Bahan harus berasal dari surat pengembalian ini.');
+            foreach ($rows as $row) {
+                $this->receiveReturn($lines->get((int) $row['line_id']), (float) $row['quantity'], $notes,
+                    Uuid::uuid5($token, 'line-'.$row['line_id'])->toString(), $evidence);
+            }
+
+            return $return->id;
+        });
+    }
+
     public function receiveReturn(MaterialReturnLine $line, float $quantity, string $notes, string $token, array $evidence = []): int
     {
         return $this->run('warehouse.execute', $token, 'return.receive.'.$line->id, function () use ($line, $quantity, $notes, $token, $evidence) {
@@ -95,7 +114,8 @@ class MaterialReturnService extends Operation
             $line->update(['received' => round((float) $line->received + $qty, 3)]);
             $requirement->update(['returned' => round((float) $requirement->returned + $qty, 3)]);
 
-            Ledger::move($this->actor, $requirement->item, $qty, 'Bahan kembali', $return->number, $token.'-'.$line->id, $notes);
+            Ledger::move($this->actor, $requirement->item, $qty, 'Bahan kembali', $return->number.' · '.$work->number, $token.'-'.$line->id,
+                $notes === 'Diterima tanpa catatan.' ? null : $notes);
 
             $this->audit('work', $work->id, 'Sisa bahan diterima Gudang', [
                 'return_id' => $return->id,

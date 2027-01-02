@@ -31,7 +31,6 @@ final class OrderNextStep
         return match ($order->status) {
             'completed' => self::step(null, 'Pesanan selesai', 'Barang sudah diterima pelanggan dan pembayaran lunas.'),
             'cancelled' => self::step(null, 'Pesanan dibatalkan', $order->paid > 0 ? 'Masih ada dana pelanggan yang perlu dikembalikan.' : 'Tidak ada pekerjaan lanjutan.'),
-            'revision' => self::step('production', 'Tinjau revisi pesanan', 'Pekerjaan ditahan sampai revisi diputuskan.'),
             'draft' => self::draft($order),
             default => self::confirmed($order),
         };
@@ -49,9 +48,6 @@ final class OrderNextStep
     /** Untuk Penjualan: cukup proses yang sedang berjalan, tanpa rincian kerja Produksi, QC, dan Gudang. */
     public static function progress(Order $order): string
     {
-        if ($order->status === 'revision') {
-            return 'Revisi sedang ditinjau';
-        }
         if ($order->status === 'confirmed' && $order->available_to_ship > 0) {
             return $order->delivery_method === 'pickup' ? 'Siap diambil pelanggan' : 'Siap dikirim';
         }

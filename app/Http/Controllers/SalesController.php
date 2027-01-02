@@ -64,7 +64,7 @@ class SalesController extends Controller
                 if ($tindakLanjut === 'sepakat' && ! ($o->type === 'custom' && $o->status === 'draft' && ! $o->current_agreement)) {
                     return false;
                 }
-                if ($tindakLanjut === 'produksi' && ! ($o->type === 'custom' && in_array($o->status, ['confirmed', 'revision'], true) && $o->available_to_ship <= 0 && $o->lines->sum('delivered') < $o->lines->sum('quantity'))) {
+                if ($tindakLanjut === 'produksi' && ! ($o->type === 'custom' && $o->status === 'confirmed' && $o->available_to_ship <= 0 && $o->lines->sum('delivered') < $o->lines->sum('quantity'))) {
                     return false;
                 }
                 if ($tindakLanjut === 'siap_serah' && ! ($o->status === 'confirmed' && $o->outstanding === 0 && $o->available_to_ship > 0)) {
@@ -393,7 +393,6 @@ class SalesController extends Controller
 
                 return back()->with('success', 'Kesepakatan tersimpan. Lanjutkan pencatatan DP minimum.');
             case 'revise':
-            case 'request-revision':
                 $d = $r->validate(['reason' => 'required|string|min:5|max:2000', 'specification.material' => 'required|string|max:150',
                     'specification.dimensions' => 'required|string|max:100', 'specification.print' => 'required|string|max:200',
                     'specification.handle' => 'required|string|max:100', 'specification.finishing' => 'required|string|max:200',
@@ -402,11 +401,9 @@ class SalesController extends Controller
                 if ($r->input('material_source') === 'master') {
                     $this->assertRegisteredMaterial($d['specification']);
                 }
-                if ($action === 'revise') {
-                    $service->revise($order, $d, $token);
-                } else {
-                    $service->requestRevision($order, $d, $token);
-                } break;
+                $service->revise($order, $d, $token);
+
+                return back()->with('success', 'Revisi tersimpan. Catat kesepakatan baru dengan pelanggan.');
             case 'payment': return $this->recordPayment($r, $order, $service, $token);
             default: abort(404);
         }
@@ -790,6 +787,11 @@ class SalesController extends Controller
             $return = \App\Models\MaterialReturn::with('workOrder')->findOrFail($id);
             Gate::authorize('work.read', $return->workOrder);
             $path = $return->ttd_pengirim_path;
+        } elseif ($kind === 'return-request-proof') {
+            Gate::authorize('transfers.view');
+            $return = \App\Models\MaterialReturn::with('workOrder')->findOrFail($id);
+            Gate::authorize('work.read', $return->workOrder);
+            $path = $return->bukti_kirim_path;
         } elseif ($kind === 'return-receipt-sig') {
             Gate::authorize('transfers.view');
             $receipt = \App\Models\MaterialReturnReceipt::with('line.materialReturn.workOrder')->findOrFail($id);
@@ -846,6 +848,7 @@ class SalesController extends Controller
             'handover-receipt-sig',
             'handover-receipt-proof',
             'return-sender-sig',
+            'return-request-proof',
             'return-receipt-sig',
             'return-receipt-proof',
             'qc-proof',

@@ -30,7 +30,7 @@ Pelanggan dan supplier dapat ditambahkan dari daftar melalui dialog. Penjualan m
 | Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres dan mencatat penerimaan pelanggan pada surat jalan terkait. |
 | Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul. |
 | Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Laporan dapat dicetak atau diekspor CSV. |
-| Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan revisi dan rusak permanen, tindak lanjut kekurangan serta penutupan SPK. |
+| Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan rusak permanen, tindak lanjut kekurangan serta penutupan SPK. |
 | Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework dan pencatatan bahan terpakai serta waste. |
 | Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen. |
 | Kepala Gudang | Master bahan dan supplier, minimum dan target stok, rekomendasi pembelian, permintaan pengadaan, restock, opname, penutupan sisa PO, serta tindakan fisik Gudang. |

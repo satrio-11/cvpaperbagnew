@@ -19,7 +19,7 @@ class ProductionStatus
         'rework' => ['label' => 'Perlu perbaikan', 'tone' => 'red'],
         'handover' => ['label' => 'Menunggu serah hasil', 'tone' => 'blue'],
         'completed' => ['label' => 'Selesai produksi', 'tone' => 'green'],
-        'revision' => ['label' => 'Menunggu tinjauan revisi', 'tone' => 'red'],
+        'cancelled' => ['label' => 'Pesanan dibatalkan', 'tone' => 'red'],
     ];
 
     public static function forWorkOrder(WorkOrder $work): array
@@ -53,8 +53,11 @@ class ProductionStatus
     public static function forNeed(ProductionRequest $need, ?ScheduleSlot $slot = null): array
     {
         $order = $need->orderLine?->order;
-        if ($order && $order->status === 'revision') {
-            return ['code' => 'revision'] + self::NEED_LABELS['revision'];
+        if ($order?->status === 'completed') {
+            return ['code' => 'completed'] + self::NEED_LABELS['completed'];
+        }
+        if ($order?->status === 'cancelled') {
+            return ['code' => 'cancelled'] + self::NEED_LABELS['cancelled'];
         }
         if ($order && $order->status !== 'confirmed') {
             return ['code' => 'waiting_order'] + self::NEED_LABELS['waiting_order'];

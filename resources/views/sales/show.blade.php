@@ -847,8 +847,8 @@
             $revAllGsms = collect($revMap)->flatten()->unique()->sort()->values()->all();
             $revGsms = is_string($revMat) && isset($revMap[$revMat]) ? $revMap[$revMat] : $revAllGsms;
         @endphp
-        <x-dialog id="dialog-revise-custom" title="Revisi desain, spesifikasi & kesepakatan" class="dialog-wide">
-            <form class="form-stack" method="post" action="{{ route('orders.action',[$order,$order->status==='draft' ? 'revise' : 'request-revision']) }}" data-revise-custom-form>
+        <x-dialog id="dialog-revise-custom" title="Revisi pesanan" class="dialog-wide">
+            <form class="form-stack" method="post" action="{{ route('orders.action',[$order,'revise']) }}" data-revise-custom-form>
                 <x-token/>
                 <input type="hidden" name="_dialog" value="dialog-revise-custom">
                 <input type="hidden" name="material_source" value="master">
@@ -884,8 +884,8 @@
                     <x-field label="Target baru" name="due_date" type="date" :value="$order->due_date?->toDateString()" dialog="dialog-revise-custom" :required="true"/>
                 </div>
                 <x-field label="Ringkasan perubahan" name="reason" type="textarea" dialog="dialog-revise-custom" :required="true"/>
-                <p class="inline-note">Perubahan membuat versi baru dan memerlukan kesepakatan ulang.</p>
-                <x-dialog-actions><button class="btn btn-primary">Simpan versi baru</button></x-dialog-actions>
+                <p class="inline-note">Setelah disimpan, catat kesepakatan baru dengan pelanggan.</p>
+                <x-dialog-actions><button class="btn btn-primary">Simpan revisi</button></x-dialog-actions>
             </form>
         </x-dialog>
     @endif

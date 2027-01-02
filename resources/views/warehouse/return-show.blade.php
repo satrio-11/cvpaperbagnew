@@ -1,73 +1,130 @@
 @extends('layouts.app')
 @section('title','Detail pengembalian sisa bahan')
 @section('content')
-<a class="back-link" href="{{ route('returns.index') }}"><x-icon name="arrow"/>Kembali ke pengembalian bahan</a>
-<div class="page-heading">
-    <div>
-        <h1>{{ $materialReturn->number }}</h1>
-        <p>{{ $materialReturn->workOrder->number }} · {{ $materialReturn->workOrder->operator->name }}</p>
-    </div>
-    <div class="heading-actions">
-        <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['return', $materialReturn->id]) }}"><x-icon name="print"/>Cetak surat</a>
-        <a class="btn btn-outline" href="{{ route('documents.show', ['return', $materialReturn->id, 'pdf' => 1]) }}"><x-icon name="download"/>Unduh PDF</a>
-    </div>
-</div>
+@php
+    $user = auth()->user();
+    $work = $materialReturn->workOrder;
+    $open = ! $materialReturn->cancelled_at && $materialReturn->remaining > 0;
+    $canReceive = $open && $user->can('warehouse.execute');
+    $canCancel = ! $materialReturn->cancelled_at && $work->status !== 'closed' && (float) $materialReturn->lines->sum('received') === 0.0
+        && ($user->can('production.manage') || ($user->can('production.operate') && (int) $work->operator_id === (int) $user->id && (int) $materialReturn->created_by === (int) $user->id));
+    $requestProof = $materialReturn->bukti_kirim_path;
+    $receiptProofs = $materialReturn->lines->flatMap->receipts->filter(fn ($receipt) => $receipt->bukti_terima_path)->unique('bukti_terima_path')->sortBy('id')->values();
+    $receiptSigns = $materialReturn->lines->flatMap->receipts->filter(fn ($receipt) => $receipt->ttd_penerima_path)->unique('ttd_penerima_path')->sortBy('id')->values();
+    $pendingLineCount = $materialReturn->lines->filter(fn ($line) => $line->remaining > 0)->count();
+@endphp
+@can('warehouse.view')
+    <a class="back-link" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'sisa']) }}"><x-icon name="arrow"/>Kembali ke barang masuk</a>
+@else
+    <a class="back-link" href="{{ $user->role === 'operator' ? route('production.show', $work).'#pengembalian-sisa-bahan' : route('returns.index') }}"><x-icon name="arrow"/>Kembali ke {{ $user->role === 'operator' ? 'pekerjaan' : 'pengembalian bahan' }}</a>
+@endcan
 
-@if(! $materialReturn->cancelled_at && $materialReturn->remaining > 0)
-    @can('warehouse.execute')
-        <section class="next-action-bar is-ready section-gap">
-            <div class="next-action-copy">
-                <span class="stat-icon tone-blue"><x-icon name="box"/></span>
-                <div>
-                    <strong>Pengembalian bahan menunggu konfirmasi penerimaan fisik Gudang</strong>
-                    <p>Saldo stok Gudang baru bertambah setelah petugas Gudang mengonfirmasi fisik yang layak simpan melalui modal penerimaan.</p>
-                </div>
+<section class="panel order-hero-card section-gap" aria-label="Ringkasan pengembalian bahan">
+    <div class="order-hero-top">
+        <div class="order-hero-title">
+            <div class="detail-title">
+                <h1>{{ $materialReturn->number }}</h1>
+                <x-badge :value="$materialReturn->label" :tone="$materialReturn->cancelled_at ? 'gray' : ($open ? 'yellow' : 'green')"/>
             </div>
-            <div class="next-action-buttons">
-                @foreach($materialReturn->lines->where('remaining', '>', 0) as $line)
-                    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="dialog-srb-receive-{{ $line->id }}">Konfirmasi Terima · {{ $line->requirement->item->name }}</button>
-                @endforeach
+            <p class="order-hero-sub">{{ $work->number }} · {{ $work->productionRequest?->item?->name ?? 'Produksi' }}</p>
+        </div>
+        <div class="next-action-buttons order-hero-actions">
+            <a class="btn btn-outline" target="_blank" rel="noopener" href="{{ route('documents.show', ['return', $materialReturn->id]) }}"><x-icon name="print"/>Cetak surat</a>
+            <a class="btn btn-outline" href="{{ route('documents.show', ['return', $materialReturn->id, 'pdf' => 1]) }}"><x-icon name="download"/>PDF</a>
+        </div>
+    </div>
+
+    <dl class="order-hero-kpis delivery-hero-kpis">
+        <div>
+            <dt>Diajukan oleh</dt>
+            <dd>{{ $materialReturn->creator->name }}<span class="subtext">{{ $materialReturn->created_at->translatedFormat('d M Y · H:i') }} WIB</span></dd>
+        </div>
+        <div>
+            <dt>Rincian bahan</dt>
+            <dd class="tabular-nums">{{ $materialReturn->lines->count() }} jenis bahan<span class="subtext">@if($materialReturn->cancelled_at)Dibatalkan {{ $materialReturn->canceller?->name }}@elseif($open){{ $pendingLineCount }} jenis menunggu diambil @else Semua sudah masuk stok @endif</span></dd>
+        </div>
+        <div>
+            <dt>Catatan</dt>
+            <dd>{{ $materialReturn->notes }}</dd>
+        </div>
+    </dl>
+
+    @if($user->can('production.view') || $requestProof || $materialReturn->ttd_pengirim_path || $receiptProofs->isNotEmpty() || $receiptSigns->isNotEmpty())
+        <div class="order-hero-meta">
+            @can('production.view')
+                <a class="btn btn-outline btn-sm" href="{{ route('production.show', $work) }}"><x-icon name="link"/>Buka {{ $work->number }}</a>
+            @endcan
+            @if($materialReturn->ttd_pengirim_path)
+                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-sender-sig', $materialReturn->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Tanda tangan pengaju</a>
+            @endif
+            @if($requestProof)
+                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-request-proof', $materialReturn->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Bukti dari Produksi</a>
+            @endif
+            @foreach($receiptProofs as $receipt)
+                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-receipt-proof', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Bukti ambil{{ $receiptProofs->count() > 1 ? ' '.$loop->iteration : '' }}</a>
+            @endforeach
+            @foreach($receiptSigns as $receipt)
+                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-receipt-sig', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Tanda tangan Gudang{{ $receiptSigns->count() > 1 ? ' '.$loop->iteration : '' }}</a>
+            @endforeach
+            @if($canCancel)
+                <button type="button" class="btn btn-outline btn-sm" data-dialog-open="dialog-srb-cancel">Batalkan pengajuan</button>
+            @endif
+        </div>
+    @endif
+</section>
+
+@if($canReceive)
+    <section class="next-action-bar is-ready section-gap">
+        <div class="next-action-copy">
+            <span class="stat-icon tone-blue"><x-icon name="box"/></span>
+            <div>
+                <strong>Sisa bahan siap diambil di Produksi</strong>
+                <p>Stok bahan baku bertambah setelah pengambilan dikonfirmasi.</p>
             </div>
-        </section>
-    @endcan
+        </div>
+        <div class="next-action-buttons">
+            <button type="button" class="btn btn-primary" data-dialog-open="dialog-srb-receive">Ambil sisa bahan</button>
+        </div>
+    </section>
 @endif
 
-<section class="panel section-gap">
-    <div class="panel-body">
-        <x-badge :value="$materialReturn->label" :tone="$materialReturn->cancelled_at ? 'gray' : ($materialReturn->remaining <= 0 ? 'green' : 'yellow')"/>
-        <p class="section-gap">
-            Diajukan oleh <strong>{{ $materialReturn->creator->name }}</strong> pada {{ $materialReturn->created_at->format('d/m/Y H:i') }}.
-            @if($materialReturn->cancelled_at)
-                <br>Dibatalkan oleh {{ $materialReturn->canceller?->name }} pada {{ $materialReturn->cancelled_at->format('d/m/Y H:i') }}.
-            @else
-                <br>Stok Gudang hanya bertambah saat Petugas/Kepala Gudang mengonfirmasi penerimaan fisik.
-            @endif
-        </p>
-        <div class="inline-note"><strong>Catatan pengajuan:</strong> {{ $materialReturn->notes }}</div>
-        @can('production.view')
-            <div class="heading-actions section-gap">
-                <a class="btn-link" href="{{ route('production.show', $materialReturn->workOrder) }}"><x-icon name="link"/>Buka SPK sumber {{ $materialReturn->workOrder->number }}</a>
-            </div>
-        @endcan
+<section class="panel delivery-detail-panel section-gap">
+    <div class="panel-header">
+        <div>
+            <h2>Daftar bahan</h2>
+        </div>
+        <span class="count-pill">{{ $materialReturn->lines->count() }} jenis</span>
     </div>
-
     <div class="table-wrap">
-        <table class="work-table">
+        <table class="wh-compact-table return-lines-table">
             <thead>
                 <tr>
-                    <th>Bahan</th>
-                    <th>Diajukan kembali</th>
-                    <th>Diterima Gudang</th>
-                    <th>Menunggu terima</th>
+                    <th>Bahan baku</th>
+                    <th class="text-right">Diajukan</th>
+                    <th class="text-right">Diterima</th>
+                    <th>Penerimaan Gudang</th>
                 </tr>
             </thead>
             <tbody>
             @foreach($materialReturn->lines as $line)
+                @php
+                    $unit = $line->requirement->item->unit;
+                @endphp
                 <tr>
-                    <td><strong>{{ $line->requirement->item->name }}</strong><span class="subtext">{{ $line->requirement->item->unit }}</span></td>
-                    <td>{{ App\Support\Format::qty($line->quantity) }}</td>
-                    <td><strong>{{ App\Support\Format::qty($line->received) }}</strong></td>
-                    <td>{{ App\Support\Format::qty($line->remaining) }}</td>
+                    <td><strong>{{ $line->requirement->item->name }}</strong></td>
+                    <td class="text-right tabular-nums"><span class="outbound-mobile-label">Diajukan </span>{{ App\Support\Format::qty($line->quantity) }} {{ $unit }}</td>
+                    <td class="text-right tabular-nums"><span class="outbound-mobile-label">Diterima </span><strong>{{ App\Support\Format::qty($line->received) }} {{ $unit }}</strong>@if($line->received > 0 && $line->remaining > 0)<span class="subtext">kurang {{ App\Support\Format::qty($line->remaining) }} {{ $unit }}</span>@endif</td>
+                    <td>
+                        @forelse($line->receipts as $receipt)
+                            <div>
+                                {{ $receipt->receiver->name }}
+                                <span class="subtext">{{ $line->receipts->count() > 1 ? App\Support\Format::qty($receipt->quantity).' '.$unit.' · ' : '' }}{{ $receipt->created_at->translatedFormat('d M Y · H:i') }}</span>
+                                @if($receipt->notes && $receipt->notes !== 'Diterima tanpa catatan.')<span class="subtext">{{ $receipt->notes }}</span>@endif
+                            </div>
+                        @empty
+                            <x-badge :value="$materialReturn->cancelled_at ? 'Dibatalkan' : 'Belum diambil'" :tone="$materialReturn->cancelled_at ? 'gray' : 'yellow'"/>
+                        @endforelse
+                    </td>
                 </tr>
             @endforeach
             </tbody>
@@ -75,70 +132,42 @@
     </div>
 </section>
 
-@if(! $materialReturn->cancelled_at)
-    @can('warehouse.execute')
-        @foreach($materialReturn->lines as $line)
-            @if($line->remaining > 0)
-                @php($srbProofId = 'srb-proof-'.$line->id)
-                @php($srbPrev = [[
-                    'label' => 'Tanda tangan pengaju Produksi ('.$materialReturn->number.')',
-                    'signer' => $materialReturn->creator?->name,
-                    'time' => $materialReturn->created_at->format('d/m/Y H:i'),
-                    'url' => $materialReturn->ttd_pengirim_path ? route('attachments.show', ['return-sender-sig', $materialReturn->id, 'preview' => 1]) : null,
-                    'downloadUrl' => $materialReturn->ttd_pengirim_path ? route('attachments.show', ['return-sender-sig', $materialReturn->id]) : null,
-                    'isPdf' => false,
-                    'empty' => 'Pengaju Produksi belum membubuhkan tanda tangan digital pada pengembalian bahan ini.',
-                ]])
-                <x-dialog :id="'dialog-srb-receive-'.$line->id" :title="'Terima sisa bahan · '.$line->requirement->item->name" class="dialog-payment">
-                    <x-evidence-panel :previous="$srbPrev"/>
-                    <form class="payment-modal-form" method="post" action="{{ route('returns.receive', $line) }}" enctype="multipart/form-data" data-proof-form="return-receipt" data-sample-url="{{ route('returns.sample-proof', $line) }}" data-order-number="{{ $materialReturn->number }}" data-confirm="Konfirmasi penerimaan fisik? Saldo stok Gudang akan bertambah.">
-                        <x-token/>
-                        <input type="hidden" name="_dialog" value="dialog-srb-receive-{{ $line->id }}">
-                        <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
-                        <p class="subtext">Terima hanya bahan yang masih layak disimpan.</p>
-                        <div class="form-grid">
-                            <x-field label="Jumlah diterima ({{ $line->requirement->item->unit }})" name="quantity" type="number" step="0.001" min="0.001" :max="$line->remaining" :value="$line->remaining" :dialog="'dialog-srb-receive-'.$line->id" :required="true"/>
-                            <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Kondisi atau lokasi simpan" :dialog="'dialog-srb-receive-'.$line->id"/>
-                        </div>
-                        <x-proof-field
-                            name="bukti_terima"
-                            :inputId="$srbProofId"
-                            label="Bukti terima sisa bahan"
-                            :required="true"
-                            :sampleEnabled="App\Support\SampleHandoverProof::enabled()"
-                            :dialog="'dialog-srb-receive-'.$line->id"
-                            alt="Pratinjau bukti terima sisa bahan"
-                        />
-                        <x-dialog-actions><button class="btn btn-primary">Konfirmasi penerimaan</button></x-dialog-actions>
-                    </form>
-                </x-dialog>
-            @endif
-        @endforeach
-    @endcan
+@if($canCancel)
+    <x-dialog id="dialog-srb-cancel" title="Batalkan pengajuan pengembalian">
+        <form class="form-stack" method="post" action="{{ route('returns.cancel', $materialReturn) }}">
+            <x-token/>
+            <input type="hidden" name="_dialog" value="dialog-srb-cancel">
+            <p class="subtext">Bahan tetap berada di Produksi dan dapat diajukan lagi dengan jumlah yang benar.</p>
+            <x-field label="Alasan pembatalan" name="reason" type="textarea" minlength="5" maxlength="2000" dialog="dialog-srb-cancel" :required="true"/>
+            <x-dialog-actions><button class="btn btn-primary">Batalkan pengajuan</button></x-dialog-actions>
+        </form>
+    </x-dialog>
 @endif
 
-@foreach($materialReturn->lines as $line)
-    <section class="panel section-gap">
-        <div class="panel-header"><h2>Riwayat penerimaan Gudang · {{ $line->requirement->item->name }}</h2></div>
-        <div class="panel-body">
-            @forelse($line->receipts as $receipt)
-                <div class="evidence-card section-gap">
-                    <p><strong>{{ $receipt->receiver->name }}</strong> · {{ App\Support\Format::qty($receipt->quantity) }} {{ $line->requirement->item->unit }} · {{ $receipt->created_at->format('d/m/Y H:i') }}<br>{{ $receipt->notes }}</p>
-                    @if($receipt->ttd_penerima_path || $receipt->bukti_terima_path)
-                        <div class="heading-actions">
-                            @if($receipt->ttd_penerima_path)
-                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-receipt-sig', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat tanda tangan</a>
-                            @endif
-                            @if($receipt->bukti_terima_path)
-                                <a class="btn btn-outline btn-sm" href="{{ route('attachments.show', ['return-receipt-proof', $receipt->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Lihat bukti terima</a>
-                            @endif
-                        </div>
-                    @endif
-                </div>
-            @empty
-                <p class="subtext">Belum ada penerimaan fisik dicatat oleh Gudang.</p>
-            @endforelse
-        </div>
-    </section>
-@endforeach
+@if($canReceive)
+    <x-dialog id="dialog-srb-receive" title="Ambil sisa bahan" class="dialog-payment">
+        <x-evidence-panel :previous="[[
+            'label' => 'Bukti dari Produksi',
+            'signer' => $materialReturn->creator->name,
+            'time' => $materialReturn->created_at->format('d/m/Y H:i'),
+            'url' => $requestProof ? route('attachments.show', ['return-request-proof', $materialReturn->id, 'preview' => 1]) : null,
+            'isPdf' => str_ends_with((string) $requestProof, '.pdf'),
+        ]]"/>
+        <form class="payment-modal-form" method="post" action="{{ route('returns.receive', $materialReturn) }}" enctype="multipart/form-data" data-proof-form="return-receipt" data-sample-url="{{ route('returns.sample-proof', $materialReturn) }}" data-order-number="{{ $materialReturn->number }}">
+            <x-token/>
+            <input type="hidden" name="_dialog" value="dialog-srb-receive">
+            <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+            <p class="subtext">Cocokkan jumlah fisiknya. Ambil hanya bahan yang masih layak disimpan.</p>
+            <div class="form-grid">
+                @foreach($materialReturn->lines->where('remaining', '>', 0)->values() as $idx => $line)
+                    <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $line->id }}">
+                    <x-field label="{{ $line->requirement->item->name }} ({{ $line->requirement->item->unit }})" name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$line->remaining" :value="$line->remaining" dialog="dialog-srb-receive" :required="true"/>
+                @endforeach
+            </div>
+            <x-field label="Catatan (opsional)" name="notes" maxlength="2000" placeholder="Kondisi atau lokasi simpan" dialog="dialog-srb-receive"/>
+            <x-proof-field name="bukti_terima" inputId="srb-receive-proof" label="Bukti ambil bertanda tangan Produksi dan Gudang" :required="true" :sampleEnabled="App\Support\SampleHandoverProof::enabled()" dialog="dialog-srb-receive" alt="Pratinjau bukti ambil sisa bahan"/>
+            <x-dialog-actions><button class="btn btn-primary">Konfirmasi pengambilan</button></x-dialog-actions>
+        </form>
+    </x-dialog>
+@endif
 @endsection

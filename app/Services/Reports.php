@@ -25,7 +25,7 @@ class Reports
                 ->when($type, fn ($q) => $q->where('type', $type))->whereBetween('confirmed_at', [$start, $end])->orderByDesc('confirmed_at')->get();
             $payments = Payment::where('status', 'verified')->where('kind', 'receipt')->whereBetween('verified_at', [$start, $end])
                 ->when($type, fn ($q) => $q->whereHas('order', fn ($o) => $o->where('type', $type)))->get();
-            $open = Order::with('payments')->whereIn('status', ['confirmed', 'revision'])
+            $open = Order::with('payments')->where('status', 'confirmed')
                 ->when($type, fn ($q) => $q->where('type', $type))->get()->filter(fn ($o) => $o->outstanding > 0);
 
             return [
@@ -54,7 +54,7 @@ class Reports
         if ($module === 'payments') {
             $payments = Payment::with('order')->where('status', 'verified')->whereBetween('verified_at', [$start, $end])
                 ->when($type, fn ($q) => $q->whereHas('order', fn ($o) => $o->where('type', $type)))->orderBy('verified_at')->get();
-            $open = Order::with('payments')->whereIn('status', ['confirmed', 'revision'])
+            $open = Order::with('payments')->where('status', 'confirmed')
                 ->when($type, fn ($q) => $q->where('type', $type))->get()->filter(fn ($o) => $o->outstanding > 0);
             $received = (int) $payments->where('kind', 'receipt')->sum('amount');
             $refunded = (int) $payments->where('kind', 'refund')->sum('amount');
@@ -250,7 +250,7 @@ class Reports
                     'Menunggu keputusan' => $orders->whereIn('status', PurchaseOrder::AWAITING_APPROVAL)->count(),
                     'Penerimaan terbuka' => $orders->whereIn('status', ['ordered', 'partial'])->count(),
                 ],
-                'basis' => 'Daftar pengadaan memakai tanggal pengajuan. Status, penerimaan, dan retur adalah posisi saat laporan dibuka.',
+                'basis' => 'Daftar pembelian memakai tanggal pengajuan. Status, penerimaan, dan retur adalah posisi saat laporan dibuka.',
             ];
         }
         $movements = StockMovement::with('item')->whereBetween('created_at', [$start, $end])->orderBy('id')->get();

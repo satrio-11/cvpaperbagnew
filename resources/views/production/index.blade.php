@@ -20,12 +20,11 @@
         : ['view' => 'week', 'week' => $weekStart->toDateString()];
 @endphp
 
-@include('production.revisions')
 
 <div class="page-heading">
     <div>
         <h1>{{ $isOperator ? 'Pekerjaan saya' : 'SPK & pekerjaan' }}</h1>
-        <p>{{ $isOperator ? 'Daftar pekerjaan produksi yang ditugaskan kepada Anda.' : 'Kelola SPK, kebutuhan produksi, dan jadwal kapasitas harian.' }}</p>
+        <p>{{ $isOperator ? 'Pekerjaan yang masih perlu Anda selesaikan.' : 'Kelola SPK, kebutuhan produksi, dan jadwal kapasitas harian.' }}</p>
     </div>
     <div class="heading-actions">
         @can('quality.manage')
@@ -207,7 +206,7 @@
                     <option value="rework" @selected($status === 'rework')>Perlu perbaikan</option>
                     <option value="scrap" @selected($status === 'scrap')>Usulan rusak</option>
                     <option value="handover" @selected($status === 'handover')>Siap serah</option>
-                    <option value="closed" @selected($status === 'closed')>Selesai</option>
+                    @if(! $isOperator && ! $canManage)<option value="closed" @selected($status === 'closed')>Selesai</option>@endif
                 </select>
             </x-filter-bar>
         @endif
@@ -286,6 +285,9 @@
                         <td class="tabular-nums">{{ $work->final_passed }} / {{ $work->quantity }} pcs</td>
                         <td>
                             <x-badge :value="$work->label" :tone="$work->status_tone"/>
+                            @if($isOperator && $work->received >= $work->quantity && $work->unrecorded_materials > 0)
+                                <span class="subtext">{{ $work->unrecorded_materials }} bahan belum dicatat</span>
+                            @endif
                         </td>
                         <td class="text-right">
                             <div class="table-actions schedule-row-actions">
@@ -298,7 +300,7 @@
                     </tr>
                 @endforeach
                 @if($needs->isEmpty() && $works->isEmpty())
-                    <tr><td colspan="5"><x-empty title="Tidak ada pekerjaan yang sesuai" description="{{ $selectedDate ? 'Tidak ada SPK terjadwal pada tanggal ini.' : 'Pesanan Custom yang sah dan Restock dari Gudang muncul otomatis di sini.' }}" icon="factory"/></td></tr>
+                    <tr><td colspan="5"><x-empty title="Tidak ada pekerjaan yang sesuai" description="{{ $selectedDate ? 'Tidak ada SPK terjadwal pada tanggal ini.' : ($isOperator ? 'Pekerjaan yang sudah selesai ada di menu Riwayat pekerjaan.' : 'Pesanan Custom yang sah dan Restock dari Gudang muncul otomatis di sini.') }}" icon="factory"/></td></tr>
                 @endif
                 </tbody>
             </table>

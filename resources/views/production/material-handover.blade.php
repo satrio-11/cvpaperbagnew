@@ -338,17 +338,21 @@
 
 @if($canRequestSrb && $returnableMaterials->isNotEmpty())
     <x-dialog id="dialog-request-srb" title="Ajukan pengembalian sisa bahan" class="dialog-payment">
-        <form class="payment-modal-form" method="post" action="{{ route('returns.request', $work) }}">
+        <form class="payment-modal-form" method="post" action="{{ route('returns.request', $work) }}" enctype="multipart/form-data" data-proof-form="return-request" data-sample-url="{{ route('returns.sample-request-proof', $work) }}" data-order-number="{{ $work->number }}">
             <x-token/>
             <input type="hidden" name="_dialog" value="dialog-request-srb">
+            <input type="hidden" name="use_sample_proof" value="0" data-use-sample-proof>
+            <p class="subtext">Jumlah diisi awal dari perkiraan sisa setelah kebutuhan pesanan. Ubah bila berbeda.</p>
             <div class="form-grid">
                 @foreach($returnableMaterials->values() as $idx => $mat)
                     <input type="hidden" name="lines[{{ $idx }}][material_requirement_id]" value="{{ $mat->id }}">
-                    <x-field label="{{ $mat->item->name }} (maks. {{ App\Support\Format::qty($mat->returnable) }} {{ $mat->item->unit }})"
-                        name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->returnable" dialog="dialog-request-srb"/>
+                    <x-field label="{{ $mat->item->name }} ({{ $mat->item->unit }})"
+                        hint="Di Produksi {{ App\Support\Format::qty($mat->returnable) }} {{ $mat->item->unit }}"
+                        name="lines[{{ $idx }}][quantity]" type="number" step="0.001" min="0" :max="$mat->returnable" :value="$mat->suggested_return" dialog="dialog-request-srb"/>
                 @endforeach
             </div>
             <x-field label="Catatan (opsional)" name="notes" type="textarea" dialog="dialog-request-srb"/>
+            <x-proof-field name="bukti_kirim" inputId="srb-request-proof-{{ $work->id }}" label="Bukti pengembalian bertanda tangan Produksi" :required="true" :sampleEnabled="App\Support\SampleHandoverProof::enabled()" dialog="dialog-request-srb" alt="Pratinjau bukti pengembalian sisa bahan"/>
             <x-dialog-actions><button class="btn btn-primary">Ajukan pengembalian</button></x-dialog-actions>
         </form>
     </x-dialog>

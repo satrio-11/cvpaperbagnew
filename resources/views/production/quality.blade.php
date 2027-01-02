@@ -12,7 +12,6 @@
     </div>
     <div class="heading-actions">
         <span class="date-pill"><x-icon name="check"/>{{ $queue->total() }} pengajuan · {{ number_format($totalPendingPcs, 0, ',', '.') }} pcs</span>
-        <a class="btn btn-outline" href="{{ route('quality.index', ['history' => 1]) }}">Riwayat QC</a>
     </div>
 </div>
 

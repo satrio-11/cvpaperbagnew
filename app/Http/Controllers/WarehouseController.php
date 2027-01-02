@@ -40,13 +40,14 @@ class WarehouseController extends Controller
     public function inventory(Request $r)
     {
         Gate::authorize('warehouse.view');
-        $filters = $r->validate(['q' => 'nullable|string|max:100', 'kind' => 'nullable|in:product,material,custom',
+        $filters = $r->validate(['q' => 'nullable|string|max:100', 'kind' => 'nullable|in:product,material',
             'filter' => 'nullable|in:attention,empty,low,minimum,safe',
             'view' => 'nullable|in:grid,table']);
         $viewMode = $filters['view'] ?? 'grid';
         $condition = $filters['filter'] ?? null;
         $items = Item::query()
-            ->where('kind', '!=', 'bom_template')
+            // Hasil Custom milik satu pesanan, jadi dipantau di Barang masuk dan Barang keluar.
+            ->whereIn('kind', ['product', 'material'])
             ->when($filters['q'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')))
             ->when($filters['kind'] ?? null, fn ($q, $kind) => $q->where('kind', $kind))
             ->stockCondition($condition)
@@ -54,10 +55,22 @@ class WarehouseController extends Controller
             ->orderByRaw('CASE WHEN photo_path IS NOT NULL AND photo_path != \'\' THEN 0 ELSE 1 END')
             ->orderBy('kind')->orderBy('name')->paginate(12)->withQueryString();
         $low = Item::where('kind', 'material')->stockCondition('attention')->count();
+        $toBuy = $low ? $this->restockLines()->count() : 0;
         $purchases = MaterialPurchasePlan::forItems($items->getCollection());
         $restocks = StockPlan::forItems($items->getCollection());
 
-        return view('warehouse.inventory', compact('items', 'low', 'restocks', 'purchases', 'viewMode'));
+        return view('warehouse.inventory', compact('items', 'low', 'toBuy', 'restocks', 'purchases', 'viewMode'));
+    }
+
+    /** Bahan di bawah minimum beserta jumlah beli sampai target, di luar yang sudah diajukan. */
+    private function restockLines(): \Illuminate\Support\Collection
+    {
+        $items = Item::where('kind', 'material')->stockCondition('attention')->orderBy('name')->get();
+        $plans = MaterialPurchasePlan::forItems($items);
+
+        return $items->filter(fn ($item) => $plans[$item->id]['suggested'] > 0)->map(fn ($item) => [
+            'item_id' => $item->id, 'supplier_id' => $item->supplier_id, 'quantity' => $plans[$item->id]['suggested'],
+        ])->values();
     }
 
     public function item(Item $item)
@@ -123,6 +136,9 @@ class WarehouseController extends Controller
         $validSubs = $tab === 'bahan' ? ['kebutuhan', 'pengiriman', 'riwayat'] : ['aktif', 'riwayat'];
         $defaultSub = $tab === 'bahan' ? 'kebutuhan' : 'aktif';
         $sub = in_array($filters['sub'] ?? null, $validSubs, true) ? $filters['sub'] : $defaultSub;
+        if ($tab === 'retur') {
+            $sub = 'riwayat';
+        }
 
         $materials = collect();
         $outputs = collect();
@@ -132,6 +148,7 @@ class WarehouseController extends Controller
         $purchases = collect();
         $inboundHistory = collect();
         $inboundHistoryCount = 0;
+        $returnCount = 0;
         $purchasePlans = collect();
         $recentTransfers = collect();
         $workOverviews = collect();
@@ -149,8 +166,8 @@ class WarehouseController extends Controller
                 ->filter(fn ($w) => $w->final_passed > $w->received || $w->outputHandovers->sum('remaining') > 0);
             $materialReturns = MaterialReturn::with(['workOrder', 'creator', 'lines.requirement.item', 'lines.receipts'])
                 ->whereNull('cancelled_at')->latest('id')->get()->filter(fn ($r) => $r->remaining > 0);
-            $orders = Order::with('shipments.lines')->whereHas('shipments')->latest()->paginate(10)->withQueryString();
             $inboundHistoryCount = InboundHistory::count($tab);
+            $returnCount = InboundHistory::count('retur');
             $inboundHistory = $sub === 'riwayat' ? InboundHistory::rows($tab) : collect();
         } else {
             $materials = MaterialRequirement::with(['item', 'workOrder.scheduleSlot', 'workOrder.operator', 'workOrder.productionRequest.item', 'workOrder.materials.item', 'workOrder.materialAdditions.requirement.item', 'workOrder.materialAdditions.stage', 'workOrder.materialTransfers.lines.receipts', 'additions.stage'])->awaitingIssue()->get();
@@ -212,6 +229,9 @@ class WarehouseController extends Controller
                 ->when($filters['q'] ?? null, fn ($query, $term) => $query->where(fn ($orders) => $orders
                     ->where('number', 'like', '%'.$term.'%')->orWhere('customer_name', 'like', '%'.$term.'%')))
                 ->latest()->get()
+                // Pesanan yang seluruh barangnya sudah diterima pelanggan cukup tampil di Riwayat.
+                ->filter(fn ($order) => $order->lines->contains(fn ($line) => $line->quantity > $line->delivered)
+                    || $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt))
                 ->sortByDesc(fn ($order) => $order->outstanding === 0 && $order->available_to_ship > 0);
 
             $outboundHistory = Shipment::with(['order.lines.item', 'creator', 'lines.orderLine.item'])
@@ -227,7 +247,7 @@ class WarehouseController extends Controller
                 ->get();
         }
 
-        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'outboundHistory', 'inboundHistory', 'inboundHistoryCount', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'defaultScheduleDate'));
+        return view('warehouse.tasks', compact('group', 'tab', 'sub', 'materials', 'outputs', 'orders', 'outboundHistory', 'inboundHistory', 'inboundHistoryCount', 'returnCount', 'materialReturns', 'purchases', 'purchasePlans', 'recentTransfers', 'workOverviews', 'activeDeliveries', 'historyDeliveries', 'legacyTransfers', 'clerks', 'defaultScheduleDate'));
     }
 
     public function sampleWorkOrderProof(Request $r, WorkOrder $work)
@@ -712,13 +732,20 @@ class WarehouseController extends Controller
 
         $selected = $r->validate(['item_id' => ['nullable', 'integer', Rule::exists('barang', 'id')->where('kind', 'material')],
             'work_order_id' => 'nullable|integer|exists:spk_produksi,id', 'quantity' => 'nullable|numeric|decimal:0,3|min:0.001|max:10000000',
-            'recommendation' => 'nullable|boolean']);
+            'recommendation' => 'nullable|boolean', 'restock' => 'nullable|boolean']);
         $materials = Item::where('kind', 'material')->orderBy('name')->get();
         $material = $materials->find($selected['item_id'] ?? 0);
         $recommendation = ! empty($selected['recommendation']) && $material
             ? MaterialPurchasePlan::forItems(collect([$material]))->get($material->id) : null;
         $work = $selected['work_order_id'] ?? ($recommendation['work'] ?? null)?->id;
         $quantity = $recommendation ? ($recommendation['suggested'] ?: null) : ($selected['quantity'] ?? null);
+        // Satu pengajuan memuat paling banyak 20 bahan.
+        $restock = ! empty($selected['restock']) ? $this->restockLines()->take(20) : collect();
+        $lines = $restock->isNotEmpty() ? $restock->all() : [['item_id' => $material?->id, 'quantity' => $quantity]];
+        // Harga diisi dari pembelian terakhir bila pernah ada.
+        $prices = PurchaseLine::whereIn('item_id', array_filter(array_column($lines, 'item_id')))->orderBy('id')->pluck('unit_price', 'item_id');
+        $lines = array_map(fn ($line) => $line + ['unit_price' => $prices[$line['item_id']] ?? null], $lines);
+        $suppliers = $restock->pluck('supplier_id')->unique();
 
         return view('warehouse.purchase-create', [
             'suppliers' => Supplier::orderBy('name')->get(),
@@ -726,7 +753,9 @@ class WarehouseController extends Controller
             'material' => $material,
             'recommendation' => $recommendation,
             'work' => $work,
-            'quantity' => $quantity,
+            'lines' => $lines,
+            'restockAll' => $restock->isNotEmpty(),
+            'supplierId' => $suppliers->count() === 1 ? $suppliers->first() : $material?->supplier_id,
         ]);
     }
 
@@ -756,7 +785,7 @@ class WarehouseController extends Controller
             $plan = $recItem ? MaterialPurchasePlan::forItems(collect([$recItem]))->get($recItem->id) : null;
             $d['reason'] = ($plan['shortage'] ?? 0) > 0
                 ? 'Kekurangan bahan untuk kebutuhan produksi'
-                : ($plan ? 'Proyeksi stok bahan di bawah minimum' : 'Pengadaan persediaan bahan baku');
+                : ($plan ? 'Proyeksi stok bahan di bawah minimum' : 'Pembelian persediaan bahan baku');
         }
         $id = (new Warehouse($r->user()))->purchase($d, $d['operation_token']);
 

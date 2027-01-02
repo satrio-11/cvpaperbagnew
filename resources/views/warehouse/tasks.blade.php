@@ -13,7 +13,7 @@
         <a class="tab {{ $tab === 'pembelian' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'pembelian']) }}">Pembelian <span class="count-pill">{{ $purchases->count() }}</span></a>
         <a class="tab {{ $tab === 'produksi' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi']) }}">Hasil produksi <span class="count-pill">{{ $outputs->count() }}</span></a>
         <a class="tab {{ $tab === 'sisa' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'sisa']) }}">Sisa bahan <span class="count-pill">{{ $materialReturns->count() }}</span></a>
-        <a class="tab {{ $tab === 'retur' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'retur']) }}">Retur pelanggan</a>
+        <a class="tab {{ $tab === 'retur' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'retur']) }}">Retur pelanggan <span class="count-pill">{{ $returnCount }}</span></a>
     </nav>
 
     @php
@@ -21,15 +21,17 @@
             'pembelian' => ['Penerimaan pembelian', 'Perlu diterima', $purchases->count()],
             'produksi' => ['Penerimaan hasil produksi', 'Perlu diterima', $outputs->count()],
             'sisa' => ['Pengembalian sisa bahan', 'Perlu diterima', $materialReturns->count()],
-            'retur' => ['Retur pelanggan', 'Pesanan terkirim', $orders->total()],
+            'retur' => ['Retur pelanggan', null, null],
         ][$tab];
     @endphp
     <section class="panel section-gap">
         <div class="panel-header"><div><h2>{{ $inTabs[0] }}</h2></div></div>
+        @if($inTabs[1])
         <nav class="tabs" aria-label="Status {{ strtolower($inTabs[0]) }}">
             <a class="tab {{ $sub === 'aktif' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => $tab]) }}">{{ $inTabs[1] }} <span class="count-pill">{{ $inTabs[2] }}</span></a>
             <a class="tab {{ $sub === 'riwayat' ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => $tab, 'sub' => 'riwayat']) }}">Riwayat <span class="count-pill">{{ $inboundHistoryCount }}</span></a>
         </nav>
+        @endif
     @if($sub === 'riwayat')
         @include('warehouse.inbound-history')
     @elseif($tab === 'pembelian')
@@ -205,24 +207,7 @@
                     @endforelse
                 </tbody>
             </table></div>
-    @else
-            <div class="table-wrap"><table>
-                <thead><tr><th>Pesanan</th><th>Pelanggan</th><th>Surat jalan</th><th class="text-right">Aksi</th></tr></thead>
-                <tbody>
-                    @forelse($orders as $order)
-                        <tr>
-                            <td>{{ $order->number }}</td>
-                            <td>{{ $order->customer_name }}</td>
-                            <td>{{ $order->shipments->pluck('number')->join(', ') }}</td>
-                            <td class="text-right"><a class="btn-link" href="{{ route('orders.show', $order) }}#retur-pelanggan">@can('warehouse.execute') Periksa retur @else Lihat pesanan @endcan</a></td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4"><x-empty title="Belum ada penyerahan" description="Dokumen penyerahan yang dapat dirujuk untuk retur tampil di sini."/></td></tr>
-                    @endforelse
-                </tbody>
-            </table></div>
-            {{ $orders->links() }}
-                @endif
+    @endif
     </section>
 @else
     @php
@@ -464,7 +449,7 @@
                                         @if($short > 0)
                                             <span class="subtext text-red">Kurang {{ App\Support\Format::qty($short) }} {{ $row['unit'] }}</span>
                                             @if(($purchasePlans->get($item->id)['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
-                                                <a class="btn-link" href="{{ route('purchases.create', ['item_id' => $item->id, 'recommendation' => 1]) }}">Ajukan pengadaan <x-icon name="arrow"/></a>
+                                                <a class="btn-link" href="{{ route('purchases.create', ['item_id' => $item->id, 'recommendation' => 1]) }}">Ajukan pembelian <x-icon name="arrow"/></a>
                                             @else
                                                 <a class="btn-link" href="{{ route('inventory.show', $item) }}#rencana-pasokan">Rencana pasokan <x-icon name="arrow"/></a>
                                             @endif
@@ -647,7 +632,7 @@
                             @endphp
                             <tr role="row" class="outbound-order">
                                 <td role="cell">
-                                    <a class="document-link" href="{{ $detail }}#penyerahan">{{ $order->number }}</a>
+                                    <a class="document-link" href="{{ $detail }}#retur-pelanggan">{{ $order->number }}</a>
                                     <span class="subtext">{{ $productNames ?: $order->title }}</span>
                                     <span class="subtext">{{ $shipment->number }}</span>
                                 </td>
@@ -668,7 +653,7 @@
                                 <td role="cell" class="text-right">
                                     <div class="table-actions">
                                         <a class="btn btn-outline btn-sm" href="{{ route('documents.show', ['delivery', $shipment->id]) }}" target="_blank" rel="noopener" aria-label="Cetak {{ $order->delivery_method === 'pickup' ? 'bukti pengambilan' : 'surat jalan' }} {{ $shipment->number }}"><x-icon name="print"/>Cetak</a>
-                                        <a class="btn btn-outline btn-sm" href="{{ $detail }}#penyerahan">Detail</a>
+                                        <a class="btn btn-outline btn-sm" href="{{ $detail }}#retur-pelanggan">Detail</a>
                                     </div>
                                 </td>
                             </tr>

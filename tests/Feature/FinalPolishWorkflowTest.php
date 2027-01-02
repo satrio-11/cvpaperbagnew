@@ -187,7 +187,7 @@ class FinalPolishWorkflowTest extends TestCase
             $this->assertNotEmpty($e->errors());
         }
 
-        // Complete v2 slot & agreement -> confirm order -> issue SPK -> Live Custom revision holds work & blocks acceptance until old SPK closed
+        // Complete v2 slot & agreement -> confirm order -> issue SPK -> Custom can no longer be revised
         $slotV2Id = (new Scheduling($this->users['production']))->propose([
             'schedule_resource_id' => $this->resourceA->id,
             'order_id' => $custom->id,
@@ -217,38 +217,21 @@ class FinalPolishWorkflowTest extends TestCase
         ], $this->token());
         $work = WorkOrder::findOrFail($workId);
 
+        // Setelah SPK terbit, pesanan tidak dapat direvisi dan pekerjaan tetap berjalan.
         $this->actingAs($this->users['sales'])
-            ->post(route('orders.action', ['order' => $custom, 'action' => 'request-revision']), [
+            ->post(route('orders.action', ['order' => $custom, 'action' => 'revise']), [
                 'operation_token' => $this->token(),
                 'reason' => 'Pelanggan meminta perubahan ukuran setelah SPK terbit',
                 'specification' => $newSpec,
                 'quantity' => 60,
                 'unit_price' => 4000,
                 'due_date' => today()->addDays(15)->toDateString(),
-            ])->assertRedirect();
+            ])->assertSessionHasErrors('operation');
 
         $custom->refresh();
-        $this->assertSame('revision', $custom->status);
+        $this->assertSame('confirmed', $custom->status);
         $this->assertSame(120000, (int) $custom->paid);
-        $this->assertTrue($work->fresh()->isHeld());
-
-        // Warehouse material dispatch blocked while order status === 'revision'
-        $mat = $work->materials()->sole();
-        try {
-            (new MaterialHandover($this->users['clerk']))->prepare($mat, 66, 'Coba kirim saat revisi', $this->token());
-            $this->fail('Pengeluaran bahan baru seharusnya ditahan selama revisi Custom belum diputuskan.');
-        } catch (ValidationException $e) {
-            $this->assertNotEmpty($e->errors());
-        }
-
-        // Kepala Produksi cannot approve revision while open SPK exists
-        $revision = $custom->revisions()->latest('id')->firstOrFail();
-        try {
-            $production->decideRevision($revision, true, 'Mencoba menerima saat SPK belum tutup', $this->token());
-            $this->fail('Penerimaan revisi seharusnya ditolak sebelum SPK lama ditutup.');
-        } catch (ValidationException $e) {
-            $this->assertNotEmpty($e->errors());
-        }
+        $this->assertFalse($work->fresh()->isHeld());
 
         // 2. Ready Stock: paid and confirmed order keeps its terms and pickup authorization + Refund capped by net paid
         $readyId = $sales->create([

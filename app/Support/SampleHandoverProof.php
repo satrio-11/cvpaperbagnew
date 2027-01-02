@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Models\MaterialReturnLine;
+use App\Models\MaterialReturn;
 use App\Models\OutputHandover;
 use App\Models\PurchaseLine;
 use App\Models\User;
@@ -102,32 +102,56 @@ final class SampleHandoverProof
         );
     }
 
-    public static function forReturnReceipt(MaterialReturnLine $line, float $quantity, string $notes, string $receiverName): string
+    /** @param array<int, float|string> $quantities Jumlah per kebutuhan bahan SPK. */
+    public static function forReturnRequest(WorkOrder $work, array $quantities, string $notes, string $senderName): string
     {
-        $line->loadMissing(['materialReturn.creator', 'materialReturn.workOrder.productionRequest.item', 'requirement.item']);
-        $return = $line->materialReturn;
-        $item = $line->requirement->item;
-        $senderName = $return->creator?->name ?? 'Produksi';
+        $work->loadMissing(['productionRequest.item', 'materials.item']);
+        $rows = $work->materials->filter(fn ($m) => (float) ($quantities[$m->id] ?? 0) > 0)
+            ->map(fn ($m) => [mb_strimwidth($m->item->name, 0, 34, '...'), Format::qty($quantities[$m->id]).' '.$m->item->unit])->values()->all();
 
         return ProofSheet::render(
-            title: 'BUKTI TERIMA SISA BAHAN',
+            title: 'BUKTI PENGEMBALIAN SISA BAHAN',
+            docNo: 'CONTOH-SRB-'.$work->number,
+            statusBanner: count($rows).' jenis sisa bahan siap diambil Gudang',
+            rows: [
+                ['Nomor SPK', $work->number],
+                ['Nama produk', mb_strimwidth($work->productionRequest?->item?->name ?? 'Produk', 0, 54, '...')],
+                ...$rows,
+                ['Penyerah (Pihak Produksi)', $senderName],
+                ['Tanggal pengajuan', now()->format('d/m/Y H:i').' WIB'],
+                ['Catatan', mb_strimwidth(trim($notes) ?: '—', 0, 54, '...')],
+            ],
+            sigBlocks: [['Penyerah Produksi', $senderName]],
+            footerNote: 'Contoh bukti pengajuan sisa bahan. Ditandatangani Produksi dan menunggu diambil Gudang.',
+        );
+    }
+
+    /** @param array<int, float|string> $quantities Jumlah per baris surat pengembalian. */
+    public static function forReturnReceipt(MaterialReturn $return, array $quantities, string $notes, string $receiverName): string
+    {
+        $return->loadMissing(['creator', 'workOrder.productionRequest.item', 'lines.requirement.item']);
+        $senderName = $return->creator?->name ?? 'Produksi';
+        $rows = $return->lines->filter(fn ($line) => (float) ($quantities[$line->id] ?? 0) > 0)
+            ->map(fn ($line) => [mb_strimwidth($line->requirement->item->name, 0, 34, '...'), Format::qty($quantities[$line->id]).' '.$line->requirement->item->unit])->values()->all();
+
+        return ProofSheet::render(
+            title: 'BUKTI AMBIL SISA BAHAN',
             docNo: $return->number,
-            statusBanner: Format::qty($quantity).' '.$item->unit.' sisa bahan kembali ke stok Gudang',
+            statusBanner: count($rows).' jenis sisa bahan kembali ke stok Gudang',
             rows: [
                 ['Nomor SPK', $return->workOrder->number],
                 ['Nama produk', mb_strimwidth($return->workOrder->productionRequest?->item?->name ?? 'Produk', 0, 54, '...')],
-                ['Bahan', mb_strimwidth($item->name, 0, 54, '...')],
-                ['Jumlah diterima', Format::qty($quantity).' '.$item->unit],
+                ...$rows,
                 ['Penyerah (Pihak Produksi)', $senderName],
-                ['Penerima (Pihak Gudang)', $receiverName],
-                ['Tanggal penerimaan', now()->format('d/m/Y H:i').' WIB'],
+                ['Pengambil (Pihak Gudang)', $receiverName],
+                ['Tanggal pengambilan', now()->format('d/m/Y H:i').' WIB'],
                 ['Catatan', mb_strimwidth(trim($notes) ?: '—', 0, 54, '...')],
             ],
             sigBlocks: [
                 ['Penyerah Produksi', $senderName],
-                ['Penerima Petugas Gudang', $receiverName],
+                ['Pengambil Petugas Gudang', $receiverName],
             ],
-            footerNote: 'Contoh bukti pengembalian sisa bahan dari Produksi ke Gudang.',
+            footerNote: 'Contoh bukti pengambilan sisa bahan dari Produksi oleh Gudang.',
         );
     }
 

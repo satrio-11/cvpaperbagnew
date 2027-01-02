@@ -60,8 +60,9 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/pengembalian-bahan', [WorkflowController::class, 'returns'])->can('transfers.view')->name('returns.index');
     Route::get('/pengembalian-bahan/{materialReturn}', [WorkflowController::class, 'returnShow'])->can('transfers.view')->name('returns.show');
     Route::post('/pengembalian-bahan/ajukan/{work}', [WorkflowController::class, 'requestReturn'])->name('returns.request');
-    Route::get('/pengembalian-bahan/baris/{line}/contoh-bukti', [WorkflowController::class, 'sampleReturnProof'])->can('warehouse.execute')->name('returns.sample-proof');
-    Route::post('/pengembalian-bahan/baris/{line}/terima', [WorkflowController::class, 'receiveReturn'])->can('warehouse.execute')->name('returns.receive');
+    Route::get('/pengembalian-bahan/ajukan/{work}/contoh-bukti', [WorkflowController::class, 'sampleReturnRequestProof'])->name('returns.sample-request-proof');
+    Route::get('/pengembalian-bahan/{materialReturn}/contoh-bukti', [WorkflowController::class, 'sampleReturnProof'])->can('warehouse.execute')->name('returns.sample-proof');
+    Route::post('/pengembalian-bahan/{materialReturn}/terima', [WorkflowController::class, 'receiveReturn'])->can('warehouse.execute')->name('returns.receive');
     Route::post('/pengembalian-bahan/{materialReturn}/batalkan', [WorkflowController::class, 'cancelReturn'])->name('returns.cancel');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
@@ -83,6 +84,7 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::get('/penjualan/katalog/pdf', [MasterController::class, 'catalogPdf'])->can('sales.manage')->name('catalog.pdf');
     Route::get('/penjualan/katalog/foto/{item}', [MasterController::class, 'productPhoto'])->name('catalog.photo');
     Route::get('/produksi', [ProductionController::class, 'index'])->name('production.index');
+    Route::get('/produksi/riwayat', [ProductionController::class, 'history'])->can('production.history')->name('production.history');
     Route::get('/produksi/jadwal-preview', [ProductionController::class, 'schedulePreview'])->can('production.manage')->name('production.schedule.preview');
     Route::get('/produksi/kebutuhan/{need}', [ProductionController::class, 'showNeed'])->name('production.need');
     Route::get('/produksi/kebutuhan/{need}/spk', [ProductionController::class, 'create'])->name('production.create');
@@ -92,7 +94,6 @@ Route::middleware(['auth', ActiveUser::class])->group(function () {
     Route::post('/produksi/spk/{work}/bahan-tambahan', [ProductionController::class, 'requestMaterial'])->can('production.manage')->name('production.material.request');
     Route::post('/produksi/bahan-tambahan/{addition}/batalkan', [ProductionController::class, 'cancelMaterial'])->can('production.manage')->name('production.material.cancel');
     Route::post('/produksi/spk/{work}/pengganti', [ProductionController::class, 'replacement'])->can('production.manage')->name('production.replacement');
-    Route::post('/produksi/revisi/{revision}', [ProductionController::class, 'decideRevision'])->can('production.manage')->name('revisions.decide');
     Route::post('/produksi/tahap/{stage}/{action}', [ProductionController::class, 'stageAction'])->can('production.operate')->name('stages.action');
     Route::get('/produksi/qc', [ProductionController::class, 'quality'])->name('quality.index');
     Route::match(['get', 'post'], '/produksi/qc/{submission}/lembar-preview', [ProductionController::class, 'previewQc'])->can('quality.manage')->name('quality.preview');

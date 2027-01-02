@@ -1,6 +1,6 @@
 
 @extends('layouts.app')
-@section('title','Detail pengadaan')
+@section('title','Detail pembelian')
 @section('content')
 @php
     $poRemaining = $purchase->lines->sum(fn ($l) => max(0, (float) $l->quantity - (float) $l->accepted));
@@ -9,7 +9,7 @@
     $poDueAlert = App\Support\DeadlineAlert::forDate($purchase->expected_date, ! in_array($purchase->status, App\Models\PurchaseOrder::OPEN_SENT, true) || $poRemaining <= 0, 'Tiba');
 @endphp
 @if(auth()->user()->can('purchase.financial'))
-<a class="back-link" href="{{ route('purchases.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke pengadaan</a>
+<a class="back-link" href="{{ route('purchases.index',Illuminate\Support\Arr::only((array) request('list'),['q','status','page'])) }}"><x-icon name="arrow"/>Kembali ke supplier</a>
 @else
 <a class="back-link" href="{{ route('warehouse.tasks', ['group' => 'in', 'tab' => 'pembelian']) }}"><x-icon name="arrow"/>Kembali ke barang masuk</a>
 @endif
@@ -127,15 +127,15 @@
 @endif
 
 @can('purchase.financial')
-<section class="panel"><div class="panel-header"><h2>Riwayat pengadaan</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>
+<section class="panel"><div class="panel-header"><h2>Riwayat pembelian</h2></div><div class="panel-body"><x-timeline :events="$events"/></div></section>
 @endcan
 </div><aside class="detail-stack">@if($purchase->status === 'supplier')<section class="action-panel"><p>Asisten Pimpinan dapat mencetak PO, mengirimkannya kepada supplier, lalu mencatat pengirimannya di sini.</p></section>@endif
 @if(auth()->user()->can('purchase.approve') && in_array($purchase->status,App\Models\PurchaseOrder::AWAITING_APPROVAL,true))
 <form class="form-panel" method="post" action="{{ route('purchases.action',[$purchase,'review']) }}">
     <x-token/>
-    <h3>Tinjau permintaan pengadaan</h3>
+    <h3>Tinjau permintaan pembelian</h3>
     @if($purchase->workOrder)
-    <p class="inline-note section-gap">SPK {{ $purchase->workOrder->number }} · Tenggat {{ $purchase->workOrder->due_date->format('d/m/Y') }} · Prioritas {{ $purchase->workOrder->priority === 'high' ? 'tinggi' : 'normal' }}</p>
+    <p class="inline-note section-gap">{{ $purchase->workOrder->number }} · Tenggat {{ $purchase->workOrder->due_date->format('d/m/Y') }} · Prioritas {{ $purchase->workOrder->priority === 'high' ? 'tinggi' : 'normal' }}</p>
     @endif
     <div class="section-gap"><x-field label="Catatan keputusan" name="reason" type="textarea" :required="true"/></div>
     <div class="heading-actions section-gap">

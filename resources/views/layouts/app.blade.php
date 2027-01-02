@@ -3,7 +3,8 @@
 @php
     $sectionLabel = match (true) {
         request()->routeIs('orders.*', 'catalog') || request()->is('master/customers*') => 'Penjualan',
-        request()->routeIs('production.*', 'schedule.*', 'quality.*', 'transfers.*', 'returns.*', 'bom.*') => 'Produksi',
+        request()->routeIs('production.*', 'schedule.*', 'quality.*', 'bom.*') => 'Produksi',
+        request()->routeIs('transfers.*', 'returns.*') => auth()->user()->can('warehouse.view') ? 'Gudang' : 'Produksi',
         request()->routeIs('inventory.*', 'purchases.*', 'warehouse.*') || request()->is('master/suppliers*', 'master/materials*') => 'Gudang',
         default => null,
     };
@@ -28,13 +29,17 @@
         <a class="nav-link {{ request()->routeIs('quality.*') && ! request()->boolean('history') ? 'active' : '' }}" href="{{ route('quality.index') }}"><x-icon name="check"/>Pemeriksaan QC</a>
         <a class="nav-link {{ request()->routeIs('quality.*') && request()->boolean('history') ? 'active' : '' }}" href="{{ route('quality.index', ['history' => 1]) }}"><x-icon name="clipboard"/>Riwayat QC</a>
     @elseif(auth()->user()->role === 'operator')
-        <a class="nav-link {{ request()->routeIs('production.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>Pekerjaan saya</a>
+        <a class="nav-link {{ request()->routeIs('production.*', 'returns.*') && ! request()->routeIs('production.history') && request('dari') !== 'riwayat' ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>Pekerjaan saya</a>
         <a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Penerimaan bahan</a>
+        <a class="nav-link {{ request()->routeIs('production.history') || request('dari') === 'riwayat' ? 'active' : '' }}" href="{{ route('production.history') }}"><x-icon name="clock"/>Riwayat pekerjaan</a>
     @else
-        <a class="nav-link {{ request()->routeIs('production.*', 'schedule.*') ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>SPK &amp; pekerjaan</a>
+        <a class="nav-link {{ request()->routeIs('production.*', 'schedule.*') && ! request()->routeIs('production.history') && request('dari') !== 'riwayat' ? 'active' : '' }}" href="{{ route('production.index') }}"><x-icon name="factory"/>SPK &amp; pekerjaan</a>
         @can('transfers.view')
             <a class="nav-link {{ request()->routeIs('transfers.*') ? 'active' : '' }}" href="{{ route('transfers.index') }}"><x-icon name="clipboard"/>Serah terima bahan</a>
             <a class="nav-link {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}"><x-icon name="box"/>Pengembalian bahan</a>
+        @endcan
+        @can('production.history')
+            <a class="nav-link {{ request()->routeIs('production.history') || request('dari') === 'riwayat' ? 'active' : '' }}" href="{{ route('production.history') }}"><x-icon name="clock"/>Riwayat pekerjaan</a>
         @endcan
     @endif
 @endcan
@@ -42,7 +47,7 @@
     <p class="nav-label">GUDANG</p>
     <a class="nav-link {{ request()->routeIs('inventory.*') ? 'active' : '' }}" href="{{ route('inventory.index') }}"><x-icon name="box"/>Persediaan</a>
     @can('warehouse.manage')
-        <a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
+        <a class="nav-link {{ request()->routeIs('purchases.*') || request()->is('master/suppliers*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Supplier</a>
     @endcan
     <a class="nav-link {{ (request()->routeIs('warehouse.tasks') && in_array(request('group', 'in'), ['in', 'returns'], true)) || request()->routeIs('returns.show') || (request()->routeIs('purchases.*') && auth()->user()->cannot('warehouse.manage')) ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'in']) }}"><x-icon name="clipboard"/>Barang masuk</a>
     <a class="nav-link {{ (request()->routeIs('warehouse.tasks') && request('group') === 'out') || request()->routeIs('warehouse.deliveries.*', 'transfers.show') ? 'active' : '' }}" href="{{ route('warehouse.tasks', ['group' => 'out']) }}"><x-icon name="truck"/>Barang keluar</a>
@@ -69,7 +74,7 @@
 <a class="nav-link {{ request()->routeIs('pricing.*') ? 'active' : '' }}" href="{{ route('pricing.index') }}"><x-icon name="tag"/>Pengajuan harga</a>
 @endcan
 @can('purchase.approve')
-<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Pengadaan</a>
+<a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}"><x-icon name="truck"/>Supplier</a>
 @endcan
 
 @can('settings.manage')

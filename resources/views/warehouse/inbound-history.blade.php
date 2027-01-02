@@ -26,7 +26,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="{{ $tab === 'produksi' ? 6 : 5 }}"><x-empty title="Belum ada riwayat" description="Barang yang sudah dikonfirmasi tampil di sini."/></td></tr>
+            <tr><td colspan="{{ $tab === 'produksi' ? 6 : 5 }}">@if($tab === 'retur')<x-empty title="Belum ada retur" description="Barang yang dikembalikan pelanggan tampil di sini. Petugas mencatatnya dari Barang keluar › Riwayat › Detail."/>@else<x-empty title="Belum ada riwayat" description="Barang yang sudah dikonfirmasi tampil di sini."/>@endif</td></tr>
         @endforelse
     </tbody>
 </table></div>

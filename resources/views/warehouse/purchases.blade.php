@@ -1,15 +1,15 @@
 
 @extends('layouts.app')
-@section('title','Pengadaan')
+@section('title','Supplier')
 @section('content')
 <div class="page-heading"><div>
-<h1>Pengadaan</h1>
+<h1>Supplier</h1><p>Pembelian bahan ke supplier sampai barangnya tiba.</p>
 </div>
-@can('purchase.request')<div class="heading-actions">@can('warehouse.manage')<a class="btn btn-outline" href="{{ route('master.index','suppliers') }}">Supplier</a>@endcan<a class="btn btn-primary" href="{{ route('purchases.create') }}"><x-icon name="plus"/>Ajukan barang</a></div>
+@can('purchase.request')<div class="heading-actions">@can('warehouse.manage')<a class="btn btn-outline" href="{{ route('master.index','suppliers') }}">Daftar supplier</a>@endcan<a class="btn btn-primary" href="{{ route('purchases.create') }}"><x-icon name="plus"/>Beli bahan</a></div>
 @endcan</div><section class="panel">
-<x-filter-bar :action="route('purchases.index')" :reset="request()->anyFilled(['q','status']) ? route('purchases.index') : null" :count="$purchases->total().' PO'" label="Filter pengadaan">
+<x-filter-bar :action="route('purchases.index')" :reset="request()->anyFilled(['q','status']) ? route('purchases.index') : null" :count="$purchases->total().' PO'" label="Filter pembelian">
 <x-search-input label="Cari nomor PO" :value="request('q')"/>
-<select name="status" aria-label="Status pengadaan"><option value="">Semua status</option>
+<select name="status" aria-label="Status pembelian"><option value="">Semua status</option>
 @foreach(App\Models\PurchaseOrder::STATUSES as $v=>$label)
 @continue(in_array($v,['approval','verified'],true) || (auth()->user()->cannot('purchase.financial') && !in_array($v,App\Models\PurchaseOrder::RELEASED,true)))
 <option value="{{ $v }}" 

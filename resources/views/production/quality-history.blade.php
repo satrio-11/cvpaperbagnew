@@ -6,7 +6,6 @@
         <h1>Riwayat pemeriksaan QC</h1>
         <p>Rekam hasil pemeriksaan per pengajuan tahap dan perbaikan.</p>
     </div>
-    <a class="btn btn-outline" href="{{ route('quality.index') }}">Antrean QC</a>
 </div>
 
 <section class="panel">

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MaterialDelivery;
+use App\Models\MaterialReturn;
+use App\Models\MaterialTransfer;
 use App\Models\Order;
 use App\Models\PurchaseOrder;
 use App\Models\Shipment;
@@ -38,6 +41,15 @@ class ReferenceController extends Controller
             Gate::authorize('order.read', $shipment->order);
 
             return redirect()->route('orders.show', $shipment->order_id);
+        }
+        if ($delivery = MaterialDelivery::where('number', $number)->first()) {
+            return redirect()->route(auth()->user()->can('warehouse.view') ? 'warehouse.deliveries.show' : 'transfers.delivery', $delivery);
+        }
+        if ($transfer = MaterialTransfer::where('number', $number)->first()) {
+            return redirect()->route('transfers.show', $transfer);
+        }
+        if ($return = MaterialReturn::where('number', $number)->first()) {
+            return redirect()->route('returns.show', $return);
         }
         abort(404);
     }

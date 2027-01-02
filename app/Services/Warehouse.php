@@ -57,10 +57,10 @@ class Warehouse extends Operation
             // Lock before the first consistent read so a waiting MySQL transaction sees the latest request.
             $items = Item::where('kind', 'material')->whereIn('id', $itemIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             Supplier::findOrFail($data['supplier_id']);
-            $this->ensure($items->count() === count($itemIds), 'Setiap baris pengadaan harus berupa bahan baku yang berbeda.');
+            $this->ensure($items->count() === count($itemIds), 'Setiap baris pembelian harus berupa bahan baku yang berbeda.');
             $plans = MaterialPurchasePlan::forItems($items);
             $recommendation = $data['recommendation_item_id'] ?? null;
-            $this->ensure($recommendation === null || $items->has($recommendation), 'Sertakan bahan asal rekomendasi atau buka formulir pengadaan manual.');
+            $this->ensure($recommendation === null || $items->has($recommendation), 'Sertakan bahan asal rekomendasi atau buka formulir pembelian manual.');
             $override = trim($data['supply_override'] ?? '');
             $total = 0;
             foreach ($data['lines'] as $line) {
@@ -239,7 +239,7 @@ class Warehouse extends Operation
         return $this->run('warehouse.execute', $token, 'work.issue-all.'.$work->id, function () use ($work, $entries, $token, $evidence) {
             $work = WorkOrder::lockForUpdate()->findOrFail($work->id);
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
-            $this->ensure(! $work->isHeld(), 'Pesanan sedang direvisi atau tidak aktif. Penyerahan bahan baru ditahan.');
+            $this->ensure(! $work->isHeld(), 'Pesanan sudah tidak aktif sehingga bahan baru tidak dapat diserahkan.');
 
             $reqs = $work->materials()->with('item')->get()->keyBy('id');
             $adds = $work->materialAdditions()->with('requirement.item')->whereNull('cancelled_at')->get()->keyBy('id');
@@ -410,7 +410,7 @@ class Warehouse extends Operation
     private function checkMaterialHandover(WorkOrder $work, float $quantity, float $remaining): void
     {
         $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
-        $this->ensure(! $work->isHeld(), 'Pesanan sedang direvisi atau tidak aktif. Penyerahan bahan baru ditahan.');
+        $this->ensure(! $work->isHeld(), 'Pesanan sudah tidak aktif sehingga bahan baru tidak dapat diserahkan.');
         $this->ensure($quantity > 0 && $quantity <= $remaining && round($quantity, 3) === $quantity, 'Jumlah melebihi sisa kebutuhan bahan atau presisinya tidak valid.');
     }
 
@@ -497,7 +497,7 @@ class Warehouse extends Operation
             $this->ensure($work->status !== 'closed', 'SPK sudah ditutup.');
             $remaining = $requirement->unreconciled;
             if ($work->requires_material_receipt) {
-                $this->ensure($work->isHeld() || $work->stages()->whereNotNull('started_at')->exists(), 'Sisa bahan baru dikembalikan setelah pekerjaan dimulai. Jika pekerjaan batal/revisi sebelum mulai, tahan SPK dan rekonsiliasi terlebih dahulu.');
+                $this->ensure($work->isHeld() || $work->stages()->whereNotNull('started_at')->exists(), 'Sisa bahan baru dikembalikan setelah pekerjaan dimulai.');
                 $accepted = $requirement->transferLines()->with('receipts')->get()->sum('accepted');
                 $this->ensure($quantity <= round($accepted - $requirement->consumed - $requirement->production_waste - $requirement->returned - $requirement->open_return_pending, 3), 'Sisa belum tercatat diterima Produksi atau sudah diajukan pada pengembalian bahan aktif.');
             } else {

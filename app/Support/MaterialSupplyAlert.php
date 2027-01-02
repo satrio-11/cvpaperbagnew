@@ -66,7 +66,7 @@ class MaterialSupplyAlert
                     'item_name' => $item->name,
                     'type' => 'shortage',
                     'short_label' => 'Stok bahan kurang',
-                    'message' => 'Bahan '.$item->name.' belum mencukupi untuk tenggat '.$deadline->translatedFormat('d M Y').' (menunggu pengadaan Gudang).',
+                    'message' => 'Bahan '.$item->name.' belum mencukupi untuk tenggat '.$deadline->translatedFormat('d M Y').' (menunggu pembelian Gudang).',
                     'po_number' => null,
                 ];
             }

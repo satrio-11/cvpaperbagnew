@@ -6,7 +6,6 @@ use App\Models\Item;
 use App\Models\MaterialAddition;
 use App\Models\MaterialRequirement;
 use App\Models\Order;
-use App\Models\OrderRevision;
 use App\Models\ProductionRequest;
 use App\Models\QcSubmission;
 use App\Models\Stage;
@@ -661,41 +660,6 @@ class Production extends Operation
 
     private function notHeld(WorkOrder $work): void
     {
-        $this->ensure(! $work->isHeld(), 'Pesanan asal sedang direvisi atau tidak aktif. Pekerjaan baru ditahan; tuntaskan QC/bahan terdahulu bersama Kepala Produksi.');
-    }
-
-    public function decideRevision(OrderRevision $revision, bool $accepted, string $reason, string $token): int
-    {
-        return $this->run('production.manage', $token, 'revision.decide.'.$revision->id, function () use ($revision, $accepted, $reason) {
-            $revision = $revision->fresh();
-            $order = \App\Models\Order::lockForUpdate()->findOrFail($revision->order_id);
-            $this->ensure($revision->status === 'pending' && $order->status === 'revision', 'Permintaan revisi sudah diputuskan.');
-            if ($accepted) {
-                $lines = $order->lines()->with('productionRequest.workOrders', 'reservation')->get();
-                $this->ensure($lines->every(fn ($l) => ! $l->productionRequest || $l->productionRequest->workOrders->every(fn ($w) => $w->status === 'closed')),
-                    'Rekonsiliasi bahan, QC, dan hasil; tutup SPK lama sebelum menerima revisi. Catat dampak biaya dalam alasan keputusan.');
-                foreach ($lines as $line) {
-                    if ($r = $line->reservation) {
-                        Item::whereKey($r->item_id)->decrement('reserved', $r->quantity);
-                        $r->update(['quantity' => 0]);
-                    }
-                    $line->update(['active' => false]);
-                }
-                $p = $revision->proposal;
-                $item = Item::create(['code' => self::number('CUS'), 'name' => $order->title.' v'.($order->version + 1), 'kind' => 'custom', 'unit' => 'pcs',
-                    'material' => $p['specification']['material'], 'dimensions' => $p['specification']['dimensions'], 'price' => $p['unit_price']]);
-                $order->allLines()->create(['item_id' => $item->id, 'name' => $item->name, 'quantity' => $p['quantity'], 'unit_price' => $p['unit_price'], 'active' => true]);
-                $order->update(['version' => $order->version + 1, 'status' => 'draft', 'specification' => $p['specification'],
-                    'total' => $p['quantity'] * $p['unit_price'] + $order->ongkos_kirim, 'official_unit_price' => $p['official_unit_price'] ?? null,
-                    'due_date' => $p['due_date'], 'confirmed_at' => null, 'draft_design_path' => null]);
-            } else {
-                $order->update(['status' => 'confirmed']);
-            }
-            $revision->update(['status' => $accepted ? 'accepted' : 'rejected', 'decision_reason' => $reason, 'decided_by' => $this->actor->id, 'decided_at' => now()]);
-            $this->audit('order', $order->id, $accepted ? 'Revisi diterima; tunggu kesepakatan versi baru' : 'Revisi ditolak; lanjut versi lama',
-                ['reason' => $reason, 'revision_id' => $revision->id, 'old_stock' => 'Hasil versi lama tetap terkait item Custom lama; tidak menjadi Ready Stock.']);
-
-            return $order->id;
-        });
+        $this->ensure(! $work->isHeld(), 'Pesanan asal sudah tidak aktif sehingga pekerjaan baru tidak dapat dilanjutkan.');
     }
 }

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\AuditEvent;
 use App\Models\Item;
 use App\Models\MaterialAddition;
-use App\Models\OrderRevision;
 use App\Models\ProductionDailyLog;
 use App\Models\ProductionRequest;
 use App\Models\QcInspection;
@@ -61,8 +60,9 @@ class ProductionController extends Controller
             'outputHandovers.receipts',
         ])
             ->when($status === 'needs', fn ($q) => $q->whereRaw('1 = 0'))
-            ->when($r->user()->role === 'operator', fn ($q) => $q->where('operator_id', $r->user()->id))
-            ->when($activeTab === 'jadwal' && ! $status, fn ($q) => $q->where('status', '!=', 'closed'))
+            ->when($r->user()->role === 'operator', fn ($q) => $q->where('operator_id', $r->user()->id)->openForOperator())
+            // SPK yang sudah ditutup dilihat Kepala Produksi di Riwayat pekerjaan.
+            ->when(($activeTab === 'jadwal' || $canManage) && ! $status, fn ($q) => $q->where('status', '!=', 'closed'))
             ->when($selectedDate, function ($q) use ($selectedDate) {
                 $d = $selectedDate->toDateString();
                 $q->where(function ($sub) use ($d) {
@@ -129,7 +129,6 @@ class ProductionController extends Controller
                     }
                 })->get()
             : collect();
-        $revisions = $canManage ? OrderRevision::with('order')->where('status', 'pending')->get() : collect();
 
         $resources = $canManage ? ScheduleResource::where('active', true)->orderBy('id')->get() : collect();
         $primaryResource = $resources->first();
@@ -217,10 +216,24 @@ class ProductionController extends Controller
             : collect();
 
         return view('production.index', compact(
-            'works', 'needs', 'needSlots', 'revisions', 'activeTab', 'status',
+            'works', 'needs', 'needSlots', 'activeTab', 'status',
             'resources', 'primaryResource', 'capacitySettings', 'showLineColumn',
             'calendarView', 'monthAnchor', 'weekStart', 'selectedDate', 'calendarDays', 'periodLabel', 'pendingDeliveries', 'reworkTasks'
         ));
+    }
+
+    public function history(Request $r)
+    {
+        $search = trim((string) ($r->validate(['q' => 'nullable|string|max:100'])['q'] ?? ''));
+        $canManage = $r->user()->can('production.manage');
+        $works = WorkOrder::with(['productionRequest.item', 'operator', 'materials', 'outputHandovers.receipts'])
+            ->when(! $canManage, fn ($q) => $q->where('operator_id', $r->user()->id))
+            ->productionDone()
+            ->when($search !== '', fn ($q) => $q->where(fn ($match) => $match->where('number', 'like', '%'.$search.'%')
+                ->orWhereHas('productionRequest.item', fn ($item) => $item->where('name', 'like', '%'.$search.'%'))))
+            ->latest('id')->paginate(10)->withQueryString();
+
+        return view('production.history', compact('works', 'search', 'canManage'));
     }
 
     public function showNeed(ProductionRequest $need)
@@ -232,7 +245,6 @@ class ProductionController extends Controller
             'workOrders.materials.transferLines.receipts',
             'workOrders.outputHandovers.receipts',
             'orderLine.order.agreements',
-            'orderLine.order.revisions',
             'orderLine.order.referenceProduct',
         ]);
 
@@ -831,6 +843,13 @@ class ProductionController extends Controller
             'materials.*.waste' => 'required|numeric|decimal:0,3|min:0',
         ], [], ['materials.*.consumed' => 'jumlah terpakai', 'materials.*.waste' => 'jumlah rusak']);
         (new Production($r->user()))->recordMaterialUsage($work, $d['materials'], $d['operation_token']);
+        $work->refresh()->load('materials');
+        $finished = $work->isHeld() || $work->final_passed >= $work->quantity;
+        if ($finished && $work->status !== 'closed' && $work->materials->contains(fn ($material) => $material->returnable > 0)) {
+            // Langsung lanjut ke formulir pengembalian dengan jumlah sisa yang sudah terisi.
+            return redirect(route('production.show', $work).'#aksi-bahan-gudang')->withInput(['_dialog' => 'dialog-request-srb'])
+                ->with('success', 'Pemakaian bahan tersimpan. Ajukan sisanya agar diambil Gudang.');
+        }
 
         return back()->with('success', 'Pemakaian bahan tersimpan.');
     }
@@ -841,13 +860,5 @@ class ProductionController extends Controller
         (new Production($r->user()))->close($work, $d['reason'], $d['operation_token'], (bool) ($d['allow_shortage'] ?? false));
 
         return back()->with('success', 'SPK ditutup. Kekurangan hasil tetap muncul pada kebutuhan produksi.');
-    }
-
-    public function decideRevision(Request $r, OrderRevision $revision)
-    {
-        $d = $r->validate(['operation_token' => 'required|uuid', 'decision' => 'required|in:accept,reject', 'reason' => 'required|string|min:10|max:3000']);
-        $id = (new Production($r->user()))->decideRevision($revision, $d['decision'] === 'accept', $d['reason'], $d['operation_token']);
-
-        return redirect()->route('orders.show', $id)->with('success', 'Keputusan revisi tersimpan. Periksa langkah berikutnya pada pesanan.');
     }
 }

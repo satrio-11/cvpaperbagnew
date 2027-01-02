@@ -2,7 +2,7 @@
 @section('title','Persediaan')
 @section('content')
 @php
-    $kindLabels = ['product' => 'Ready Stock', 'material' => 'Bahan baku', 'custom' => 'Custom'];
+    $kindLabels = ['product' => 'Ready Stock', 'material' => 'Bahan baku'];
     $baseQuery = array_filter(['kind' => request('kind'), 'q' => request('q'), 'filter' => request('filter'), 'view' => $viewMode]);
 @endphp
 <div class="page-heading">
@@ -10,21 +10,37 @@
     @can('warehouse.manage')
         <div class="heading-actions">
             <a class="btn btn-outline" href="{{ route('master.index','items') }}"><x-icon name="box"/>Master bahan</a>
-            <a class="btn btn-primary" href="{{ route('purchases.create') }}"><x-icon name="plus"/>Buat pengadaan</a>
+            <a class="btn btn-primary" href="{{ route('purchases.create') }}"><x-icon name="plus"/>Beli bahan</a>
         </div>
     @endcan
 </div>
 
-@if($low && !(request('kind') === 'material' && request('filter') === 'attention'))
-    <a class="alert alert-info" href="{{ route('inventory.index', ['kind' => 'material', 'filter' => 'attention', 'view' => $viewMode]) }}">
-        <x-icon name="box"/><span>{{ $low }} bahan habis atau di bawah minimum.</span><x-icon name="arrow"/>
-    </a>
+@if($low)
+    <section class="next-action-bar is-ready">
+        <div class="next-action-copy">
+            <span class="stat-icon tone-yellow"><x-icon name="box"/></span>
+            <div>
+                <strong>{{ $low }} bahan habis atau di bawah minimum</strong>
+                <p>{{ $toBuy > 0 ? ($toBuy < $low ? $toBuy.' bahan belum diajukan pembeliannya.' : 'Beli sekaligus sampai target stoknya.') : 'Tidak ada pembelian baru yang perlu diajukan.' }}</p>
+            </div>
+        </div>
+        <div class="next-action-buttons">
+            @unless(request('kind') === 'material' && request('filter') === 'attention')
+                <a class="btn btn-outline" href="{{ route('inventory.index', ['kind' => 'material', 'filter' => 'attention', 'view' => $viewMode]) }}">Lihat bahan</a>
+            @endunless
+            @can('purchase.request')
+                @if($toBuy > 0)
+                    <a class="btn btn-primary" href="{{ route('purchases.create', ['restock' => 1]) }}">Beli semua</a>
+                @endif
+            @endcan
+        </div>
+    </section>
 @endif
 
-<section class="panel filter-panel">
+<section class="panel filter-panel {{ $low ? 'section-gap' : '' }}">
     <div class="inv-tabs-row">
         <nav class="tabs" aria-label="Jenis persediaan">
-            @foreach(['' => 'Semua item', 'product' => 'Ready Stock', 'material' => 'Bahan baku', 'custom' => 'Hasil Custom'] as $v => $label)
+            @foreach(['' => 'Semua item', 'product' => 'Ready Stock', 'material' => 'Bahan baku'] as $v => $label)
                 <a class="tab {{ request('kind', '') === $v ? 'active' : '' }}" @if(request('kind', '') === $v) aria-current="page" @endif href="{{ route('inventory.index', array_filter(['kind' => $v, 'q' => request('q'), 'filter' => request('filter'), 'view' => $viewMode])) }}">{{ $label }}</a>
             @endforeach
         </nav>
@@ -59,8 +75,8 @@
                 <tr>
                     <td><a class="document-link" href="{{ $detailUrl }}">{{ $item->name }}</a><span class="subtext">{{ $item->code }} · {{ $kindLabels[$item->kind] ?? $item->kind }}</span></td>
                     <td class="tabular-nums"><strong @class(['text-red' => $attention])>{{ App\Support\Format::qty($item->available) }} {{ $item->unit }}</strong></td>
-                    <td class="tabular-nums">{{ $item->kind === 'custom' || $item->minimum == 0 ? '—' : App\Support\Format::qty($item->minimum) }}</td>
-                    <td class="tabular-nums">{{ $item->kind === 'custom' || $item->target == 0 ? '—' : App\Support\Format::qty($item->target) }}</td>
+                    <td class="tabular-nums">{{ $item->minimum == 0 ? '—' : App\Support\Format::qty($item->minimum) }}</td>
+                    <td class="tabular-nums">{{ $item->target == 0 ? '—' : App\Support\Format::qty($item->target) }}</td>
                     <td><x-badge :value="\App\Models\Item::STOCK_LABELS[$item->stock_state]"/>
                         @if(($purchase['shortage'] ?? 0) > 0)<span class="subtext">Kurang SPK {{ App\Support\Format::qty($purchase['shortage']) }} {{ $item->unit }}</span>@endif
                     </td>
@@ -71,7 +87,6 @@
                         @if(($purchase['deadline_gap'] ?? 0) > 0)<span class="subtext text-red">Lewat tenggat SPK</span>@endif
                         @if($restock && $attention && $item->target > 0 && $restock['suggested'] > 0)<strong>Restock {{ $restock['suggested'] }} pcs</strong>@endif
                         @if(($restock['planned'] ?? 0) > 0)<span class="subtext">Restock · {{ $restock['planned'] }} pcs</span>@endif
-                        @if($item->kind === 'custom')<span class="muted">Sesuai pesanan</span>@endif
                     </td>
                     <td class="text-right">
                         @if(($purchase['suggested'] ?? 0) > 0 && auth()->user()->can('purchase.request'))
@@ -140,11 +155,11 @@
                         </div>
                         <div>
                             <span>Min.</span>
-                            <strong>{{ $item->kind === 'custom' || $item->minimum == 0 ? '—' : App\Support\Format::qty($item->minimum) }}</strong>
+                            <strong>{{ $item->minimum == 0 ? '—' : App\Support\Format::qty($item->minimum) }}</strong>
                         </div>
                         <div>
                             <span>Target</span>
-                            <strong>{{ $item->kind === 'custom' || $item->target == 0 ? '—' : App\Support\Format::qty($item->target) }}</strong>
+                            <strong>{{ $item->target == 0 ? '—' : App\Support\Format::qty($item->target) }}</strong>
                         </div>
                     </div>
                     @if(! empty($planHints))

@@ -6,7 +6,6 @@ use App\Models\Agreement;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\Order;
-use App\Models\OrderRevision;
 use App\Models\Payment;
 use App\Models\ProductionRequest;
 use App\Models\Reservation;
@@ -118,11 +117,14 @@ class Sales extends Operation
         });
     }
 
+    /** Revisi Custom langsung berlaku sebagai versi baru dan kembali menunggu kesepakatan pelanggan. */
     public function revise(Order $order, array $data, string $token): int
     {
         return $this->run('sales.manage', $token, 'order.revise.'.$order->id, function () use ($order, $data) {
             $order = Order::lockForUpdate()->findOrFail($order->id);
-            $this->ensure($order->type === 'custom' && $order->status === 'draft', 'Revisi langsung hanya sebelum pengesahan. Pesanan berjalan memerlukan penyelesaian pekerjaan terdahulu.');
+            $this->ensure($order->type === 'custom' && in_array($order->status, ['draft', 'confirmed'], true), 'Revisi desain hanya untuk pesanan Custom yang masih aktif.');
+            $this->ensureRevisable($order);
+            $wasConfirmed = $order->status === 'confirmed';
             $before = ['version' => $order->version, 'specification' => $order->specification];
             $quantity = (int) ($data['quantity'] ?? $order->lines->sum('quantity'));
             $oldPrice = (int) $order->lines->first()->unit_price;
@@ -130,31 +132,33 @@ class Sales extends Operation
             $official = $price === $oldPrice ? $order->official_unit_price : $this->priceAllowed($price);
             $total = OrderPricing::total($price, $quantity, $order->ongkos_kirim);
             $order->lines->first()->update(['quantity' => $quantity, 'unit_price' => $price]);
+            $order->lines->first()->item->update(['material' => $data['specification']['material'], 'dimensions' => $data['specification']['dimensions'], 'price' => $price]);
             $order->update(['version' => $order->version + 1, 'specification' => $data['specification'], 'notes' => $data['reason'],
-                'total' => $total, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date, 'draft_design_path' => null]);
+                'total' => $total, 'official_unit_price' => $official, 'due_date' => $data['due_date'] ?? $order->due_date, 'draft_design_path' => null,
+                'status' => 'draft', 'confirmed_at' => null]);
             $this->audit('order', $order->id, 'Revisi spesifikasi; kesepakatan ulang diperlukan', ['before' => $before, 'after' => $data]);
             ScheduleSlot::where('order_id', $order->id)->whereNull('work_order_id')->active()->update(['status' => 'cancelled']);
+            if ($wasConfirmed) {
+                NotificationHub::notifyRoles(
+                    ['production'],
+                    'custom_revised',
+                    'Pesanan Custom direvisi',
+                    $order->number.' · '.$order->title.' menunggu kesepakatan baru. Jadwal sebelumnya dibatalkan.',
+                    route('production.index').'#needs',
+                    'order',
+                    $order->id,
+                    $this->actor
+                );
+            }
 
             return $order->id;
         });
     }
 
-    public function requestRevision(Order $order, array $data, string $token): int
+    private function ensureRevisable(Order $order): void
     {
-        return $this->run('sales.manage', $token, 'order.revision-request.'.$order->id, function () use ($order, $data) {
-            $order = Order::lockForUpdate()->findOrFail($order->id)->load('lines');
-            $this->ensure($order->type === 'custom' && $order->status === 'confirmed', 'Permintaan perubahan hanya untuk Custom yang sedang berjalan.');
-            $this->ensure($order->lines->sum('delivered') === 0, 'Barang sudah diserahkan. Selesaikan retur sebelum mengubah kesepakatan.');
-            $this->ensure($order->can_revise, 'Pesanan yang sudah lunas tidak dapat direvisi.');
-            $data['official_unit_price'] = (int) $data['unit_price'] === (int) $order->lines->first()->unit_price
-                ? $order->official_unit_price : $this->priceAllowed((int) $data['unit_price']);
-            OrderPricing::total((int) $data['unit_price'], (int) $data['quantity'], $order->ongkos_kirim);
-            OrderRevision::create(['order_id' => $order->id, 'proposal' => $data, 'reason' => $data['reason'], 'requested_by' => $this->actor->id]);
-            $order->update(['status' => 'revision']);
-            $this->audit('order', $order->id, 'Perubahan diajukan; produksi baru dan pengeluaran ditahan', ['reason' => $data['reason']]);
-
-            return $order->id;
-        });
+        $this->ensure($order->status !== 'confirmed' || $order->outstanding > 0, 'Pesanan yang sudah lunas tidak dapat direvisi.');
+        $this->ensure($order->can_revise, 'SPK sudah terbit sehingga pesanan tidak dapat direvisi.');
     }
 
     public function reviseShipping(Order $order, array $data, string $token): int
@@ -163,7 +167,7 @@ class Sales extends Operation
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $this->ensure(in_array($order->status, ['draft', 'confirmed'], true) && ! $order->shipments()->exists(),
                 'Revisi pengiriman tersedia sebelum barang pertama keluar dari Gudang.');
-            $this->ensure($order->can_revise, 'Pesanan yang sudah lunas tidak dapat direvisi.');
+            $this->ensureRevisable($order);
             $this->ensure(! empty($data['disetujui_pelanggan']) && mb_strlen(trim($data['reason'] ?? '')) >= 5,
                 'Catat kesepakatan pelanggan beserta alasan revisi.');
             $shipping = ShippingTerms::forOrder($data, $order->subtotal_produk, $data['address'] ?? '');
@@ -188,7 +192,7 @@ class Sales extends Operation
             $order = Order::with(['lines.reservation', 'payments', 'shipments'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure(in_array($order->status, ['draft', 'confirmed'], true), 'Pesanan selesai atau batal tidak dapat direvisi.');
             $this->ensure($order->shipments->isEmpty(), 'Pesanan yang sudah memiliki pengeluaran barang tidak dapat direvisi dari form ini.');
-            $this->ensure($order->can_revise, 'Pesanan yang sudah lunas tidak dapat direvisi.');
+            $this->ensureRevisable($order);
 
             $before = [
                 'delivery_method' => $order->delivery_method,
@@ -423,8 +427,9 @@ class Sales extends Operation
             if ($order->type === 'custom') {
                 $this->ensure((bool) $order->current_agreement, 'Kesepakatan versi desain terbaru belum dicatat.');
                 foreach ($order->lines as $line) {
-                    ProductionRequest::create(['number' => self::number('KEB'), 'type' => 'custom',
-                        'order_line_id' => $line->id, 'item_id' => $line->item_id, 'quantity' => $line->quantity, 'due_date' => $order->due_date]);
+                    $need = ProductionRequest::firstOrNew(['order_line_id' => $line->id]);
+                    $need->fill(['number' => $need->number ?? self::number('KEB'), 'type' => 'custom', 'item_id' => $line->item_id,
+                        'quantity' => $line->quantity, 'due_date' => $order->due_date])->save();
                 }
             } else {
                 foreach ($order->lines as $line) {

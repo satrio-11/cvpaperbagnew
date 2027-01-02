@@ -5,7 +5,7 @@ namespace App\Support;
 class Access
 {
     public const REPORTS = ['sales' => 'Penjualan', 'payments' => 'Pembayaran & piutang', 'production' => 'Produksi',
-        'efficiency' => 'Efisiensi Produksi', 'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pengadaan'];
+        'efficiency' => 'Efisiensi Produksi', 'warehouse' => 'Mutasi Gudang', 'inventory' => 'Saldo & stok rendah', 'procurement' => 'Pembelian'];
 
     public const ROLES = [
         'sales' => 'Admin Penjualan', 'leader' => 'Pimpinan', 'assistant' => 'Asisten Pimpinan',
@@ -29,6 +29,7 @@ class Access
         'sales.ship' => ['clerk'],
         'production.view' => ['production', 'operator', 'qc'],
         'production.print' => ['production', 'operator'],
+        'production.history' => ['production', 'operator'],
         'production.manage' => ['production'], 'production.operate' => ['operator'],
         'quality.manage' => ['qc'], 'warehouse.view' => ['warehouse', 'clerk'],
         'warehouse.manage' => ['warehouse'], 'warehouse.execute' => ['clerk'],

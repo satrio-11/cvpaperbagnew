@@ -7,7 +7,7 @@
 <div class="page-heading">
     <div>
         <h1>{{ $isAssistant ? 'Pekerjaan Asisten Pimpinan' : 'Ringkasan Pimpinan' }}</h1>
-        <p>{{ $isAssistant ? 'Persetujuan pengadaan, pengiriman PO supplier, harga, dan pemantauan pembayaran.' : 'Pemantauan terpadu penjualan, pembayaran, produksi, mutu QC, dan persediaan.' }}</p>
+        <p>{{ $isAssistant ? 'Persetujuan pembelian, pengiriman PO supplier, harga, dan pemantauan pembayaran.' : 'Pemantauan terpadu penjualan, pembayaran, produksi, mutu QC, dan persediaan.' }}</p>
     </div>
     <span class="date-pill"><x-icon name="calendar"/>{{ now()->translatedFormat('l, d M Y') }}</span>
 </div>
@@ -15,7 +15,7 @@
 @if($isAssistant)
     <div class="stats-grid dashboard-metrics">
         <a href="{{ route('purchases.index', ['status' => 'requested']) }}" class="stat-card">
-            <div class="stat-top"><span>Pengadaan tunggu keputusan</span><span class="stat-icon tone-yellow"><x-icon name="clipboard"/></span></div>
+            <div class="stat-top"><span>Pembelian tunggu keputusan</span><span class="stat-icon tone-yellow"><x-icon name="clipboard"/></span></div>
             <strong class="stat-number">{{ $pendingPurchases }}</strong>
             <span class="stat-note">Nilai {{ \App\Support\Format::money($pendingPurchasesValue) }}</span>
         </a>
@@ -82,9 +82,9 @@
             <tbody>
                 @unless($isAssistant)
                 <tr>
-                    <td>Permintaan pengadaan menunggu keputusan</td>
+                    <td>Permintaan pembelian menunggu keputusan</td>
                     <td><strong>{{ $pendingPurchases }} pengajuan</strong> ({{ \App\Support\Format::money($pendingPurchasesValue) }})</td>
-                    <td class="text-right"><a class="btn-link" href="{{ $isAssistant ? route('purchases.index', ['status' => 'requested']) : route('reports', ['module' => 'procurement']) }}">Lihat pengadaan</a></td>
+                    <td class="text-right"><a class="btn-link" href="{{ $isAssistant ? route('purchases.index', ['status' => 'requested']) : route('reports', ['module' => 'procurement']) }}">Lihat pembelian</a></td>
                 </tr>
                 <tr>
                     <td>PO siap dikirim ke supplier</td>

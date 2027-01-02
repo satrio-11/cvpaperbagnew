@@ -46,7 +46,7 @@
     @if(auth()->user()->can('production.view') || ($transfer->material_delivery_id && $transfer->delivery) || $transfer->bukti_keluar_path || $transfer->ttd_pengirim_path || $transfer->notes)
         <div class="order-hero-meta">
             @can('production.view')
-                <a class="btn btn-outline btn-sm" href="{{ route('production.show', $transfer->workOrder) }}"><x-icon name="link"/>Buka SPK {{ $transfer->workOrder->number }}</a>
+                <a class="btn btn-outline btn-sm" href="{{ route('production.show', $transfer->workOrder) }}"><x-icon name="link"/>Buka {{ $transfer->workOrder->number }}</a>
             @endcan
             @if($transfer->material_delivery_id && $transfer->delivery)
                 <a class="btn btn-outline btn-sm" href="{{ $user->can('warehouse.view') ? route('warehouse.deliveries.show', $transfer->delivery) : route('transfers.delivery', $transfer->delivery) }}">Pengiriman {{ $transfer->delivery->number }}</a>

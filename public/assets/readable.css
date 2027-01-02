@@ -867,6 +867,23 @@ td {
     white-space: nowrap;
 }
 
+@media (min-width: 761px) {
+    .spk-list-table.is-history th:nth-child(3),
+    .spk-list-table.is-history td:nth-child(3) {
+        width: 136px;
+    }
+
+    .spk-list-table.is-history th:nth-child(4),
+    .spk-list-table.is-history td:nth-child(4) {
+        width: 204px;
+    }
+
+    .spk-list-table.is-history th:last-child,
+    .spk-list-table.is-history td:last-child {
+        width: 212px;
+    }
+}
+
 .spk-list-table .schedule-row-actions {
     justify-content: flex-end;
     flex-wrap: nowrap;

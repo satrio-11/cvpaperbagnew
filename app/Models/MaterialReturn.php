@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Facades\Storage;
+
 class MaterialReturn extends Record
 {
     protected $table = 'pengembalian_bahan';
@@ -31,6 +33,13 @@ class MaterialReturn extends Record
         return $this->belongsTo(User::class, 'cancelled_by');
     }
 
+    /** Bukti kirim disimpan per nomor surat, jadi tidak memerlukan kolom tersendiri. */
+    public function getBuktiKirimPathAttribute(): ?string
+    {
+        return collect(['png', 'jpg', 'jpeg', 'pdf'])->map(fn ($ext) => 'srb-requests/'.$this->number.'.'.$ext)
+            ->first(fn ($path) => Storage::disk('local')->exists($path));
+    }
+
     public function getRemainingAttribute(): float
     {
         return round((float) $this->lines->sum(fn ($line) => $line->remaining), 3);
@@ -46,6 +55,6 @@ class MaterialReturn extends Record
 
         return $receivedTotal >= $requestedTotal
             ? 'Diterima Gudang'
-            : ($receivedTotal > 0 ? 'Diterima sebagian' : 'Menunggu penerimaan Gudang');
+            : ($receivedTotal > 0 ? 'Diterima sebagian' : 'Menunggu diambil Gudang');
     }
 }

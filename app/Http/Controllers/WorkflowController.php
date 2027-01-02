@@ -6,7 +6,6 @@ use App\Models\Agreement;
 use App\Models\AuditEvent;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialReturn;
-use App\Models\MaterialReturnLine;
 use App\Models\MaterialReturnReceipt;
 use App\Models\MaterialTransfer;
 use App\Models\MaterialTransferLine;
@@ -48,10 +47,6 @@ class WorkflowController extends Controller
     {
         Gate::authorize('transfers.view');
         $user = $request->user();
-        $transferTab = in_array($request->query('tab'), ['pengiriman', 'stb'], true)
-            ? $request->query('tab')
-            : ($request->query('status') === 'pending' ? 'stb' : 'pengiriman');
-
         $deliveries = \App\Models\MaterialDelivery::with([
             'assignee',
             'dispatcher',
@@ -64,15 +59,15 @@ class WorkflowController extends Controller
             ->when($user->role === 'operator', fn ($q) => $q->whereHas('items.workOrder', fn ($w) => $w->where('operator_id', $user->id)))
             ->latest('scheduled_date')
             ->latest('id')
-            ->take(15)
-            ->get();
+            ->paginate(12);
 
-        $transfers = MaterialTransfer::with(['workOrder.operator', 'delivery', 'lines.requirement.item', 'lines.receipts'])
+        // Surat bahan dari jadwal dibuka lewat detail kirimannya; di sini hanya yang dibuat tanpa jadwal.
+        $transfers = MaterialTransfer::with(['workOrder.operator', 'lines.requirement.item', 'lines.receipts'])
+            ->whereNull('material_delivery_id')
             ->when($user->role === 'operator', fn ($q) => $q->whereHas('workOrder', fn ($w) => $w->where('operator_id', $user->id)))
-            ->when($request->query('status') === 'pending', fn ($q) => $q->whereNull('cancelled_at')->whereHas('lines', fn ($l) => $l->whereRaw('quantity > (SELECT COALESCE(SUM(quantity), 0) FROM penerimaan_serah_bahan WHERE material_transfer_line_id = detail_serah_bahan.id)')))
-            ->latest('id')->paginate(12)->withQueryString();
+            ->latest('id')->get();
 
-        return view('warehouse.transfers', compact('transfers', 'deliveries', 'transferTab'));
+        return view('warehouse.transfers', compact('transfers', 'deliveries'));
     }
 
     public function transfer(MaterialTransfer $transfer)
@@ -138,48 +133,90 @@ class WorkflowController extends Controller
             'lines' => 'required|array|min:1|max:20',
             'lines.*.material_requirement_id' => 'required|integer|exists:kebutuhan_bahan_spk,id',
             'lines.*.quantity' => 'nullable|numeric|decimal:0,3|min:0|max:10000000',
+            'bukti_kirim' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'use_sample_proof' => 'nullable|boolean',
         ]);
+        RequiredProof::check($request, 'bukti_kirim', 'Lampirkan bukti pengembalian.');
+        $this->ensureSampleAllowed($request, 'bukti_kirim');
         $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Sisa bahan dikembalikan ke Gudang.';
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-out');
         try {
-            $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token'], $signaturePath);
+            $id = DB::transaction(function () use ($request, $work, $data, $signaturePath) {
+                $id = (new MaterialReturnService($request->user()))->requestReturn($work, $data['lines'], $data['notes'], $data['operation_token'], $signaturePath);
+                $return = MaterialReturn::findOrFail($id);
+                if (! $return->bukti_kirim_path) {
+                    $sample = $request->boolean('use_sample_proof');
+                    $name = $return->number.'.'.($sample ? 'png' : $request->file('bukti_kirim')->extension());
+                    $saved = $sample
+                        ? Storage::disk('local')->put('srb-requests/'.$name, SampleHandoverProof::forReturnRequest($work, $this->quantities($data['lines'], 'material_requirement_id'), $data['notes'], $request->user()->name))
+                        : $request->file('bukti_kirim')->storeAs('srb-requests', $name, 'local');
+                    if (! $saved) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['bukti_kirim' => 'Bukti belum tersimpan. Unggah kembali.']);
+                    }
+                }
+
+                return $id;
+            });
         } finally {
             if ($signaturePath && ! MaterialReturn::where('ttd_pengirim_path', $signaturePath)->exists()) {
                 Storage::disk('local')->delete($signaturePath);
             }
         }
 
-        return redirect()->route('returns.show', $id)->with('success', 'Dokumen pengembalian sisa bahan dibuat. Stok Gudang bertambah setelah konfirmasi fisik Gudang.');
+        return redirect()->route('returns.show', $id)->with('success', 'Sisa bahan diajukan dan menunggu diambil Petugas Gudang.');
     }
 
-    public function receiveReturn(Request $request, MaterialReturnLine $line)
+    public function sampleReturnRequestProof(Request $request, WorkOrder $work)
+    {
+        abort_unless($request->user()->canAny(['production.manage', 'production.operate']), 403);
+        Gate::authorize('work.read', $work);
+        abort_unless(SampleHandoverProof::enabled(), 403);
+        $png = SampleHandoverProof::forReturnRequest($work, $this->quantities((array) $request->query('lines', []), 'material_requirement_id'), (string) $request->query('notes', ''), $request->user()->name);
+
+        return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /** @return array<int, float> */
+    private function quantities(array $rows, string $key): array
+    {
+        return collect($rows)->filter(fn ($row) => isset($row[$key]))->mapWithKeys(fn ($row) => [(int) $row[$key] => (float) ($row['quantity'] ?? 0)])->all();
+    }
+
+    private function ensureSampleAllowed(Request $request, string $field): void
+    {
+        if ($request->boolean('use_sample_proof') && ! SampleHandoverProof::enabled()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([$field => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
+        }
+    }
+
+    public function receiveReturn(Request $request, MaterialReturn $materialReturn)
     {
         Gate::authorize('warehouse.execute');
         $data = $request->validate([
             'operation_token' => 'required|uuid',
-            'quantity' => 'required|numeric|decimal:0,3|min:0.001|max:10000000',
+            'lines' => 'required|array|min:1|max:20',
+            'lines.*.line_id' => 'required|integer',
+            'lines.*.quantity' => 'required|numeric|decimal:0,3|min:0|max:10000000',
             'notes' => 'nullable|string|max:2000',
             'signature_data' => 'nullable|string|max:3000000',
             'bukti_terima' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'use_sample_proof' => 'nullable|boolean',
         ]);
-        RequiredProof::check($request, 'bukti_terima', 'Lampirkan bukti penerimaan.');
+        RequiredProof::check($request, 'bukti_terima', 'Lampirkan bukti ambil.');
+        $this->ensureSampleAllowed($request, 'bukti_terima');
         $data['notes'] = trim((string) ($data['notes'] ?? '')) ?: 'Diterima tanpa catatan.';
         $useSample = $request->boolean('use_sample_proof');
-        if ($useSample && ! SampleHandoverProof::enabled()) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['bukti_terima' => 'Contoh bukti hanya tersedia pada mode demo/testing.']);
-        }
         $signaturePath = SignatureStorage::storeBase64Png($data['signature_data'] ?? null, 'signatures/srb-in');
         if ($useSample) {
             $proofPath = 'srb-receipts/'.\Illuminate\Support\Str::uuid().'.png';
-            Storage::disk('local')->put($proofPath, SampleHandoverProof::forReturnReceipt($line, (float) $data['quantity'], $data['notes'], $request->user()->name));
+            Storage::disk('local')->put($proofPath, SampleHandoverProof::forReturnReceipt($materialReturn, $this->quantities($data['lines'], 'line_id'), $data['notes'], $request->user()->name));
         } else {
             $proofPath = $request->file('bukti_terima')->store('srb-receipts', 'local');
         }
         try {
-            $id = (new MaterialReturnService($request->user()))->receiveReturn(
-                $line,
-                (float) $data['quantity'],
+            $id = (new MaterialReturnService($request->user()))->receiveAll(
+                $materialReturn,
+                $data['lines'],
                 $data['notes'],
                 $data['operation_token'],
                 ['ttd_penerima_path' => $signaturePath, 'bukti_terima_path' => $proofPath]
@@ -193,14 +230,14 @@ class WorkflowController extends Controller
             }
         }
 
-        return redirect()->route('returns.show', $id)->with('success', 'Penerimaan fisik sisa bahan dikonfirmasi. Saldo Gudang diperbarui.');
+        return redirect()->route('returns.show', $id)->with('success', 'Sisa bahan sudah diambil. Stok bahan baku bertambah.');
     }
 
-    public function sampleReturnProof(Request $request, MaterialReturnLine $line)
+    public function sampleReturnProof(Request $request, MaterialReturn $materialReturn)
     {
         Gate::authorize('warehouse.execute');
         abort_unless(SampleHandoverProof::enabled(), 403);
-        $png = SampleHandoverProof::forReturnReceipt($line, max(0.001, $request->float('quantity', (float) $line->remaining)), (string) $request->query('notes', ''), $request->user()->name);
+        $png = SampleHandoverProof::forReturnReceipt($materialReturn, $this->quantities((array) $request->query('lines', []), 'line_id'), (string) $request->query('notes', ''), $request->user()->name);
 
         return response($png, 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }

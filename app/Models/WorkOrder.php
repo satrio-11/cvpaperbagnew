@@ -46,11 +46,31 @@ class WorkOrder extends Record
         return $this->hasMany(Stage::class, 'work_order_id')->orderBy('position');
     }
 
+    /** Target sudah diterima Gudang, atau SPK sudah ditutup Kepala Produksi. */
+    public function scopeProductionDone($query)
+    {
+        return $query->where(fn ($q) => $q->where('status', 'closed')
+            ->orWhere(fn ($full) => $full->where('quantity', '>', 0)->whereColumn('received', '>=', 'quantity')));
+    }
+
+    /** Masih perlu dikerjakan Operator, termasuk mencatat pemakaian bahan setelah hasil diterima. */
+    public function scopeOpenForOperator($query)
+    {
+        return $query->where('status', '!=', 'closed')->where(fn ($q) => $q
+            ->whereColumn('received', '<', 'quantity')
+            ->orWhereHas('materials', fn ($m) => $m->whereRaw('ABS(issued - consumed - waste - transit_loss - returned) >= 0.001')));
+    }
+
+    public function getUnrecordedMaterialsAttribute(): int
+    {
+        return $this->status === 'closed' ? 0 : $this->materials->filter(fn ($material) => $material->unreconciled != 0)->count();
+    }
+
     public function isHeld(): bool
     {
         $order = $this->productionRequest->orderLine?->order;
 
-        return $order !== null && $order->status !== 'confirmed';
+        return $order !== null && ! in_array($order->status, ['confirmed', 'completed'], true);
     }
 
     public function hasInitialMaterials(): bool

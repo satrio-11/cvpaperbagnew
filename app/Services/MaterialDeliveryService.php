@@ -350,7 +350,7 @@ class MaterialDeliveryService extends Operation
 
             $works->each(function (WorkOrder $work) {
                 $work->load(['materials', 'materialAdditions', 'productionRequest.item', 'operator']);
-                $this->ensure($work->status !== 'closed' && ! $work->isHeld(), 'SPK '.$work->number.' ditutup atau sedang ditahan sehingga tidak dapat dijadwalkan.');
+                $this->ensure($work->status !== 'closed' && ! $work->isHeld(), $work->number.' ditutup atau sedang ditahan sehingga tidak dapat dijadwalkan.');
             });
 
             $itemIds = $works->flatMap(fn ($w) => $w->materials->pluck('item_id'))->unique()->sort()->values();
@@ -635,7 +635,7 @@ class MaterialDeliveryService extends Operation
                     continue;
                 }
 
-                $this->ensure($work->status !== 'closed' && ! $work->isHeld(), 'SPK '.$work->number.' ditutup atau ditahan sehingga pengeluaran ditolak.');
+                $this->ensure($work->status !== 'closed' && ! $work->isHeld(), $work->number.' ditutup atau ditahan sehingga pengeluaran ditolak.');
 
                 if ($deliveryItem->material_addition_id) {
                     $addition = $adds->get($deliveryItem->material_addition_id);
@@ -820,7 +820,7 @@ class MaterialDeliveryService extends Operation
                 $line = $row['line'];
                 $work = $works->get($line->transfer->work_order_id);
                 Gate::forUser($this->actor)->authorize('work.read', $work);
-                $this->ensure($work->status !== 'closed', 'SPK '.$work->number.' sudah ditutup.');
+                $this->ensure($work->status !== 'closed', $work->number.' sudah ditutup.');
 
                 $line->receipts()->create([
                     'quantity' => $row['quantity'],

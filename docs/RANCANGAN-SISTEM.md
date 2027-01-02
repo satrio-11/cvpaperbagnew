@@ -17,7 +17,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | S-05 | Penjualan | Ready Stock disahkan otomatis setelah subtotal produk dan ongkir lunas serta stok mencukupi. Sistem memeriksa stok, mereservasi sekali, dan mengirim notifikasi `ready_confirmed` kepada Petugas Gudang & Kepala Gudang. |
 | S-06 | Penjualan | Custom disahkan otomatis setelah kesepakatan aktif dan DP minimum dari subtotal produk terpenuhi (atau melalui konfirmasi manual). Ongkir dibayar saat pelunasan. Kebutuhan produksi dibuat per detail dan notifikasi `custom_confirmed` dikirim ke Kepala Produksi. |
 | S-07 | Penjualan | Revisi draf Custom mempertahankan bukti versi lama dan meminta kesepakatan ulang. Snapshot harga tidak mengikuti perubahan master. |
-| S-08 | Penjualan / Produksi | Revisi Custom berjalan menahan pekerjaan/pengeluaran baru. Kepala Produksi menilai dampak; penerimaan memerlukan SPK lama tuntas, item/detail versi baru, kesepakatan ulang. Pembayaran dipertahankan. |
+| S-08 | Penjualan | Pesanan Custom dapat direvisi sampai SPK terbit selama belum lunas. Revisi langsung menjadi versi baru, jadwal lama dibatalkan, dan pelanggan menyepakati ulang. Pembayaran dipertahankan. |
 | S-09 | Penjualan | Jumlah draf Ready Stock dapat diubah atau dicatat menunggu restock; uang nyata tetap terlihat dan kelebihan dapat di-refund. |
 | S-10 | Penjualan | Batal sebelum pengeluaran dan setelah dampak SPK tuntas; reservasi dilepas, refund terpisah. |
 | S-11 | Penjualan | Penawaran/nota memakai transaksi dan pembayaran yang sama; tidak membuat tabel Nota. |
@@ -58,7 +58,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | Pimpinan | Dashboard baca, laporan tiga modul, pembayaran/piutang dan pengadaan. |
 | Asisten Pimpinan | Laporan tiga modul, pemantauan pembayaran, pencatatan harga dan kebijakan, persetujuan pengadaan, serta pengiriman PO. |
 | Admin Sistem | Pengguna, identitas perusahaan dan data produk standar. |
-| Kepala Produksi | BOM, SPK, keputusan rusak/revisi, penutupan SPK. |
+| Kepala Produksi | BOM, SPK, keputusan rusak, penutupan SPK. |
 | Operator | Tahap/pengajuan QC/rework SPK sendiri, hambatan, realisasi bahan. |
 | Staf QC | Pemeriksaan dan usulan rusak permanen. |
 | Kepala Gudang | Master bahan/supplier, batas minimum dan target, tindak lanjut rekomendasi, PO, restock, opname, seluruh konfirmasi Gudang. |
@@ -124,7 +124,7 @@ Satu proses **0 Sistem ISCP CV Paperbag Abadi** dengan delapan entitas eksternal
 | Pelanggan | Identitas/spesifikasi; desain/kesepakatan; informasi pembayaran; alamat/konfirmasi penerimaan | Penawaran/nota; informasi pembayaran; status pesanan/penyerahan |
 | Supplier | Informasi bahan/harga; dokumen pengiriman; data datang; tanggapan retur | PO; konfirmasi penerimaan/informasi retur |
 | Pimpinan | Parameter periode dan filter | Ringkasan, laporan tiga modul, pembayaran/piutang dan pengadaan |
-| Kepala Produksi | Rencana/SPK; BOM/standar QC; keputusan rusak/revisi; penutupan SPK | Kebutuhan Custom/Restock; kesiapan bahan; progres/QC; selisih hasil/bahan |
+| Kepala Produksi | Rencana/SPK; BOM/standar QC; keputusan rusak; penutupan SPK | Kebutuhan Custom/Restock; kesiapan bahan; progres/QC; selisih hasil/bahan |
 | Operator Produksi | Data pelaksanaan/hambatan; pengajuan QC/rework; realisasi bahan | Tugas/desain; informasi bahan; hasil QC/instruksi perbaikan |
 | Staf QC | Hasil pemeriksaan; cacat/sebab; usulan rusak | Antrean; spesifikasi/standar; riwayat QC/rework |
 | Kepala Gudang | Master persediaan/supplier; kebutuhan restock; PO; validasi koreksi/penutupan PO | Stok/minimum; kebutuhan bahan; pemenuhan PO; pengeluaran/selisih |
@@ -219,7 +219,7 @@ Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan si
 | Catat harga atau kebijakan pembayaran | Asisten Pimpinan |
 | Ajukan barang, restock atau opname | Kepala Gudang |
 | Putuskan permintaan dan konfirmasi PO ke supplier | Asisten Pimpinan |
-| Rencanakan dan tutup SPK, putuskan revisi atau rusak permanen | Kepala Produksi |
+| Rencanakan dan tutup SPK, putuskan rusak permanen | Kepala Produksi |
 | Mulai tahap, kirim hasil, rework, dan catat pemakaian bahan | Operator yang ditugaskan |
 | Periksa hasil tahap dan ajukan rusak permanen | Staf QC |
 | Konfirmasi pergerakan fisik | Petugas Gudang dan Kepala Gudang |

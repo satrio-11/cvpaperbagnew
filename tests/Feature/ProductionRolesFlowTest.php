@@ -527,6 +527,7 @@ class ProductionRolesFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Pekerjaan saya')
             ->assertSee('Penerimaan bahan')
+            ->assertSee('href="'.route('production.history').'"', false)
             ->assertSee('href="'.route('transfers.index').'"', false)
             ->assertDontSee('href="'.route('schedule.index').'"', false)
             ->assertDontSee('href="'.route('returns.index').'"', false)

@@ -470,6 +470,13 @@ th { font-size: 12px; }
 .form-photo-preview[hidden] { display: none; }
 .outbound-mobile-label { display: none; }
 @media (max-width: 600px) {
+  .table-wrap .return-lines-table { display: block; min-width: 0; }
+  .return-lines-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .return-lines-table tbody { display: block; width: 100%; }
+  .return-lines-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 15px 16px; border-top: 1px solid var(--line); }
+  .table-wrap .return-lines-table tr > td { display: block; min-width: 0; padding: 0 !important; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .return-lines-table tr > td:first-child { grid-column: 1 / -1; }
+  .return-lines-table tr > td:nth-child(2) { text-align: left; }
   .table-wrap .outbound-order-table { display: block; min-width: 0; }
   .outbound-order-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .outbound-order-table tbody { display: block; width: 100%; }

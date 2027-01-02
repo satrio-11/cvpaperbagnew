@@ -384,6 +384,7 @@ class ExpoPresentationTest extends TestCase
         $this->actingAs($this->users['operator'])->post(route('returns.request', $work), [
             'operation_token' => $this->token(),
             'notes' => 'Sisa 10 lembar Kraft layak pakai.',
+            'bukti_kirim' => UploadedFile::fake()->image('srb-kirim.png', 180, 120),
             'signature_data' => $this->fakeSignatureDataUrl('Operator SRB'),
             'lines' => [['material_requirement_id' => $material->id, 'quantity' => 10]],
         ])->assertSessionHasNoErrors();
@@ -398,9 +399,9 @@ class ExpoPresentationTest extends TestCase
         $this->actingAs($this->operatorOther)->get(route('attachments.show', ['return-sender-sig', $return->id, 'preview' => 1]))->assertForbidden();
 
         $stockBefore = (float) $this->sheet->fresh()->stock;
-        $this->actingAs($this->users['clerk'])->post(route('returns.receive', $retLine), [
+        $this->actingAs($this->users['clerk'])->post(route('returns.receive', $return), [
             'operation_token' => $this->token(),
-            'quantity' => 10,
+            'lines' => [['line_id' => $retLine->id, 'quantity' => 10]],
             'notes' => 'Disimpan kembali ke rak Kraft.',
             'bukti_terima' => UploadedFile::fake()->image('srb-foto.png', 180, 120),
             'signature_data' => $this->fakeSignatureDataUrl('Gudang SRB'),

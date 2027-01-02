@@ -10,7 +10,7 @@
 <div class="page-heading">
     <div>
         <h1>{{ $label }}</h1>
-        <p>{{ $kind === 'products' ? 'Kelola master produk standar, foto, dan status tampil di katalog.' : ($isMaterials ? 'Daftar bahan baku terdaftar untuk kebutuhan Custom, BOM, dan pengadaan.' : 'Kelola data referensi operasional.') }}</p>
+        <p>{{ $kind === 'products' ? 'Kelola master produk standar, foto, dan status tampil di katalog.' : ($isMaterials ? 'Daftar bahan baku terdaftar untuk kebutuhan Custom, BOM, dan pembelian.' : 'Kelola data referensi operasional.') }}</p>
     </div>
     <div class="heading-actions">
         @if($kind === 'products' && auth()->user()->can('catalog.view'))

@@ -12,7 +12,7 @@
     <x-filter-bar :action="route('returns.index')" :reset="request('status') ? route('returns.index') : null" :count="$returns->total().' dokumen'">
         <select name="status" aria-label="Status pengembalian bahan">
             <option value="">Semua dokumen</option>
-            <option value="pending" @selected(request('status') === 'pending')>Menunggu penerimaan Gudang</option>
+            <option value="pending" @selected(request('status') === 'pending')>Menunggu diambil Gudang</option>
         </select>
     </x-filter-bar>
     <div class="table-wrap">

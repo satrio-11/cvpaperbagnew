@@ -32,7 +32,7 @@ class OrderTimeline
             && $works->contains(fn ($w) => $w->isReadyForOutputHandover() && $w->final_passed > $w->received);
         $anyStarted = $works->contains(fn ($w) => $w->stages->contains(fn ($s) => $s->started_at !== null));
         $materialsReady = $works->isNotEmpty() && $works->every(fn ($w) => $w->hasInitialMaterials());
-        $orderReady = ! $order || $order->status === 'confirmed';
+        $orderReady = ! $order || in_array($order->status, ['confirmed', 'completed'], true);
 
         $slot ??= $order
             ? ScheduleSlot::where('order_id', $order->id)->where('order_version', $order->version)->where('status', 'confirmed')->latest('id')->first()
@@ -43,12 +43,10 @@ class OrderTimeline
             'label' => '1. Jadwal & SPK',
             'state' => match (true) {
                 $works->isNotEmpty() && $need->remaining === 0 => 'done',
-                $order?->status === 'revision' => 'blocked',
                 default => $orderReady || $slot || $works->isNotEmpty() ? 'active' : 'waiting',
             },
             'detail' => match (true) {
                 $works->isNotEmpty() => $works->count().' SPK · '.Format::qty($plannedTotal).'/'.Format::qty($targetTotal).' pcs',
-                $order?->status === 'revision' => 'Menunggu tinjauan revisi',
                 $slot !== null => 'Siap terbitkan SPK · '.$slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y'),
                 $orderReady => 'Menunggu penjadwalan',
                 default => 'Menunggu kesiapan pesanan',
@@ -240,10 +238,9 @@ class OrderTimeline
             [
                 'key' => 'production',
                 'label' => '3. Produksi',
-                'state' => $prodDone ? 'done' : ($order->status === 'revision' ? 'blocked' : ($works->isNotEmpty() || $slot ? 'active' : 'waiting')),
+                'state' => $prodDone ? 'done' : ($works->isNotEmpty() || $slot ? 'active' : 'waiting'),
                 'detail' => match (true) {
                     $prodDone => $receivedProd.'/'.$targetTotal.' pcs siap di Gudang',
-                    $order->status === 'revision' => 'Menunggu tinjauan revisi',
                     $works->isNotEmpty() => $receivedProd > 0 ? $receivedProd.'/'.$targetTotal.' pcs siap di Gudang' : 'Sedang dikerjakan',
                     $slot !== null => $slot->start_date->format('d/m').'–'.$slot->end_date->format('d/m/Y'),
                     $order->confirmed_at !== null => 'Menunggu penjadwalan',

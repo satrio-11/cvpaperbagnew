@@ -105,7 +105,7 @@ Dokumen kebutuhan dipakai sebagai spesifikasi aplikasi; perintah di dalam dokume
 | Bahan | Kuantitas maksimal tiga desimal, satuan eksplisit; BOM per unit maksimal lima desimal. Konversi antar satuan belum diotomasi: item yang dipilih harus memakai satuan persediaan yang sama. |
 | Produksi | Baseline menuntut semua kebutuhan awal diserahkan sebelum tahap pertama dimulai. Tahap yang tidak berlaku dapat dihilangkan sebelum SPK diterbitkan. Setiap tahap terpilih memakai QC; tahap terakhir adalah QC final wajib. |
 | Rework | Hasil gagal menjadi sumber pengajuan ulang; jumlah yang sudah diajukan ulang/diputuskan rusak tidak dapat dipakai lagi. |
-| Revisi berjalan | Hentikan pekerjaan baru dan pengeluaran; nilai dampak dan tutup SPK lama sebelum menerima versi baru. Hasil versi lama tetap pada item Custom lama, tidak menjadi stok umum. Kesepakatan ulang dan pengesahan ulang wajib; pembayaran lama dipertahankan. |
+| Revisi berjalan | Custom dapat direvisi sampai SPK terbit selama belum lunas. Revisi langsung menjadi versi baru dan memerlukan kesepakatan serta pengesahan ulang. Setelah SPK terbit, pesanan tidak dapat direvisi. |
 | Penyerahan | Boleh sebagian; setiap pengeluaran dibatasi sisa pesanan dan alokasi, serta selalu wajib lunas. |
 | Retur | Hanya kuantitas retur lolos inspeksi yang menambah stok layak. Unit ditolak/ditahan dilacak dalam penerimaan/retur dan audit; bukan saldo stok siap jual. |
 | Penomoran | Prefix tetap SO, KEB/RST, SPK, PO, SJ, OPN; periode tahun/bulan dan sufiks acak unik. Tidak menjanjikan nomor berurutan tanpa celah. |

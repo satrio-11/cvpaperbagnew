@@ -1,13 +1,14 @@
 @extends('layouts.app')
-@section('title','Buat pengadaan')
+@section('title','Beli bahan')
 @section('content')
-<a class="back-link" href="{{ route('purchases.index') }}"><x-icon name="arrow"/>Kembali ke pengadaan</a>
+<a class="back-link" href="{{ route('purchases.index') }}"><x-icon name="arrow"/>Kembali ke supplier</a>
 <div class="page-heading">
     <div>
-        <h1>Ajukan pengadaan bahan</h1>
+        <h1>Beli bahan</h1>
+        @if($restockAll)<p>{{ count($lines) }} bahan di bawah minimum sudah terisi sampai target stok. Pilih supplier dan isi harganya.</p>@endif
     </div>
 </div>
-<form method="post" action="{{ route('purchases.store') }}" class="purchase-create-form" data-purchase-form data-confirm="Ajukan permintaan pengadaan ini untuk ditinjau?">
+<form method="post" action="{{ route('purchases.store') }}" class="purchase-create-form" data-purchase-form data-confirm="Ajukan permintaan pembelian ini untuk ditinjau?">
     <x-token/>
     @if(old('recommendation_item_id', $recommendation ? $material->id : null))
         <input type="hidden" name="recommendation_item_id" value="{{ old('recommendation_item_id', $material?->id) }}">
@@ -32,13 +33,13 @@
         @endif
 
         <section class="form-panel">
-            <div class="form-section-heading"><div><h2>Informasi pengadaan</h2></div></div>
+            <div class="form-section-heading"><div><h2>Informasi pembelian</h2></div></div>
             <div class="purchase-header-grid">
                 <x-field label="Supplier" name="supplier_id" :required="true">
                     <select name="supplier_id" id="supplier_id" required>
                         <option value="">Pilih supplier</option>
                         @foreach($suppliers as $supplier)
-                            <option value="{{ $supplier->id }}" @selected(old('supplier_id', $material?->supplier_id) == $supplier->id)>{{ $supplier->name }}</option>
+                            <option value="{{ $supplier->id }}" @selected(old('supplier_id', $supplierId) == $supplier->id)>{{ $supplier->name }}</option>
                         @endforeach
                     </select>
                     @can('warehouse.manage')<a class="btn-link" href="{{ route('master.create', 'suppliers') }}">Tambah supplier</a>@endcan
@@ -61,7 +62,7 @@
             <div class="form-section-heading"><div><h2>Bahan yang dipesan</h2></div></div>
             <div data-repeater>
                 <div data-lines>
-                    @foreach(old('lines', [['item_id' => $material?->id, 'quantity' => $quantity, 'unit_price' => null]]) as $i => $line)
+                    @foreach(old('lines', $lines) as $i => $line)
                         <div class="line-row purchase-row" data-line>
                             <div class="purchase-col-item">
                                 <x-field label="Bahan dan satuan" name="lines[{{ $i }}][item_id]" :required="true">

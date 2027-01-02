@@ -128,8 +128,11 @@
                     <td class="tabular-nums">{{ $move->created_at->format('d/m/Y') }}<span class="subtext">{{ $move->created_at->format('H:i') }}</span></td>
                     <td>
                         <strong>{{ $move->type }}</strong>
-                        @if(preg_match('/^(SO|SPK|PO|SJ)-/', $move->reference))
-                            <a class="subtext document-link" href="{{ route('references.show', $move->reference) }}">{{ $move->reference }}</a>
+                        @if(preg_match('/^(SO|SPK|PO|SJ|KRM|STB|SRB)-/', $move->reference))
+                            @php
+                                [$docNumber, $docRest] = explode(' · ', $move->reference, 2) + [1 => null];
+                            @endphp
+                            <span class="subtext"><a class="document-link" href="{{ route('references.show', $docNumber) }}">{{ $docNumber }}</a>{{ $docRest ? ' · '.$docRest : '' }}</span>
                         @else
                             <span class="subtext">{{ $move->reference }}</span>
                         @endif

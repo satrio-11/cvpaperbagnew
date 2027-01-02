@@ -4,7 +4,6 @@
 @php
     $user = auth()->user();
     $isOperator = $user->can('production.operate');
-    $activeTab = $transferTab ?? 'pengiriman';
 @endphp
 <div class="page-heading">
     <div>
@@ -14,12 +13,6 @@
 </div>
 
 <section class="panel section-gap">
-    <nav class="tabs" style="margin-bottom:14px" aria-label="Tampilan serah terima bahan">
-        <a class="tab {{ $activeTab === 'pengiriman' ? 'active' : '' }}" href="{{ route('transfers.index', ['tab' => 'pengiriman']) }}">Pengiriman dari Gudang <span class="count-pill">{{ $deliveries->count() }}</span></a>
-        <a class="tab {{ $activeTab === 'stb' ? 'active' : '' }}" href="{{ route('transfers.index', ['tab' => 'stb']) }}">Surat bahan per SPK <span class="count-pill">{{ $transfers->total() }}</span></a>
-    </nav>
-
-    @if($activeTab === 'pengiriman')
         <div class="table-wrap"><table class="wh-compact-table">
             <thead>
                 <tr>
@@ -78,14 +71,12 @@
                 @endforelse
             </tbody>
         </table></div>
-    @else
-        <x-filter-bar :action="route('transfers.index')" :reset="request('status') ? route('transfers.index', ['tab' => 'stb']) : null" :count="$transfers->total().' dokumen'">
-            <input type="hidden" name="tab" value="stb">
-            <select name="status" aria-label="Status penerimaan">
-                <option value="">Semua dokumen</option>
-                <option value="pending" @selected(request('status')==='pending')>Belum diterima lengkap</option>
-            </select>
-        </x-filter-bar>
+    {{ $deliveries->links() }}
+</section>
+
+@if($transfers->isNotEmpty())
+<section class="panel section-gap">
+        <div class="panel-header"><div><h2>Surat bahan di luar jadwal</h2></div></div>
         <div class="table-wrap"><table class="wh-compact-table">
             <thead>
                 <tr>
@@ -99,7 +90,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($transfers as $transfer)
+                @foreach($transfers as $transfer)
                     @php
                         $canOperatorReceiveStb = $isOperator
                             && ! $transfer->cancelled_at
@@ -112,7 +103,7 @@
                     <tr>
                         <td>
                             <a class="document-link" href="{{ route('transfers.show', $transfer) }}">{{ $transfer->number }}</a>
-                            <span class="subtext">{{ $transfer->workOrder->number }}@if($transfer->material_delivery_id && $transfer->delivery) · <a href="{{ $user->can('warehouse.view') ? route('warehouse.deliveries.show', $transfer->delivery) : route('transfers.delivery', $transfer->delivery) }}">{{ $transfer->delivery->number }}</a>@endif</span>
+                            <span class="subtext">{{ $transfer->workOrder->number }}</span>
                         </td>
                         @unless($isOperator)
                             <td>{{ $transfer->workOrder->operator?->name ?? '—' }}</td>
@@ -135,12 +126,9 @@
                             @endif
                         </td>
                     </tr>
-                @empty
-                    <tr><td colspan="{{ $isOperator ? 4 : 5 }}"><x-empty title="Belum ada surat bahan" description="Surat bahan per SPK terbit otomatis setelah Petugas Gudang mengonfirmasi pengiriman."/></td></tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table></div>
-        {{ $transfers->links() }}
-    @endif
 </section>
+@endif
 @endsection

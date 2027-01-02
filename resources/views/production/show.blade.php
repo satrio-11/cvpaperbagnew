@@ -5,6 +5,7 @@
     $order = $work->productionRequest->orderLine?->order;
     $isCustom = $work->productionRequest->type === 'custom';
     $held = $work->isHeld();
+    $fromHistory = request('dari') === 'riwayat' && auth()->user()->can('production.history');
     $materialsReady = $work->hasInitialMaterials();
     $pendingQcTotal = $work->stages->sum(fn ($s) => $s->pending);
     $reworkTotal = $work->stages->sum(fn ($s) => $s->submissions->sum(fn ($sub) => $sub->availableForRework()));
@@ -53,8 +54,8 @@
         : (auth()->user()->can('production.view') ? 'tab-stages' : ($work->final_passed > $work->received ? 'tab-qc-sth' : 'tab-materials'));
 @endphp
 
-<a class="back-link" href="{{ auth()->user()->can('warehouse.execute') ? route('warehouse.tasks') : route('production.index', Illuminate\Support\Arr::only((array) request('list'), ['q', 'status', 'page'])) }}">
-    <x-icon name="arrow"/>Kembali ke pekerjaan
+<a class="back-link" href="{{ $fromHistory ? route('production.history') : (auth()->user()->can('warehouse.execute') ? route('warehouse.tasks') : route('production.index', Illuminate\Support\Arr::only((array) request('list'), ['q', 'status', 'page']))) }}">
+    <x-icon name="arrow"/>Kembali ke {{ $fromHistory ? 'riwayat' : 'pekerjaan' }}
 </a>
 
 <div class="page-heading">
@@ -63,7 +64,7 @@
             <h1>{{ $work->number }}</h1>
             <x-badge :value="$work->label" :tone="$work->status_tone"/>
             @if($work->priority === 'high')<x-badge value="Prioritas tinggi" tone="red"/>@endif
-            @if($held)<x-badge value="Ditahan revisi pesanan" tone="red"/>@endif
+            @if($held)<x-badge value="Pesanan tidak aktif" tone="red"/>@endif
         </div>
         <p>{{ $work->productionRequest->item->name }} · {{ $isCustom ? 'Custom' : 'Restock' }}</p>
     </div>
@@ -145,17 +146,10 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-red"><x-icon name="clock"/></span>
             <div>
-                <strong>SPK Ditahan Sementara oleh Revisi Pesanan</strong>
-                <p>Pekerjaan baru dan pengeluaran bahan ditahan hingga revisi pesanan Custom {{ $order?->number }} diputuskan Kepala Produksi.</p>
+                <strong>Pesanan sudah tidak aktif</strong>
+                <p>Pekerjaan dihentikan. Catat pemakaian bahan dan kembalikan sisanya sebelum SPK ditutup.</p>
             </div>
         </div>
-        @if($order)
-            @can('order.read', $order)
-                <div class="next-action-buttons">
-                    <a class="btn btn-primary" href="{{ auth()->user()->can('production.manage') && ! auth()->user()->can('sales.private') ? route('production.need', $work->productionRequest) : route('orders.show', $order) }}">Tinjau Revisi Pesanan</a>
-                </div>
-            @endcan
-        @endif
     @elseif($transitShortfallsGuide->isNotEmpty())
         <div class="next-action-copy">
             <span class="stat-icon tone-red"><x-icon name="box"/></span>
@@ -366,7 +360,7 @@
         <div class="next-action-copy">
             <span class="stat-icon tone-blue"><x-icon name="clipboard"/></span>
             <div>
-                <strong>SPK {{ $work->number }} · {{ $work->label }}</strong>
+                <strong>{{ $work->number }} · {{ $work->label }}</strong>
                 <p>Lengkapi pemakaian bahan dan kembalikan sisanya sebelum SPK ditutup.</p>
             </div>
         </div>
@@ -451,7 +445,7 @@
 
                                 @if($work->status !== 'closed')
                                     @if($held)
-                                        <p class="subtext">Pekerjaan baru ditahan karena pesanan asal sedang direvisi atau tidak aktif.</p>
+                                        <p class="subtext">Pesanan asal sudah tidak aktif.</p>
                                     @elseif(! $materialsReady)
                                         <p class="subtext">Terkunci: Menunggu Gudang menyerahkan seluruh bahan awal dan Produksi mengonfirmasi penerimaannya.</p>
                                     @elseif($capacity === 0)
@@ -826,12 +820,12 @@
                         <form method="post" action="{{ route('production.material-usage', $work) }}" class="form-stack" data-material-usage>
                             <x-token/>
                             <input type="hidden" name="_dialog" value="material-usage-dialog">
-                            <p class="subtext">Jumlah terpakai diisi awal sebanyak bahan yang diserahkan. Ubah jika ada yang rusak atau tersisa.</p>
+                            <p class="subtext">Jumlah terpakai diisi awal sesuai kebutuhan pesanan. Ubah bila kenyataannya berbeda atau ada yang rusak.</p>
                             @foreach($usageMaterials as $m)
                                 @php
                                     $usable = max(0.0, round((float) $m->issued - (float) $m->returned - (float) $m->transit_loss, 3));
                                     $unrecorded = (float) $m->consumed === 0.0 && $m->production_waste === 0.0;
-                                    $consumedDefault = $unrecorded ? max(0.0, round($usable - (float) $m->waste, 3)) : (float) $m->consumed;
+                                    $consumedDefault = $unrecorded ? min(max(0.0, round($usable - (float) $m->waste, 3)), $m->expected_usage) : (float) $m->consumed;
                                 @endphp
                                 <fieldset class="usage-row" data-usable="{{ $usable }}" data-unit="{{ $m->item->unit }}">
                                     <legend>{{ $m->item->name }}</legend>
@@ -955,7 +949,7 @@
 @if($work->status !== 'closed')
     @can('production.manage')
         @if($unreconciledCount === 0 && $openSrbCount === 0 && $work->final_passed == $work->received)
-            <x-dialog id="close-work-dialog" title="Tutup SPK {{ $work->number }}">
+            <x-dialog id="close-work-dialog" title="Tutup {{ $work->number }}">
                 <form method="post" action="{{ route('production.close', $work) }}" class="form-stack" data-confirm="Tutup SPK setelah QC, penerimaan, dan pemakaian bahan selesai?">
                     <x-token/>
                     <input type="hidden" name="_dialog" value="close-work-dialog">

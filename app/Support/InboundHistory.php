@@ -22,7 +22,7 @@ final class InboundHistory
             'pembelian' => PurchaseReceipt::count(),
             'produksi' => OutputReceipt::count(),
             'sisa' => MaterialReturnReceipt::count(),
-            default => AuditEvent::where('action', self::RETURN_ACTION)->count(),
+            default => self::customerReturns()->count(),
         };
     }
 

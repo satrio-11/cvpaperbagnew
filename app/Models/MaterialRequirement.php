@@ -113,6 +113,35 @@ class MaterialRequirement extends Record
         return max(0.0, round($this->unreconciled - $this->open_return_pending, 3));
     }
 
+    /** Perkiraan bahan yang benar-benar terpakai: standar per pcs tanpa cadangan, ditambah bahan tambahan. */
+    public function getExpectedUsageAttribute(): float
+    {
+        $work = $this->workOrder;
+        $perUnit = $this->dasar_perhitungan['per_unit_dipilih'] ?? $this->dasar_perhitungan['per_unit'] ?? null;
+        $extra = (float) $this->additions()->where('reason', '!=', 'transit')->sum('issued');
+        if ($perUnit === null) {
+            return round($this->initial + $extra, 3);
+        }
+
+        // Pekerjaan yang dihentikan hanya memakai bahan untuk pcs yang sempat dikerjakan.
+        $units = $work->isHeld()
+            ? min((int) $work->quantity, (int) $work->stages->max(fn ($stage) => $stage->submissions->whereNull('parent_id')->sum('quantity')))
+            : (int) $work->quantity;
+        $need = round((float) $perUnit * $units, 3);
+
+        return round(($this->item->planningStep() === 1.0 ? ceil($need) : $need) + $extra, 3);
+    }
+
+    /** Sisa yang disarankan kembali ke Gudang; setelah pemakaian dicatat berarti seluruh sisanya. */
+    public function getSuggestedReturnAttribute(): float
+    {
+        if ((float) $this->consumed > 0 || $this->production_waste > 0) {
+            return $this->returnable;
+        }
+
+        return max(0.0, round($this->returnable - $this->expected_usage, 3));
+    }
+
     public function item()
     {
         return $this->belongsTo(Item::class, 'item_id');

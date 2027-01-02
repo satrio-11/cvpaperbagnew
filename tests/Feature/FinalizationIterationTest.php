@@ -300,6 +300,7 @@ class FinalizationIterationTest extends TestCase
             ->post(route('returns.request', $work), [
                 'operation_token' => $this->token(),
                 'notes' => 'Kembalikan 8 lembar utuh ke Gudang.',
+                'use_sample_proof' => '1',
                 'lines' => [['material_requirement_id' => $mat->id, 'quantity' => 8]],
             ])->assertSessionHasNoErrors()->assertRedirect();
 
@@ -319,25 +320,25 @@ class FinalizationIterationTest extends TestCase
 
         // Unauthorized non-warehouse user cannot confirm SRB receipt
         $this->actingAs($this->users['operator'])
-            ->post(route('returns.receive', $srbLine), [
+            ->post(route('returns.receive', $srb), [
                 'use_sample_proof' => '1', 'operation_token' => $this->token(),
-                'quantity' => 5,
+                'lines' => [['line_id' => $srbLine->id, 'quantity' => 5]],
                 'notes' => 'Coba terima sendiri',
             ])->assertForbidden();
 
         // Warehouse receives 5 lembar (idempotent retry!) -> stock increases to 485 ONLY ONCE
         $receiveToken5 = $this->token();
         $this->actingAs($this->users['clerk'])
-            ->post(route('returns.receive', $srbLine), [
+            ->post(route('returns.receive', $srb), [
                 'use_sample_proof' => '1', 'operation_token' => $receiveToken5,
-                'quantity' => 5,
+                'lines' => [['line_id' => $srbLine->id, 'quantity' => 5]],
                 'notes' => 'Batch 1: 5 lembar layak diterima.',
             ])->assertSessionHasNoErrors()->assertRedirect(route('returns.show', $srb));
 
         $this->actingAs($this->users['clerk'])
-            ->post(route('returns.receive', $srbLine), [
+            ->post(route('returns.receive', $srb), [
                 'use_sample_proof' => '1', 'operation_token' => $receiveToken5,
-                'quantity' => 5,
+                'lines' => [['line_id' => $srbLine->id, 'quantity' => 5]],
                 'notes' => 'Retry batch 1',
             ])->assertSessionHasNoErrors();
 
@@ -347,9 +348,9 @@ class FinalizationIterationTest extends TestCase
 
         // Warehouse receives remaining 3 lembar -> stock becomes 486, unreconciled becomes 0 (22 - 12 - 0 waste - 2 transit_loss - 8 returned = 0)
         $this->actingAs($this->users['clerk'])
-            ->post(route('returns.receive', $srbLine), [
+            ->post(route('returns.receive', $srb), [
                 'use_sample_proof' => '1', 'operation_token' => $this->token(),
-                'quantity' => 3,
+                'lines' => [['line_id' => $srbLine->id, 'quantity' => 3]],
                 'notes' => 'Batch 2: 3 lembar sisa diterima.',
             ])->assertSessionHasNoErrors();
 

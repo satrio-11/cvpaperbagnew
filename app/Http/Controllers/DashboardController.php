@@ -8,7 +8,6 @@ use App\Models\MaterialDelivery;
 use App\Models\MaterialRequirement;
 use App\Models\MaterialTransfer;
 use App\Models\Order;
-use App\Models\OrderRevision;
 use App\Models\Payment;
 use App\Models\PriceProposal;
 use App\Models\ProductionRequest;
@@ -89,7 +88,6 @@ class DashboardController extends Controller
         $pendingQcUnits = $works->sum(fn ($w) => $w->stages->sum(fn ($s) => $s->pending));
         $readyHandoverSpks = $works->filter(fn ($w) => ($w->isReadyForOutputHandover() && $w->final_passed > $w->received) || $w->outputHandovers->sum('remaining') > 0)->count();
         $readyHandoverUnits = $works->sum(fn ($w) => ($w->isReadyForOutputHandover() || $w->outputHandovers->sum('remaining') > 0) ? max(0, $w->final_passed - $w->received) : 0);
-        $revisionsPending = $user->can('production.manage') ? OrderRevision::where('status', 'pending')->count() : 0;
         $pendingPayments = $user->can('sales.view') ? Payment::where('status', 'pending')->count() : 0;
         $openPurchases = $user->can('warehouse.view') ? PurchaseOrder::whereIn('status', PurchaseOrder::OPEN_SENT)->count() : 0;
         $awaitingApprovalPurchases = $role === 'warehouse' ? PurchaseOrder::awaitingApproval()->count() : 0;
@@ -217,7 +215,7 @@ class DashboardController extends Controller
             'sales' => [
                 ['label' => 'Menunggu kesepakatan', 'value' => $orders->where('type', 'custom')->where('status', 'draft')->filter(fn ($o) => ! $o->current_agreement)->count(), 'icon' => 'edit', 'note' => 'Pesanan Custom', 'tone' => 'purple', 'href' => route('orders.index', ['type' => 'custom', 'tindak_lanjut' => 'sepakat'])],
                 ['label' => 'Menunggu pembayaran', 'value' => $orders->whereNotIn('status', ['cancelled', 'completed'])->filter(fn ($o) => $o->outstanding > 0)->count(), 'icon' => 'wallet', 'note' => 'Pesanan belum lunas', 'tone' => 'yellow', 'href' => route('orders.index', ['pembayaran' => 'belum_lunas'])],
-                ['label' => 'Custom dalam produksi', 'value' => $orders->where('type', 'custom')->whereIn('status', ['confirmed', 'revision'])->filter(fn ($o) => $o->available_to_ship <= 0 && $o->lines->sum('delivered') < $o->lines->sum('quantity'))->count(), 'icon' => 'factory', 'note' => 'Pesanan', 'tone' => 'blue', 'href' => route('orders.index', ['type' => 'custom', 'tindak_lanjut' => 'produksi'])],
+                ['label' => 'Custom dalam produksi', 'value' => $orders->where('type', 'custom')->where('status', 'confirmed')->filter(fn ($o) => $o->available_to_ship <= 0 && $o->lines->sum('delivered') < $o->lines->sum('quantity'))->count(), 'icon' => 'factory', 'note' => 'Pesanan', 'tone' => 'blue', 'href' => route('orders.index', ['type' => 'custom', 'tindak_lanjut' => 'produksi'])],
                 ['label' => 'Siap diserahkan', 'value' => $orders->where('status', 'confirmed')->filter(fn ($o) => $o->outstanding === 0 && $o->available_to_ship > 0)->count(), 'icon' => 'box', 'note' => 'Lunas & stok siap', 'tone' => 'green', 'href' => route('orders.index', ['tindak_lanjut' => 'siap_serah'])],
                 ['label' => 'Menunggu diterima', 'value' => $pendingReceiptOrdersCount, 'icon' => 'truck', 'note' => $pendingReceiptShipmentsCount.' surat jalan dikirim', 'tone' => 'blue', 'href' => route('orders.index', ['penerimaan' => 'menunggu'])],
             ],
@@ -242,7 +240,7 @@ class DashboardController extends Controller
             ],
             'warehouse' => [
                 ['label' => 'Stok di bawah minimum', 'value' => $low, 'icon' => 'box', 'note' => $lowProducts > 0 ? $lowProducts.' produk standar rendah' : ($low ? 'Periksa saldo & pasokan' : 'Semua bahan aman'), 'tone' => 'yellow', 'href' => route('inventory.index', ['kind' => 'material', 'filter' => 'attention'])],
-                ['label' => 'Pengadaan aktif', 'value' => $openPurchases, 'icon' => 'truck', 'note' => $awaitingApprovalPurchases > 0 ? $awaitingApprovalPurchases.' permintaan tunggu Asisten' : 'PO berjalan di supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
+                ['label' => 'Pembelian aktif', 'value' => $openPurchases, 'icon' => 'truck', 'note' => $awaitingApprovalPurchases > 0 ? $awaitingApprovalPurchases.' permintaan tunggu Asisten' : 'PO berjalan di supplier', 'tone' => 'blue', 'href' => route('purchases.index')],
                 ['label' => 'Bahan belum dijadwalkan', 'value' => $unscheduledOverviewCount, 'icon' => 'factory', 'note' => $unscheduledKindCount.' jenis bahan', 'tone' => 'purple', 'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'kebutuhan'])],
                 ['label' => 'Pengiriman terjadwal', 'value' => $activeDeliveries->count(), 'icon' => 'clipboard', 'note' => $activeDeliveries->sum('spk_count').' SPK', 'tone' => 'blue', 'href' => route('warehouse.tasks', ['group' => 'out', 'tab' => 'bahan', 'sub' => 'pengiriman'])],
                 ['label' => 'Hasil siap diterima', 'value' => $readyHandoverSpks, 'icon' => 'check', 'note' => $readyHandoverUnits.' pcs lolos QC final', 'tone' => 'green', 'href' => route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi'])],
@@ -256,9 +254,6 @@ class DashboardController extends Controller
         };
 
         $priorities = [];
-        if ($role === 'production' && $revisionCount = OrderRevision::where('status', 'pending')->count()) {
-            $priorities[] = ['icon' => 'edit', 'tone' => 'yellow', 'title' => $revisionCount.' revisi Custom perlu ditinjau', 'description' => 'Nilai dampak pekerjaan dan bahan sebelum memutuskan perubahan.', 'href' => route('production.index')];
-        }
         if ($user->can('sales.manage')) {
             $activeOrders = $orders->whereNotIn('status', ['completed', 'cancelled']);
             $overdueOrders = $activeOrders->filter(fn ($o) => $o->due_date?->lt(today()))->count();
@@ -504,7 +499,7 @@ class DashboardController extends Controller
         $monthNetReceipts = (int) $monthPayments->where('kind', 'receipt')->sum('amount')
             - (int) $monthPayments->where('kind', 'refund')->sum('amount');
         $openReceivables = (int) Order::with('payments')
-            ->whereIn('status', ['confirmed', 'revision'])
+            ->where('status', 'confirmed')
             ->get()
             ->sum('outstanding');
         $pendingPaymentProofs = Payment::where('status', 'pending')->count();

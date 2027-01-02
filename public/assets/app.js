@@ -426,7 +426,14 @@ document.addEventListener('DOMContentLoaded', () => {
           params.set(`lines[${idx}][line_id]`, idInput.value);
           params.set(`lines[${idx}][quantity]`, qtyInput?.value || '0');
         });
-      } else if (['stage-submission', 'return-receipt', 'purchase-receipt'].includes(mode)) {
+      } else if (mode === 'return-request' || mode === 'return-receipt') {
+        const key = mode === 'return-request' ? 'material_requirement_id' : 'line_id';
+        form.querySelectorAll(`input[name^="lines["][name$="[${key}]"]`).forEach((idInput, idx) => {
+          params.set(`lines[${idx}][${key}]`, idInput.value);
+          params.set(`lines[${idx}][quantity]`, form.querySelector(`[name="lines[${idx}][quantity]"]`)?.value || '0');
+        });
+        params.set('notes', form.querySelector('[name=notes]')?.value || '');
+      } else if (['stage-submission', 'purchase-receipt'].includes(mode)) {
         ['quantity', 'parent_id', 'notes', 'accepted', 'rejected'].forEach((name) => {
           const value = form.querySelector(`[name=${name}]`)?.value || '';
           if (value) params.set(name, value);
@@ -439,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (mode !== 'stb-dispatch') {
         params.set('receiver', form.querySelector('[name=diterima_oleh]')?.value || '');
       }
-      const prefix = mode === 'stage-submission' ? 'contoh-pengajuan-qc-' : mode === 'return-receipt' ? 'contoh-terima-sisa-' : mode === 'purchase-receipt' ? 'contoh-terima-pembelian-' : mode === 'dispatch'
+      const prefix = mode === 'stage-submission' ? 'contoh-pengajuan-qc-' : mode === 'return-request' ? 'contoh-kirim-sisa-' : mode === 'return-receipt' ? 'contoh-ambil-sisa-' : mode === 'purchase-receipt' ? 'contoh-terima-pembelian-' : mode === 'dispatch'
         ? 'contoh-serah-terima-'
         : (mode === 'agreement'
           ? 'contoh-kesepakatan-'
@@ -1534,6 +1541,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const defaultTarget = workTabs.dataset.defaultTab || buttons[0]?.dataset.tabTarget;
     activateTab(defaultTarget);
     revealHash();
+    // Formulir yang dibuka ulang harus berada di tab yang sedang tampil.
+    const reopened = document.querySelector('dialog[data-reopen]')?.closest('[data-work-group]');
+    if (reopened) activateTab(reopened.dataset.workGroup);
     window.addEventListener('hashchange', revealHash);
     document.querySelectorAll('a[href^="#"]').forEach(link => {
       link.addEventListener('click', () => {

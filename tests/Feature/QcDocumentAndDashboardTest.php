@@ -499,7 +499,7 @@ class QcDocumentAndDashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Pekerjaan Asisten Pimpinan')
-            ->assertSee('Pengadaan tunggu keputusan');
+            ->assertSee('Pembelian tunggu keputusan');
 
         $this->actingAs($this->users['leader'])
             ->get(route('dashboard'))

@@ -9,7 +9,6 @@
     $timeline = App\Support\OrderTimeline::forProduction($need, $slot);
     $receivedTotal = (int) $need->workOrders->sum('received');
     $works = $need->workOrders;
-    $revisions = $order ? $order->revisions->reject(fn ($r) => ($r->proposal['jenis'] ?? null) === 'pengiriman') : collect();
     $orderReady = ! $order || $order->status === 'confirmed';
 @endphp
 
@@ -28,9 +27,9 @@
                     {{ $isCustom ? 'Custom' : 'Restock' }}
                 @endif
             </p>
-            @if(! $orderReady)
+            @if($order?->status === 'draft')
                 <p class="order-hero-alert is-warning">
-                    {{ $order?->status === 'revision' ? 'Menunggu tinjauan revisi sebelum penjadwalan dilanjutkan.' : 'Pesanan belum siap direncanakan Produksi (menunggu penyelesaian tahap Penjualan).' }}
+                    Menunggu Penjualan menyelesaikan kesepakatan dan pembayaran.
                 </p>
             @endif
         </div>
@@ -151,30 +150,6 @@
 
         {{-- TAB 3: AKTIVITAS PRODUKSI --}}
         <div class="order-tab-pane" data-work-group="aktivitas" hidden>
-            @if($revisions->isNotEmpty())
-                <div class="order-tab-section-head">
-                    <h3>Peninjauan perubahan Custom</h3>
-                </div>
-                @foreach($revisions as $revision)
-                    <div class="inline-note" style="margin-bottom:14px">
-                        <strong>Permintaan #{{ $revision->id }} · {{ ['pending' => 'Menunggu penilaian Produksi', 'accepted' => 'Diterima', 'rejected' => 'Ditolak'][$revision->status] }}</strong>
-                        <p>{{ $revision->reason }}</p>
-                        <p>Usulan: {{ $revision->proposal['quantity'] }} pcs · target {{ $revision->proposal['due_date'] }}.</p>
-                        @if($revision->decision_reason)<p>Keputusan: {{ $revision->decision_reason }}</p>@endif
-                        @if($revision->status === 'pending')
-                            <form method="post" class="section-gap" action="{{ route('revisions.decide', $revision) }}" data-confirm="Simpan keputusan revisi ini?">
-                                <x-token/>
-                                <x-field label="Penilaian dampak dan alasan keputusan" name="reason" type="textarea" :required="true"/>
-                                <div class="heading-actions">
-                                    <button class="btn btn-primary btn-sm" name="decision" value="accept">Terima, minta kesepakatan baru</button>
-                                    <button class="btn btn-outline btn-sm" name="decision" value="reject">Lanjutkan versi lama</button>
-                                </div>
-                            </form>
-                        @endif
-                    </div>
-                @endforeach
-            @endif
-
             <div class="order-tab-section-head">
                 <h3>Jejak pekerjaan Produksi</h3>
             </div>

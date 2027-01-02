@@ -276,13 +276,18 @@ class Order extends Record
     }
 
     /**
-     * Revisi ditutup begitu pesanan berjalan sudah lunas atau barangnya mulai keluar.
-     * Draf tetap dapat direvisi karena belum disahkan.
+     * Draf selalu dapat direvisi. Setelah disahkan, revisi ditutup begitu pesanan lunas,
+     * SPK terbit, atau barangnya mulai keluar.
      */
     public function getCanReviseAttribute(): bool
     {
         return $this->status === 'draft'
-            || ($this->status === 'confirmed' && $this->outstanding > 0 && $this->shipments->isEmpty());
+            || ($this->status === 'confirmed' && $this->outstanding > 0 && ! $this->has_work_order && $this->shipments->isEmpty());
+    }
+
+    public function getHasWorkOrderAttribute(): bool
+    {
+        return $this->lines->contains(fn ($line) => (bool) $line->productionRequest?->workOrders->isNotEmpty());
     }
 
     public function getAvailableToShipAttribute(): int
@@ -302,9 +307,6 @@ class Order extends Record
         }
         if ($this->status === 'completed') {
             return 'Selesai';
-        }
-        if ($this->status === 'revision') {
-            return 'Revisi ditinjau';
         }
         if ($this->status === 'draft') {
             if ($this->type === 'custom' && ! $this->current_agreement) {

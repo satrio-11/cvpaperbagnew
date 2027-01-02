@@ -241,7 +241,9 @@ class CollectiveMaterialDeliveryTest extends TestCase
 
         // After dispatch: Operator sees "Terima bahan" on Pekerjaan saya & /serah-terima-bahan; Kepala Produksi sees only "Lihat detail"
         $this->actingAs($this->users['production'])->get(route('transfers.index'))->assertOk()->assertSee('Lihat detail')->assertDontSee('Terima bahan');
-        $this->actingAs($this->users['production'])->get(route('transfers.index', ['tab' => 'stb']))->assertOk()->assertSee('Lihat detail')->assertDontSee('Periksa')->assertDontSee('Terima bahan');
+        // Surat bahan dari jadwal tidak diulang di daftar; nomornya dibuka lewat detail kiriman.
+        $this->actingAs($this->users['production'])->get(route('transfers.index'))->assertOk()->assertDontSee($stb->number)->assertDontSee('Surat bahan');
+        $this->actingAs($this->users['production'])->get(route('transfers.delivery', $delivery))->assertOk()->assertSee($stb->number);
         $this->actingAs($this->users['operator'])->get(route('production.index'))->assertOk()->assertSee('Terima bahan');
         $this->actingAs($this->users['operator'])->get(route('transfers.index'))->assertOk()->assertSee('Terima bahan');
 
