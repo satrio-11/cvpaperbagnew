@@ -282,7 +282,7 @@ Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBA
 
 ## Checklist Sinkronisasi DFD & ERD Draw.io Kelompok
 
-Gunakan daftar ini untuk menyelaraskan diagram Draw.io (`docs/ISCP_PERT12_FINAL_2026-12-22.drawio`) dengan implementasi finalisasi sistem aktual (44 tabel bisnis):
+Gunakan daftar ini untuk menyelaraskan diagram Draw.io (`docs/diagram/ISCP-Kelompok.drawio`) dengan implementasi finalisasi sistem aktual (44 tabel bisnis):
 
 1. **Entitas/Tabel Baru pada ERD:**
    - **SRB (Pengembalian Sisa Bahan Dua Pihak):** Tambahkan `material_returns` (FK `work_order_id`, `created_by`, `cancelled_by`, `ttd_pengirim_path`), `material_return_lines` (FK `material_return_id`, `material_requirement_id`, kolom `quantity`, `received`), dan `material_return_receipts` (FK `material_return_line_id`, `received_by`, kolom `quantity`, `ttd_penerima_path`, `bukti_terima_path`). Relasi: `work_orders ||--o{ material_returns`, `material_returns ||--o{ material_return_lines`, `material_return_lines ||--o{ material_return_receipts`.

@@ -26,6 +26,8 @@ Dokumentasi:
 - Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
 - SRS, kebutuhan fungsional dan nonfungsional · [Word](docs/SRS-CV-Paperbag-Abadi.docx)
 - SKPL, DFD, ERD, kamus data, dan model antarmuka · [Word](docs/SKPL-CV-Paperbag-Abadi.docx)
+- Laporan ISCP Modul Penjualan, Satrio Lintang Permono · [Word](docs/LAPORAN-ISCP-Satrio-Penjualan.docx) · [Diagram](docs/diagram/ISCP-Penjualan-Satrio.drawio)
+- [Diagram kelompok](docs/diagram/ISCP-Kelompok.drawio) · [Pembagian tugas laporan ISCP](docs/PEMBAGIAN-TUGAS-LAPORAN-ISCP.md)
 - [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md) · [Alur penyerahan final](docs/ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](docs/QC-TIGA-TITIK.md)
 - [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
 - [Pemetaan Tabel Database, Penelusuran Gudang & Kamus Data SKPL](docs/KAMUS-DATA-DAN-PEMETAAN-TABEL.md)

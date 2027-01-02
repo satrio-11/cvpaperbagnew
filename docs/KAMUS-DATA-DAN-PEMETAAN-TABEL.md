@@ -2,7 +2,7 @@
 
 Pembaruan 1 Januari 2027 · Branch `satrio` · Skema aktual MySQL (`cvpaperbagnew`) dan SQLite demo (`database/demo.sqlite`).
 
-Dokumen ini menyelaraskan seluruh nama fisik tabel bisnis pada phpMyAdmin dengan entitas bisnis pada **ERD final** (`ISCP_ERD_Garis_Hitam(1).drawio`: halaman *ERD Terintegrasi*, *ERD Penjualan*, *ERD Gudang*, dan *ERD Produksi*) tanpa mengubah tata letak ERD final yang telah disetujui dan tanpa menghapus data transaksi yang sudah ada.
+Dokumen ini menyelaraskan seluruh nama fisik tabel bisnis pada phpMyAdmin dengan entitas bisnis pada **ERD final** (`docs/diagram/ISCP-Kelompok.drawio`: halaman *ERD Terintegrasi*, *ERD Penjualan*, *ERD Gudang*, dan *ERD Produksi*) tanpa mengubah tata letak ERD final yang telah disetujui dan tanpa menghapus data transaksi yang sudah ada.
 
 ## 1. Penelusuran Fungsi Tabel Baru dan Perbedaan Entitas Gudang
 
