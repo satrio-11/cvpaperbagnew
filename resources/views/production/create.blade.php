@@ -265,6 +265,7 @@
                         <tbody>
                             <tr data-empty-materials @if(count($initialMaterials) > 0) hidden @endif>
                                 <td colspan="6" class="subtext">
+                                    <strong class="text-red" role="alert" data-empty-warning hidden>SPK belum bisa diterbitkan. Tambahkan bahan terlebih dahulu.<br></strong>
                                     @if($applicableBomLines->isNotEmpty())
                                         Belum ada bahan dipilih. Klik <strong>Rekomendasi bahan</strong> atau <strong>Tambah bahan</strong>.
                                     @else

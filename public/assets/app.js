@@ -860,6 +860,8 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         event.stopImmediatePropagation();
         const empty = workPlan.querySelector('[data-empty-materials]');
+        const warning = empty?.querySelector('[data-empty-warning]');
+        if (warning) warning.hidden = false;
         empty?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         (workPlan.querySelector('[data-use-recommendation]') || workPlan.querySelector('[data-add-line]'))?.focus();
       }

@@ -151,6 +151,13 @@ class ReadyStockFinalizationTest extends TestCase
         $this->assertEquals(150000, $order->total);
         $this->assertSame(60, (int) $order->lines()->sole()->quantity);
         $this->assertSame(1, $order->revisions()->count());
+
+        // Halaman detail tetap terbuka dan menampilkan riwayat revisi Ready Stock.
+        $this->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Riwayat revisi pesanan')
+            ->assertSee('Pelanggan mengurangi jumlah dan mengambil sendiri.')
+            ->assertDontSee('Peninjauan perubahan Custom');
     }
 
     public function test_head_of_warehouse_cannot_ship_while_clerk_can_with_sample_proof(): void
