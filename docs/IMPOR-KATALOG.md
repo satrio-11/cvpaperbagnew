@@ -31,7 +31,7 @@ Contoh terverifikasi di halaman detail: [Tb 1 Batik](https://taskainmurah.com/pr
 | `source_url`, `source_product_id` | Identitas eksternal untuk staging dan import idempotent. | URL/ID sumber bukan SKU internal perusahaan. Simpan mapping ke item, jangan menimpa ID lama. |
 | `name` | Nama asli sebagai rujukan master. | Nama sama bukan bukti varian sama. Jangan menggabungkan otomatis hanya berdasarkan huruf kecil. |
 | `category_slugs` | Kategori publik, boleh lebih dari satu. | Custom dan Ready Stock bisa melekat pada produk yang sama; jenis transaksi tetap dipilih sesuai order. Kategori publik bukan aturan jenis bahan baku internal. |
-| `listed_price_idr` | Harga referensi rupiah. | Nilai kosong tetap null; tidak ditafsirkan gratis. Asisten mencatat harga resmi sesuai otorisasi perusahaan. Snapshot harga transaksi lama tidak berubah. |
+| `listed_price_idr` | Harga referensi rupiah. | Nilai kosong tetap null; tidak ditafsirkan gratis. Asisten mengajukan harga resmi dan Pimpinan menyetujuinya. Snapshot harga transaksi lama tidak berubah. |
 | `image_url`, `image_kind` | Rujukan gambar dan klasifikasi foto kandidat/placeholder. | Tidak ada hotlink runtime. Tipe/ukuran 51 file sudah diperiksa saat pengambilan; kesesuaian varian dan hak pakai tetap mengikuti sumber/perusahaan. |
 | `public_availability_label` | Label situs yang terdokumentasi. | `instock` bukan angka stok, bukan hasil opname dan bukan izin langsung menjual. |
 | `warehouse_quantity` | Seluruhnya null sampai hasil fisik tersedia. | Bila schema memakai angka nol default, tambahkan status belum diverifikasi sehingga nol teknis tidak diklaim saldo fisik. |

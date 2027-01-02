@@ -15,7 +15,7 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | S-03 | Penjualan | Referensi desain awal (opsional, multi-file JPG/PNG/PDF + catatan desain, serta contoh sintetis pada mode demo) disimpan terpisah dari desain final melalui `audit_events` dan storage privat (`order.design`). Kesepakatan versi menyimpan bukti lengkap, acuan desain final, kanal, pihak, waktu dan pencatat. |
 | S-04 | Penjualan | Form pembayaran disederhanakan: nominal otomatis (Ready Stock: sisa tagihan; Custom: minimum DP lalu sisa tagihan), metode (`Transfer bank` / `Tunai`), bukti pembayaran wajib (JPG/PNG/PDF maks. 5 MB, atau `Gunakan contoh bukti` khusus mode demo/testing), dan catatan opsional. Nomor referensi dibuat otomatis (`TRF-`/`KAS-`/`RFD-`) dengan tetap menyimpan histori referensi lama. Nominal melebihi sisa tagihan ditolak. Refund dibatasi saldo penerimaan bersih. |
 | S-05 | Penjualan | Ready Stock disahkan otomatis setelah subtotal produk dan ongkir lunas serta stok mencukupi. Sistem memeriksa stok, mereservasi sekali, dan mengirim notifikasi `ready_confirmed` kepada Petugas Gudang & Kepala Gudang. |
-| S-06 | Penjualan | Custom disahkan otomatis setelah kesepakatan aktif dan DP minimum dari subtotal produk terpenuhi (atau melalui konfirmasi manual). Ongkir dibayar saat pelunasan. Kebutuhan produksi dibuat per detail dan notifikasi `custom_confirmed` dikirim ke Kepala Produksi. |
+| S-06 | Penjualan | Custom disahkan otomatis setelah kesepakatan aktif dan DP minimum dari total tagihan termasuk ongkir terpenuhi (atau melalui konfirmasi manual). Kebutuhan produksi dibuat per detail dan notifikasi `custom_confirmed` dikirim ke Kepala Produksi. |
 | S-07 | Penjualan | Revisi draf Custom mempertahankan bukti versi lama dan meminta kesepakatan ulang. Snapshot harga tidak mengikuti perubahan master. |
 | S-08 | Penjualan | Pesanan Custom dapat direvisi sampai SPK terbit selama belum lunas. Revisi langsung menjadi versi baru, jadwal lama dibatalkan, dan pelanggan menyepakati ulang. Pembayaran dipertahankan. |
 | S-09 | Penjualan | Jumlah draf Ready Stock dapat diubah atau dicatat menunggu restock; uang nyata tetap terlihat dan kelebihan dapat di-refund. |
@@ -46,17 +46,17 @@ Dokumen ini menggambarkan aplikasi aktual. File draw.io/SRS lama tidak tersedia;
 | B-03 | Laporan | Periode dan dasar hitung eksplisit; layar/CSV/cetak menggunakan dataset yang sama. Draf/batal bukan penjualan sah. |
 | B-04 | Integritas | Nomor unik, idempotensi, transaksi database, saldo nonnegatif dan jejak pengguna/waktu. |
 | B-05 | Admin Sistem | Mengelola pengguna, identitas perusahaan, dan data produk standar. |
-| B-06 | Asisten Pimpinan | Mencatat ketetapan harga, pembayaran, dan pengiriman beserta perubahan, waktu efektif, alasan dan pencatat. |
+| B-06 | Asisten Pimpinan dan Pimpinan | Asisten mengajukan harga dan Pimpinan memutuskannya. Asisten menetapkan kebijakan pembayaran dan pengiriman. Perubahan, waktu berlaku, alasan, dan pelaku tersimpan. |
 
 ## Hak akses
 
-`Access.php` menetapkan izin modul dan AppServiceProvider memeriksa akses per dokumen. Menu, dashboard, pencarian, URL langsung, dan unduhan mengikuti izin tersebut. Penjualan melihat stok melalui katalog dan progres produksi melalui pesanan asal. Kepala Produksi melihat pesanan Custom yang terkait pekerjaan. Gudang membuka dokumen terkait melalui pekerjaan pemenuhan dan hanya melihat data serah terima, kuantitas, dan kelayakan pengeluaran. Petugas Gudang melihat PO yang sudah dikirim tanpa harga pembelian. Operator mengakses SPK dan desain yang ditugaskan. Staf QC mengakses SPK, spesifikasi, dan hasil inspeksi. Pimpinan membaca laporan dan ringkasan. Admin Penjualan mengonfirmasi dana masuk dan refund. Asisten membaca riwayat pembayaran, mengelola harga, serta mengambil keputusan pengadaan.
+`Access.php` menetapkan izin modul dan AppServiceProvider memeriksa akses per dokumen. Menu, dashboard, pencarian, URL langsung, dan unduhan mengikuti izin tersebut. Penjualan melihat stok melalui katalog dan progres produksi melalui pesanan asal. Kepala Produksi melihat pesanan Custom yang terkait pekerjaan. Gudang membuka dokumen terkait melalui pekerjaan pemenuhan dan hanya melihat data serah terima, kuantitas, dan kelayakan pengeluaran. Petugas Gudang melihat PO yang sudah dikirim tanpa harga pembelian. Operator mengakses SPK dan desain yang ditugaskan. Staf QC mengakses SPK, spesifikasi, dan hasil inspeksi. Pimpinan membaca laporan dan ringkasan serta memutus pengajuan harga. Admin Penjualan mengonfirmasi dana masuk dan refund. Asisten membaca riwayat pembayaran, mengajukan harga, menetapkan kebijakan, serta mengambil keputusan pengadaan.
 
 | Peran | Tindakan |
 |---|---|
 | Admin Penjualan | Pelanggan, pesanan, kesepakatan, pembayaran dan refund, konfirmasi penerimaan barang pelanggan, pembatalan, penawaran/nota. |
-| Pimpinan | Dashboard baca, laporan tiga modul, pembayaran/piutang dan pengadaan. |
-| Asisten Pimpinan | Laporan tiga modul, pemantauan pembayaran, pencatatan harga dan kebijakan, persetujuan pengadaan, serta pengiriman PO. |
+| Pimpinan | Dashboard baca, laporan tiga modul, pembayaran/piutang dan pengadaan, serta keputusan pengajuan harga. |
+| Asisten Pimpinan | Laporan tiga modul, pemantauan pembayaran, pengajuan harga, penetapan kebijakan, persetujuan pengadaan, serta pengiriman PO. |
 | Admin Sistem | Pengguna, identitas perusahaan dan data produk standar. |
 | Kepala Produksi | BOM, SPK, keputusan rusak, penutupan SPK. |
 | Operator | Tahap/pengajuan QC/rework SPK sendiri, hambatan, realisasi bahan. |
@@ -117,13 +117,13 @@ Detail versi lama disimpan dengan active=false, tetap dirujuk SPK/penyerahan lam
 
 ## Diagram Konteks: delapan entitas
 
-Satu proses **0 Sistem ISCP CV Paperbag Abadi** dengan delapan entitas eksternal berikut. Admin Penjualan, Asisten Pimpinan, dan Admin Sistem dimodelkan sebagai akun internal. Pimpinan memasukkan parameter laporan dan dapat memberi ketetapan di luar aplikasi kepada Asisten. Gambar formal hitam-putih: entitas kotak, proses lingkaran/rounded, panah data berlabel.
+Satu proses **0 Sistem ISCP CV Paperbag Abadi** dengan delapan entitas eksternal berikut. Admin Penjualan, Asisten Pimpinan, dan Admin Sistem dimodelkan sebagai akun internal. Pimpinan memasukkan parameter laporan dan keputusan atas pengajuan harga. Gambar formal hitam-putih: entitas kotak, proses lingkaran/rounded, panah data berlabel.
 
 | Entitas | Entitas → Sistem | Sistem → Entitas |
 |---|---|---|
 | Pelanggan | Identitas/spesifikasi; desain/kesepakatan; informasi pembayaran; alamat/konfirmasi penerimaan | Penawaran/nota; informasi pembayaran; status pesanan/penyerahan |
 | Supplier | Informasi bahan/harga; dokumen pengiriman; data datang; tanggapan retur | PO; konfirmasi penerimaan/informasi retur |
-| Pimpinan | Parameter periode dan filter | Ringkasan, laporan tiga modul, pembayaran/piutang dan pengadaan |
+| Pimpinan | Parameter periode dan filter, keputusan pengajuan harga | Ringkasan, laporan tiga modul, pembayaran/piutang dan pengadaan, pengajuan harga |
 | Kepala Produksi | Rencana/SPK; BOM/standar QC; keputusan rusak; penutupan SPK | Kebutuhan Custom/Restock; kesiapan bahan; progres/QC; selisih hasil/bahan |
 | Operator Produksi | Data pelaksanaan/hambatan; pengajuan QC/rework; realisasi bahan | Tugas/desain; informasi bahan; hasil QC/instruksi perbaikan |
 | Staf QC | Hasil pemeriksaan; cacat/sebab; usulan rusak | Antrean; spesifikasi/standar; riwayat QC/rework |
@@ -157,13 +157,13 @@ Store adalah pengelompokan logis, bukan database berbeda. Items pada D1/D4 adala
 | 3.0 → 2.0 | Kebutuhan bahan dan informasi hasil lolos final |
 | 2.0 → 3.0 | Data penyerahan/kembali bahan, penerimaan hasil, kebutuhan Restock |
 
-Balancing eksternal: Pelanggan berhubungan 1.0; Supplier dan kedua peran Gudang berhubungan 2.0; tiga peran Produksi/QC berhubungan 3.0. Admin Penjualan mengonfirmasi pembayaran pada proses 1.0. Asisten mencatat harga dan kebijakan di proses 1.0 serta keputusan pengadaan di proses 2.0. Pimpinan menerima laporan dari semua proses. Tidak ada entitas langsung ke store atau store langsung ke store.
+Balancing eksternal: Pelanggan berhubungan 1.0; Supplier dan kedua peran Gudang berhubungan 2.0; tiga peran Produksi/QC berhubungan 3.0. Admin Penjualan mengonfirmasi pembayaran pada proses 1.0. Asisten mengajukan harga dan menetapkan kebijakan di proses 1.0 serta keputusan pengadaan di proses 2.0. Pimpinan memutus pengajuan harga di proses 1.0 dan menerima laporan dari semua proses. Tidak ada entitas langsung ke store atau store langsung ke store.
 
 ## DFD Level 2
 
 | Proses | Input / sumber | Store | Keluaran / tujuan |
 |---|---|---|---|
-| 1.1 Kelola pelanggan, katalog/harga | Identitas pelanggan, produk dan foto aktif, ketetapan harga Asisten, saldo stok | D1, baca D4 | Data pelanggan dan katalog/harga ke 1.2. Katalog PDF ke Penjualan untuk dibagikan kepada Pelanggan. |
+| 1.1 Kelola pelanggan, katalog/harga | Identitas pelanggan, produk dan foto aktif, harga yang disetujui Pimpinan, saldo stok | D1, baca D4 | Data pelanggan dan katalog/harga ke 1.2. Katalog PDF ke Penjualan untuk dibagikan kepada Pelanggan. |
 | 1.2 Catat pesanan/penawaran | Pesanan, spesifikasi/desain, katalog | D1,D2 | Draf/penawaran ke Pelanggan, revisi versi ke 1.3 |
 | 1.3 Kesepakatan, pembayaran/pengesahan | Kesepakatan, bukti pelanggan, penerimaan/refund yang dikonfirmasi Penjualan, kebijakan pembayaran | D2,D3,D4 | Saldo pembayaran bersih. Custom sah ke 3.1. Alokasi dan kelayakan pemenuhan ke 2.5. |
 | 1.4 Pemenuhan/laporan Penjualan | Progres 3.0, penyerahan 2.0, periode | D2,D3,D8 | Status/nota ke Pelanggan; laporan ke Pimpinan dan Asisten Pimpinan |
@@ -208,7 +208,7 @@ Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan si
 | KF-16 | Menyatu dengan PO | Menghasilkan PO dari data permintaan, mencatat pengiriman ke supplier serta menyediakan catatan komunikasi opsional. |
 | KF-17 | Penerimaan, inspeksi dan retur supplier | Nomor internal otomatis, dokumen supplier opsional, alasan wajib bila ditolak. Jumlah lolos mengurangi sisa PO dan menambah stok, termasuk saat penggantian pada PO yang sama. |
 | KF-18 | Persediaan dan pengisian stok | Kepala Gudang menetapkan minimum dan target. Sistem menandai bahan/produk habis atau rendah, menyarankan pembelian bahan dan restock produk, serta mendukung kartu stok dan opname. |
-| KF-19 | Harga, pembayaran, dan pengiriman | Asisten mengatur layanan, minimum antar, gratis ongkir, dan pembayaran langsung ke ekspedisi selain harga dan kebijakan DP. Ketentuan pengiriman disalin ke pesanan saat disepakati. |
+| KF-19 | Harga, pembayaran, dan pengiriman | Asisten mengatur layanan, minimum antar, gratis ongkir, dan pembayaran langsung ke ekspedisi selain kebijakan DP. Harga diajukan Asisten dan diputus Pimpinan. Ketentuan pengiriman disalin ke pesanan saat disepakati. |
 | KF-20 | Diperluas untuk pengawasan | Menyediakan laporan berfilter, cetak dan CSV untuk Pimpinan dengan izin baca. |
 | KF-21 | Dipertahankan | Memvalidasi kuantitas dan izin, mencatat jejak perubahan dan mencegah pengiriman ulang. |
 
@@ -216,7 +216,8 @@ Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan si
 |---|---|
 | Catat dan konfirmasi pembayaran/refund, kesepakatan, serta pengesahan | Admin Penjualan |
 | Konfirmasi penerimaan barang pelanggan per surat jalan | Admin Penjualan |
-| Catat harga atau kebijakan pembayaran | Asisten Pimpinan |
+| Ajukan harga atau tetapkan kebijakan pembayaran | Asisten Pimpinan |
+| Setujui atau tolak pengajuan harga | Pimpinan |
 | Ajukan barang, restock atau opname | Kepala Gudang |
 | Putuskan permintaan dan konfirmasi PO ke supplier | Asisten Pimpinan |
 | Rencanakan dan tutup SPK, putuskan rusak permanen | Kepala Produksi |
@@ -225,7 +226,7 @@ Matriks ini merangkum kemampuan yang dicakup KF-01 sampai KF-21 pada [laporan si
 | Konfirmasi pergerakan fisik | Petugas Gudang dan Kepala Gudang |
 | Kelola akun dan identitas perusahaan | Admin Sistem |
 
-Pimpinan mempunyai akses dashboard, laporan dan pengelolaan sesi. Asisten memantau riwayat pembayaran. Gate yang sama diperiksa pada formulir, URL langsung, tindakan penyimpanan dan unduhan.
+Pimpinan mempunyai akses dashboard, laporan, keputusan harga, dan pengelolaan sesi. Asisten memantau riwayat pembayaran. Gate yang sama diperiksa pada formulir, URL langsung, tindakan penyimpanan dan unduhan.
 
 ## ERD terintegrasi
 
@@ -256,7 +257,7 @@ erDiagram
     riwayat_harga |o--o{ riwayat_harga : ditindaklanjuti
 ```
 
-Riwayat harga (`riwayat_harga`) menyimpan ketetapan baru dan usulan lama dalam tabel yang sama. `source_proposal_id` dapat menghubungkan ketetapan dengan usulan lama. `pesanan.official_unit_price` menyimpan tarif acuan Custom untuk penawaran baru. `pembayaran.decision_note` menyimpan catatan verifikasi Asisten. Diagram detail (`ERD-detail.mmd`) menampilkan kolom dan relasi fisik per tabel.
+Riwayat harga (`riwayat_harga`) menyimpan pengajuan harga beserta keputusan Pimpinan dan riwayat lama dalam tabel yang sama. `source_proposal_id` dapat menghubungkan pengajuan dengan usulan lama. `pesanan.official_unit_price` menyimpan tarif acuan Custom untuk penawaran baru. `pembayaran.decision_note` menyimpan catatan verifikasi pembayaran. Diagram detail (`ERD-detail.mmd`) menampilkan kolom dan relasi fisik per tabel.
 
 ## Pembaruan implementasi tim — 26 Desember 2026
 

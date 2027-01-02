@@ -45,7 +45,7 @@ Kata sandi semua akun: **`PaperbagDemo!2026`**. Ini khusus simulasi lokal, bukan
 
 Kotak **Akses cepat peran** pada login hanya mengisi email dan kata sandi di lingkungan lokal dengan DEMO_MODE aktif. Pengguna tetap menekan **Masuk ke aplikasi**. Gunakan profil browser berbeda atau perangkat berbeda agar tiap peran memiliki sesi sendiri.
 
-Pimpinan dan Asisten Pimpinan membuka dashboard dan laporan Penjualan, Produksi, serta Gudang. Asisten mencatat harga dan kebijakan, membaca riwayat pembayaran, menyetujui permintaan Gudang dan mencatat pengiriman PO. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola akun dan identitas.
+Pimpinan dan Asisten Pimpinan membuka dashboard dan laporan Penjualan, Produksi, serta Gudang. Asisten mengajukan harga, menetapkan kebijakan, membaca riwayat pembayaran, menyetujui permintaan Gudang dan mencatat pengiriman PO. Pimpinan menyetujui atau menolak pengajuan harga. Admin Sistem mengelola akun dan identitas.
 
 Jika database demo lama sudah ada dan memakai MySQL, jalankan `php artisan db:seed --class=AccessDemoSeeder --force` dengan `.env` yang mengarah ke database demo tersebut. Perintah ini menambah akun Asisten Pimpinan dan Admin Sistem bila emailnya belum terdaftar.
 
@@ -109,7 +109,7 @@ Pada SPK, Kepala Produksi dapat melihat kekurangan dan jumlah pasokan yang masih
 
 ## Demo pengiriman dan ongkos kirim
 
-1. Masuk sebagai Asisten Pimpinan dan buka **Pengaturan harga → Kebijakan pengiriman**. Tentukan layanan aktif, biaya minimum antar, ambang gratis ongkir, dan pilihan bayar langsung ke ekspedisi. Isikan alasan sebelum menyimpan.
+1. Masuk sebagai Asisten Pimpinan dan buka **Pengajuan harga → Kebijakan pengiriman**. Tentukan layanan aktif, biaya minimum antar, ambang gratis ongkir, dan pilihan bayar langsung ke ekspedisi. Isikan alasan sebelum menyimpan.
 2. Sebagai Penjualan, buat Ready Stock 100 pcs × Rp2.500, pilih antar perusahaan, periksa alamat, dan isi ongkir Rp20.000 sesuai kebijakan uji. Setelah Rp270.000 benar-benar diterima, gunakan **Catat pembayaran & sahkan**.
 3. Untuk Custom 500 pcs × Rp4.000 dengan ongkir Rp50.000 dan DP 50% dari total tagihan Rp2.050.000, catat Rp1.025.000 setelah dana diterima. Pesanan dapat disahkan saat desain sudah disepakati. Pelunasan sebelum pengiriman adalah Rp1.025.000.
 4. Gudang membuka **Barang keluar**, mengisi jumlah fisik, dan mencetak surat jalan sebelum mengonfirmasi pengeluaran. Pesanan baru memakai dua metode, yaitu ambil sendiri dan diantar perusahaan; ekspedisi hanya tersisa pada arsip transaksi lama. Setelah pelanggan menerima, Admin Penjualan memilih **Konfirmasi penerimaan** pada surat jalan bersangkutan dan mengunggah bukti akhir.
@@ -158,6 +158,6 @@ Ikuti [alur penyerahan final](ALUR-PENYERAHAN-FINAL.md). Untuk antar perusahaan,
 
 Gunakan `.env.example`, `DEMO_MODE=false`, dan database operasional yang terpisah. Jalankan `php artisan migrate`, lalu `php artisan app:create-admin admin@perusahaan --name="Nama Admin Sistem"`. Masukkan kata sandi saat diminta di terminal. Pada instalasi lama yang sudah punya akun Pimpinan, buat Admin Sistem dengan perintah yang sama.
 
-Admin Sistem mengisi identitas dan akun/peran. Asisten memasukkan harga awal produk, mencatat perubahan harga, dan menetapkan kebijakan pembayaran berdasarkan ketetapan perusahaan. Gudang mengisi supplier, bahan, dan saldo awal. Penjualan mengisi pelanggan. Kepala Produksi mengisi BOM produk melalui katalog. Jalankan DemoSeeder hanya pada database demo. Simpan kredensial, .env, database, dan lampiran privat di lingkungan masing-masing.
+Admin Sistem mengisi identitas dan akun/peran. Asisten mengajukan harga awal dan perubahan harga untuk disetujui Pimpinan, serta menetapkan kebijakan pembayaran berdasarkan ketetapan perusahaan. Gudang mengisi supplier, bahan, dan saldo awal. Penjualan mengisi pelanggan. Kepala Produksi mengisi BOM produk melalui katalog. Jalankan DemoSeeder hanya pada database demo. Simpan kredensial, .env, database, dan lampiran privat di lingkungan masing-masing.
 
 Pembaruan pembayaran 20 Desember memakai skema lama. Untuk instalasi yang sudah berada pada skema finalisasi, cadangkan database dan lampiran, perbarui kode server, lalu uji akun Penjualan, Asisten dan Pimpinan. Riwayat dan bukti sementara memakai status yang tersimpan. Jika perlu mengembalikan versi aplikasi, pulihkan kode rilis sebelumnya tanpa menimpa database transaksi. Uji pemulihan data pada salinan terpisah jika diperlukan.

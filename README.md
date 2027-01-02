@@ -16,14 +16,16 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 - Pesanan baru mendukung ambil sendiri dan antar perusahaan. Untuk antar perusahaan, Gudang mencatat nama kurir dan stok berkurang saat barang keluar. Petugas Gudang dan kurir menandatangani surat jalan saat barang keluar, lalu pelanggan menandatanganinya saat barang sampai. Kurir menyerahkan surat jalan melalui WhatsApp atau langsung kepada Admin Penjualan. Admin Penjualan memeriksa ketiga tanda tangan dan mengunggah dokumen untuk setiap surat jalan. Pesanan selesai setelah seluruh barang diterima dan pembayaran lunas.
 - Produksi memakai standar bahan per unit sebagai acuan SPK, mencatat bahan tambahan dan realisasi, serta menangani rework dan pengganti pada SPK yang sama.
 - Gudang mengelola batas stok, rekomendasi pembelian bahan dari kebutuhan SPK dan sisa PO, restock produk standar, penerimaan parsial, retur, kartu stok, serta transaksi fisik.
-- Nomor penerimaan supplier dibuat otomatis. Surat jalan dan bukti opsional, alasan penolakan wajib jika ada bahan gagal. Penggantian tetap mengikuti PO asal.
-- Asisten Pimpinan mencatat ketetapan harga dan kebijakan, menyetujui pengadaan satu tahap, serta memantau pembayaran. Pimpinan memakai dashboard dan laporan baca. Admin Sistem mengelola pengguna dan identitas.
+- Nomor penerimaan supplier dibuat otomatis. Bukti dari supplier wajib dilampirkan, nomor surat jalannya opsional, dan alasan penolakan wajib jika ada bahan gagal. Penggantian tetap mengikuti PO asal.
+- Asisten Pimpinan mengajukan harga, menetapkan kebijakan, menyetujui pengadaan satu tahap, serta memantau pembayaran. Pimpinan membaca dashboard dan laporan serta memutus pengajuan harga. Admin Sistem mengelola pengguna dan identitas.
 - Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
 
 Dokumentasi:
 
 - [Panduan pengujian manual](docs/pengujian/README.md) · [Matriks manual](docs/pengujian/MATRIKS-MANUAL.md) · [Hasil pengujian](docs/HASIL-PENGUJIAN.md)
 - Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
+- SRS, kebutuhan fungsional dan nonfungsional · [Word](docs/SRS-CV-Paperbag-Abadi.docx)
+- SKPL, DFD, ERD, kamus data, dan model antarmuka · [Word](docs/SKPL-CV-Paperbag-Abadi.docx)
 - [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md) · [Alur penyerahan final](docs/ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](docs/QC-TIGA-TITIK.md)
 - [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
 - [Pemetaan Tabel Database, Penelusuran Gudang & Kamus Data SKPL](docs/KAMUS-DATA-DAN-PEMETAAN-TABEL.md)

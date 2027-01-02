@@ -9,7 +9,7 @@ ISCP menghubungkan Penjualan, Produksi dan QC, serta Gudang. Ketiga modul menggu
 
 Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta. Instalasi Laragon memakai MySQL `cvpaperbagnew` melalui aplikasi di `http://127.0.0.1:8000`. SQLite tersedia sebagai database demo terpisah.
 
-Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pembelian bahan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
+Pimpinan membaca ringkasan dan laporan serta memutus pengajuan harga. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mengajukan harga, menetapkan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pembelian bahan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
 Pengujian terbaru pada 2 Januari 2027 lulus **185 tes PHPUnit (3.723 asersi)** pada SQLite dan **104 halaman Blade** tanpa error.
 
@@ -30,14 +30,14 @@ Pelanggan dan supplier dapat ditambahkan dari daftar melalui dialog. Penjualan m
 | Pengguna | Tanggung jawab dan batas akses |
 |---|---|
 | Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres dan mencatat penerimaan pelanggan pada surat jalan terkait. |
-| Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pembelian bahan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul. |
-| Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pembelian bahan. Laporan dapat dicetak atau diekspor CSV. |
+| Asisten Pimpinan | Pengajuan harga produk dan tarif Custom kepada Pimpinan, kebijakan DP, batas negosiasi, pemantauan pembayaran, persetujuan pembelian bahan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul. |
+| Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pembelian bahan. Laporan dapat dicetak atau diekspor CSV. Menyetujui atau menolak pengajuan harga. |
 | Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan rusak permanen, tindak lanjut kekurangan, penutupan SPK, serta riwayat pekerjaan semua Operator. |
 | Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework, pencatatan bahan terpakai dan rusak, pengembalian sisa bahan, serta riwayat pekerjaannya sendiri. |
 | Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen. |
 | Kepala Gudang | Master bahan dan supplier, minimum dan target stok, rekomendasi dan permintaan pembelian bahan, jadwal kirim bahan, restock, opname, penutupan sisa PO, serta pemantauan pekerjaan Petugas Gudang. Serah terima fisik dilakukan Petugas Gudang. |
 | Petugas Gudang | Barang masuk, barang keluar, retur, penerimaan supplier, penyerahan bahan, penerimaan hasil dan sisa produksi. Melihat PO yang telah dikirim dengan rincian kuantitas. |
-| Admin Sistem | Pengguna, role, identitas dan data produk standar. Harga jual dan kebijakan pembayaran dikelola Asisten Pimpinan. |
+| Admin Sistem | Pengguna, role, identitas dan data produk standar. Harga jual diajukan Asisten dan disetujui Pimpinan, sedangkan kebijakan pembayaran ditetapkan Asisten. |
 
 Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram konteks memakai delapan entitas inti. Matriks aksi dan hubungan data ada di [Rancangan Sistem](RANCANGAN-SISTEM.md).
 
@@ -53,7 +53,7 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 
 ## Pengiriman dan ongkos kirim
 
-Pesanan baru memakai dua metode, yaitu ambil sendiri dan diantar perusahaan. Ekspedisi hanya dipertahankan untuk arsip transaksi lama. Asisten Pimpinan mengatur layanan pengiriman pada **Harga dan kebijakan**. Pengaturan mencakup biaya minimum antar, ambang gratis ongkir, dan izin pembayaran langsung ke ekspedisi. Admin Penjualan memilih metode, mengonfirmasi alamat tujuan, dan menyimpan ongkir sesuai kesepakatan. Ambil sendiri menggunakan Rp0. Ongkir yang dibayar pelanggan langsung ke ekspedisi berada di luar tagihan perusahaan.
+Pesanan baru memakai dua metode, yaitu ambil sendiri dan diantar perusahaan. Ekspedisi hanya dipertahankan untuk arsip transaksi lama. Asisten Pimpinan mengatur layanan pengiriman pada menu **Pengajuan harga**. Pengaturan mencakup biaya minimum antar, ambang gratis ongkir, dan izin pembayaran langsung ke ekspedisi. Admin Penjualan memilih metode, mengonfirmasi alamat tujuan, dan menyimpan ongkir sesuai kesepakatan. Ambil sendiri menggunakan Rp0. Ongkir yang dibayar pelanggan langsung ke ekspedisi berada di luar tagihan perusahaan.
 
 | Skenario | Subtotal produk | Ongkir tagihan | Total | Pembayaran |
 |---|---:|---:|---:|---|
@@ -78,7 +78,7 @@ Gudang mencetak surat jalan per pengeluaran dan mengonfirmasi barang setelah ser
 
 **Pembelian bahan.** Kepala Gudang mengajukan pembelian dari menu **Supplier**, kartu stok, atau tombol **Beli semua** di Persediaan. Asisten mengambil keputusan dan mencatat pengiriman PO. Petugas Gudang memasukkan jumlah lolos dan ditolak, serta alasan bila ada penolakan. Nomor internal dibuat otomatis, bukti dari supplier wajib dilampirkan, sedangkan nomor supplier dan catatan tambahan opsional. Jika dari 1.198 lembar hanya 1.000 lolos, stok bertambah 1.000 dan sisa kewajiban adalah 198. Penggantian sebagian atau penuh diperiksa pada PO asal sampai sisa kewajiban terpenuhi.
 
-**Harga dan kebijakan.** Asisten mencatat ketetapan perusahaan dari luar aplikasi. Produk standar dan tarif Custom menampilkan harga acuan dan nilai baru, alasan, waktu berlaku, serta identitas pencatat. Harga dan kebijakan efektif saat disimpan dan diterapkan pada transaksi berikutnya. Riwayat ketetapan DP dan batas negosiasi menampilkan nilai lama dan baru. Produk standar yang baru dibuat tersedia untuk penjualan setelah harga resmi dicatat.
+**Harga dan kebijakan.** Asisten mengajukan harga produk standar atau tarif Custom beserta alasannya. Pimpinan menyetujui atau menolak dengan catatan. Harga acuan, nilai baru, pengaju, pemutus, dan waktunya tersimpan. Harga berlaku pada transaksi berikutnya setelah disetujui, sedangkan kebijakan DP, negosiasi, dan pengiriman berlaku saat disimpan Asisten. Riwayat ketetapan DP dan batas negosiasi menampilkan nilai lama dan baru. Produk standar yang baru dibuat tersedia untuk penjualan setelah harganya disetujui.
 
 ## Persediaan dan rekomendasi pembelian
 
@@ -118,7 +118,7 @@ Migrasi `2026_12_21_000050_add_bukti_konfirmasi_pelanggan` memperluas tabel `shi
 
 Migrasi `2026_12_21_000040_add_ongkos_dan_penerimaan_pengiriman` menambah atribut ongkir dan snapshot pada pesanan serta atribut kirim dan penerimaan pada surat jalan. Kebijakan menggunakan tabel `settings`, sedangkan histori revisi memakai `order_revisions`. Pesanan dan surat jalan lama tetap dapat dibuka dengan data tanggal, referensi, tagihan, dan pembayaran sebelumnya.
 
-Migrasi `2026_12_19_000020_add_final_workflow_audit_fields` menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan. Asisten dapat mencatat ketetapan baru yang merujuk pengajuan tertunda secara eksplisit.
+Migrasi `2026_12_19_000020_add_final_workflow_audit_fields` menambah catatan keputusan pembayaran, snapshot tarif resmi Custom dan relasi tindak lanjut riwayat harga lama. Kolom baru bersifat opsional untuk transaksi lama. Pengajuan harga lama tetap tersimpan dan dapat dirujuk oleh pengajuan baru.
 
 Status lama `approval` dan `verified` pada permintaan barang tampil bersama permintaan baru yang menunggu keputusan Asisten. PO yang sudah disetujui atau sudah dikirim mempertahankan status dan riwayatnya. Penyederhanaan pembayaran memakai skema yang sudah ada. Status pending lama menunggu tindakan Penjualan. Status sah dan ditolak, identitas pemeriksa historis, tanggal, serta lampiran dipertahankan.
 
@@ -149,7 +149,8 @@ Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat sk
 - [Hasil pengujian](HASIL-PENGUJIAN.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
 - [Panduan demo, LAN dan pemulihan](PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
 - [Rancangan, matriks peran, DFD, ERD dan peta KF](RANCANGAN-SISTEM.md) memuat perubahan desain.
-- [ERD detail](ERD-detail.mmd) dan [skema aktual](schema-aktual.json) berasal dari database SQLite yang telah dimigrasikan.
+- [ERD detail](ERD-detail.mmd) dan [skema aktual](schema-aktual.json) berasal dari database yang telah dimigrasikan.
+- [SRS](SRS-CV-Paperbag-Abadi.docx) memuat kebutuhan fungsional dan nonfungsional, sedangkan [SKPL](SKPL-CV-Paperbag-Abadi.docx) memuat DFD, ERD, kamus data, dan model antarmuka.
 
 ## Pembaruan implementasi tim — 26 Desember 2026
 
@@ -192,6 +193,7 @@ Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBA
 - **Pemantauan Kepala:** Kepala Gudang dan Kepala Produksi melihat pekerjaan bawahannya dan langkah pengiriman bahan. Serah terima tetap dicatat oleh Petugas Gudang dan Operator.
 - **Status yang jelas:** Detail pesanan dan halaman Gudang menyebut apa yang ditunggu dan siapa pelaksananya. Penjualan hanya melihat proses saat ini tanpa rincian kerja bagian lain.
 - **Riwayat:** Barang masuk punya tab Riwayat untuk pembelian, hasil produksi, sisa bahan, dan retur. Operator dan Kepala Produksi punya menu Riwayat pekerjaan.
+- **Harga:** Harga baru diajukan Asisten dan berlaku setelah disetujui Pimpinan.
 - **Revisi sederhana:** Revisi menjadi satu langkah oleh Penjualan dan ditutup setelah pesanan lunas atau SPK terbit.
 - **Jadwal diganti:** Penjualan mendapat pemberitahuan dan kartu pada detail pesanan agar pelanggan dikabari.
 - **Sisa bahan dan pembelian:** Jumlah sisa terisi otomatis, diambil Gudang sekaligus dengan bukti, dan bahan yang menipis dapat dibeli dalam satu pengajuan. Menu Pengadaan berganti nama menjadi Supplier.

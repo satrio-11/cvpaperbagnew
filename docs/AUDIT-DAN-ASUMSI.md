@@ -22,7 +22,7 @@ Perubahan utama ada di `app/Services/Sales.php`, `app/Services/Warehouse.php`, `
 
 - Sebelumnya pilihan pengiriman terbatas pada ambil atau kirim, total hanya berisi nilai produk, dan pesanan selesai saat barang terakhir keluar. Pilihan kini mencakup antar perusahaan dan ekspedisi. Pengeluaran dan penerimaan pelanggan tercatat terpisah pada setiap surat jalan.
 - Layanan antar dan ekspedisi aktif pada pengaturan awal dengan minimum Rp0. Gratis ongkir dinonaktifkan sampai ditetapkan Asisten. Saat aktif, ambang memakai subtotal produk dan berlaku pada antar/ekspedisi yang ditagih melalui perusahaan. Ekspedisi yang dibayar langsung mencatat ongkir perusahaan Rp0. Kebijakan ini menggunakan satu key JSON `settings.kebijakan_pengiriman`.
-- `orders.ongkos_kirim` menyimpan ongkir perusahaan satu kali per pesanan. `total` menyimpan subtotal produk ditambah ongkir. DP Custom memakai subtotal produk. Snapshot `ketentuan_pengiriman` dan persetujuan awal tidak mengikuti perubahan kebijakan. Revisi pengiriman memakai `order_revisions` dengan alasan dan konfirmasi kesepakatan oleh Penjualan. Revisi sebelum pengeluaran pertama tidak mengubah versi desain/SPK.
+- `orders.ongkos_kirim` menyimpan ongkir perusahaan satu kali per pesanan. `total` menyimpan subtotal produk ditambah ongkir. DP Custom dihitung dari `total`. Snapshot `ketentuan_pengiriman` dan persetujuan awal tidak mengikuti perubahan kebijakan. Revisi pengiriman memakai `order_revisions` dengan alasan dan konfirmasi kesepakatan oleh Penjualan. Revisi sebelum pengeluaran pertama tidak mengubah versi desain/SPK.
 - Pengambilan sendiri langsung mencatat penyerahan fisik. Untuk kiriman, Gudang mencatat surat jalan saat stok keluar. Pada rilis awal, Gudang juga mencatat penerimaan. Pada pembaruan penerimaan pelanggan, tindakan kedua beralih ke Admin Penjualan. Satu pesanan bisa memiliki beberapa surat jalan. Konfirmasi penerimaan memakai transaksi dan token idempotensi. Retur pelanggan untuk kiriman baru memakai surat jalan yang telah dikonfirmasi diterima.
 - Migrasi menambah atribut pada `orders` dan `shipments`, dengan satu FK pencatat penerimaan ke pengguna. Pengiriman lama tetap memakai waktu dan referensi asal. Kolom baru yang kosong pada surat jalan lama menunjukkan bahwa waktu penerimaan aktual belum tersedia dalam histori.
 
@@ -61,7 +61,7 @@ Tampilan terkait berada di `resources/views/master/{bom-index,bom,catalog,form}.
 
 Sebelumnya, satu penerimaan rutin dari Penjualan melewati Asisten dan operator kembali ke Penjualan untuk pengesahan atau kelanjutan transaksi. Sekarang satu Admin Penjualan mencatat penerimaan yang sudah diperiksa, atau mengonfirmasi bukti sementara jika diperlukan. Alur Ready Stock menyediakan tindakan **Catat & sahkan** dengan dua transaksi terpisah agar penerimaan aktual tetap tersimpan saat pengesahan terhambat stok.
 
-Asisten memantau riwayat pembayaran, menetapkan harga dan kebijakan, serta memutuskan pengadaan. Pimpinan membuka dashboard dan laporan. Pembayaran lama dipertahankan dengan identitas pemeriksa dan waktu asal. Status pending tidak diperbarui massal. Kode memakai tabel dan kolom yang sudah ada, termasuk penanda internal `verified`, `verified_by` dan `verified_at`.
+Asisten memantau riwayat pembayaran, mengajukan harga, menetapkan kebijakan, serta memutuskan pengadaan. Pimpinan membuka dashboard dan laporan serta memutus pengajuan harga. Pembayaran lama dipertahankan dengan identitas pemeriksa dan waktu asal. Status pending tidak diperbarui massal. Kode memakai tabel dan kolom yang sudah ada, termasuk penanda internal `verified`, `verified_by` dan `verified_at`.
 
 Asumsi operasionalnya, Admin Penjualan memperoleh penugasan untuk memeriksa kas atau mutasi rekening melalui akses yang sah. Refund dicatat setelah dana benar-benar keluar, dengan alasan, referensi, dan maksimum saldo bersih. Perusahaan perlu mengonfirmasi penugasan itu untuk pemakaian operasional. Nilai DP simulasi dan aturan lunas sebelum penyerahan mengikuti kebijakan yang sudah disetujui untuk demo.
 
@@ -77,11 +77,11 @@ Skema database dan ketentuan transaksi tetap mengikuti finalisasi 19 Desember. P
 
 Repo awal perubahan berada pada commit `0233fe9` dan baseline lulus 38 tes dengan 526 asersi. Harga dan pengadaan masih mengandalkan tindakan Pimpinan. Penjualan masih dapat memverifikasi pembayaran. Pengeluaran pesanan sudah dipisahkan dari penutupan SPK dan dipertahankan.
 
-Perubahan final memindahkan verifikasi, harga, dan satu persetujuan pengadaan ke Asisten Pimpinan. Akses Pimpinan dibatasi pada fungsi baca. Alur harga lama disimpan sebagai histori. Permintaan pengadaan lama yang masih menunggu tindakan masuk antrean Asisten. Status PO yang sudah disetujui atau dikirim tetap berlaku.
+Perubahan final memindahkan verifikasi, harga, dan satu persetujuan pengadaan ke Asisten Pimpinan. Pada versi sekarang harga diajukan Asisten dan diputus Pimpinan, sedangkan akses Pimpinan lainnya hanya baca. Alur harga lama disimpan sebagai histori. Permintaan pengadaan lama yang masih menunggu tindakan masuk antrean Asisten. Status PO yang sudah disetujui atau dikirim tetap berlaku.
 
 Cadangan SQL MySQL dibuat sebelum perubahan schema. Migrasi diperiksa terlebih dahulu pada hasil restore terpisah. Jumlah pesanan, pembayaran, PO, SPK, pengajuan QC, mutasi dan pengguna sama sebelum dan sesudah migrasi. Uji alokasi bersamaan lulus pada MySQL dan SQLite terisolasi.
 
-Harga efektif pada saat pencatatan. Pembayaran tunai atau transfer dapat diverifikasi berdasarkan bukti atau referensi yang dapat diperiksa. Komunikasi dengan supplier dicatat setelah berlangsung melalui kanal perusahaan. Delapan entitas eksternal dipertahankan sesuai dokumen finalisasi. Kedudukan Asisten pada diagram konteks formal menunggu konfirmasi perusahaan atau dosen.
+Harga berlaku setelah disetujui Pimpinan. Pembayaran tunai atau transfer dapat diverifikasi berdasarkan bukti atau referensi yang dapat diperiksa. Komunikasi dengan supplier dicatat setelah berlangsung melalui kanal perusahaan. Delapan entitas eksternal dipertahankan sesuai dokumen finalisasi. Kedudukan Asisten pada diagram konteks formal menunggu konfirmasi perusahaan atau dosen.
 
 ## Catatan audit 16 Desember 2026
 
