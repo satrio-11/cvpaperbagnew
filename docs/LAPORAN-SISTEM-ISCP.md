@@ -1,6 +1,6 @@
 # Laporan finalisasi ISCP CV Paperbag Abadi
 
-28 Desember 2026
+28 Desember 2026, diperbarui 2 Januari 2027
 Integrated Supply Chain Platform
 
 ## Ringkasan
@@ -9,15 +9,17 @@ ISCP menghubungkan Penjualan, Produksi dan QC, serta Gudang. Ketiga modul menggu
 
 Aplikasi menggunakan Laravel 12, Blade, aset lokal, dan zona waktu Asia/Jakarta. Instalasi Laragon memakai MySQL `cvpaperbagnew` melalui aplikasi di `http://127.0.0.1:8000`. SQLite tersedia sebagai database demo terpisah.
 
-Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pengadaan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
+Pimpinan membaca ringkasan dan laporan. Admin Penjualan mencatat dan mengonfirmasi pembayaran aktual. Asisten Pimpinan mencatat ketetapan harga dan kebijakan, memantau riwayat pembayaran, serta mengambil satu keputusan pembelian bahan. Gudang mencatat kejadian fisik. Pemisahan itu mempertahankan jejak dari dokumen sumber ke stok, tanpa mengulang input.
 
-Regresi awal sebelumnya lulus 59 tes dan 1.034 asersi. Setelah penyederhanaan alur jadwal, tarif, dan UI/UX 28 Desember 2026, suite penuh lulus **96 tes PHPUnit (1.903 asersi)** pada SQLite, **15 tes kritis (543 asersi) + 21 migrasi lulus pada MySQL**, **88 view Blade** terkompilasi tanpa error, **41 tabel bisnis/otorisasi**, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844` tanpa overflow maupun ruang kosong sisi kanan, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
+Pengujian terbaru pada 2 Januari 2027 lulus **185 tes PHPUnit (3.723 asersi)** pada SQLite dan **104 halaman Blade** tanpa error.
+
+Sebagai riwayat, regresi awal lulus 59 tes dan 1.034 asersi. Setelah penyederhanaan alur jadwal, tarif, dan UI/UX 28 Desember 2026, suite penuh lulus **96 tes PHPUnit (1.903 asersi)** pada SQLite, **15 tes kritis (543 asersi) + 21 migrasi lulus pada MySQL**, **88 view Blade** terkompilasi tanpa error, **41 tabel bisnis/otorisasi**, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844` tanpa overflow maupun ruang kosong sisi kanan, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
 
 ## Rekomendasi kebutuhan bahan ketika menerbitkan SPK
 
 Restock memakai BOM produk asal. Untuk Custom, sistem mencari BOM dengan spesifikasi yang sesuai dengan kesepakatan. Admin Penjualan bisa meneruskan produk katalog acuan. Kepala Produksi memeriksa perubahan spesifikasi, menyesuaikan cadangan dan jumlah, serta menyusun manual jika acuan belum tersedia. Jumlah standar dan keputusan yang digunakan saat SPK diterbitkan disimpan pada kebutuhan bahan terkait.
 
-Tabel bahan menampilkan pemakaian per unit, cadangan, total rencana, stok setelah kebutuhan SPK aktif, dan kekurangan. Gudang menggunakan kebutuhan tersebut untuk penyerahan dan rekomendasi pengadaan. Barang Custom tetap terhubung ke pesanan asal setelah lolos QC. Rencana bahan tersimpan ketika SPK terbit dan mutasi stok dicatat pada penyerahan fisik.
+Tabel bahan menampilkan pemakaian per unit, cadangan, total rencana, stok setelah kebutuhan SPK aktif, dan kekurangan. Gudang menggunakan kebutuhan tersebut untuk penyerahan dan rekomendasi pembelian. Barang Custom tetap terhubung ke pesanan asal setelah lolos QC. Rencana bahan tersimpan ketika SPK terbit dan mutasi stok dicatat pada penyerahan fisik.
 
 ## Antarmuka dan prioritas kerja
 
@@ -28,12 +30,12 @@ Pelanggan dan supplier dapat ditambahkan dari daftar melalui dialog. Penjualan m
 | Pengguna | Tanggung jawab dan batas akses |
 |---|---|
 | Admin Penjualan | Pelanggan, katalog, draf Ready Stock dan Custom, penawaran, kesepakatan, pencatatan serta konfirmasi pembayaran dan refund, pengesahan, revisi, dan pembatalan. Melihat progres dan mencatat penerimaan pelanggan pada surat jalan terkait. |
-| Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pengadaan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul. |
-| Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pengadaan. Laporan dapat dicetak atau diekspor CSV. |
-| Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan rusak permanen, tindak lanjut kekurangan serta penutupan SPK. |
-| Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework dan pencatatan bahan terpakai serta waste. |
+| Asisten Pimpinan | Harga resmi termasuk harga awal produk, tarif Custom, DP, batas negosiasi, pemantauan pembayaran, persetujuan pembelian bahan, cetak PO, pencatatan pengiriman PO dan komunikasi supplier. Membaca laporan lintas modul. |
+| Pimpinan | Dashboard dan laporan Penjualan, pembayaran/piutang, Produksi, mutasi Gudang, persediaan dan pembelian bahan. Laporan dapat dicetak atau diekspor CSV. |
+| Kepala Produksi | BOM, kebutuhan produksi, SPK, penugasan, keputusan rusak permanen, tindak lanjut kekurangan, penutupan SPK, serta riwayat pekerjaan semua Operator. |
+| Operator Produksi | SPK yang ditugaskan, desain terkait, mulai tahap, hasil, hambatan, pengajuan QC, rework, pencatatan bahan terpakai dan rusak, pengembalian sisa bahan, serta riwayat pekerjaannya sendiri. |
 | Staf QC | Antrean, hasil pemeriksaan sebagian atau penuh, cacat dan penyebab, QC ulang, serta usulan rusak permanen. |
-| Kepala Gudang | Master bahan dan supplier, minimum dan target stok, rekomendasi pembelian, permintaan pengadaan, restock, opname, penutupan sisa PO, serta tindakan fisik Gudang. |
+| Kepala Gudang | Master bahan dan supplier, minimum dan target stok, rekomendasi dan permintaan pembelian bahan, jadwal kirim bahan, restock, opname, penutupan sisa PO, serta pemantauan pekerjaan Petugas Gudang. Serah terima fisik dilakukan Petugas Gudang. |
 | Petugas Gudang | Barang masuk, barang keluar, retur, penerimaan supplier, penyerahan bahan, penerimaan hasil dan sisa produksi. Melihat PO yang telah dikirim dengan rincian kuantitas. |
 | Admin Sistem | Pengguna, role, identitas dan data produk standar. Harga jual dan kebijakan pembayaran dikelola Asisten Pimpinan. |
 
@@ -43,7 +45,7 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 
 **Ready Stock.** Admin Penjualan memilih pelanggan dan produk. Sistem mengambil harga resmi dari katalog, menyimpan snapshot harga dan alamat, serta mengecek stok tersedia. Admin Penjualan mencatat pembayaran penuh yang sudah diterima. Ready Stock dapat memakai Catat & sahkan pada detail pesanan. Saat pengesahan, sistem memeriksa ulang stok dan menambah reservasi secara atomik. Saldo fisik baru berkurang setelah penyerahan Gudang. Jika stok belum cukup, pembayaran yang diterima tetap tercatat dan dapat ditindaklanjuti melalui restock, penyesuaian pemenuhan atau refund.
 
-**Custom.** Penjualan menyusun penawaran dari spesifikasi, kuantitas, harga satuan dan tenggat. Satu bukti lengkap cukup jika sudah memuat desain final dan kesepakatan. Berkas desain tersendiri dapat dilampirkan agar Produksi memakai acuan desain terpisah. Setelah DP minimum diterima dan dicatat, Penjualan mengesahkan dan kebutuhan produksi muncul otomatis. Setiap perubahan kesepakatan membuat versi baru. Kepala Produksi menilai revisi yang berdampak pada pekerjaan berjalan. Harga kesepakatan lama serta bukti versi terdahulu tersimpan.
+**Custom.** Penjualan menyusun penawaran dari spesifikasi, kuantitas, harga satuan dan tenggat. Satu bukti lengkap cukup jika sudah memuat desain final dan kesepakatan. Berkas desain tersendiri dapat dilampirkan agar Produksi memakai acuan desain terpisah. Setelah DP minimum diterima dan dicatat, Penjualan mengesahkan dan kebutuhan produksi muncul otomatis. Setiap perubahan kesepakatan membuat versi baru. Revisi tersedia selama pesanan belum lunas, SPK belum terbit, dan belum ada barang keluar. Harga kesepakatan lama serta bukti versi terdahulu tersimpan.
 
 **Pembayaran.** Admin Penjualan mencatat dana yang sudah diterima, baik tunai maupun transfer, dengan referensi dan waktu konfirmasi. Bukti sementara tetap menunggu konfirmasi Penjualan dan tidak menambah saldo. Refund dicatat melalui tindakan khusus setelah uang benar-benar dikembalikan, dengan alasan serta referensi. Pembayaran bersih dihitung dari penerimaan yang dikonfirmasi dikurangi refund aktual. Referensi ganda dalam satu pesanan dan jenis transaksi ditolak, sementara token tindakan melindungi klik ulang. Lampiran privat dapat dibaca peran pembayaran yang berwenang.
 
@@ -51,14 +53,14 @@ Pelanggan dan supplier memberi dan menerima informasi melalui petugas. Diagram k
 
 ## Pengiriman dan ongkos kirim
 
-Asisten Pimpinan mengatur layanan antar perusahaan dan ekspedisi pada **Harga dan kebijakan**. Pengaturan mencakup biaya minimum antar, ambang gratis ongkir, dan izin pembayaran langsung ke ekspedisi. Admin Penjualan memilih metode, mengonfirmasi alamat tujuan, dan menyimpan ongkir sesuai kesepakatan. Ambil sendiri menggunakan Rp0. Ongkir yang dibayar pelanggan langsung ke ekspedisi berada di luar tagihan perusahaan.
+Pesanan baru memakai dua metode, yaitu ambil sendiri dan diantar perusahaan. Ekspedisi hanya dipertahankan untuk arsip transaksi lama. Asisten Pimpinan mengatur layanan pengiriman pada **Harga dan kebijakan**. Pengaturan mencakup biaya minimum antar, ambang gratis ongkir, dan izin pembayaran langsung ke ekspedisi. Admin Penjualan memilih metode, mengonfirmasi alamat tujuan, dan menyimpan ongkir sesuai kesepakatan. Ambil sendiri menggunakan Rp0. Ongkir yang dibayar pelanggan langsung ke ekspedisi berada di luar tagihan perusahaan.
 
 | Skenario | Subtotal produk | Ongkir tagihan | Total | Pembayaran |
 |---|---:|---:|---:|---|
 | Ready Stock 100 × Rp2.500 diantar | Rp250.000 | Rp20.000 | Rp270.000 | Lunas Rp270.000 sebelum pengesahan. |
-| Custom 500 × Rp4.000, DP 50% | Rp2.000.000 | Rp50.000 | Rp2.050.000 | DP Rp1.000.000 dari subtotal. Pelunasan Rp1.050.000. |
+| Custom 500 × Rp4.000, DP 50% | Rp2.000.000 | Rp50.000 | Rp2.050.000 | DP Rp1.025.000, yaitu 50% dari total tagihan. Pelunasan Rp1.025.000. |
 
-Penawaran, nota, riwayat pembayaran, dan laporan mengacu pada tagihan yang sama. Ketentuan yang berlaku saat kesepakatan tersimpan pada pesanan. Revisi ongkir, metode, atau alamat dilakukan sebelum barang pertama keluar, dengan persetujuan pelanggan dan alasan yang dicatat. Selisih dana mengikuti saldo tagihan atau refund aktual yang ditangani Penjualan.
+Penawaran, nota, riwayat pembayaran, dan laporan mengacu pada tagihan yang sama. Ketentuan yang berlaku saat kesepakatan tersimpan pada pesanan. Revisi ongkir, metode, atau alamat dilakukan selama pesanan belum lunas dan sebelum barang pertama keluar, dengan persetujuan pelanggan dan alasan yang dicatat. Selisih dana mengikuti saldo tagihan atau refund aktual yang ditangani Penjualan.
 
 Gudang mencetak surat jalan per pengeluaran dan mengonfirmasi barang setelah serah terima fisik. Gudang menyelesaikan ambil sendiri langsung dan dapat melampirkan bukti saat konfirmasi. Untuk antar perusahaan, Petugas Gudang, kurir, dan pelanggan menandatangani surat jalan yang sama. Admin Penjualan mengunggah surat jalan akhir serta mencatat penerima aktual dan tanggal penerimaan. Untuk ekspedisi, nama ekspedisi dan resi opsional, dan penerimaan dicatat melalui bukti pelanggan atau ekspedisi. Stok berkurang hanya saat pengeluaran. Pesanan selesai setelah jumlah terpenuhi, semua surat jalan diterima, dan pembayaran lunas. Lihat [alur penyerahan final](ALUR-PENYERAHAN-FINAL.md).
 
@@ -67,20 +69,22 @@ Gudang mencetak surat jalan per pengeluaran dan mengonfirmasi barang setelah ser
 ## Produksi, QC dan penyelesaian
 
 1. Kepala Produksi merawat standar pemakaian per unit, satuan, catatan, dan cadangan. Restock memakai BOM produk asal. Custom merekomendasikan satu BOM yang sesuai spesifikasi dan tetap menyediakan pengisian manual. Sistem mengalikan pemakaian dengan target, menambahkan cadangan, lalu membulatkan sesuai satuan. Jumlah lembar, buah, dan pcs dibulatkan ke atas. Pada SPK, rekomendasi standar tersimpan terpisah dari kebutuhan awal yang ditetapkan.
-2. Gudang melihat kebutuhan, stok tersedia, dan jumlah yang dapat diserahkan. Kepala Produksi dapat meminta bahan tambahan dengan memilih bahan, tahap, jumlah, dan alasan, serta melampirkan referensi QC bila tersedia. Gudang menyerahkan fisik sebagian atau penuh atau menindaklanjuti kekurangan lewat pengadaan. Stok berkurang pada konfirmasi fisik.
+2. Gudang melihat kebutuhan, stok tersedia, dan jumlah yang dapat diserahkan. Kepala Produksi dapat meminta bahan tambahan dengan memilih bahan, tahap, jumlah, dan alasan, serta melampirkan referensi QC bila tersedia. Gudang menyerahkan fisik sebagian atau penuh atau menindaklanjuti kekurangan lewat pembelian bahan. Stok berkurang pada konfirmasi fisik.
 3. Operator mengajukan hasil beserta bukti bertanda tangannya. Staf QC memeriksa kuantitas yang diajukan dan melampirkan lembar hasil dengan tanda tangan Operator dan Staf QC. Hasil lolos dapat diteruskan ke tahap berikutnya. Unit gagal yang bisa diperbaiki diajukan ulang dengan referensi asal. Untuk rusak permanen, QC mencatat cacat dan penyebab lalu Kepala Produksi menetapkan. Jika target 200 dan hasil layak 195, Kepala Produksi menentukan bahan untuk lima pengganti, lalu membuka penggantinya pada SPK yang sama. Pengganti melalui tahap dan QC, dengan target akhir tetap 200.
 4. Gudang menerima hasil fisik hingga batas lolos QC final. Custom dialokasikan ke pesanan asal. Restock menambah persediaan standar. Kekurangan terhadap target tetap terlihat setelah penutupan dan dapat ditangani melalui SPK lanjutan dari kebutuhan yang sama.
-5. Panel **Pemakaian bahan** menampilkan jumlah diserahkan, terpakai, rusak, dikembalikan, dan statusnya. Operator mencatat pemakaian semua bahan dalam satu formulir, Gudang mencatat sisa, dan Kepala Produksi menutup SPK setelah hasil diterima dan pemakaian bahan lengkap. Penutupan dengan kekurangan membutuhkan konfirmasi dan alasan yang tercatat. Pesanan lunas dan teralokasi dapat dikirim saat SPK terbuka.
+5. Panel **Pemakaian bahan** menampilkan jumlah diserahkan, terpakai, rusak, dikembalikan, dan statusnya. Operator mencatat pemakaian semua bahan dalam satu formulir, lalu mengajukan sisanya dengan bukti bertanda tangannya. Petugas Gudang mengambil semua sisa sekaligus dengan bukti bertanda tangan kedua pihak, dan stok bahan baku bertambah saat itu. Kepala Produksi menutup SPK setelah hasil diterima dan pemakaian bahan lengkap. Penutupan dengan kekurangan membutuhkan konfirmasi dan alasan yang tercatat. Pesanan lunas dan teralokasi dapat dikirim saat SPK terbuka.
 
-## Pengadaan dan harga
+## Pembelian bahan dan harga
 
-**Pengadaan.** Kepala Gudang mengajukan barang dari kebutuhan stok atau SPK. Asisten mengambil keputusan dan mencatat pengiriman PO. Petugas Gudang memasukkan jumlah lolos dan ditolak, serta alasan bila ada penolakan. Nomor internal dibuat otomatis, sedangkan nomor supplier, bukti, dan catatan tambahan opsional. Jika dari 1.198 lembar hanya 1.000 lolos, stok bertambah 1.000 dan sisa kewajiban adalah 198. Penggantian sebagian atau penuh diperiksa pada PO asal sampai sisa kewajiban terpenuhi.
+**Pembelian bahan.** Kepala Gudang mengajukan pembelian dari menu **Supplier**, kartu stok, atau tombol **Beli semua** di Persediaan. Asisten mengambil keputusan dan mencatat pengiriman PO. Petugas Gudang memasukkan jumlah lolos dan ditolak, serta alasan bila ada penolakan. Nomor internal dibuat otomatis, bukti dari supplier wajib dilampirkan, sedangkan nomor supplier dan catatan tambahan opsional. Jika dari 1.198 lembar hanya 1.000 lolos, stok bertambah 1.000 dan sisa kewajiban adalah 198. Penggantian sebagian atau penuh diperiksa pada PO asal sampai sisa kewajiban terpenuhi.
 
 **Harga dan kebijakan.** Asisten mencatat ketetapan perusahaan dari luar aplikasi. Produk standar dan tarif Custom menampilkan harga acuan dan nilai baru, alasan, waktu berlaku, serta identitas pencatat. Harga dan kebijakan efektif saat disimpan dan diterapkan pada transaksi berikutnya. Riwayat ketetapan DP dan batas negosiasi menampilkan nilai lama dan baru. Produk standar yang baru dibuat tersedia untuk penjualan setelah harga resmi dicatat.
 
 ## Persediaan dan rekomendasi pembelian
 
 Kepala Gudang mengatur minimum dan target pada kartu stok. Bahan mendukung tiga desimal, produk standar memakai jumlah bulat, dan perubahan tercatat dalam audit. Stok tersedia adalah fisik layak dikurangi alokasi. Persediaan memuat empat kondisi berlabel, yaitu Habis, Stok rendah, Batas minimum, dan Aman. Habis dan rendah ditandai merah, batas minimum berwarna amber. Dashboard menautkan bahan yang perlu ditangani.
+
+Persediaan memuat Ready Stock dan bahan baku. Hasil Custom milik satu pesanan, sehingga dipantau lewat Barang masuk dan Barang keluar. Setiap bahan masuk, keluar, atau kembali tercatat pada kartu stok dengan waktu, jumlah, petugas, dan nomor surat yang dapat dibuka.
 
 Untuk bahan, sistem memproyeksikan stok tersedia ditambah sisa PO yang sudah dikirim, dikurangi kebutuhan SPK yang belum diserahkan. Proyeksi di bawah minimum atau negatif memicu saran pemenuhan hingga target. Pengajuan aktif yang belum dikirim mengurangi saran baru dan tampil terpisah. PO yang terlambat tetap menjadi kewajiban supplier dan memunculkan peringatan jika kebutuhan SPK belum tercakup pada tenggat. Saat target nol, sistem memakai kebutuhan dan batas yang tercatat serta menampilkan ajakan menetapkan target.
 
@@ -92,7 +96,7 @@ Untuk bahan, sistem memproyeksikan stok tersedia ditambah sisa PO yang sudah dik
 | Kraft 80 lembar dengan pengajuan aktif 220 | Saran tambahan 0. Saran kembali menjadi 220 bila pengajuan ditolak dan saldo tetap. |
 | Produk standar fisik 200 pcs, alokasi 100, minimum 120, target 200 | Saran restock 100 pcs jika belum ada pasokan terencana. |
 
-Tombol **Ajukan pembelian** mengisi bahan, jumlah, satuan, supplier utama jika tersedia, alasan, dan SPK jika sumbernya tunggal. Kepala Gudang memastikan harga, kuantitas, serta jadwal, kemudian mengirim permintaan untuk satu keputusan Asisten. Saat disimpan, sistem menghitung ulang pasokan dan mencatat alasan pengajuan tambahan. Penerimaan parsial yang lolos mengurangi sisa PO dan menambah stok; barang ditolak dicatat di penerimaan asal. Produk Custom dipenuhi dari SPK dan dialokasikan ke pesanan masing-masing.
+Tombol **Beli semua** di Persediaan mengisi satu formulir dengan semua bahan di bawah minimum sampai target stok, di luar bahan yang sudah diajukan. Untuk satu bahan, tombol **Ajukan pembelian** mengisi bahan, jumlah, satuan, supplier utama jika tersedia, alasan, dan SPK jika sumbernya tunggal. Kepala Gudang memastikan harga, kuantitas, serta jadwal, kemudian mengirim permintaan untuk satu keputusan Asisten. Saat disimpan, sistem menghitung ulang pasokan dan mencatat alasan pengajuan tambahan. Penerimaan parsial yang lolos mengurangi sisa PO dan menambah stok; barang ditolak dicatat di penerimaan asal. Produk Custom dipenuhi dari SPK dan dialokasikan ke pesanan masing-masing.
 
 ## Laporan dan keluaran
 
@@ -103,7 +107,7 @@ Tombol **Ajukan pembelian** mengisi bahan, jumlah, satuan, supplier utama jika t
 | Produksi | Target, hasil final, hasil diterima, kekurangan, status aktif atau selesai, serta keterlambatan dan temuan QC. |
 | Efisiensi Produksi | First-Pass Yield QC (tahap `requires_qc` awal), rasio rework, jumlah rusak permanen, standar BOM vs realisasi (`consumed + waste + transit_loss`), serta ketepatan jadwal tutup SPK (`due_date`). |
 | Gudang | Kartu stok, mutasi periode, posisi fisik dan alokasi, minimum, target, serta status stok tersedia. |
-| Pengadaan | Permintaan, keputusan, PO, penerimaan dan retur supplier. |
+| Pembelian bahan | Permintaan, keputusan, PO, penerimaan dan retur supplier. |
 | Dokumen | Katalog PDF A4, penawaran, nota, SPK, PO, bukti penerimaan dan surat jalan. |
 
 Laporan layar, cetak dan CSV memakai data dan filter yang sama. PDF menggunakan dialog cetak browser. Temuan gagal QC menghitung hasil pemeriksaan, termasuk pemeriksaan ulang. Unit lolos final dihitung dari tahap final. Posisi piutang dan persediaan yang terkini diberi keterangan pada laporan.
@@ -175,9 +179,23 @@ Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBA
 - **Pengiriman bahan kolektif terjadwal (`KRM-YYMM-XXXX`):** Menambahkan `material_deliveries` dan `material_delivery_items` (`MaterialDeliveryService`, `MaterialDeliveryController`) untuk pengelompokan daftar ambil gabungan Petugas Gudang sambil mempertahankan STB (`material_transfers`) terpisah per SPK.
 - **Lembar Hasil Pemeriksaan QC (`QC-YYMM-XXXX`), bukti wajib & STH jemput:** Migrasi `2026_12_29_000020`, `2026_12_29_000050`, dan `2026_12_30_000010` menambah `bukti_qc_path`, `number` (`QC-YYMM-XXXX`), `remaining_after`, `rework_qty`, `scrap_proposed_qty`, `scrap_reason`, dan `output_handovers.bukti_serah_path`. Staf QC dapat mencetak draf pratinjau A4 sebelum menyimpan, wajib melampirkan bukti bertanda tangan (`SampleQcProof` khusus demo/testing), dan memakai pilihan cacat dinamis (`QcTemplates`). Produksi mengajukan jemput STH beserta bukti selesai (`SampleHandoverProof`) sebelum Petugas Gudang mencatat penerimaan fisik.
 - **Pemisahan peran Gudang & Ringkasan 9 peran tersinkronisasi:** Izin `warehouse.execute` & `sales.ship` membatasi eksekusi fisik khusus `clerk` (Kepala Gudang baca-saja untuk transaksi fisik); `DashboardController` bersama `dashboard.blade.php`, `management-dashboard.blade.php`, dan `admin-dashboard.blade.php` menyelaraskan kartu, filter, dan prioritas seluruh 9 peran terhadap transaksi aktual.
-- **Status verifikasi terkini (30 Desember 2026):** **44 tabel bisnis/otorisasi** tersinkronisasi (`schema-aktual.json` & `ERD-detail.mmd`), **99/99 view Blade** terkompilasi tanpa error, `node --check public/assets/app.js` lulus, dan suite penuh `php artisan test` mencatat **167/170 tes lulus (`3.198` asersi)** dengan 3 kegagalan drift tampilan/escaping lama tercatat terbuka di [HASIL-PENGUJIAN.md](HASIL-PENGUJIAN.md).
+- **Status verifikasi terkini (30 Desember 2026):** **44 tabel bisnis/otorisasi** tersinkronisasi (`schema-aktual.json` & `ERD-detail.mmd`), **99/99 view Blade** terkompilasi tanpa error, `node --check public/assets/app.js` lulus, dan suite penuh `php artisan test` mencatat **167/170 tes lulus (`3.198` asersi)** dengan 3 kegagalan lama pada tampilan. Ketiganya sudah lulus sejak 2 Januari 2027, lihat [HASIL-PENGUJIAN.md](HASIL-PENGUJIAN.md).
 
 ## Penyesuaian Nama Tabel Database Sesuai ERD Final — 1 Januari 2027
 
 - **Penyelarasan skema fisik (`2027_01_01_000010_rename_business_tables_to_erd.php`):** Seluruh **44 tabel bisnis/pendukung** pada MySQL `cvpaperbagnew` dan SQLite `database/demo.sqlite` diubah namanya ke huruf kecil `snake_case` mengikuti entitas pada 4 halaman ERD final (*ERD Terintegrasi*, *ERD Penjualan*, *ERD Gudang*, *ERD Produksi*), sedangkan **8 tabel infrastruktur Laravel** (`migrations`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `password_reset_tokens`) dipertahankan. Seluruh data lama, ID, kolom, indeks, constraint, dan 103 foreign key tetap terjaga.
 - **Penyesuaian aplikasi & dokumentasi SKPL:** Seluruh **42 model Eloquent** (`$table` + FK eksplisit), query mentah/validasi/seeder/skrip utilitas telah diperbarui; tabel pemetaan lengkap dan Kamus Data berformat caption SKPL (`Nama Entitas (nama_tabel)`) disinkronkan ke [KAMUS-DATA-DAN-PEMETAAN-TABEL.md](KAMUS-DATA-DAN-PEMETAAN-TABEL.md), [schema-aktual.json](schema-aktual.json), dan [ERD-detail.mmd](ERD-detail.mmd).
+
+## Pembaruan untuk Expo — 2 Januari 2027
+
+- **Bukti antar divisi:** Pengajuan QC, kirim dan terima bahan, permintaan jemput, penerimaan hasil, penerimaan pembelian, serta pengembalian sisa bahan ditolak server bila tanpa bukti. Lembar hasil QC memuat tanda tangan Operator dan Staf QC.
+- **Pemantauan Kepala:** Kepala Gudang dan Kepala Produksi melihat pekerjaan bawahannya dan langkah pengiriman bahan. Serah terima tetap dicatat oleh Petugas Gudang dan Operator.
+- **Status yang jelas:** Detail pesanan dan halaman Gudang menyebut apa yang ditunggu dan siapa pelaksananya. Penjualan hanya melihat proses saat ini tanpa rincian kerja bagian lain.
+- **Riwayat:** Barang masuk punya tab Riwayat untuk pembelian, hasil produksi, sisa bahan, dan retur. Operator dan Kepala Produksi punya menu Riwayat pekerjaan.
+- **Revisi sederhana:** Revisi menjadi satu langkah oleh Penjualan dan ditutup setelah pesanan lunas atau SPK terbit.
+- **Jadwal diganti:** Penjualan mendapat pemberitahuan dan kartu pada detail pesanan agar pelanggan dikabari.
+- **Sisa bahan dan pembelian:** Jumlah sisa terisi otomatis, diambil Gudang sekaligus dengan bukti, dan bahan yang menipis dapat dibeli dalam satu pengajuan. Menu Pengadaan berganti nama menjadi Supplier.
+- **Tampilan:** Informasi dan menu yang dobel dihapus, istilah diseragamkan, dan daftar di ponsel tampil sebagai kartu.
+- **Database:** Migrasi `2027_01_02_000010_add_proof_path_to_qc_submissions` menambah satu kolom bukti pada pengajuan QC. Jumlah tabel tidak berubah.
+
+Rincian tiap perubahan ada di [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md).

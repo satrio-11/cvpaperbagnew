@@ -1,8 +1,33 @@
 # Hasil pengujian BOM dan integrasi ISCP
 
+## Hasil terbaru — 2 Januari 2027
+
+| Pemeriksaan | Hasil |
+|---|---|
+| PHPUnit penuh (SQLite di memori) | **185 tes, 3.723 asersi lulus**, tidak ada yang gagal. Dijalankan dalam empat bagian: 87, 23, 44, dan 31 tes. |
+| Tampilan Blade | **104 halaman** lulus `php scripts/lint-views.php` tanpa error. |
+| JavaScript | `node --check public/assets/app.js` lulus. |
+| Tiga tes yang terbuka pada 30 Desember 2026 | Sudah lulus. Tiga tes itu masih mencari teks yang sudah dipindahkan ke halaman lain. Jam pengujian juga dikunci ke Senin, 4 Januari 2027 pukul 09.00 supaya hasilnya tidak bergantung pada hari libur saat tes dijalankan. |
+| Saldo stok di MySQL `cvpaperbagnew` | Pada 170 barang, jumlah stok sama dengan total riwayat mutasinya. Pemeriksaan ini hanya membaca data. |
+| Browser 1366×768 dan 375×812 | Halaman pengembalian sisa bahan (Petugas Gudang), Persediaan, dan Beli bahan tampil rapi. Pada 1366×768, formulir pengembalian Operator dan contoh bukti satu tanda tangan, formulir pengambilan Gudang, kartu stok, serta halaman Supplier juga diperiksa. Formulir tidak dikirim agar data kerja tidak berubah. |
+
+Tes yang ditambah atau diperluas pada 2 Januari 2027, semuanya di `OperationalFlowTest`:
+
+| Tes | Yang diperiksa |
+|---|---|
+| `test_all_low_materials_can_be_bought_in_one_request` | Semua bahan di bawah minimum masuk ke satu pengajuan sampai target stok, tidak ditawarkan dua kali, dan tombolnya tidak tampil untuk Petugas Gudang. |
+| `test_recording_usage_suggests_real_need_and_returns_leftover_directly` | Sisa bahan terisi otomatis, bukti Operator dan bukti Gudang wajib, stok bertambah setelah diambil, dan kartu stok menautkan suratnya. |
+| `test_delivered_order_is_listed_once_in_outgoing_history_and_not_as_return` | Pesanan terkirim hanya tampil di riwayat Barang keluar, bukan di Retur pelanggan. |
+| `test_inventory_lists_only_shared_stock_without_custom_results` | Persediaan hanya memuat Ready Stock dan bahan baku. |
+| `test_operator_history_lists_only_own_finished_work` | Operator hanya melihat pekerjaannya sendiri, Kepala Produksi melihat semua Operator. |
+
+Belum diuji ulang pada 2 Januari 2027: tes kritis di MySQL dan uji konkurensi. Hasil terakhirnya ada pada bagian di bawah.
+
+## Riwayat pengujian
+
 Hasil pengujian penyerahan barang terbaru dicatat pada [matriks manual](pengujian/MATRIKS-MANUAL.md) dan bagian pembaruan di bawah. Angka berikut merangkum riwayat pengujian BOM, integrasi tim, dan regresi otomatis.
 
-## Hasil aktual
+### Hasil 21 Desember 2026
 
 | Pemeriksaan | Hasil |
 |---|---|
