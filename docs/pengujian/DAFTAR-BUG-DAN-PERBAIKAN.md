@@ -25,7 +25,7 @@
 | Infrastruktur | PHP CLI belum memuat GD dan belum memiliki trust bundle untuk unduhan. | Launcher memuat GD lokal bila DLL tersedia; unduhan memakai CA tepercaya tanpa mematikan HTTPS. |
 | Kualitas sumber | 58 dari 109 URL gambar ternyata placeholder WooCommerce. | Ditandai image_kind=source_placeholder dan dilewati; 51 foto nyata sumber tersimpan lokal. |
 
-Laporan rinci dan keterbatasan yang belum selesai: [HASIL-PENGEMBANGAN-TIM.md](HASIL-PENGEMBANGAN-TIM.md).
+Laporan rinci dan keterbatasan yang belum selesai: [HASIL-PENGEMBANGAN-TIM.md](../catatan/HASIL-PENGEMBANGAN-TIM.md).
 
 ## Perbaikan sesi 28 Desember 2026 (Login, Ready Stock, Custom & Pembayaran)
 

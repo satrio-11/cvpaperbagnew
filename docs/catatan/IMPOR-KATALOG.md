@@ -20,7 +20,7 @@ Sumber publik: [Produk Kami](https://taskainmurah.com/produk-kami/), halaman 1 s
 | Produk dimasukkan ke DB ISCP | 109 referensi pada demo.sqlite; 0 pada DB perusahaan |
 | Foto diunduh/dipasang | 51 pada demo; placeholder tidak diimpor sebagai foto asli |
 
-Berkas: [JSON beserta metadata dan halaman sumber](data/taskainmurah-catalog.snapshot.json), [CSV untuk review/mapping](data/taskainmurah-catalog.snapshot.csv). Skrip pembaruan: [Export-AffaCatalog.ps1](../scripts/Export-AffaCatalog.ps1).
+Berkas: [JSON beserta metadata dan halaman sumber](../data/taskainmurah-catalog.snapshot.json), [CSV untuk review/mapping](../data/taskainmurah-catalog.snapshot.csv). Skrip pembaruan: [Export-AffaCatalog.ps1](../../scripts/Export-AffaCatalog.ps1).
 
 Contoh terverifikasi di halaman detail: [Tb 1 Batik](https://taskainmurah.com/product/tb-1-batik/) dengan harga referensi Rp950 dan [Tb 3L/G1](https://taskainmurah.com/product/tb-3l-g1/) Rp1.450. [Tas Kertas A1](https://taskainmurah.com/product/tas-kertas-a1/) tidak menampilkan harga pada listing dan detail yang diperiksa. Harga publik belum menjadi harga resmi perusahaan di ISCP.
 

@@ -105,9 +105,11 @@ foreach ($schema as $table => $definition) {
     }
 }
 
-if (! is_dir(base_path('docs'))) {
-    mkdir(base_path('docs'));
+foreach (['docs/data', 'docs/diagram'] as $folder) {
+    if (! is_dir(base_path($folder))) {
+        mkdir(base_path($folder), 0755, true);
+    }
 }
-file_put_contents(base_path('docs/schema-aktual.json'), json_encode($schema, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-file_put_contents(base_path('docs/ERD-detail.mmd'), $mermaid);
+file_put_contents(base_path('docs/data/schema-aktual.json'), json_encode($schema, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+file_put_contents(base_path('docs/diagram/ERD-detail.mmd'), $mermaid);
 echo 'Schema '.count($schema).' tabel bisnis/otorisasi ditulis ke docs (driver: '.$driver.').'.PHP_EOL;

@@ -4,7 +4,7 @@ Diperbarui 2 Januari 2027 mengikuti nama menu dan tombol aplikasi saat ini.
 
 Koreksi proses terbaru: gunakan [QC pada tiga titik pemeriksaan](QC-TIGA-TITIK.md) untuk SPK baru. Contoh SPK lama di bawah tetap mengikuti rencana ketika diterbitkan.
 
-Pengembangan integrasi tim menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan pengujian](pengujian/README.md) untuk uji manual terbaru dan [hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
+Pengembangan integrasi tim menambahkan katalog nyata, jadwal, bukti dan penerimaan dua pihak. Gunakan [panduan pengujian](../pengujian/README.md) untuk uji manual terbaru dan [hasil pengembangan tim](HASIL-PENGEMBANGAN-TIM.md). Bagian berikut mempertahankan panduan dasar/riwayat demo sebelumnya.
 
 ## Kebutuhan server
 
@@ -89,7 +89,7 @@ Saat latihan pembelian bahan, Kepala Gudang membuka menu **Supplier** dan memili
 
 **D, Bukti dan refund.** Pada pesanan draf, pilih **Simpan bukti sementara** ketika dana belum dapat dipastikan. Saldo pembayaran tetap nol. Setelah penerimaan dipastikan, buka **Riwayat pembayaran** pada detail pesanan tersebut sebagai Admin Penjualan dan pilih **Konfirmasi dana diterima**. Asisten Pimpinan memantau seluruh transaksi lewat **Pantauan pembayaran**. Untuk pembatalan sebelum pengeluaran, gunakan **Catat pengembalian dana** setelah uang dikembalikan. Isi alasan dan referensi aktual.
 
-Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil pengujian](HASIL-PENGUJIAN.md) untuk hasil aktual.
+Skrip `scripts/browser-e2e.mjs` menguji A/B/C/D melalui formulir browser pada salinan database terpisah. Lihat [hasil pengujian](../pengujian/HASIL-PENGUJIAN.md) untuk hasil aktual.
 
 ## Demo rekomendasi pembelian bahan
 

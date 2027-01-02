@@ -13,7 +13,7 @@ Pimpinan membaca ringkasan dan laporan serta memutus pengajuan harga. Admin Penj
 
 Pengujian terbaru pada 2 Januari 2027 lulus **185 tes PHPUnit (3.723 asersi)** pada SQLite dan **104 halaman Blade** tanpa error.
 
-Sebagai riwayat, regresi awal lulus 59 tes dan 1.034 asersi. Setelah penyederhanaan alur jadwal, tarif, dan UI/UX 28 Desember 2026, suite penuh lulus **96 tes PHPUnit (1.903 asersi)** pada SQLite, **15 tes kritis (543 asersi) + 21 migrasi lulus pada MySQL**, **88 view Blade** terkompilasi tanpa error, **41 tabel bisnis/otorisasi**, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844` tanpa overflow maupun ruang kosong sisi kanan, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](HASIL-PENGUJIAN.md).
+Sebagai riwayat, regresi awal lulus 59 tes dan 1.034 asersi. Setelah penyederhanaan alur jadwal, tarif, dan UI/UX 28 Desember 2026, suite penuh lulus **96 tes PHPUnit (1.903 asersi)** pada SQLite, **15 tes kritis (543 asersi) + 21 migrasi lulus pada MySQL**, **88 view Blade** terkompilasi tanpa error, **41 tabel bisnis/otorisasi**, pemeriksaan browser headless pada `1366×768`, `1920×1080`, dan `390×844` tanpa overflow maupun ruang kosong sisi kanan, serta uji smoke LAN 9 peran lulus. Hasil aktual tercantum pada [Hasil Pengujian](../pengujian/HASIL-PENGUJIAN.md).
 
 ## Rekomendasi kebutuhan bahan ketika menerbitkan SPK
 
@@ -146,11 +146,11 @@ Penyederhanaan pembayaran lulus 43 tes Laravel (625 asersi), empat skenario brow
 
 Pembaruan rekomendasi pembelian lulus 46 tes Laravel dengan 709 asersi, empat skenario end-to-end dan 14 pemeriksaan saldo/integritas. Uji serentak di MySQL dan SQLite mengonfirmasi satu pengajuan dari dua percobaan pembelian pada saran yang sama, serta satu alokasi pesanan saat stok terbatas. Catatan tampilan dan lingkungan pengujian ada di dokumen hasil uji.
 
-- [Hasil pengujian](HASIL-PENGUJIAN.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
+- [Hasil pengujian](../pengujian/HASIL-PENGUJIAN.md) memuat hasil Laravel, migrasi, browser, dan konkurensi.
 - [Panduan demo, LAN dan pemulihan](PANDUAN-DEMO.md) memuat cara menjalankan dan skenario per peran.
 - [Rancangan, matriks peran, DFD, ERD dan peta KF](RANCANGAN-SISTEM.md) memuat perubahan desain.
-- [ERD detail](ERD-detail.mmd) dan [skema aktual](schema-aktual.json) berasal dari database yang telah dimigrasikan.
-- [SRS](SRS-CV-Paperbag-Abadi.docx) memuat kebutuhan fungsional dan nonfungsional, sedangkan [SKPL](SKPL-CV-Paperbag-Abadi.docx) memuat DFD, ERD, kamus data, dan model antarmuka.
+- [ERD detail](../diagram/ERD-detail.mmd) dan [skema aktual](../data/schema-aktual.json) berasal dari database yang telah dimigrasikan.
+- [SRS](../word/SRS-CV-Paperbag-Abadi.docx) memuat kebutuhan fungsional dan nonfungsional, sedangkan [SKPL](../word/SKPL-CV-Paperbag-Abadi.docx) memuat DFD, ERD, kamus data, dan model antarmuka.
 
 ## Pembaruan implementasi tim — 26 Desember 2026
 
@@ -180,12 +180,12 @@ Rincian implementasi, bukti dan fitur yang masih terbatas ada di [HASIL-PENGEMBA
 - **Pengiriman bahan kolektif terjadwal (`KRM-YYMM-XXXX`):** Menambahkan `material_deliveries` dan `material_delivery_items` (`MaterialDeliveryService`, `MaterialDeliveryController`) untuk pengelompokan daftar ambil gabungan Petugas Gudang sambil mempertahankan STB (`material_transfers`) terpisah per SPK.
 - **Lembar Hasil Pemeriksaan QC (`QC-YYMM-XXXX`), bukti wajib & STH jemput:** Migrasi `2026_12_29_000020`, `2026_12_29_000050`, dan `2026_12_30_000010` menambah `bukti_qc_path`, `number` (`QC-YYMM-XXXX`), `remaining_after`, `rework_qty`, `scrap_proposed_qty`, `scrap_reason`, dan `output_handovers.bukti_serah_path`. Staf QC dapat mencetak draf pratinjau A4 sebelum menyimpan, wajib melampirkan bukti bertanda tangan (`SampleQcProof` khusus demo/testing), dan memakai pilihan cacat dinamis (`QcTemplates`). Produksi mengajukan jemput STH beserta bukti selesai (`SampleHandoverProof`) sebelum Petugas Gudang mencatat penerimaan fisik.
 - **Pemisahan peran Gudang & Ringkasan 9 peran tersinkronisasi:** Izin `warehouse.execute` & `sales.ship` membatasi eksekusi fisik khusus `clerk` (Kepala Gudang baca-saja untuk transaksi fisik); `DashboardController` bersama `dashboard.blade.php`, `management-dashboard.blade.php`, dan `admin-dashboard.blade.php` menyelaraskan kartu, filter, dan prioritas seluruh 9 peran terhadap transaksi aktual.
-- **Status verifikasi terkini (30 Desember 2026):** **44 tabel bisnis/otorisasi** tersinkronisasi (`schema-aktual.json` & `ERD-detail.mmd`), **99/99 view Blade** terkompilasi tanpa error, `node --check public/assets/app.js` lulus, dan suite penuh `php artisan test` mencatat **167/170 tes lulus (`3.198` asersi)** dengan 3 kegagalan lama pada tampilan. Ketiganya sudah lulus sejak 2 Januari 2027, lihat [HASIL-PENGUJIAN.md](HASIL-PENGUJIAN.md).
+- **Status verifikasi terkini (30 Desember 2026):** **44 tabel bisnis/otorisasi** tersinkronisasi (`schema-aktual.json` & `ERD-detail.mmd`), **99/99 view Blade** terkompilasi tanpa error, `node --check public/assets/app.js` lulus, dan suite penuh `php artisan test` mencatat **167/170 tes lulus (`3.198` asersi)** dengan 3 kegagalan lama pada tampilan. Ketiganya sudah lulus sejak 2 Januari 2027, lihat [HASIL-PENGUJIAN.md](../pengujian/HASIL-PENGUJIAN.md).
 
 ## Penyesuaian Nama Tabel Database Sesuai ERD Final — 1 Januari 2027
 
 - **Penyelarasan skema fisik (`2027_01_01_000010_rename_business_tables_to_erd.php`):** Seluruh **44 tabel bisnis/pendukung** pada MySQL `cvpaperbagnew` dan SQLite `database/demo.sqlite` diubah namanya ke huruf kecil `snake_case` mengikuti entitas pada 4 halaman ERD final (*ERD Terintegrasi*, *ERD Penjualan*, *ERD Gudang*, *ERD Produksi*), sedangkan **8 tabel infrastruktur Laravel** (`migrations`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `password_reset_tokens`) dipertahankan. Seluruh data lama, ID, kolom, indeks, constraint, dan 103 foreign key tetap terjaga.
-- **Penyesuaian aplikasi & dokumentasi SKPL:** Seluruh **42 model Eloquent** (`$table` + FK eksplisit), query mentah/validasi/seeder/skrip utilitas telah diperbarui; tabel pemetaan lengkap dan Kamus Data berformat caption SKPL (`Nama Entitas (nama_tabel)`) disinkronkan ke [KAMUS-DATA-DAN-PEMETAAN-TABEL.md](KAMUS-DATA-DAN-PEMETAAN-TABEL.md), [schema-aktual.json](schema-aktual.json), dan [ERD-detail.mmd](ERD-detail.mmd).
+- **Penyesuaian aplikasi & dokumentasi SKPL:** Seluruh **42 model Eloquent** (`$table` + FK eksplisit), query mentah/validasi/seeder/skrip utilitas telah diperbarui; tabel pemetaan lengkap dan Kamus Data berformat caption SKPL (`Nama Entitas (nama_tabel)`) disinkronkan ke [KAMUS-DATA-DAN-PEMETAAN-TABEL.md](KAMUS-DATA-DAN-PEMETAAN-TABEL.md), [schema-aktual.json](../data/schema-aktual.json), dan [ERD-detail.mmd](../diagram/ERD-detail.mmd).
 
 ## Pembaruan untuk Expo — 2 Januari 2027
 

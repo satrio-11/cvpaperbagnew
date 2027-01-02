@@ -60,7 +60,7 @@ Sistem berjalan pada satu aplikasi Laravel dan satu basis data MySQL bersama (`c
 * **Diagram (Bab IV):** Diagram Konteks khusus Penjualan, DFD Level 1 (`1.0` + pelaporan `4.0`), DFD Level 2 (`1.1`–`1.4`), ERD Penjualan (Gambar 2.7 SKPL).
 * **Antarmuka (SKPL):** Halaman Masuk (2.10), Ringkasan (2.11), Katalog (2.13), Daftar dan Pembuatan Pesanan (2.14–2.16), Detail & Pelacakan (2.17), Pembayaran (2.18), Konfirmasi Penerimaan (2.19), Laporan (2.31), Harga dan Kebijakan (2.32–2.34), Pengguna & Peran (2.36), Nota Pesanan (2.37).
 * **Berkas diagram:** `docs/diagram/ISCP-Penjualan-Satrio.drawio`.
-* **Laporan:** `docs/LAPORAN-ISCP-Satrio-Penjualan.docx`.
+* **Laporan:** `docs/word/LAPORAN-ISCP-Satrio-Penjualan.docx`.
 * **Tabel Inti — Wajib DDL & DML (9 tabel):** `pelanggan`, `pesanan`, `detail_pesanan`, `kesepakatan_custom`, `revisi_pesanan`, `riwayat_harga`, `pembayaran`, `pengguna`, `pengaturan`.
 * **Tabel Integrasi (5 tabel):** `barang`, `alokasi_stok`, `kebutuhan_produksi`, `penyerahan`, `detail_penyerahan`.
 * **Tabel Pendukung Bersama (3 tabel):** `jejak_audit`, `token_operasi`, `notifikasi_antardivisi`.

@@ -84,7 +84,7 @@ Dokumen ini menyelaraskan seluruh nama fisik tabel bisnis pada phpMyAdmin dengan
 
 ## 3. Kamus Data Skema Akhir (Format Caption SKPL)
 
-Seluruh tabel dan atribut di bawah dihasilkan langsung dari skema fisik akhir MySQL `cvpaperbagnew` ([schema-aktual.json](schema-aktual.json)) dan menggunakan format caption SKPL *Nama Entitas (`nama_tabel`)*.
+Seluruh tabel dan atribut di bawah dihasilkan langsung dari skema fisik akhir MySQL `cvpaperbagnew` ([schema-aktual.json](../data/schema-aktual.json)) dan menggunakan format caption SKPL *Nama Entitas (`nama_tabel`)*.
 
 ### Pelanggan (`pelanggan`)
 

@@ -20,19 +20,13 @@ Untuk menjalankan aplikasi dengan database yang dipilih di `.env`, gunakan `php 
 - Asisten Pimpinan mengajukan harga, menetapkan kebijakan, menyetujui pengadaan satu tahap, serta memantau pembayaran. Pimpinan membaca dashboard dan laporan serta memutus pengajuan harga. Admin Sistem mengelola pengguna dan identitas.
 - Gate server, lampiran privat, audit pengguna/waktu, transaksi atomik dan idempotensi; laporan layar/CSV/cetak dari query yang sama.
 
-Dokumentasi:
+Dokumentasi di folder [docs](docs):
 
-- [Panduan pengujian manual](docs/pengujian/README.md) · [Matriks manual](docs/pengujian/MATRIKS-MANUAL.md) · [Hasil pengujian](docs/HASIL-PENGUJIAN.md)
-- Laporan lengkap sistem, layanan, fitur, kebutuhan fungsional, dan alur · [Word](docs/LAPORAN-SISTEM-ISCP.docx) · [Markdown](docs/LAPORAN-SISTEM-ISCP.md)
-- SRS, kebutuhan fungsional dan nonfungsional · [Word](docs/SRS-CV-Paperbag-Abadi.docx)
-- SKPL, DFD, ERD, kamus data, dan model antarmuka · [Word](docs/SKPL-CV-Paperbag-Abadi.docx)
-- Laporan ISCP Modul Penjualan, Satrio Lintang Permono · [Word](docs/LAPORAN-ISCP-Satrio-Penjualan.docx) · [Diagram](docs/diagram/ISCP-Penjualan-Satrio.drawio)
-- [Diagram kelompok](docs/diagram/ISCP-Kelompok.drawio) · [Pembagian tugas laporan ISCP](docs/PEMBAGIAN-TUGAS-LAPORAN-ISCP.md)
-- [Panduan demo, akun, LAN, backup/pemulihan](docs/PANDUAN-DEMO.md) · [Alur penyerahan final](docs/ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](docs/QC-TIGA-TITIK.md)
-- [Kebutuhan fungsional, role, status, DFD dan ERD](docs/RANCANGAN-SISTEM.md)
-- [Pemetaan Tabel Database, Penelusuran Gudang & Kamus Data SKPL](docs/KAMUS-DATA-DAN-PEMETAAN-TABEL.md)
-- [ERD seluruh kolom](docs/ERD-detail.mmd) · [Schema aktual JSON](docs/schema-aktual.json)
-- [Audit, asumsi dan batas implementasi](docs/AUDIT-DAN-ASUMSI.md) · [Hasil pengembangan tim](docs/HASIL-PENGEMBANGAN-TIM.md)
+- **Word** ([docs/word](docs/word)): [SRS](docs/word/SRS-CV-Paperbag-Abadi.docx) · [SKPL](docs/word/SKPL-CV-Paperbag-Abadi.docx) · [Laporan ISCP Satrio, Modul Penjualan](docs/word/LAPORAN-ISCP-Satrio-Penjualan.docx) · [Laporan sistem](docs/word/LAPORAN-SISTEM-ISCP.docx)
+- **Diagram** ([docs/diagram](docs/diagram)): [Diagram kelompok](docs/diagram/ISCP-Kelompok.drawio) · [Diagram Modul Penjualan](docs/diagram/ISCP-Penjualan-Satrio.drawio) · [ERD seluruh kolom](docs/diagram/ERD-detail.mmd)
+- **Catatan** ([docs/catatan](docs/catatan)): [Panduan demo, akun, LAN, backup/pemulihan](docs/catatan/PANDUAN-DEMO.md) · [Rancangan sistem](docs/catatan/RANCANGAN-SISTEM.md) · [Laporan sistem](docs/catatan/LAPORAN-SISTEM-ISCP.md) · [Kamus data dan pemetaan tabel](docs/catatan/KAMUS-DATA-DAN-PEMETAAN-TABEL.md) · [Alur penyerahan final](docs/catatan/ALUR-PENYERAHAN-FINAL.md) · [QC tiga titik](docs/catatan/QC-TIGA-TITIK.md) · [Audit dan asumsi](docs/catatan/AUDIT-DAN-ASUMSI.md) · [Hasil pengembangan tim](docs/catatan/HASIL-PENGEMBANGAN-TIM.md) · [Pembagian tugas laporan ISCP](docs/catatan/PEMBAGIAN-TUGAS-LAPORAN-ISCP.md)
+- **Pengujian** ([docs/pengujian](docs/pengujian)): [Panduan manual](docs/pengujian/README.md) · [Matriks manual](docs/pengujian/MATRIKS-MANUAL.md) · [Hasil pengujian](docs/pengujian/HASIL-PENGUJIAN.md) · [Daftar bug dan perbaikan](docs/pengujian/DAFTAR-BUG-DAN-PERBAIKAN.md)
+- **Data** ([docs/data](docs/data)): [Schema aktual JSON](docs/data/schema-aktual.json) dan snapshot katalog yang dibaca aplikasi
 
 ```powershell
 php artisan test --compact
