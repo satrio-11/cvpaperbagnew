@@ -722,12 +722,16 @@ class OperationalFlowTest extends TestCase
         $this->qc()->inspect($stage->submissions()->sole(), ['passed' => 500, 'failed' => 0], $this->token());
         $this->production()->handoverOutput($work, 500, 'Hasil fisik diajukan untuk pemeriksaan.', $this->token());
         $this->assertSame('Jemput hasil produksi', OrderNextStep::for($order->fresh())['title']);
+        // Penjualan cukup melihat proses berjalan; rincian tugas bagian lain tidak ditampilkan.
+        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
+            ->assertSee('Proses saat ini')->assertSee('Sedang diproduksi')
+            ->assertDontSee('Langkah berikutnya')->assertDontSee('Jemput hasil produksi')->assertDontSee('Menunggu Petugas Gudang');
         $this->actingAs($this->users['clerk'])->post(route('warehouse.output', $work), ['quantity' => 500, 'use_sample_proof' => 1, 'operation_token' => $this->token()])
             ->assertSessionHasNoErrors()->assertSessionHas('success', fn ($message) => str_contains($message, $order->number.': Catat pelunasan (menunggu Penjualan)'));
         $this->get(route('warehouse.tasks', ['group' => 'in', 'tab' => 'produksi', 'sub' => 'riwayat']))->assertOk()
             ->assertSee($work->number)->assertSee('Catat pelunasan')->assertSee('Menunggu Penjualan');
         $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()
-            ->assertSee('Langkah berikutnya: Catat pelunasan')->assertSee('Giliran Anda');
+            ->assertSee('Catat pelunasan')->assertSee('Giliran Anda')->assertDontSee('Langkah berikutnya');
         $data = ['recipient' => 'Pelanggan QC', 'nama_ekspedisi' => 'Ekspedisi Uji', 'reference' => 'RESI-123',
             'lines' => [['line_id' => $order->lines()->sole()->id, 'quantity' => 500]]];
         $this->pay($order, 1000000);

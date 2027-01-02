@@ -5296,6 +5296,14 @@ a.summary-kpi.schedule-kpi.is-active {
     line-height: 1.45;
 }
 
+.next-action-bar.is-progress .next-action-copy {
+    align-items: center;
+}
+
+.next-action-bar.is-progress .next-action-copy p {
+    margin: 0;
+}
+
 .next-action-buttons {
     display: flex;
     align-items: center;

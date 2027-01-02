@@ -46,6 +46,26 @@ final class OrderNextStep
         };
     }
 
+    /** Untuk Penjualan: cukup proses yang sedang berjalan, tanpa rincian kerja Produksi, QC, dan Gudang. */
+    public static function progress(Order $order): string
+    {
+        if ($order->status === 'revision') {
+            return 'Revisi sedang ditinjau';
+        }
+        if ($order->status === 'confirmed' && $order->available_to_ship > 0) {
+            return $order->delivery_method === 'pickup' ? 'Siap diambil pelanggan' : 'Siap dikirim';
+        }
+        if ($order->status === 'confirmed' && $order->shipments->contains(fn ($shipment) => $shipment->awaiting_receipt)) {
+            return 'Diserahkan ke pelanggan';
+        }
+        if ($order->type !== 'custom') {
+            return 'Menunggu stok';
+        }
+
+        return $order->lines->contains(fn ($line) => $line->productionRequest?->workOrders->isNotEmpty())
+            ? 'Sedang diproduksi' : 'Menunggu jadwal produksi';
+    }
+
     private static function draft(Order $order): array
     {
         if ($order->type === 'custom' && ! $order->current_agreement) {
