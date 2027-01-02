@@ -101,6 +101,8 @@ Sistem berjalan pada satu aplikasi Laravel dan satu basis data MySQL bersama (`c
 * **Kebutuhan Fungsional (18 FR):** `FR-GD-01` s.d. `FR-GD-11`, `FR-PJ-09` *(sisi pantau kurang stok)*, `FR-PJ-14` *(sisi verifikasi otorisasi ambil)*, serta `FR-UM-01`, `FR-UM-02`, `FR-UM-03`, `FR-UM-04`, `FR-UM-07` *(khusus lingkup Gudang & Pengadaan)*.
 * **Diagram (Bab IV):** Diagram Konteks khusus Gudang & Pengadaan, DFD Level 1 (`2.0` + pelaporan `4.0`), DFD Level 2 (`2.1`–`2.5`), ERD Gudang (Gambar 2.8 SKPL).
 * **Antarmuka (SKPL):** Halaman Masuk (2.10), Ringkasan Kepala Gudang (2.12), Persediaan (2.25), Pengajuan Pembelian (2.26), Barang Masuk (2.27), Pengiriman Bahan (2.28), Barang Keluar (2.30), Laporan (2.31), Peninjauan Pembelian (2.35), Surat Jalan (2.40).
+* **Berkas diagram:** `docs/diagram/ISCP-Gudang-Afa.drawio`.
+* **Laporan:** `docs/word/LAPORAN-ISCP-Afa-Gudang.docx`.
 * **Tabel Inti — Wajib DDL & DML (15 tabel):** `pemasok`, `barang`, `alokasi_stok`, `mutasi_persediaan`, `penyerahan`, `detail_penyerahan`, `pengiriman_bahan`, `detail_pengiriman_bahan`, `serah_bahan`, `detail_serah_bahan`, `penerimaan_hasil_produksi`, `penerimaan_pengembalian_bahan`, `pesanan_pembelian`, `detail_pembelian`, `penerimaan_pembelian`.
 * **Tabel Integrasi (10 tabel):** `pesanan`, `detail_pesanan`, `pembayaran`, `kebutuhan_produksi`, `spk_produksi`, `kebutuhan_bahan_spk`, `tambahan_bahan_spk`, `serah_hasil_produksi`, `pengembalian_bahan`, `detail_pengembalian_bahan`.
 * **Tabel Pendukung Bersama (5 tabel):** `pengguna`, `pengaturan`, `jejak_audit`, `token_operasi`, `notifikasi_antardivisi`.
