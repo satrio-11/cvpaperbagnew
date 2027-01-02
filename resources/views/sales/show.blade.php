@@ -12,8 +12,8 @@
     $scheduleSlot = $order->confirmedProductionSlot();
     $effectiveDueDate = $order->effectiveDueDate();
     $orderDueAlert = $order->waiting_stock ? null : App\Support\DeadlineAlert::forDate($effectiveDueDate, in_array($order->status, ['completed', 'cancelled'], true), $order->type === 'custom' ? ($scheduleSlot ? 'Jadwal' : 'Estimasi') : 'Rencana');
-    $scheduleWarning = ($order->type === 'custom' && $order->status !== 'completed' && $order->status !== 'cancelled')
-        ? App\Support\ProductionQueueSummary::warningForTarget($order->due_date, $queueSummary ?? App\Support\ProductionQueueSummary::current(), $scheduleSlot)
+    $scheduleNotice = ($order->type === 'custom' && ! in_array($order->status, ['completed', 'cancelled'], true) && ! $order->ready && auth()->user()->can('sales.private'))
+        ? App\Support\ProductionQueueSummary::noticeForTarget($order->due_date, $queueSummary ?? App\Support\ProductionQueueSummary::current(), $scheduleSlot)
         : null;
     $activeWorks = $order->lines->flatMap(function ($l) {
         return $l->productionRequest?->workOrders ?? collect();
@@ -52,8 +52,6 @@
             </p>
             @if($orderDueAlert && $orderDueAlert['status'] === 'overdue' && auth()->user()->can('sales.fulfillment'))
                 <p class="order-hero-alert is-warning">{{ $orderDueAlert['text'] }}</p>
-            @elseif($scheduleWarning && auth()->user()->can('sales.private'))
-                <p class="order-hero-alert">{{ $scheduleWarning }}</p>
             @endif
         </div>
 
@@ -71,9 +69,9 @@
                     @if($order->type === 'custom' && $order->status === 'draft' && !$order->current_agreement)
                         <button type="button" class="btn btn-primary" data-dialog-open="kesepakatan-pelanggan">Catat kesepakatan</button>
                     @endif
-                    @if($order->type === 'custom' && in_array($order->status, ['draft', 'confirmed']))
+                    @if($order->type === 'custom' && $order->can_revise)
                         <button type="button" class="btn btn-outline" data-dialog-open="dialog-revise-custom">Revisi pesanan</button>
-                    @else
+                    @elseif($order->type === 'ready')
                         @include('sales.revise-order-dialog')
                     @endif
                     @if($order->overpaid > 0 || ($order->status === 'cancelled' && $order->paid > 0))
@@ -122,7 +120,7 @@
                     <span class="muted">Menunggu jadwal produksi</span>
                 @elseif($effectiveDueDate)
                     {{ $effectiveDueDate->translatedFormat('d M Y') }}
-                    @if($scheduleSlot && $order->due_date && ! $scheduleSlot->end_date->isSameDay($order->due_date))
+                    @if($scheduleSlot && $order->due_date && ! ($scheduleNotice['changed'] ?? false) && ! $scheduleSlot->end_date->isSameDay($order->due_date))
                         <span class="subtext">Estimasi awal: {{ $order->due_date->translatedFormat('d M Y') }}</span>
                     @elseif($order->type === 'custom' && ! $scheduleSlot)
                         <span class="subtext">Menunggu kepastian Kepala Produksi</span>
@@ -140,6 +138,18 @@
 </section>
 
 @include('sales.next-step')
+
+@if($scheduleNotice)
+    <section class="next-action-bar is-waiting section-gap" aria-label="Informasi jadwal">
+        <div class="next-action-copy">
+            <span class="stat-icon tone-yellow"><x-icon name="calendar"/></span>
+            <div>
+                <strong>{{ $scheduleNotice['title'] }}</strong>
+                <p>{{ $scheduleNotice['detail'] }}@if($scheduleNotice['changed'] && auth()->user()->can('sales.manage')) Informasikan perubahan ini kepada pelanggan.@endif</p>
+            </div>
+        </div>
+    </section>
+@endif
 
 {{-- Panel Terpadu: Pelacakan Pesanan (desain kartu tetap) + Tab per Fokus (Opsi B) --}}
 <section class="panel order-workspace-card section-gap" aria-label="Detail pesanan">
@@ -829,7 +839,7 @@
         </x-dialog>
     @endif
 
-    @if($order->type==='custom' && in_array($order->status,['draft','confirmed']))
+    @if($order->type==='custom' && $order->can_revise)
         @php
             $revMat = old('specification.material', $order->specification['material'] ?? '');
             $revGsm = old('specification.grammage', $order->specification['grammage'] ?? '');

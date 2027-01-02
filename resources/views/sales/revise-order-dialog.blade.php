@@ -1,8 +1,8 @@
 @can('sales.manage')
 @php
     $canReviseQty = $order->type === 'ready' && $order->status === 'draft';
-    $canReviseShipping = in_array($order->status, ['draft', 'confirmed'], true) && $order->shipments->isEmpty();
-    $canReviseOrder = ($canReviseQty || $canReviseShipping) && ! in_array($order->status, ['completed', 'cancelled'], true);
+    $canReviseShipping = $order->can_revise;
+    $canReviseOrder = $order->can_revise;
     $hasShortage = $canReviseQty && $order->lines->contains(fn ($l) => $l->item->available < $l->quantity);
 @endphp
 @if($canReviseOrder)

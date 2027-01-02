@@ -195,8 +195,11 @@ class SalesScheduleAccessTest extends TestCase
             ->assertSee('Jadwal produksi')
             ->assertSee('Jadwal selesai pasti')
             ->assertSee($confirmedCarbon->translatedFormat('d M Y'))
-            ->assertSee('Estimasi awal:')
-            ->assertSee('Jadwal produksi aktual berakhir')
+            ->assertSee('Jadwal selesai diganti menjadi '.$confirmedCarbon->translatedFormat('d M Y'))
+            ->assertSee('Rencana awal '.$order->due_date->translatedFormat('d M Y'))
+            ->assertSee('Informasikan perubahan ini kepada pelanggan.')
+            ->assertDontSee('Estimasi awal:')
+            ->assertDontSee('melewati target')
             ->assertDontSee('Lihat jadwal produksi')
             ->assertDontSee(route('schedule.index', ['order' => $order->id]), false)
             ->assertDontSee('Jadwal melebihi target');
@@ -204,6 +207,19 @@ class SalesScheduleAccessTest extends TestCase
         $this->actingAs($this->users['sales'])->get(route('documents.show', ['quotation', $order]))
             ->assertOk()
             ->assertSee('Jadwal selesai pasti: '.$confirmedCarbon->format('d/m/Y'));
+
+        // Saat Kepala Produksi menggeser jadwal lagi, Penjualan mendapat notifikasi untuk mengabari pelanggan.
+        $slot = ScheduleSlot::where('order_id', $order->id)->where('status', 'confirmed')->firstOrFail();
+        $scheduling->reschedule($slot, [
+            'schedule_resource_id' => $this->resource->id,
+            'start_date' => $slot->start_date->toDateString(),
+            'end_date' => $slot->end_date->copy()->addDays(3)->toDateString(),
+            'material_due_date' => $slot->material_due_date->toDateString(),
+            'reason' => 'Antrean mesin bertambah',
+        ], $this->token());
+        $notice = \App\Models\InterdivisionNotification::where('user_id', $this->users['sales']->id)->where('event_key', 'schedule_changed')->sole();
+        $this->assertSame('Jadwal selesai pesanan diganti', $notice->title);
+        $this->assertStringContainsString('Informasikan kepada pelanggan.', $notice->message);
     }
 
     public function test_production_sees_late_po_and_material_shortage_alerts_without_raw_stock_numbers(): void

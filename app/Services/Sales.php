@@ -145,6 +145,7 @@ class Sales extends Operation
             $order = Order::lockForUpdate()->findOrFail($order->id)->load('lines');
             $this->ensure($order->type === 'custom' && $order->status === 'confirmed', 'Permintaan perubahan hanya untuk Custom yang sedang berjalan.');
             $this->ensure($order->lines->sum('delivered') === 0, 'Barang sudah diserahkan. Selesaikan retur sebelum mengubah kesepakatan.');
+            $this->ensure($order->can_revise, 'Pesanan yang sudah lunas tidak dapat direvisi.');
             $data['official_unit_price'] = (int) $data['unit_price'] === (int) $order->lines->first()->unit_price
                 ? $order->official_unit_price : $this->priceAllowed((int) $data['unit_price']);
             OrderPricing::total((int) $data['unit_price'], (int) $data['quantity'], $order->ongkos_kirim);
@@ -162,6 +163,7 @@ class Sales extends Operation
             $order = Order::lockForUpdate()->findOrFail($order->id);
             $this->ensure(in_array($order->status, ['draft', 'confirmed'], true) && ! $order->shipments()->exists(),
                 'Revisi pengiriman tersedia sebelum barang pertama keluar dari Gudang.');
+            $this->ensure($order->can_revise, 'Pesanan yang sudah lunas tidak dapat direvisi.');
             $this->ensure(! empty($data['disetujui_pelanggan']) && mb_strlen(trim($data['reason'] ?? '')) >= 5,
                 'Catat kesepakatan pelanggan beserta alasan revisi.');
             $shipping = ShippingTerms::forOrder($data, $order->subtotal_produk, $data['address'] ?? '');
@@ -186,6 +188,7 @@ class Sales extends Operation
             $order = Order::with(['lines.reservation', 'payments', 'shipments'])->lockForUpdate()->findOrFail($order->id);
             $this->ensure(in_array($order->status, ['draft', 'confirmed'], true), 'Pesanan selesai atau batal tidak dapat direvisi.');
             $this->ensure($order->shipments->isEmpty(), 'Pesanan yang sudah memiliki pengeluaran barang tidak dapat direvisi dari form ini.');
+            $this->ensure($order->can_revise, 'Pesanan yang sudah lunas tidak dapat direvisi.');
 
             $before = [
                 'delivery_method' => $order->delivery_method,

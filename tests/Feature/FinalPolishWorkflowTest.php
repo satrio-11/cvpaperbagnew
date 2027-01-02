@@ -250,7 +250,7 @@ class FinalPolishWorkflowTest extends TestCase
             $this->assertNotEmpty($e->errors());
         }
 
-        // 2. Ready Stock: pre-dispatch shipping revision invalidates pickup authorization + Refund capped by net paid
+        // 2. Ready Stock: paid and confirmed order keeps its terms and pickup authorization + Refund capped by net paid
         $readyId = $sales->create([
             'type' => 'ready',
             'customer_id' => $this->customer->id,
@@ -278,13 +278,13 @@ class FinalPolishWorkflowTest extends TestCase
                 'ongkos_kirim' => 50000,
                 'disetujui_pelanggan' => '1',
                 'reason' => 'Pelanggan berubah pikiran minta diantar armada perusahaan',
-            ])->assertRedirect();
+            ])->assertSessionHasErrors('operation');
 
         $ready->refresh();
-        $this->assertSame('delivery', $ready->delivery_method);
-        $this->assertSame(80000, (int) $ready->total);
-        $this->assertSame(50000, (int) $ready->outstanding);
-        $this->assertNull($ready->pickupAuthorization());
+        $this->assertSame('pickup', $ready->delivery_method);
+        $this->assertSame(30000, (int) $ready->total);
+        $this->assertSame(0, (int) $ready->outstanding);
+        $this->assertNotNull($ready->pickupAuthorization());
 
         // Refund capped by net paid on draft order + cancel
         $draftReadyId = $sales->create([

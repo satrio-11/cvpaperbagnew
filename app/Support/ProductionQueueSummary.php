@@ -103,25 +103,34 @@ class ProductionQueueSummary
         ];
     }
 
-    public static function warningForTarget(?Carbon $targetDate, array $summary, ?ScheduleSlot $actualSlot = null): ?string
+    /** @return array{title: string, detail: string, changed: bool}|null */
+    public static function noticeForTarget(?Carbon $targetDate, array $summary, ?ScheduleSlot $actualSlot = null): ?array
     {
         if (! $targetDate) {
             return null;
         }
         if ($actualSlot) {
             if ($actualSlot->end_date->gt($targetDate)) {
-                return 'Jadwal produksi aktual berakhir '.$actualSlot->end_date->translatedFormat('d M Y').' (melewati target '.$targetDate->translatedFormat('d M Y').').';
+                return self::notice('Jadwal selesai diganti menjadi '.$actualSlot->end_date->translatedFormat('d M Y'),
+                    'Rencana awal '.$targetDate->translatedFormat('d M Y').'.', true);
             }
 
             return null;
         }
         if ($targetDate->lt($summary['earliest_start'])) {
-            return 'Antrean produksi terisi hingga '.$summary['earliest_start']->copy()->subDay()->translatedFormat('d M Y').'; target '.$targetDate->translatedFormat('d M Y').' berisiko mundur.';
+            return self::notice('Jadwal selesai bisa mundur dari '.$targetDate->translatedFormat('d M Y'),
+                'Antrean produksi terisi hingga '.$summary['earliest_start']->copy()->subDay()->translatedFormat('d M Y').'.');
         }
         if ($summary['is_busy'] && $targetDate->lt($summary['estimated_finish'])) {
-            return 'Antrean produksi cukup padat; estimasi selesai awal sekitar '.$summary['estimated_finish']->translatedFormat('d M Y').'.';
+            return self::notice('Jadwal selesai bisa mundur dari '.$targetDate->translatedFormat('d M Y'),
+                'Antrean produksi cukup padat, perkiraan selesai sekitar '.$summary['estimated_finish']->translatedFormat('d M Y').'.');
         }
 
         return null;
+    }
+
+    private static function notice(string $title, string $detail, bool $changed = false): array
+    {
+        return ['title' => $title, 'detail' => $detail, 'changed' => $changed];
     }
 }

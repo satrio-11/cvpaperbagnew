@@ -797,7 +797,6 @@ class OperationalFlowTest extends TestCase
     {
         $order = $this->ready(100, ['delivery_method' => 'delivery', 'ongkos_kirim' => 20000]);
         $this->pay($order, 270000);
-        $this->sales()->confirm($order, $this->token());
         $revision = route('orders.action', [$order, 'revise-shipping']);
         $data = ['operation_token' => $this->token(), 'delivery_method' => 'pickup',
             'reason' => 'Pelanggan memilih mengambil sendiri.'];
@@ -809,6 +808,7 @@ class OperationalFlowTest extends TestCase
         $this->assertSame('ambil_sendiri', $order->fresh()->ketentuan_pengiriman['pembayaran']);
         $this->assertSame(20000, $order->fresh()->overpaid);
         $this->assertEquals(20000, $order->revisions()->sole()->proposal['sebelum']['ongkos_kirim']);
+        $this->sales()->confirm($order->fresh(), $this->token());
         $line = $order->lines()->sole();
         $this->warehouse()->ship($order, ['recipient' => 'Penerima uji', 'lines' => [['line_id' => $line->id, 'quantity' => 100]]], $this->token());
         $this->post($revision, array_replace($data, ['operation_token' => $this->token(), 'disetujui_pelanggan' => 1]))->assertSessionHasErrors('operation');
@@ -1683,6 +1683,30 @@ class OperationalFlowTest extends TestCase
         $this->assertDatabaseCount('pesanan_pembelian', 1);
         $this->assertDatabaseCount('penerimaan_pembelian', 3);
         $this->actingAs($this->users['sales'])->get(route('purchases.receipt.proof', $receipt))->assertForbidden();
+    }
+
+    public function test_paid_off_running_order_can_no_longer_be_revised(): void
+    {
+        $order = $this->confirmedCustom(10);
+        $this->actingAs($this->users['sales'])->get(route('orders.show', $order))->assertOk()->assertSee('Revisi pesanan');
+
+        $this->pay($order, 20000);
+        $this->assertSame(0, $order->fresh()->outstanding);
+        $this->get(route('orders.show', $order))->assertOk()
+            ->assertDontSee('Revisi pesanan')
+            ->assertDontSee('dialog-revise-custom')
+            ->assertDontSee('dialog-revise-order');
+
+        $shipping = ['delivery_method' => 'pickup', 'due_date' => today()->addDays(8)->toDateString(),
+            'disetujui_pelanggan' => 1, 'reason' => 'Pelanggan meminta perubahan.'];
+        $design = ['quantity' => 12, 'unit_price' => 4000, 'due_date' => today()->addDays(8)->toDateString(),
+            'specification' => $order->specification, 'reason' => 'Pelanggan meminta perubahan.'];
+        foreach (['revise-order' => $shipping, 'revise-shipping' => $shipping, 'request-revision' => $design] as $action => $data) {
+            $this->post(route('orders.action', [$order, $action]), $data + ['operation_token' => $this->token()])
+                ->assertSessionHasErrors(['operation' => 'Pesanan yang sudah lunas tidak dapat direvisi.']);
+        }
+        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->assertSame(0, $order->revisions()->count());
     }
 
     public function test_running_revision_holds_new_work_and_acceptance_preserves_old_version_item(): void

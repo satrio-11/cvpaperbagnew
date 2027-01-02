@@ -275,6 +275,16 @@ class Order extends Record
         return $this->status === 'draft' && $this->label === 'Siap disahkan';
     }
 
+    /**
+     * Revisi ditutup begitu pesanan berjalan sudah lunas atau barangnya mulai keluar.
+     * Draf tetap dapat direvisi karena belum disahkan.
+     */
+    public function getCanReviseAttribute(): bool
+    {
+        return $this->status === 'draft'
+            || ($this->status === 'confirmed' && $this->outstanding > 0 && $this->shipments->isEmpty());
+    }
+
     public function getAvailableToShipAttribute(): int
     {
         return (int) $this->lines->sum(fn ($line) => min($line->quantity - $line->delivered, $line->reservation?->quantity ?? 0));

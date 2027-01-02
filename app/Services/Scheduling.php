@@ -249,6 +249,20 @@ class Scheduling extends Operation
                 'reason' => $reason,
             ]);
 
+            $order = $slot->order ?? $work?->productionRequest?->orderLine?->order;
+            if ($order?->type === 'custom' && $before['end_date'] !== $effectiveEnd->toDateString()) {
+                NotificationHub::notifyRoles(
+                    ['sales'],
+                    'schedule_changed',
+                    'Jadwal selesai pesanan diganti',
+                    $order->number.' selesai '.$effectiveEnd->copy()->locale('id')->translatedFormat('j M Y').', sebelumnya '.Carbon::parse($before['end_date'])->locale('id')->translatedFormat('j M Y').'. Informasikan kepada pelanggan.',
+                    route('orders.show', $order),
+                    'order',
+                    $order->id,
+                    $this->actor
+                );
+            }
+
             if ($before['material_due_date'] !== $slot->material_due_date->toDateString()) {
                 $label = $work?->number ?? $slot->order?->number ?? $slot->productionRequest?->number ?? 'Jadwal #'.$slot->id;
                 NotificationHub::notifyRoles(

@@ -157,8 +157,8 @@ class Production extends Operation
                 NotificationHub::notifyRoles(
                     ['sales'],
                     'schedule_exceeds_target',
-                    'Estimasi produksi melewati target pelanggan',
-                    $order->number.' ('.$work->number.'): estimasi siap '.Carbon::parse($data['due_date'])->locale('id')->translatedFormat('j M Y').' melewati target pelanggan '.$order->due_date->copy()->locale('id')->translatedFormat('j M Y').'.',
+                    'Jadwal selesai pesanan diganti',
+                    $order->number.' selesai '.Carbon::parse($data['due_date'])->locale('id')->translatedFormat('j M Y').', rencana awal '.$order->due_date->copy()->locale('id')->translatedFormat('j M Y').'. Informasikan kepada pelanggan.',
                     route('orders.show', $order),
                     'order',
                     $order->id,
